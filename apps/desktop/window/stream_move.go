@@ -192,7 +192,7 @@ func (v *streamView) under(key string) (y float32, ok bool) {
 // under it follows a layout later: a stream that follows its end would take
 // the message up by as much, frame after frame, and glide it back.
 func (a *App) composerMoved() {
-	if cv := a.convs.current(); cv != nil && cv.view != nil {
+	if cv := a.convs.currentPeek(); cv != nil && cv.view != nil {
 		cv.view.holdTop()
 	}
 }

@@ -22,7 +22,7 @@ func (c *conversations) dropped() []timeline.Queued {
 
 // clearDropped puts the dropped messages of the open conversation away.
 func (a *App) clearDropped() {
-	if cv := a.convs.current(); cv != nil {
+	if cv := a.convs.currentPeek(); cv != nil {
 		cv.live.Peek().PutAwayDropped()
 		cv.live.Notify()
 	}
@@ -90,7 +90,7 @@ func (a *App) lostLine(key string, text func() string, restore, dismiss func()) 
 // restoreLost puts every message that was dropped back into the composer, in
 // the order they were sent, over what the person is typing.
 func (a *App) restoreLost() {
-	for _, message := range a.convs.dropped() {
+	for _, message := range ui.Untrack(a.convs.dropped) {
 		a.takeUp(unsent{session: a.convs.selected.Peek(), text: message.Text, files: message.Files})
 	}
 	a.clearDropped()

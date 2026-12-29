@@ -30,7 +30,7 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 			a.barItem("Attach Files…", shortcutAttachFiles, a.inBody, a.AttachFiles),
 			a.barItem("Export Conversation as Markdown…", noShortcut, func() bool {
 				return a.inConversation() && a.cfg.SaveFile != nil
-			}, func() { a.export(a.convs.current()) }),
+			}, func() { a.export(a.convs.currentPeek()) }),
 			mygo.Separator(),
 			a.barItem("Settings…", shortcutSettings, nil, a.ToggleSettings),
 		}},
@@ -58,7 +58,7 @@ func (a *App) barItem(label string, action shortcutID, enabled func() bool, run 
 		selected := a.convs.selected.Peek()
 		c.Post(func() {
 			// [CONCURRENCY] A pane or Run can change before the window handles the native click.
-			if enabled == nil || (a.convs.selected.Peek() == selected && enabled()) {
+			if enabled == nil || (a.convs.selected.Peek() == selected && ui.Untrack(enabled)) {
 				run()
 			}
 		})
@@ -78,11 +78,11 @@ func (a *App) inConversation() bool {
 func (a *App) sessionMenu() *mygo.MenuItem {
 	idle := ui.NewMemo(func() bool { return a.inConversation() && !a.convs.runs(a.convs.currentID()) })
 	return &mygo.MenuItem{Label: "Session", Submenu: []*mygo.MenuItem{
-		a.barItem("Rename Title", noShortcut, a.inConversation, func() { a.rename.start(renameTarget{id: a.convs.currentID(), inHeader: true}) }),
-		a.barItem("Fork Session", noShortcut, idle.Get, func() { a.forkWhole(a.convs.currentID()) }),
+		a.barItem("Rename Title", noShortcut, a.inConversation, func() { a.rename.start(renameTarget{id: a.convs.selected.Peek(), inHeader: true}) }),
+		a.barItem("Fork Session", noShortcut, idle.Get, func() { a.forkWhole(a.convs.selected.Peek()) }),
 		mygo.Separator(),
 		a.barItem("Stop Run", shortcutStop, func() bool { return a.inBody() && a.convs.running() }, a.abort),
-		a.barItem("Compact Context Now", noShortcut, idle.Get, func() { a.compact(a.convs.current()) }),
+		a.barItem("Compact Context Now", noShortcut, idle.Get, func() { a.compact(a.convs.currentPeek()) }),
 	}}
 }
 
@@ -95,7 +95,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 		{Role: mygo.RolePasteAndMatchStyle}, {Role: mygo.RoleDelete}, {Role: mygo.RoleSelectAll},
 		mygo.Separator(),
 		a.barItem("Copy Conversation as Markdown", noShortcut, a.inConversation, func() {
-			ui.Current().WriteClipboard(conversationMarkdown(a.convs.current().shown().Items))
+			ui.Current().WriteClipboard(conversationMarkdown(ui.Untrack(a.convs.currentPeek().shown).Items))
 		}),
 		a.barItem("Paste as Quoted Context", noShortcut, func() bool {
 			return a.inBody() && a.draft.field != nil && !a.draft.field.Composing()
@@ -150,8 +150,8 @@ func (a *App) pasteQuote() {
 // expandToolCalls opens the work containing each call as well as its
 // output. Verbose already opens the output unless the person folded it.
 func (a *App) expandToolCalls() {
-	cv := a.convs.current()
-	verbose := a.detail() == detailVerbose
+	cv := a.convs.currentPeek()
+	verbose := ui.Untrack(a.detail) == detailVerbose
 	cv.holdPlace()
 	cv.eachTool(func(id, work string) {
 		cv.open.Set(id, !verbose)
@@ -161,8 +161,8 @@ func (a *App) expandToolCalls() {
 
 // collapseToolCalls leaves the surrounding work and its other folds alone.
 func (a *App) collapseToolCalls() {
-	cv := a.convs.current()
-	verbose := a.detail() == detailVerbose
+	cv := a.convs.currentPeek()
+	verbose := ui.Untrack(a.detail) == detailVerbose
 	cv.holdPlace()
 	cv.eachTool(func(id, _ string) { cv.open.Set(id, verbose) })
 }

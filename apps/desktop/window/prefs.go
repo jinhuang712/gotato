@@ -147,12 +147,22 @@ type preferences struct {
 	path string
 	// keys are the shortcuts, by their action, as the window opened with them.
 	keys map[shortcutID]binding
+	// loadProblem describes a corrupt or unreadable prefs file discovered on startup.
+	loadProblem string
+	// onError surfaces write failures without overwriting unreadable files.
+	onError func(string)
 }
 
 // newPreferences reads the Prefs of the file at path.
 func newPreferences(path string) *preferences {
-	p := loadPrefs(path)
-	return &preferences{Signal: ui.NewSignalFunc(p, nil), path: path, keys: p.activeKeys()}
+	p, err := readPrefs(path)
+	loadProblem := ""
+	if err != nil {
+		// [FAILURE-CLASS] The window still opens with defaults while preserving the unreadable file.
+		p = defaultPrefs()
+		loadProblem = problemOf("Window settings could not be read; using defaults without changing the file", err)
+	}
+	return &preferences{Signal: ui.NewSignalFunc(p, nil), path: path, keys: p.activeKeys(), loadProblem: loadProblem}
 }
 
 // change makes an edit of the Prefs, in the window at once and in the file. The
@@ -167,10 +177,12 @@ func (ps *preferences) change(edit func(p *Prefs)) {
 		return
 	}
 	// [LIMITATION] A preference that could not be kept still applies until the window closes.
-	_ = updatePrefs(ps.path, func(kept *Prefs) error {
+	if err := updatePrefs(ps.path, func(kept *Prefs) error {
 		edit(kept)
 		return nil
-	})
+	}); err != nil && ps.onError != nil {
+		ps.onError(problemOf("Window settings could not be saved", err))
+	}
 }
 
 // bodySize is the size of the conversation's text the person chose. A

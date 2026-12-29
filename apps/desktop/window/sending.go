@@ -40,7 +40,7 @@ func (a *App) send(kind string) {
 // starts a Run, in place of an earlier message when the person picked one.
 func (a *App) submit(backend Backend, kind, text string) {
 	a.problem.Set("")
-	cv := a.convs.current()
+	cv := a.convs.currentPeek()
 	if cv != nil {
 		cv.problem.Set("")
 	}
@@ -137,7 +137,7 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	a.choose(info.ID)
 	// A folder picked meanwhile is one for the conversation the person sees.
 	if picked := a.workspace.Peek(); picked != making.workspace {
-		a.spaces.workIn(a.convs.current(), picked)
+		a.spaces.workIn(a.convs.currentPeek(), picked)
 	}
 }
 

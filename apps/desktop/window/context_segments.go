@@ -36,7 +36,8 @@ func segmentTitle(recap string) string {
 func (p *contextPage) segmentPanel() {
 	budget := p.followBudget()
 	ui.Column().Children(func() {
-		ui.DynamicOn(p.contents.Get, func(held *timeline.Contents) {
+		ui.Dynamic(func() {
+			held := p.contents.Get()
 			p.activeSegments(held, budget)
 			p.currentTail(held)
 		})

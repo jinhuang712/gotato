@@ -94,9 +94,7 @@ func TestAddingAKeyCallsTheDaemonAndClearsTheField(t *testing.T) {
 		t.Error("the key is drawn as it is typed")
 	}
 	r.click("Add", func() bool {
-		var n int
-		d.locked(func() { n = len(d.keys) })
-		return n == 1
+		return r.app.models.keyOpen.Peek() == ""
 	})
 	d.locked(func() {
 		if !slices.Equal(d.keys, []string{"openai=sk-made-up-42"}) {

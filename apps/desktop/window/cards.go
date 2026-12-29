@@ -86,7 +86,7 @@ func (v *cardsView) growsTo(field ui.Element, tall func() float32, moved func())
 		read bool
 		tall float32
 	}
-	height := ui.NewAnimated(tall(), sizeMotion)
+	height := ui.NewAnimated(ui.Untrack(tall), sizeMotion)
 	moves := false
 	ui.Watch(func() grown {
 		cv := v.a.convs.current()

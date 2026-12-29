@@ -224,6 +224,7 @@ func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 
 // openKey opens the key field of a provider, empty.
 func (m *modelsView) openKey(id string) {
+	m.keySaving.Set(false)
 	m.keyDraft.Set("")
 	m.keyOpen.Set(id)
 	m.form.asks()
@@ -231,20 +232,31 @@ func (m *modelsView) openKey(id string) {
 
 // keyField builds the masked field a provider's key is typed into, under its
 // name, with Add, or Save for a key that replaces one, and Cancel. Saving
-// hands the key to the Daemon and empties the field; the key is never shown
-// again.
+// keeps the masked draft until the Daemon accepts it so a failed save does not
+// force re-pasting; success or cancel clears the draft immediately.
 func (m *modelsView) keyField(p contract.ProviderInfo) {
 	closeKey := func() {
+		m.keySaving.Set(false)
 		m.keyDraft.Set("")
 		m.keyOpen.Set("")
 	}
 	save := func() {
-		value := strings.TrimSpace(m.keyDraft.Peek())
-		closeKey()
-		if value == "" {
+		if m.keySaving.Peek() {
 			return
 		}
-		m.changeFiles("The key could not be saved", p.ID, func(daemon Backend, ctx context.Context) error { return daemon.SetKey(ctx, p.ID, value) })
+		value := strings.TrimSpace(m.keyDraft.Peek())
+		if value == "" {
+			closeKey()
+			return
+		}
+		m.keySaving.Set(true)
+		done := m.told("The key could not be saved", p.ID, closeKey)
+		m.a.catalog.change(change[contract.Catalog]{
+			send: func(daemon Backend, ctx context.Context) error { return daemon.SetKey(ctx, p.ID, value) },
+		}, func(err error) {
+			m.keySaving.Set(false)
+			done(err)
+		})
 	}
 	verb := "Add"
 	if p.Connected {
@@ -254,7 +266,7 @@ func (m *modelsView) keyField(p contract.ProviderInfo) {
 		key := field("key-field", m.keyDraft, "Paste the "+p.Name+" key").Password(true)
 		key.OnSubmit(save)
 		key.AutoFocus().Style(s.Grow(1)).Label("Key")
-		solid(textButton("key-save", verb, nil, nil)).Style(s.NoShrink(true)).OnClick(save)
+		solid(textButton("key-save", verb, nil, nil)).Disabled(m.keySaving.Get).Style(s.NoShrink(true), s.Disabled(s.Opacity(alphaMuted))).OnClick(save)
 		textButton("key-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(closeKey)
 	})
 }

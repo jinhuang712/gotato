@@ -52,7 +52,7 @@ func (c *composerView) sendsAs(k ui.KeyEvent) string {
 
 // jumpToEnd shows the end of the open conversation, if there is one.
 func (a *App) jumpToEnd() {
-	if cv := a.convs.current(); cv != nil {
+	if cv := a.convs.currentPeek(); cv != nil {
 		cv.scrollToEnd()
 	}
 }

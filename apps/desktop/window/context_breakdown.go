@@ -97,7 +97,8 @@ func (p *contextPage) breakdown() {
 		headingRow("Breakdown", func() {
 			ui.Show(func() bool { return cv.state().Context().TotalTokens > 0 }, func() { label("Last request") })
 		})
-		ui.DynamicOn(p.contents.Get, func(held *timeline.Contents) {
+		ui.Dynamic(func() {
+			held := p.contents.Get()
 			c := p.ctx.Get()
 			if c.TotalTokens == 0 {
 				label("No request recorded")

@@ -65,10 +65,13 @@ func (v *filesView) fileReview(cv *conversation, target string) {
 // demand the file on disk against HEAD.
 func (v *filesView) reviewFile(cv *conversation, path string) {
 	a := v.a
-	root := a.workspaceOf(cv)
-	if w, ok := a.spaces.places().byDir(root); ok {
-		root, _ = a.spaces.folderIn(w, filepath.Dir(path))
-	}
+	root := ui.Untrack(func() string {
+		r := a.workspaceOf(cv)
+		if w, ok := a.spaces.places().byDir(r); ok {
+			r, _ = a.spaces.folderIn(w, filepath.Dir(path))
+		}
+		return r
+	})
 	local := ui.NewSignal(false)
 	ui.Row().Style(s.NoShrink(true), s.Gap(gapTight)).Children(func() {
 		ui.Text(filepath.Base(path)).Tooltip(path).Style(stressed, s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()

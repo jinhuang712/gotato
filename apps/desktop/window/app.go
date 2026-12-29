@@ -187,6 +187,10 @@ func New(cfg Config) *App {
 	}
 	ctx, stop := context.WithCancel(context.Background())
 	d := newDaemon(ctx, cfg.Backend, cfg.Post)
+	prefs := newPreferences(cfg.PrefsPath)
+	if cfg.Problem == "" && prefs.loadProblem != "" {
+		cfg.Problem = prefs.loadProblem
+	}
 	a := &App{
 		cfg:       cfg,
 		daemon:    d,
@@ -197,7 +201,12 @@ func New(cfg Config) *App {
 		started:   ui.NewSignal(0),
 		draft:     newDraft(),
 		workspace: ui.NewSignal(cfg.Workspace),
-		prefs:     newPreferences(cfg.PrefsPath),
+		prefs:     prefs,
+	}
+	prefs.onError = func(msg string) {
+		if a.problem.Peek() == "" {
+			a.problem.Set(msg)
+		}
 	}
 	a.convs = newConversations(d, newSubmissions(a.unsent), a.deletedElsewhere)
 	// [LIMITATION] a status that could not be read stays as it was, until the Daemon is connected to again.

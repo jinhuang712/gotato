@@ -177,7 +177,7 @@ func placeRow(key string, p pickRow) ui.Element {
 // pickPlace makes the conversation work in dir, and closes the panel.
 func (s *spaceState) pickPlace(dir string) {
 	s.pickOpen.Set(false)
-	s.workIn(s.a.convs.current(), dir)
+	s.workIn(s.a.convs.currentPeek(), dir)
 }
 
 // folderIn is the bound folder of a Workspace that holds dir, written in full:

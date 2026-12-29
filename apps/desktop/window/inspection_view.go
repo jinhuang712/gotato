@@ -86,7 +86,7 @@ func listPage(build func(), look ...s.Attr) plainPage {
 // Overview. The conversation stays mounted underneath, retaining its draft,
 // selection and scroll position.
 func (a *App) inspectionView(target inspectionTarget) {
-	cv := a.convs.current()
+	cv := a.convs.currentPeek()
 	page := pageOf(target.card)
 	view := page.view(a, cv, target.item)
 	a.prefs.keys[shortcutEscape].bind(func() {

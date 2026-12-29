@@ -121,7 +121,7 @@ func (a *App) removeQueued(id models.MessageID) {
 // withdraw takes a queued message of the open conversation back, and hands
 // the conversation and the message to then.
 func (a *App) withdraw(id models.MessageID, then func(session string, back contract.Withdrawn)) {
-	cv := a.convs.current()
+	cv := a.convs.currentPeek()
 	if cv == nil {
 		return
 	}

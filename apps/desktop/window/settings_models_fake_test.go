@@ -170,6 +170,9 @@ func (d *modelsDaemon) AddProvider(_ context.Context, p contract.NewProvider) (c
 func (d *modelsDaemon) SetKey(_ context.Context, provider, value string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.refuse != nil {
+		return d.refuse
+	}
 	d.keys = append(d.keys, provider+"="+value)
 	return nil
 }
