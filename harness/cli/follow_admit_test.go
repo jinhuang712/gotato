@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -17,47 +18,71 @@ import (
 
 func TestSendNeverAbortsForeignRunWhenAdmissionCancels(t *testing.T) {
 	t.Parallel()
-	stop := make(chan struct{})
-	var aborted atomic.Bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/daemon/v1/sessions/s1/prompt":
-			select {
-			case <-r.Context().Done():
-			case <-stop:
+	cases := []struct {
+		name     string
+		setupRun func(p *printer)
+	}{
+		{
+			name: "foreign-human-run",
+			setupRun: func(p *printer) {
+				p.apply(core.RunStarted{RunID: "foreign-run", RequestID: "desktop-req", Number: 1})
+			},
+		},
+		{
+			name: "unrelated-agent-run-after-notify-helper",
+			setupRun: func(p *printer) {
+				p.mu.Lock()
+				p.helpers.started = true
+				p.mu.Unlock()
+				p.apply(core.RunStarted{RunID: "agent-run", RequestID: contract.AgentRequestID("unrelated"), Number: 2})
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			stop := make(chan struct{})
+			var aborted atomic.Bool
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case r.URL.Path == "/daemon/v1/sessions/s1/prompt":
+					select {
+					case <-r.Context().Done():
+					case <-stop:
+					}
+				case strings.HasSuffix(r.URL.Path, "/abort"):
+					aborted.Store(true)
+					w.WriteHeader(http.StatusAccepted)
+				default:
+					w.WriteHeader(http.StatusOK)
+				}
+			}))
+			defer func() {
+				close(stop)
+				srv.CloseClientConnections()
+				srv.Close()
+			}()
+
+			c := client.New(client.Config{BaseURL: srv.URL})
+			p := newPrinter(conversation{render: (&options{format: formatJSONL}).renderer(io.Discard), prompts: []string{"hi"}})
+			reqID := p.expect()
+			tc.setupRun(p)
+			f := &follower{client: c, session: "s1", printer: p, watched: make(chan error, 1)}
+
+			ctx, cancel := context.WithTimeout(t.Context(), 120*time.Millisecond)
+			defer cancel()
+			start := time.Now()
+			err := f.send(ctx, contract.Prompt{RequestID: reqID, Text: "hi"})
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatalf("send err = %v, want context.DeadlineExceeded", err)
 			}
-		case "/v1/sessions/s1/abort":
-			aborted.Store(true)
-			w.WriteHeader(http.StatusAccepted)
-		default:
-			w.WriteHeader(http.StatusOK)
-		}
-	}))
-	defer func() {
-		close(stop)
-		srv.CloseClientConnections()
-		srv.Close()
-	}()
-
-	c := client.New(client.Config{BaseURL: srv.URL})
-	p := newPrinter(conversation{render: (&options{format: formatJSONL}).renderer(io.Discard), prompts: []string{"hi"}})
-	reqID := p.expect()
-	// Simulate another client's Run already active on the same Session.
-	p.apply(core.RunStarted{RunID: "foreign-run", RequestID: "desktop-req", Number: 1})
-	f := &follower{client: c, session: "s1", printer: p, watched: make(chan error, 1)}
-
-	ctx, cancel := context.WithTimeout(t.Context(), 120*time.Millisecond)
-	defer cancel()
-	start := time.Now()
-	err := f.send(ctx, contract.Prompt{RequestID: reqID, Text: "hi"})
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("send err = %v, want context.DeadlineExceeded", err)
-	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("stalled admission took %v to cancel", elapsed)
-	}
-	if aborted.Load() {
-		t.Error("aborted another client's Run when our submission never started")
+			if elapsed := time.Since(start); elapsed > 2*time.Second {
+				t.Fatalf("stalled admission took %v to cancel", elapsed)
+			}
+			if aborted.Load() {
+				t.Error("aborted an unrelated Run when our submission never started")
+			}
+		})
 	}
 }
 

@@ -28,9 +28,11 @@ type printer struct {
 	// runs is the count of Runs still to end.
 	runs int
 	// request is the correlation ID of the prompt whose Run has not started,
-	// and current the Run being printed.
-	request string
-	current models.RunID
+	// submitted the Run started by our own prompt submission, and current the
+	// Run being printed (which may also be a helper-report Run).
+	request   string
+	submitted models.RunID
+	current   models.RunID
 	done    bool
 	failed  error
 	helpers helperRuns
@@ -48,6 +50,7 @@ func newPrinter(conv conversation) *printer {
 func (p *printer) expect() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.submitted = ""
 	p.request = rand.Text()
 	return p.request
 }
@@ -55,12 +58,12 @@ func (p *printer) expect() string {
 // activeRun returns the RunID if the watch has already observed RunStarted for
 // this submission's RequestID and its Run has not ended yet. Otherwise it clears
 // any pending request expectation so a later event cannot claim ownership.
-// [CONCURRENCY] an unacknowledged submission must never abort another client's active Run.
+// [CONCURRENCY] track submission ownership separately from printed helper Runs so admission cancel never aborts an unrelated Run.
 func (p *printer) activeRun() models.RunID {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.current != "" {
-		return p.current
+	if p.submitted != "" {
+		return p.submitted
 	}
 	p.request = ""
 	return ""
@@ -73,7 +76,7 @@ func (p *printer) belongs(e core.Event) bool {
 	if start, ok := e.(core.RunStarted); ok {
 		switch {
 		case p.request != "" && start.RequestID == p.request:
-			p.current, p.request = start.RunID, ""
+			p.current, p.submitted, p.request = start.RunID, start.RunID, ""
 		case p.helpers.started && contract.ByAgent(start.RequestID):
 			p.current, p.helpers.running = start.RunID, true
 		}
@@ -115,6 +118,9 @@ func (p *printer) apply(e core.Event) {
 // end takes the end of the Run being printed. The caller holds mu.
 func (p *printer) end(end core.RunEnded) {
 	p.current = ""
+	if end.RunID == p.submitted {
+		p.submitted = ""
+	}
 	p.done = end.Status != core.RunStatusCompleted
 	if p.helpers.running {
 		p.helpers.running, p.helpers.last = false, &end
