@@ -255,6 +255,7 @@ func (a *App) initViews() {
 	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
 	a.drafts = newDraftStore(draftsPathOf(a.cfg.PrefsPath), a.now)
 	a.drafts.rescued = a.rescuedUnsent
+	a.drafts.onRescuedSync = a.syncRescuedUnsent
 	a.drafts.onError = func(msg string) {
 		if a.windowProblem.Peek() == "" {
 			a.windowProblem.Set(msg)

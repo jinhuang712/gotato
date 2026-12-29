@@ -67,6 +67,7 @@ type draftStore struct {
 	syncedRescued  []persistedDraft
 	initialRescued []unsent
 	rescued        func() []unsent
+	onRescuedSync  func([]persistedDraft)
 	corrupt        bool
 	loadProblem    string
 	onError        func(string)
@@ -346,19 +347,32 @@ func (ds *draftStore) flush(d *draft, h *handing) {
 	if delta.empty() {
 		return
 	}
-	if err := updateDraftsFile(ds.path, delta); err != nil {
-		msg := problemOf("Unsent drafts could not be saved", err)
-		if ds.onError != nil && msg != ds.lastErr {
-			ds.lastErr = msg
-			ds.onError(msg)
-		}
+	merged, err := updateDraftsFile(ds.path, delta)
+	if err != nil {
+		ds.reportSaveError(err)
 		return
 	}
+	ds.applyFlushResult(local, merged)
+}
+
+func (ds *draftStore) reportSaveError(err error) {
+	msg := problemOf("Unsent drafts could not be saved", err)
+	if ds.onError != nil && msg != ds.lastErr {
+		ds.lastErr = msg
+		ds.onError(msg)
+	}
+}
+
+func (ds *draftStore) applyFlushResult(local, merged persistedDrafts) {
 	ds.lastErr = ""
 	ds.hadFile = true
 	ds.synced = local.Drafts
 	if ds.synced == nil {
 		ds.synced = map[string]persistedDraft{}
 	}
-	ds.syncedRescued = local.Rescued
+	updatedRescued := filterRescuedForLocal(merged.Rescued, local.Rescued)
+	ds.syncedRescued = updatedRescued
+	if ds.onRescuedSync != nil && !slices.EqualFunc(local.Rescued, updatedRescued, samePersistedDraft) {
+		ds.onRescuedSync(updatedRescued)
+	}
 }

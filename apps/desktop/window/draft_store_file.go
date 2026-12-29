@@ -221,33 +221,36 @@ func mergeOneRescued(kept []persistedDraft, item persistedDraft) []persistedDraf
 // updateDraftsFile locks path.lock, merges delta onto the current drafts.json
 // on disk so concurrent Desktop builds cannot clobber each other's drafts,
 // re-applies the LRU and aggregate image bounds, and renames atomically.
-func updateDraftsFile(path string, delta draftDelta) error {
+func updateDraftsFile(path string, delta draftDelta) (persistedDrafts, error) {
 	target, err := prefsTarget(path)
 	if err != nil {
-		return fmt.Errorf("find drafts file: %w", err)
+		return persistedDrafts{}, fmt.Errorf("find drafts file: %w", err)
 	}
 	dir := filepath.Dir(target)
 	if err := os.MkdirAll(dir, prefsDirMode); err != nil {
-		return err
+		return persistedDrafts{}, err
 	}
 	lockFile, err := os.OpenFile(target+".lock", os.O_RDWR|os.O_CREATE, prefsLockMode)
 	if err != nil {
-		return err
+		return persistedDrafts{}, err
 	}
 	defer func() { _ = lockFile.Close() }()
 	// [CONCURRENCY] Serialize concurrent Desktop builds sharing drafts.json.
 	if err := lockPrefs(lockFile); err != nil {
-		return err
+		return persistedDrafts{}, err
 	}
 	merged, err := loadAndMergeDrafts(target, delta)
 	if err != nil {
-		return err
+		return persistedDrafts{}, err
 	}
 	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {
-		return err
+		return persistedDrafts{}, err
 	}
-	return writeDraftsFile(target, append(data, '\n'))
+	if err := writeDraftsFile(target, append(data, '\n')); err != nil {
+		return persistedDrafts{}, err
+	}
+	return merged, nil
 }
 
 func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, error) {
@@ -292,12 +295,36 @@ func upgradeOneRescued(drafts map[string]persistedDraft, item persistedDraft) []
 		item.Text, item.Files, item.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
 		return []persistedDraft{item}
 	}
-	if onDisk.UpdatedAt.Equal(item.UpdatedAt) && (onDisk.Text != item.Text || len(onDisk.Files) != len(item.Files)) {
+	if onDisk.UpdatedAt.Equal(item.UpdatedAt) {
 		alt := item
 		alt.Text, alt.Files, alt.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
-		return []persistedDraft{item, alt}
+		if !samePersistedDraft(alt, item) {
+			return []persistedDraft{item, alt}
+		}
 	}
 	return []persistedDraft{item}
+}
+
+func filterRescuedForLocal(merged, local []persistedDraft) []persistedDraft {
+	if len(local) == 0 {
+		return nil
+	}
+	owned := map[string]bool{}
+	for _, item := range local {
+		if item.ID != "" {
+			owned[item.ID] = true
+		}
+	}
+	if len(owned) == 0 {
+		return local
+	}
+	var out []persistedDraft
+	for _, item := range merged {
+		if owned[item.ID] {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 type keyedPersisted struct {

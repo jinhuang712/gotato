@@ -208,6 +208,42 @@ func (a *App) rescuedUnsent() []unsent {
 	return out
 }
 
+// syncRescuedUnsent updates live persisted rescue entries in a.unsent when the
+// locked disk merge promoted a newer revision or preserved an equal-timestamp
+// conflict from another Desktop build.
+func (a *App) syncRescuedUnsent(updated []persistedDraft) {
+	ids := rescuedIDSet(updated)
+	if len(ids) == 0 {
+		return
+	}
+	a.unsent.Update(func(all []unsent) []unsent { return replaceRescuedUnsent(all, ids, updated) })
+}
+
+func rescuedIDSet(items []persistedDraft) map[string]bool {
+	ids := map[string]bool{}
+	for _, pd := range items {
+		if pd.ID != "" {
+			ids[pd.ID] = true
+		}
+	}
+	return ids
+}
+
+func replaceRescuedUnsent(all []unsent, ids map[string]bool, updated []persistedDraft) []unsent {
+	next := make([]unsent, 0, len(all)+len(updated))
+	for _, m := range all {
+		if !m.persist || !ids[m.rescueID] {
+			next = append(next, m)
+		}
+	}
+	for _, pd := range updated {
+		if m, ok := unsentFromPersisted(pd); ok {
+			next = append(next, m)
+		}
+	}
+	return next
+}
+
 // dismissUnsent puts the refused messages that show away, and returns them.
 func (a *App) dismissUnsent() []unsent {
 	here := ui.Untrack(a.unsentHere)

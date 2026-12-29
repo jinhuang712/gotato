@@ -118,8 +118,12 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 			a.handing.discardSentByRequest(p.RequestID)
 			m := unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)}
 			if making.detached {
-				// [DATA-LOSS] Detached creation prompts wait in unsent instead of contaminating another new conversation.
+				// [DATA-LOSS] Detached creation prompts wait in unsent and persist instead of contaminating another new conversation.
+				m.persist = true
+				m.rescueID = "pending:" + p.RequestID
+				m.updated = a.now()
 				a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
+				a.drafts.flush(a.draft, &a.handing)
 				return
 			}
 			a.giveBack(m)

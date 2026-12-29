@@ -756,8 +756,8 @@ func TestDraftStoreFailedCreationAndIdenticalPendingFollowUpsSurviveQuit(t *test
 		r2 := newDraftRig(t, prefsPath, sessions)
 		r2.clickNamed("Restore draft")
 		settle(r2.tt)
-		if got := r2.app.draft.Peek(); got != "follow-up on failed create" {
-			t.Fatalf("restored failed-creation follow-up = %q, want %q", got, "follow-up on failed create")
+		if got, want := r2.app.draft.Peek(), "follow-up on failed create\n\nfirst"; got != want {
+			t.Fatalf("restored failed-creation drafts = %q, want %q", got, want)
 		}
 	})
 

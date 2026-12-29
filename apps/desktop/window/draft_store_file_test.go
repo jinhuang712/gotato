@@ -2,10 +2,13 @@ package window
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 func TestDraftStoreConcurrentBuildsMergeSafely(t *testing.T) {
@@ -157,6 +160,92 @@ func TestDraftStoreStaleRescuePromotesNewerDiskAndRescuedRevisions(t *testing.T)
 		}
 		if len(reloaded.initialRescued) != 1 || reloaded.initialRescued[0].text != "newer edited text saved before quit" {
 			t.Fatalf("stale rescue erased newer on-disk draft: %+v", reloaded.initialRescued)
+		}
+	})
+
+	t.Run("live Restore draft before restart returns promoted newer revision and clears disk", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		t0 := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+		t1 := t0.Add(time.Minute)
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		// Build B opens with initial stale draft in s1; build A saves newer text to disk and quits.
+		rB := newDraftRig(t, prefsPath, sessions)
+		rB.app.drafts.now = func() time.Time { return t0 }
+		rB.app.open("s1")
+		rB.until("s1 read", func() bool { return rB.app.convs.byID["s1"].read.Peek() })
+		rB.tt.Type("stale text in B")
+		rB.app.open("s2")
+		rB.until("s2 read", func() bool { return rB.app.convs.byID["s2"].read.Peek() })
+
+		storeA := newDraftStore(filepath.Join(dir, draftsFile), func() time.Time { return t1 })
+		dA := newDraft()
+		hA := newHanding(dA, nil, nil, nil)
+		storeA.active = "s1"
+		dA.words.Set("newer text from A")
+		storeA.flush(dA, &hA)
+
+		// External delete notifies B; live Restore draft BEFORE restart must yield A's newer text.
+		rB.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(rB.tt)
+		rB.clickNamed("Restore draft")
+		settle(rB.tt)
+		if got := rB.app.draft.Peek(); got != "newer text from A" {
+			t.Fatalf("live Restore draft returned stale text %q, want %q", got, "newer text from A")
+		}
+		rB.app.Close()
+
+		// Restarting after live restore must not resurrect the rescue banner.
+		rC := newDraftRig(t, prefsPath, []contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		if rC.shows(deletedDraftWhy) {
+			t.Fatal("rescued banner reappeared after live restore")
+		}
+	})
+
+	t.Run("equal-timestamp attachment-only conflict keeps both rescued copies", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, draftsFile)
+		t0 := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+		fileA := filepath.Join(dir, "a.txt")
+		fileB := filepath.Join(dir, "b.txt")
+		_ = os.WriteFile(fileA, []byte("a"), 0o600)
+		_ = os.WriteFile(fileB, []byte("b"), 0o600)
+
+		seed := newDraftStore(path, func() time.Time { return t0 })
+		dSeed := newDraft()
+		hSeed := newHanding(dSeed, nil, nil, nil)
+		fA := contract.Attachment{Label: "File #1", Path: fileA}
+		filesA := map[string]handed{fA.Label: {Attachment: fA, key: "a"}}
+		seed.bySession["s1"] = savedDraft{text: written("[File #1] check", filesA), files: filesA, updated: t0}
+		seed.active = "s2"
+		seed.flush(dSeed, &hSeed)
+
+		// Build B loads with same timestamp t0 but different attachment path fileB, then rescues.
+		storeB := newDraftStore(path, func() time.Time { return t0 })
+		dB := newDraft()
+		hB := newHanding(dB, nil, nil, nil)
+		fB := contract.Attachment{Label: "File #1", Path: fileB}
+		filesB := map[string]handed{fB.Label: {Attachment: fB, key: "b"}}
+		storeB.bySession["s1"] = savedDraft{text: written("[File #1] check", filesB), files: filesB, updated: t0}
+		var rescuedB []unsent
+		storeB.rescued = func() []unsent { return rescuedB }
+		entryB, _ := storeB.take("s1")
+		rescuedB = []unsent{{text: said(entryB.text), files: attachments(namedIn(entryB.text, entryB.files)), why: deletedDraftWhy, persist: true, rescueID: "deleted:s1", updated: t0}}
+		storeB.flush(dB, &hB)
+
+		reloaded := newDraftStore(path, nil)
+		if len(reloaded.initialRescued) != 2 {
+			t.Fatalf("expected both equal-timestamp attachment conflicts retained, got %+v", reloaded.initialRescued)
+		}
+		var paths []string
+		for _, m := range reloaded.initialRescued {
+			if len(m.files) == 1 {
+				paths = append(paths, m.files[0].Path)
+			}
+		}
+		if !slices.Contains(paths, fileA) || !slices.Contains(paths, fileB) {
+			t.Fatalf("attachment conflict lost a path: got %q, want both %q and %q", paths, fileA, fileB)
 		}
 	})
 }
