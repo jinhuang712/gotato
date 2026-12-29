@@ -566,8 +566,7 @@
   </section>
 
   <section id="cards" class="wrap">
-    <h2 id="cards-title"><span class="zh">卡片的位置和大小</span><span class="en">Move and resize cards</span></h2>
-    <p class="intro"><span class="zh">上下文、缓存和速度始终保留在你选的位置。没有读数时显示「—」，其他卡片按需出现。</span><span class="en">Context, Cache and Speed stay in place. A dash means no reading yet. Other cards appear as needed.</span></p>
+    <h2 id="cards-title"><span class="zh">会话卡片</span><span class="en">Card gallery</span></h2>
     <div class="tabs" role="tablist" aria-labelledby="cards-title">
       <button type="button" role="tab" id="cards-tab-context" aria-controls="cards-context" aria-selected="true"><span class="zh">上下文</span><span class="en">Context</span></button>
       <button type="button" role="tab" id="cards-tab-progress" data-place="composer" aria-controls="cards-progress" aria-selected="false" tabindex="-1"><span class="zh">进度</span><span class="en">Progress</span></button>
@@ -604,29 +603,6 @@
       <symbol id="cards-i-expand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 2.2h4v4M13.6 2.4 9.3 6.7M6.2 13.8h-4v-4M2.4 13.6l4.3-4.3"/></symbol>
     </svg>
     <div class="deck">
-      <div class="layout-controls">
-        <div role="group" aria-labelledby="cards-place">
-          <span id="cards-place" class="unseen"><span class="zh">卡片形式</span><span class="en">Card form</span></span>
-          <button type="button" data-place="sidebar" aria-pressed="true">
-            <svg viewBox="0 0 20 16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3"/><path d="M12.5 1v14"/></svg>
-            <span class="zh">侧栏卡片</span><span class="en">Panel card</span>
-          </button>
-          <button type="button" data-place="composer" data-size="large" aria-pressed="false">
-            <svg viewBox="0 0 20 16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3"/><path d="M4.5 4.5h11v4h-11zM4.5 12h11"/></svg>
-            <span class="zh">输入框卡片</span><span class="en">Composer card</span>
-          </button>
-          <button type="button" data-place="composer" data-size="small" aria-pressed="false">
-            <svg viewBox="0 0 20 16" aria-hidden="true"><rect x="1" y="1" width="18" height="14" rx="3"/><path d="M4.5 8.5h4M4.5 12h11"/></svg>
-            <span class="zh">输入框标签</span><span class="en">Composer tag</span>
-          </button>
-        </div>
-        <div role="group" aria-labelledby="cards-size">
-          <span id="cards-size" class="unseen"><span class="zh">侧栏卡片大小</span><span class="en">Panel card size</span></span>
-          <button type="button" data-size="small" aria-pressed="false"><span class="zh">小</span><span class="en">S<span class="rest">mall</span></span></button>
-          <button type="button" data-size="medium" aria-pressed="false"><span class="zh">中</span><span class="en">M<span class="rest">edium</span></span></button>
-          <button type="button" data-size="large" aria-pressed="true"><span class="zh">大</span><span class="en">L<span class="rest">arge</span></span></button>
-        </div>
-      </div>
       <template id="cards-window">
         <div class="scene">
           <div class="titlebar" aria-hidden="true">
@@ -663,10 +639,6 @@
             </ul>
           </div>
         </div>
-        <div class="words">
-          <h3><span class="zh">上下文用在哪里</span><span class="en">Where the tokens go</span></h3>
-          <p><span class="zh">对话、工具结果和指令各占多少，一眼看清。</span><span class="en">See how much of the context goes to the conversation, tool results and instructions.</span></p>
-        </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-progress" aria-labelledby="cards-tab-progress" hidden>
         <div class="slot">
@@ -680,11 +652,6 @@
               <li><svg class="i pending"><use href="#cards-i-step"/></svg><b class="pending">Test fixtures</b><svg class="i finished"><use href="#cards-i-done"/></svg><s class="finished">Test fixtures</s></li>
             </ul>
           </div>
-        </div>
-        <div class="words">
-          <h3><span class="zh">做到哪一步</span><span class="en">What’s left to do</span></h3>
-          <p><span class="zh">全部完成时，输入框上方的进度卡片收起清单，宽度不变。侧栏卡片保留所选尺寸。</span><span class="en">The Composer card folds to a single line at full width when all steps are done. The Panel card keeps its size.</span></p>
-          <button type="button" class="finish"><span class="pending"><span class="zh">完成最后一步</span><span class="en">Complete last step</span></span><span class="finished"><span class="zh">重播最后一步</span><span class="en">Replay last step</span></span></button>
         </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-files" aria-labelledby="cards-tab-files" hidden>
@@ -703,10 +670,6 @@
             </ul>
           </div>
         </div>
-        <div class="words">
-          <h3><span class="zh">改了哪些文件</span><span class="en">Changes by file</span></h3>
-          <p><span class="zh">每个文件的位置，以及总共增删的行数。</span><span class="en">Check file paths and the total number of lines added and removed.</span></p>
-        </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-tasks" aria-labelledby="cards-tab-tasks" hidden>
         <div class="slot">
@@ -718,10 +681,6 @@
               <li><svg class="i"><use href="#cards-i-done"/></svg><b>go vet ./...</b><small><span class="zh">已完成</span><span class="en">Finished</span></small><span>6s</span></li>
             </ul>
           </div>
-        </div>
-        <div class="words">
-          <h3><span class="zh">后台在跑什么</span><span class="en">Background jobs</span></h3>
-          <p><span class="zh">查看后台命令的状态和运行时间。</span><span class="en">Check which commands are running and for how long.</span></p>
         </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-cost" aria-labelledby="cards-tab-cost" hidden>
@@ -738,10 +697,6 @@
               <li><span><span class="zh">主会话</span><span class="en">Main session</span></span><b>$0.04</b></li>
             </ul>
           </div>
-        </div>
-        <div class="words">
-          <h3><span class="zh">花了多少</span><span class="en">Session cost</span></h3>
-          <p><span class="zh">发下一条消息之前，先看看这次会话的费用。</span><span class="en">Check the cost of the session before you send the next message.</span></p>
         </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-cache" aria-labelledby="cards-tab-cache" hidden>
@@ -760,10 +715,6 @@
               <li><span><span class="zh">节省</span><span class="en">Saved</span></span><b>$0.13</b></li>
             </ul>
           </div>
-        </div>
-        <div class="words">
-          <h3><span class="zh">多少输入来自缓存</span><span class="en">How much input was cached</span></h3>
-          <p><span class="zh">比例突然变低时，看看前面的内容是不是变了。</span><span class="en">If the share drops, look for a change earlier in the context.</span></p>
         </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-speed" aria-labelledby="cards-tab-speed" hidden>
@@ -785,10 +736,6 @@
             </ul>
           </div>
         </div>
-        <div class="words">
-          <h3><span class="zh">回复有多快</span><span class="en">Response speed</span></h3>
-          <p><span class="zh">同时查看每秒输出速度与首个 token 的等待时间。</span><span class="en">See tokens per second and how long you waited for the first token.</span></p>
-        </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-extensions" aria-labelledby="cards-tab-extensions" hidden>
         <div class="slot">
@@ -803,10 +750,6 @@
               <li><svg class="i"><use href="#cards-i-skill"/></svg><b>code-review</b><small><span class="zh">技能</span><span class="en">Skill</span></small></li>
             </ul>
           </div>
-        </div>
-        <div class="words">
-          <h3><span class="zh">本次会话用了哪些技能</span><span class="en">Skills used in this session</span></h3>
-          <p><span class="zh">查看 Agent 实际加载过的技能。</span><span class="en">See which skills the agent loaded as it worked.</span></p>
         </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-sources" aria-labelledby="cards-tab-sources" hidden>
@@ -823,10 +766,6 @@
             </ul>
           </div>
         </div>
-        <div class="words">
-          <h3><span class="zh">回答参考了什么</span><span class="en">Check the sources</span></h3>
-          <p><span class="zh">读过的网页列在这里，方便回头核对。</span><span class="en">Go back to the pages the agent read and check its answer.</span></p>
-        </div>
       </div>
       <div role="tabpanel" tabindex="0" id="cards-mcp" aria-labelledby="cards-tab-mcp" hidden>
         <div class="slot">
@@ -842,15 +781,13 @@
             </ul>
           </div>
         </div>
-        <div class="words">
-          <h3><span class="zh">连上了哪些服务器</span><span class="en">Shared MCP servers</span></h3>
-          <p><span class="zh">每个 MCP 服务器的连接状态和工具数量。</span><span class="en">Check the connection and tool count for each server in this session.</span></p>
-        </div>
       </div>
       <div class="caption">
-        <span><span class="zh">示例会话 · testreport</span><span class="en">Example session · testreport</span></span>
+        <span class="panel-label"><span class="zh">侧栏卡片</span><span class="en">Panel card</span></span>
+        <span class="composer-label"><span class="zh">输入框卡片</span><span class="en">Composer card</span></span>
+        <span class="tag-label"><span class="zh">输入框标签</span><span class="en">Composer tag</span></span>
         <button type="button" id="cards-play" hidden>
-          <span class="pause"><span class="zh">暂停轮播</span><span class="en">Pause slideshow</span></span><span class="play"><span class="zh">自动轮播</span><span class="en">Play slideshow</span></span>
+          <span class="pause"><span class="zh">暂停轮播</span><span class="en">Pause slideshow</span></span><span class="play"><span class="zh">继续轮播</span><span class="en">Resume slideshow</span></span>
           <svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="pause" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/><path class="play" d="M4 2.2 13.5 8 4 13.8z"/></svg>
         </button>
       </div>

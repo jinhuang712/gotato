@@ -19,6 +19,8 @@ Context, Cache and Speed stay in place as you switch conversations. A dash means
 
 The gotato wordmark below the window controls now ends in a blue dot. The letters are larger. The tops of the t’s and the bottoms of the o’s line up with the top and bottom of the grid. Only the G animates.
 
+The [card gallery](https://project.huangjin.online/gotato/#cards) shows all ten card names. Choose one to pause the slideshow and see it in the side panel or above the composer.
+
 The [Desktop guide](README.md) now explains how to open a conversation from the bundled CLI and what continues when the window or Daemon restarts.
 
 ---

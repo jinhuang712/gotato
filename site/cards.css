@@ -64,35 +64,23 @@
   .shell-line { font-size: .94rem; padding: 10px; }
 }
 
-/* One tab per card, with the three forms it can take in the same window. Only a
-   panel card has sizes. */
-#cards .tabs { display: grid; grid-template-columns: repeat(10, max-content); gap: 0 min(2vw, 28px); margin-top: 20px; }
-#cards .tabs button { font-size: clamp(.89rem, 2vw, 1.02rem); font-weight: 500; padding: 8px 0; scroll-margin-top: 74px; }
+/* Keep every tab in view. Balance whole names across lines, including on phones. */
+#cards .tabs { display: block; text-wrap: balance; margin-top: 18px; }
+#cards .tabs button {
+  margin-right: clamp(10px, 1.8vw, 24px); padding: 14px 0 5px; white-space: nowrap;
+  font-size: clamp(.875rem, 2vw, 1.02rem); font-weight: 500; scroll-margin-top: 74px;
+}
+#cards .tabs button:last-child { margin-right: 0; }
 #cards .defs { display: none; }
 #cards .deck { margin-top: 18px; touch-action: pan-y pinch-zoom; }
-#cards .layout-controls { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-#cards [role="group"] { display: flex; padding: 3px; border-radius: 11px; background: var(--empty); }
-#cards [role="group"] button {
-  display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 8px;
-  padding: 7px 14px; background: none; font-size: .93rem; color: var(--second); line-height: 1.4; white-space: nowrap;
-}
-#cards [role="group"] button:hover { color: var(--ink); }
-#cards [role="group"] button:disabled { opacity: .45; cursor: default; color: var(--second); }
-#cards [role="group"] button[aria-pressed="true"] { color: var(--ink); background: var(--ground); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
-#cards :is(.layout-controls, .titlebar) svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-#cards [role="tabpanel"] { margin-top: 18px; }
+#cards .titlebar svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 #cards [role="tabpanel"]:focus-visible { outline-offset: 6px; }
-#cards .words { margin-top: 20px; min-height: 70px; }
-#cards .words h3 { font-size: 1.2rem; }
-#cards .words p { margin-top: 4px; color: var(--second); font-size: 1rem; text-wrap: pretty; }
-#cards-progress .words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; column-gap: 16px; }
-#cards .finish {
-  grid-area: 1 / 2 / 3; min-width: 11em; border: 0; border-radius: 9px; padding: 7px 14px; background: var(--own); color: #000;
-  font-size: .93rem; font-weight: 500; line-height: 1.4; white-space: nowrap;
-}
-#cards .finish:hover { background: var(--tool); }
 #cards .caption { font-size: .88rem; }
-#cards-play { background: none; border: none; color: var(--ink); padding: 8px 0; }
+#cards .caption > span { display: none; }
+#cards .deck:has(.scene[data-place="sidebar"]) .panel-label,
+#cards .deck:has(.dock [data-size="large"]) .composer-label,
+#cards .deck:has(.scene[data-place="composer"] .dock [data-size="small"]) .tag-label { display: inline; }
+#cards-play { background: none; border: none; color: var(--ink); padding: 8px 0; min-height: 44px; }
 #cards-play .i { vertical-align: middle; }
 #cards-play .play, #cards-play.paused .pause { display: none; }
 #cards-play.paused .play { display: inline; }
@@ -138,7 +126,7 @@
 /* Most sizes share a heading and add detail below. The small face is a tile
    in the side panel, and fits in one line above the composer. */
 #cards .card { min-width: 0; grid-column: 1 / -1; border-radius: 11px; border: 1px solid var(--app-line); padding: 10px 11px; font-size: 13px; }
-#cards .card:not([aria-hidden]) { transform-origin: top left; border-color: var(--own); box-shadow: 0 0 0 2px color-mix(in srgb, var(--own) 18%, transparent); }
+#cards .card:not([aria-hidden]) { border-color: var(--own); box-shadow: 0 0 0 2px color-mix(in srgb, var(--own) 18%, transparent); }
 #cards .card :is(b, small, em, del) { font: inherit; text-decoration: none; }
 #cards .head, #cards .counts { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
 #cards .card b { color: var(--app-text); font-weight: 500; }
@@ -208,60 +196,26 @@
   #cards .dock .cost ul:not(.details) { grid-template-columns: 1fr 1fr 1fr; font-size: 12px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-motion="on"] #cards .words { animation: cardSlide .32s ease-out; }
   [data-motion="on"] #cards .dock .progress ul { transition: .36s ease-in-out; transition-property: max-height, margin-top, opacity, visibility; }
   [data-motion="on"] #cards .done .dock .progress ul { transition-delay: .3s; }
 }
-@keyframes cardSlide { from { transform: translateY(6px); opacity: .35; } }
 @media (max-width: 51em) {
-  #cards .tabs { gap: 0; justify-content: space-between; }
   #cards .conversation { padding-inline: 14px; }
-  #cards [role="group"] button { padding-inline: 11px; }
-  #cards .layout-controls .rest { position: absolute; clip-path: inset(50%); }
-  #cards .words { min-height: 82px; }
-}
-@media (max-width: 45em) {
-  #cards .tabs { grid-template-columns: repeat(5, max-content); }
-  #cards .tabs button { text-align: left; }
 }
 @media (max-width: 610px) {
-  #cards .scene[data-place="sidebar"] { grid-template-columns: minmax(0, 1fr) min(300px, 100%); }
-  #cards .scene[data-place="sidebar"] .conversation { overflow: hidden; }
-  #cards .scene[data-place="sidebar"] :is(.ask, .composer div + div span, .command small) { display: none; }
-  #cards .scene[data-place="sidebar"] .talk { font-size: 13px; }
-  #cards .scene[data-place="sidebar"] .command code { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-  #cards .scene[data-place="composer"] { grid-template-columns: minmax(0, 1fr); }
-  #cards .scene[data-place="composer"] .rail { display: none; }
-  #cards [role="group"] button { min-width: 34px; padding-inline: 8px; font-size: .86rem; }
-}
-@media (max-width: 34.5em) {
+  #cards .scene { grid-template-columns: minmax(0, 1fr); }
+  #cards .rail { border-left: 0; }
+  #cards .scene[data-place="composer"] .rail, #cards .scene[data-place="sidebar"] .conversation { display: none; }
+  #cards .scene[data-place="sidebar"] .titlebar svg { color: var(--own); }
   #cards .tabs { margin-top: 12px; }
   #cards .deck { margin-top: 14px; }
-  #cards .layout-controls { row-gap: 8px; }
-  #cards [role="group"] { width: 100%; }
-  #cards [role="group"] button { flex-grow: 1; }
-  #cards-progress .words p { grid-column: 1 / -1; }
-  #cards .finish { grid-row: 1; }
-  #cards .scene[data-place="sidebar"] .conversation { display: none; }
-  #cards .scene[data-place="sidebar"] { grid-template-columns: minmax(0, 1fr); }
-  #cards .scene[data-place="sidebar"] .rail { border-left: 0; }
-  #cards .words { margin-top: 16px; }
-  #cards .caption { min-height: 48px; padding-block: 6px; }
+  #cards .caption { padding-block: 6px; min-height: 48px; }
 }
 @media (max-width: 450px) {
-  #cards .tabs button { font-size: .875rem; padding-block: 7px; }
-  #cards .layout-controls svg { display: none; }
   #cards .caption { font-size: .8rem; gap: 2px 8px; }
   #cards .rail { padding-inline: 10px; }
-  #cards .words { min-height: 90px; }
 }
 @media (max-width: 23.5em) {
-  [data-l="en"] #cards .tabs { grid-template-columns: repeat(4, max-content); }
-  #cards [role="group"] button { padding-inline: 4px; }
-  [data-l="en"] #cards [aria-labelledby="cards-place"] button { white-space: normal; line-height: 1.25; flex-basis: 0; }
   #cards .rail { padding-inline: 7px; }
   #cards .context ul { font-size: 11px; column-gap: 8px; }
-}
-@media (max-width: 17em) {
-  [data-l="en"] #cards .tabs { grid-template-columns: repeat(2, 1fr); }
 }

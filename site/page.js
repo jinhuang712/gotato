@@ -203,9 +203,8 @@
 
   /* ---------- Tabs ---------- */
 
-  const SLIDE_MS = 5000;
-  const STEP_MS = 1800; // into its slide, the slideshow completes the last step
-  const REPLAY_MS = 1000; // how long a replay shows the step before it completes
+  const SLIDE_MS = 3200;
+  const FINISH_MS = 1700; // into its slide, Progress completes the last step
   const MIN_SWIPE_PX = 46;
   const MIN_VISIBLE = .4;
 
@@ -238,8 +237,8 @@
     return () => hovering;
   }
 
-  // Keep Context, Cache and Speed in the scene when a card moves. A small
-  // panel card takes half a row, including when it is the selected card.
+  // Keep Context, Cache and Speed in view beside the card. Small ones pair up in
+  // a row, and Context takes the room that is left.
   function companions(rail, dock, cards, active) {
     function example(name, size) {
       const card = cards.get(name).cloneNode(true);
@@ -248,68 +247,26 @@
       return card;
     }
 
-    const small = rail.querySelectorAll('[data-size="small"]').length;
-    const fullRow = rail.childElementCount > small;
-    if (!dock.childElementCount) dock.append(example(active === "cards-progress" ? "cards-cost" : "cards-progress", "small"));
-    const tiles = ["cards-cache", "cards-speed"].filter(name => name !== active);
-    const summary = active === "cards-context" ? "cards-cost" : "cards-context";
-    if ((tiles.length + small) % 2) tiles.push(summary);
-    for (const name of tiles) rail.append(example(name, "small"));
-    if (!tiles.includes(summary)) rail.append(example(summary, fullRow ? "medium" : "large"));
-    if (!fullRow) rail.append(example(active === "cards-files" ? "cards-extensions" : "cards-files", "medium"));
-  }
-
-  // A new slide enters from below. When the same card moves, start at its
-  // previous position instead, with the upper left corner as the anchor.
-  function animateCard(card, before) {
-    const after = card.getBoundingClientRect();
-    const start = before ? {
-      transform: `translate(${before.x - after.x}px, ${before.y - after.y}px) scale(${before.width / after.width}, ${before.height / after.height})`,
-    } : { transform: "translateY(6px)", opacity: .35 };
-    card.animate([start, { transform: "none", opacity: 1 }], { duration: 270, easing: "ease-out" });
-  }
-
-  // On replay, show the last pending step briefly before folding again.
-  function lastStep(deck) {
-    const panel = deck.querySelector("#cards-progress");
-    let timer;
-    const complete = () => panel.classList.add("done");
-    panel.querySelector(".finish").addEventListener("click", () => {
-      clearTimeout(timer);
-      if (!panel.classList.toggle("done")) timer = setTimeout(complete, REPLAY_MS);
-    });
-    return {
-      complete,
-      reset() {
-        clearTimeout(timer);
-        panel.classList.remove("done");
-      },
-    };
-  }
-
-  // A button without a place sizes the panel card, so it is off for the others.
-  function markForm(controls, place, size) {
-    for (const button of all("button", controls)) {
-      const { place: to = "sidebar", size: as = size } = button.dataset;
-      button.disabled = !button.dataset.place && place === "composer";
-      button.setAttribute("aria-pressed", to === place && as === size);
+    const panel = rail.querySelector('.card:not([data-size="small"])');
+    if (!dock.childElementCount) dock.append(example("cards-tasks", "small"));
+    for (const name of ["cards-cache", "cards-speed"]) {
+      if (name !== active) rail.append(example(name, "small"));
     }
+    const odd = rail.querySelectorAll('[data-size="small"]').length % 2;
+    const room = panel?.dataset.size === "large" ? "medium" : "large";
+    rail.append(example(active === "cards-context" ? "cards-cost" : "cards-context", odd ? "small" : room));
+    if (!panel) rail.append(example("cards-files", "medium"));
   }
 
-  // The ten tab panels share one window. Manual form and size choices carry
-  // across tabs until the reader restarts the slideshow.
+  // The ten tab panels share one window. A tab holds the place and size of its card.
   function cardWindow(deck) {
     const scene = document.getElementById("cards-window").content.firstElementChild;
+    const rail = scene.querySelector(".rail"), dock = scene.querySelector(".dock");
     const cards = new Map(all('[role="tabpanel"]', deck).map(panel =>
       [panel.id, panel.querySelector(".card")]));
-    const controls = deck.querySelector(".layout-controls");
-    const rail = scene.querySelector(".rail"), dock = scene.querySelector(".dock");
-    const step = lastStep(deck);
-    let active, place, size;
-    let custom = false;
-
-    function layout(before) {
-      markForm(controls, place, size);
+    return (tab) => {
+      const { place = "sidebar", size = "large" } = tab.dataset;
+      const active = tab.getAttribute("aria-controls");
       const card = cards.get(active);
       card.dataset.size = size;
       scene.dataset.place = place;
@@ -317,87 +274,82 @@
       dock.replaceChildren();
       (place === "sidebar" ? rail : dock).append(card);
       companions(rail, dock, cards, active);
-      if (moves() && !calm.matches) animateCard(card, before);
-    }
-
-    deck.querySelector("#cards-play").addEventListener("click", () => { custom = false; });
-    controls.addEventListener("click", event => {
-      const button = event.target.closest("button");
-      if (!button || button.disabled || button.getAttribute("aria-pressed") === "true") return;
-      const before = cards.get(active).getBoundingClientRect();
-      custom = true;
-      place = button.dataset.place || place;
-      size = button.dataset.size || size;
-      layout(before);
-    });
-
-    function open(tab) {
-      active = tab.getAttribute("aria-controls");
-      if (!custom) {
-        place = tab.dataset.place || "sidebar";
-        size = tab.dataset.size || "large";
-      }
-      step.reset();
       document.getElementById(active).querySelector(".slot").append(scene);
-      layout();
+    };
+  }
+
+  // Both timers stop while the gallery is out of sight or motion is off.
+  function observeGallery(deck, play, changed) {
+    let visible = false;
+    function watch() {
+      play.hidden = !moves() || calm.matches;
+      changed(visible && !play.hidden && !document.hidden && !zoom.open);
     }
-    return { open, completeStep: step.complete };
+    document.addEventListener("visibilitychange", watch);
+    calm.addEventListener("change", watch);
+    motion.addEventListener("click", watch);
+    zoom.addEventListener("toggle", watch);
+    new IntersectionObserver(entries => {
+      visible = entries.at(-1).intersectionRatio >= MIN_VISIBLE;
+      watch();
+    }, { threshold: MIN_VISIBLE }).observe(deck);
   }
 
   // Automatic rotation never changes the URL or moves keyboard focus.
-  function carousel(list, buttons, show, completeStep) {
+  function gallery(list, buttons, show) {
     const deck = document.querySelector("#cards .deck");
     const play = document.getElementById("cards-play");
-    let visible = false, paused = false;
-    let timers = [];
-    const hovering = hoverPause([list, deck], schedule);
+    const progress = document.getElementById("cards-progress");
+    const place = cardWindow(deck);
+    let watching = false, paused = false;
+    let turning, finishing;
+    const hovering = hoverPause([list, ...all(".slot", deck)], turn);
     function next(step) {
       const index = buttons.findIndex(b => b.getAttribute("aria-selected") === "true");
       return buttons[(index + step + buttons.length) % buttons.length];
     }
-    function schedule() {
-      timers.forEach(clearTimeout);
-      play.hidden = !moves() || calm.matches;
+    function turn() {
+      clearTimeout(turning);
       play.classList.toggle("paused", paused);
-      if (paused || play.hidden || !visible || document.hidden || zoom.open || (hovering() && !play.matches(":focus"))) return;
-      timers = [setTimeout(advance, SLIDE_MS)];
-      if (!document.getElementById("cards-progress").hidden) timers.push(setTimeout(completeStep, STEP_MS));
+      if (paused || !watching || hovering()) return;
+      turning = setTimeout(() => show(next(1)), SLIDE_MS);
     }
-    function advance() {
-      show(next(1));
+    // Progress finishes while it is watched, also when a reader picked it.
+    function schedule() {
+      clearTimeout(finishing);
+      if (!progress.hidden && watching) finishing = setTimeout(() => progress.classList.add("done"), FINISH_MS);
+      turn();
+    }
+    function open(tab) {
+      progress.classList.remove("done");
+      place(tab);
       schedule();
     }
     function stop() {
       paused = true;
-      schedule();
+      turn();
     }
     play.addEventListener("click", () => {
       paused = !paused;
       // Safari leaves focus on the previous control after a pointer click.
       if (!paused) {
         play.focus({ preventScroll: true });
-        if (!visible) deck.scrollIntoView({ block: "center" });
+        if (!watching) deck.scrollIntoView({ block: "center" });
       }
-      schedule();
+      turn();
     });
     list.addEventListener("focusin", stop);
     deck.addEventListener("focusin", e => { if (e.target !== play) stop(); });
-    for (const el of all(".layout-controls, .finish", deck)) el.addEventListener("click", stop);
     swipes(deck, step => next(step).click());
-    document.addEventListener("visibilitychange", schedule);
-    calm.addEventListener("change", schedule);
-    motion.addEventListener("click", schedule);
-    zoom.addEventListener("close", schedule);
-    new IntersectionObserver(entries => {
-      visible = entries.at(-1).intersectionRatio >= MIN_VISIBLE;
+    observeGallery(deck, play, visible => {
+      watching = visible;
       schedule();
-    }, { threshold: MIN_VISIBLE }).observe(deck);
-    return stop;
+    });
+    return { open, stop };
   }
 
   function tabs(list) {
     const buttons = all('[role="tab"]', list);
-    const preview = list.closest("#cards") ? cardWindow(document.querySelector("#cards .deck")) : null;
     const show = (button) => {
       for (const other of buttons) {
         const on = other === button;
@@ -405,13 +357,13 @@
         other.tabIndex = on ? 0 : -1;
         document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
       }
-      preview?.open(button);
+      cards?.open(button);
     };
+    const cards = list.closest("#cards") ? gallery(list, buttons, show) : null;
     // A link that names a tab opens it, and a picked tab can be linked to.
     const linked = () => buttons.find((button) => `#${button.id}` === location.hash);
-    const stopSlides = preview ? carousel(list, buttons, show, preview.completeStep) : null;
     const pick = (button) => {
-      stopSlides?.();
+      cards?.stop();
       show(button);
       if (linked() === button) return;
       try {
