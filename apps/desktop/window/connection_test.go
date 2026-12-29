@@ -200,6 +200,9 @@ func TestCorruptPrefsSurvivesInitialDaemonStartFailure(t *testing.T) {
 	r.app.giveBack(unsent{text: "retry me", why: "The message was not sent: daemon down."})
 	settle(r.tt)
 	r.app.submit(d, contract.MessageFollowUp, "hello again")
+	if got := r.app.problem.Peek(); got != "" {
+		t.Fatalf("subsequent send did not clear stale a.problem: %q", got)
+	}
 	r.app.startNew()
 	settle(r.tt)
 	d.opens()

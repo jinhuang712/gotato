@@ -38,8 +38,8 @@ type Config struct {
 	// PickFolder asks the person for a folder, starting at from, and may
 	// block. Nil leaves the folder of a new conversation as it is.
 	PickFolder func(from string) (dir string, ok bool)
-	// Problem is what went wrong before the window opened, such as an unreadable
-	// preferences file or a missing font. Recoverable Daemon startup failures use
+	// Problem is what went wrong before the window opened, such as a missing
+	// font or a launch without a Backend. Recoverable Daemon startup failures use
 	// StartProblem instead.
 	Problem string
 	// StartProblem is why the initial Daemon connection failed when launching

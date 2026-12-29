@@ -105,8 +105,6 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 		return bannerLine{text: a.startProblem.Get(), bad: true, dismissible: true}
 	case a.problem.Get() != "":
 		return bannerLine{text: a.problem.Get(), bad: true, dismissible: true}
-	case a.windowProblem.Get() != "":
-		return bannerLine{text: a.windowProblem.Get(), bad: true, dismissible: true}
 	case a.link.Get() == linkStartFailed:
 		if *a.daemon.links == 0 {
 			return bannerLine{text: lineFirstStartFailed}
@@ -118,6 +116,8 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 		return bannerLine{text: cv.unread.Get(), bad: true}
 	case cv != nil && cv.down.Get():
 		return bannerLine{text: lineReconnecting}
+	case a.windowProblem.Get() != "":
+		return bannerLine{text: a.windowProblem.Get(), bad: true, dismissible: true}
 	}
 	return bannerLine{}
 }
