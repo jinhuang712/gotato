@@ -30,9 +30,13 @@ func removeRescued(disk, removed []persistedDraft) []persistedDraft {
 	return out
 }
 
+func sameOrImageTrim(a, b persistedDraft) bool {
+	return samePersistedDraft(a, b) || isImageTrimOf(a, b) || isImageTrimOf(b, a)
+}
+
 func matchedRemoved(diskItem persistedDraft, removed []persistedDraft, used []bool) bool {
 	for i, rem := range removed {
-		if !used[i] && (samePersistedDraft(diskItem, rem) || isImageTrimOf(diskItem, rem) || isImageTrimOf(rem, diskItem)) {
+		if !used[i] && sameOrImageTrim(diskItem, rem) {
 			used[i] = true
 			return true
 		}
@@ -171,10 +175,125 @@ func upgradeOneRescued(drafts map[string]persistedDraft, item persistedDraft) []
 	return []persistedDraft{item, alt}
 }
 
+// applyDraftDeletes removes local draft deletions only when disk still matches
+// the synced baseline or is older. Newer peer drafts survive normal clears/sends
+// untouched and are rescued into Rescued when the conversation itself was deleted.
+func applyDraftDeletes(drafts map[string]persistedDraft, delta draftDelta) []persistedDraft {
+	var rescued []persistedDraft
+	for id, base := range delta.deleted {
+		if entry, ok := applyOneDraftDelete(drafts, id, base, delta); ok {
+			rescued = append(rescued, entry)
+		}
+	}
+	return append(rescued, rescueUnseenDeletedSessions(drafts, delta)...)
+}
+
+func applyOneDraftDelete(drafts map[string]persistedDraft, id string, base persistedDraft, delta draftDelta) (persistedDraft, bool) {
+	onDisk, exists := drafts[id]
+	if !exists {
+		return persistedDraft{}, false
+	}
+	if hasRescuedDeletedID(delta.rescuedAdded, id) || sameOrImageTrim(onDisk, base) || onDisk.UpdatedAt.Before(base.UpdatedAt) {
+		delete(drafts, id)
+		return persistedDraft{}, false
+	}
+	if !delta.deletedSessions[id] {
+		return persistedDraft{}, false
+	}
+	delete(drafts, id)
+	return deletedSessionRescue(id, onDisk), true
+}
+
+func rescueUnseenDeletedSessions(drafts map[string]persistedDraft, delta draftDelta) []persistedDraft {
+	var rescued []persistedDraft
+	for id := range delta.deletedSessions {
+		if _, hadDelete := delta.deleted[id]; hadDelete || hasRescuedDeletedID(delta.rescuedAdded, id) {
+			continue
+		}
+		if onDisk, exists := drafts[id]; exists {
+			delete(drafts, id)
+			rescued = append(rescued, deletedSessionRescue(id, onDisk))
+		}
+	}
+	return rescued
+}
+
+func deletedSessionRescue(id string, onDisk persistedDraft) persistedDraft {
+	return persistedDraft{ID: "deleted:" + id, Text: onDisk.Text, Files: onDisk.Files, UpdatedAt: onDisk.UpdatedAt}
+}
+
+func hasRescuedDeletedID(items []persistedDraft, sid string) bool {
+	want := "deleted:" + sid
+	return slices.ContainsFunc(items, func(pd persistedDraft) bool { return pd.ID == want })
+}
+
+// applyDraftChanges writes local edits onto drafts while moving any unseen
+// concurrent peer draft on the same key into Rescued rather than overwriting it.
+func applyDraftChanges(drafts map[string]persistedDraft, changed map[string]draftChange) []persistedDraft {
+	var displaced []persistedDraft
+	for id, ch := range changed {
+		if entry, ok := applyOneDraftChange(drafts, id, ch); ok {
+			displaced = append(displaced, entry)
+		}
+	}
+	return displaced
+}
+
+func applyOneDraftChange(drafts map[string]persistedDraft, id string, ch draftChange) (persistedDraft, bool) {
+	onDisk, exists := drafts[id]
+	if !exists || matchesDraftBaseline(onDisk, ch) {
+		drafts[id] = ch.next
+		return persistedDraft{}, false
+	}
+	if sameOrImageTrim(onDisk, ch.next) {
+		if len(ch.next.Files) >= len(onDisk.Files) {
+			drafts[id] = ch.next
+		}
+		return persistedDraft{}, false
+	}
+	if onDisk.UpdatedAt.After(ch.next.UpdatedAt) {
+		return displacedDraft(id, ch.next), true
+	}
+	drafts[id] = ch.next
+	return displacedDraft(id, onDisk), true
+}
+
+func matchesDraftBaseline(onDisk persistedDraft, ch draftChange) bool {
+	return ch.hasBase && (sameOrImageTrim(onDisk, ch.base) || onDisk.UpdatedAt.Before(ch.base.UpdatedAt))
+}
+
+// mergeSyncedRescued keeps the local synchronization baseline intact (so
+// rescues dismissed by another build are never re-added) while updating only
+// IDs explicitly promoted during this flush.
+func mergeSyncedRescued(local, promoted []persistedDraft) []persistedDraft {
+	if len(promoted) == 0 {
+		return local
+	}
+	ids := rescuedIDSet(promoted)
+	out := make([]persistedDraft, 0, len(local)+len(promoted))
+	for _, item := range local {
+		if !ids[item.ID] {
+			out = append(out, item)
+		}
+	}
+	return append(out, promoted...)
+}
+
+func displacedDraft(id string, pd persistedDraft) persistedDraft {
+	return persistedDraft{
+		ID:        "conflict:" + id,
+		Why:       displacedDraftWhy,
+		Text:      pd.Text,
+		Files:     pd.Files,
+		UpdatedAt: pd.UpdatedAt,
+	}
+}
+
 // collectPromotedRescues returns un-bounded merged entries only for "deleted:"
 // rescues added in this flush whose merged result differs from the local copy
-// (newer revision promoted from disk or equal-timestamp conflict retained).
-func collectPromotedRescues(localAdded, mergedRescued []persistedDraft) []persistedDraft {
+// (newer revision promoted from disk or equal-timestamp conflict retained), plus
+// any peer drafts rescued from active conversations deleted externally.
+func collectPromotedRescues(localAdded, extraAdded, mergedRescued []persistedDraft) []persistedDraft {
 	seen := map[string]bool{}
 	var promoted []persistedDraft
 	for _, item := range localAdded {
@@ -187,6 +306,13 @@ func collectPromotedRescues(localAdded, mergedRescued []persistedDraft) []persis
 		if len(localSet) != len(mergedSet) || len(diffPersistedSlice(localSet, mergedSet)) > 0 {
 			promoted = append(promoted, mergedSet...)
 		}
+	}
+	for _, item := range extraAdded {
+		if !strings.HasPrefix(item.ID, "deleted:") || seen[item.ID] {
+			continue
+		}
+		seen[item.ID] = true
+		promoted = append(promoted, rescuedByID(mergedRescued, item.ID)...)
 	}
 	return promoted
 }

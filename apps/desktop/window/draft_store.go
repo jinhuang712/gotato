@@ -59,22 +59,12 @@ type persistedDrafts struct {
 }
 
 // draftStore isolates unsent drafts per conversation ("" for a new conversation)
-// and persists them to drafts.json across app restarts.
+// and persists them to drafts.json across app restarts via draftSync.
 type draftStore struct {
-	path           string
-	now            func() time.Time
-	active         string
-	bySession      map[string]savedDraft
-	synced         map[string]persistedDraft
-	syncedRescued  []persistedDraft
-	initialRescued []unsent
-	rescued        func() []unsent
-	onRescuedSync  func([]persistedDraft)
-	corrupt        bool
-	loadProblem    string
-	onError        func(string)
-	lastErr        string
-	hadFile        bool
+	draftSync
+	now       func() time.Time
+	active    string
+	bySession map[string]savedDraft
 }
 
 func draftsPathOf(prefsPath string) string {
@@ -88,42 +78,11 @@ func newDraftStore(path string, now func() time.Time) *draftStore {
 	if now == nil {
 		now = time.Now
 	}
-	ds := &draftStore{path: path, now: now, bySession: map[string]savedDraft{}, synced: map[string]persistedDraft{}}
-	if path == "" {
-		return ds
-	}
-	saved, ok, err := readDraftsFile(path)
-	if err != nil {
-		// [FAILURE-CLASS] Unreadable, corrupt, or newer drafts.json falls back to memory without overwriting it.
-		ds.corrupt = true
-		ds.loadProblem = problemOf("Unsent drafts could not be read; keeping drafts in memory without changing the file", err)
-		return ds
-	}
-	if !ok {
-		return ds
-	}
-	ds.hadFile = true
-	ds.hydratePersisted(saved)
+	ds := &draftStore{now: now, bySession: map[string]savedDraft{}}
+	ds.path = path
+	ds.synced = map[string]persistedDraft{}
+	ds.load(ds.bySession)
 	return ds
-}
-
-func (ds *draftStore) hydratePersisted(saved persistedDrafts) {
-	for id, pd := range saved.Drafts {
-		if entry := fromPersistedDraft(pd); !entry.empty() {
-			ds.bySession[id] = entry
-			ds.synced[id] = pd
-		}
-	}
-	for _, pd := range saved.Rescued {
-		if pd.PendingPID > 0 && processAlive(pd.PendingPID) {
-			continue
-		}
-		pd.PendingPID = 0
-		if m, ok := unsentFromPersisted(pd); ok {
-			ds.initialRescued = append(ds.initialRescued, m)
-			ds.syncedRescued = append(ds.syncedRescued, pd)
-		}
-	}
 }
 
 func unsentFromPersisted(pd persistedDraft) (unsent, bool) {
@@ -257,13 +216,15 @@ func (ds *draftStore) promoteReset(nextID string, d *draft, h *handing) {
 	ds.flush(d, h)
 }
 
-// putStored saves a previously captured non-active draft under id and flushes.
-func (ds *draftStore) putStored(id string, entry savedDraft, d *draft, h *handing) {
+// putStored saves a previously captured non-active draft under id and flushes,
+// reporting whether id could accept the draft in the background.
+func (ds *draftStore) putStored(id string, entry savedDraft, d *draft, h *handing) bool {
 	if id == "" || id == ds.active || entry.empty() {
-		return
+		return false
 	}
 	ds.bySession[id] = entry
 	ds.flush(d, h)
+	return true
 }
 
 // moveStored moves a saved non-active draft from one conversation key to
@@ -288,6 +249,9 @@ func (ds *draftStore) moveStored(from, to string, d *draft, h *handing) {
 func (ds *draftStore) promotePreserve(nextID string, d *draft, h *handing) {
 	cur := ds.snapshot(d, h)
 	cur.back = goingBack{}
+	if ds.active != "" {
+		ds.markDeletedSession(ds.active)
+	}
 	delete(ds.bySession, ds.active)
 	ds.active = nextID
 	hasCur := strings.TrimSpace(cur.text) != ""
@@ -374,62 +338,8 @@ func (ds *draftStore) watch(d *draft, h *handing) {
 	}, nil)
 }
 
-// flush merges local draft changes atomically under a file lock when modified.
+// flush records the active composer draft and merges changes onto drafts.json.
 func (ds *draftStore) flush(d *draft, h *handing) {
 	ds.recordActive(d, h)
-	if ds.path == "" || ds.corrupt {
-		return
-	}
-	local := ds.encodePersisted()
-	if len(local.Drafts) == 0 && len(local.Rescued) == 0 && !ds.hadFile {
-		return
-	}
-	delta := computeDraftDelta(local, ds.synced, ds.syncedRescued)
-	if delta.empty() {
-		return
-	}
-	promoted, err := updateDraftsFile(ds.path, delta)
-	if err != nil {
-		ds.reportSaveError(err)
-		return
-	}
-	ds.applyFlushResult(local, promoted)
-}
-
-func (ds *draftStore) reportSaveError(err error) {
-	msg := problemOf("Unsent drafts could not be saved", err)
-	if ds.onError != nil && msg != ds.lastErr {
-		ds.lastErr = msg
-		ds.onError(msg)
-	}
-}
-
-func (ds *draftStore) applyFlushResult(local persistedDrafts, promoted []persistedDraft) {
-	ds.lastErr = ""
-	ds.hadFile = true
-	ds.synced = local.Drafts
-	if ds.synced == nil {
-		ds.synced = map[string]persistedDraft{}
-	}
-	ds.syncedRescued = mergeSyncedRescued(local.Rescued, promoted)
-	if len(promoted) > 0 && ds.onRescuedSync != nil {
-		ds.onRescuedSync(promoted)
-	}
-}
-
-// mergeSyncedRescued keeps the local synchronization baseline intact (so
-// rescues dismissed by another build are never re-added) while updating only
-// IDs explicitly promoted during this flush.
-func mergeSyncedRescued(local, promoted []persistedDraft) []persistedDraft {
-	if len(promoted) == 0 {
-		return local
-	}
-	ids := rescuedIDSet(promoted)
-	out := make([]persistedDraft, 0, len(local)+len(promoted))
-	for _, item := range local {
-		if !ids[item.ID] {
-			out = append(out, item)
-		}
-	}
-	return append(out, promoted...)
+	ds.sync(ds.bySession)
 }

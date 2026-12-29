@@ -255,6 +255,7 @@ func (a *App) initViews() {
 	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
 	a.drafts = newDraftStore(draftsPathOf(a.cfg.PrefsPath), a.now)
 	a.drafts.rescued = a.rescuedUnsent
+	a.drafts.activePending = a.activeMakingPending
 	a.drafts.onRescuedSync = a.syncRescuedUnsent
 	a.drafts.onError = func(msg string) {
 		if a.windowProblem.Peek() == "" {
@@ -289,6 +290,9 @@ func (a *App) initViews() {
 // take what else they did last, and ends every call to it. The Runs go on there.
 // It is called once the window handles no more input.
 func (a *App) Close() {
+	if a.making != nil {
+		a.making.abandoned = true
+	}
 	for _, mk := range a.pendingMaking {
 		mk.abandoned = true
 	}

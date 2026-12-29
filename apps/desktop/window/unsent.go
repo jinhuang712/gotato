@@ -31,9 +31,14 @@ func (m *unsent) unsure() bool { return m.request != "" }
 
 // unknownArrival begins what is said of a message that has no answer.
 const (
-	unknownArrival  = "It is not known whether "
-	deletedDraftWhy = "A conversation with an unsent draft was deleted."
+	unknownArrival    = "It is not known whether "
+	deletedDraftWhy   = "A conversation with an unsent draft was deleted."
+	displacedDraftWhy = "Another window saved a different draft."
 )
+
+func isKeptDraftWhy(why string) bool {
+	return why == deletedDraftWhy || why == displacedDraftWhy
+}
 
 // giveBack gives a refused message back to the person, with the reason over
 // the composer that takes it up.
@@ -133,8 +138,8 @@ func (a *App) unsentText() string {
 	sure := slices.ContainsFunc(here, func(m unsent) bool { return !m.unsure() })
 	unsure := slices.ContainsFunc(here, func(m unsent) bool { return m.unsure() })
 	switch {
-	case len(here) == 1 && here[0].why == deletedDraftWhy:
-		return deletedDraftWhy
+	case len(here) == 1 && isKeptDraftWhy(here[0].why):
+		return here[0].why
 	case len(here) == 1 && elsewhere && sure:
 		return "The first message of a new conversation was not sent."
 	case len(here) == 1:
@@ -142,6 +147,9 @@ func (a *App) unsentText() string {
 	}
 	if !slices.ContainsFunc(here, func(m unsent) bool { return m.why != deletedDraftWhy }) {
 		return plural(len(here), "draft") + " from deleted conversations were kept."
+	}
+	if !slices.ContainsFunc(here, func(m unsent) bool { return !isKeptDraftWhy(m.why) }) {
+		return plural(len(here), "unsent draft") + " were kept."
 	}
 	return severalUnsent(plural(len(here), "message"), sure, unsure, elsewhere)
 }
@@ -175,12 +183,16 @@ func (a *App) restoreUnsent() {
 		// [DATA-LOSS] Do not switch away or replace the composer while editing an earlier message or composing with an IME.
 		return
 	}
-	back := a.dismissUnsent()
+	back := a.takeUnsentHere()
 	if len(back) > 0 && back[0].session != a.convs.selected.Peek() {
 		a.startNew()
 	}
 	for _, m := range back {
 		a.takeUp(m)
+	}
+	if len(back) > 0 {
+		// [DATA-LOSS] Flush once after restoring so rescued drafts move into the composer atomically on disk.
+		a.drafts.flush(a.draft, &a.handing)
 	}
 	a.draft.focus()
 }
@@ -237,19 +249,14 @@ func rescuedIDSet(items []persistedDraft) map[string]bool {
 }
 
 func replaceRescuedUnsent(all []unsent, ids map[string]bool, updated []persistedDraft) []unsent {
-	matched := map[string]bool{}
 	next := make([]unsent, 0, len(all)+len(updated))
 	for _, m := range all {
 		if m.persist && ids[m.rescueID] {
-			matched[m.rescueID] = true
 			continue
 		}
 		next = append(next, m)
 	}
 	for _, pd := range updated {
-		if !matched[pd.ID] {
-			continue
-		}
 		if m, ok := unsentFromPersisted(pd); ok {
 			next = append(next, m)
 		}
@@ -259,13 +266,20 @@ func replaceRescuedUnsent(all []unsent, ids map[string]bool, updated []persisted
 
 // dismissUnsent puts the refused messages that show away, and returns them.
 func (a *App) dismissUnsent() []unsent {
+	here := a.takeUnsentHere()
+	if len(here) > 0 {
+		a.drafts.flush(a.draft, &a.handing)
+	}
+	return here
+}
+
+func (a *App) takeUnsentHere() []unsent {
 	here := ui.Untrack(a.unsentHere)
 	if len(here) > 0 {
 		for _, m := range here {
 			a.handing.discardSentByRequest(m.request)
 		}
 		a.unsent.Set(slices.DeleteFunc(slices.Clone(a.unsent.Peek()), func(m unsent) bool { return m.session == here[0].session }))
-		a.drafts.flush(a.draft, &a.handing)
 	}
 	return here
 }

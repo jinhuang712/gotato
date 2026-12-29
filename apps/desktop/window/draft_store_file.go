@@ -14,6 +14,110 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// draftSync manages on-disk persistence and cross-build delta synchronization
+// for drafts.json separately from in-memory per-conversation composer state.
+type draftSync struct {
+	path            string
+	synced          map[string]persistedDraft
+	syncedRescued   []persistedDraft
+	deletedSessions map[string]bool
+	initialRescued  []unsent
+	rescued         func() []unsent
+	activePending   func() (string, int)
+	onRescuedSync   func([]persistedDraft)
+	corrupt         bool
+	loadProblem     string
+	onError         func(string)
+	lastErr         string
+	hadFile         bool
+}
+
+func (s *draftSync) load(bySession map[string]savedDraft) {
+	if s.path == "" {
+		return
+	}
+	saved, ok, err := readDraftsFile(s.path)
+	if err != nil {
+		// [FAILURE-CLASS] Unreadable, corrupt, or newer drafts.json falls back to memory without overwriting it.
+		s.corrupt = true
+		s.loadProblem = problemOf("Unsent drafts could not be read; keeping drafts in memory without changing the file", err)
+		return
+	}
+	if !ok {
+		return
+	}
+	s.hadFile = true
+	s.hydrate(saved, bySession)
+}
+
+func (s *draftSync) hydrate(saved persistedDrafts, bySession map[string]savedDraft) {
+	for id, pd := range saved.Drafts {
+		if entry := fromPersistedDraft(pd); !entry.empty() {
+			bySession[id] = entry
+			s.synced[id] = pd
+		}
+	}
+	for _, pd := range saved.Rescued {
+		if pd.PendingPID > 0 && processAlive(pd.PendingPID) {
+			continue
+		}
+		pd.PendingPID = 0
+		if m, ok := unsentFromPersisted(pd); ok {
+			s.initialRescued = append(s.initialRescued, m)
+			s.syncedRescued = append(s.syncedRescued, pd)
+		}
+	}
+}
+
+func (s *draftSync) markDeletedSession(id string) {
+	if s.deletedSessions == nil {
+		s.deletedSessions = map[string]bool{}
+	}
+	s.deletedSessions[id] = true
+}
+
+func (s *draftSync) sync(bySession map[string]savedDraft) {
+	if s.path == "" || s.corrupt {
+		return
+	}
+	local := s.encode(bySession)
+	if len(local.Drafts) == 0 && len(local.Rescued) == 0 && len(s.deletedSessions) == 0 && !s.hadFile {
+		return
+	}
+	delta := computeDraftDelta(local, s.synced, s.syncedRescued, s.deletedSessions)
+	if delta.empty() {
+		return
+	}
+	promoted, err := updateDraftsFile(s.path, delta)
+	if err != nil {
+		s.reportSaveError(err)
+		return
+	}
+	s.applyResult(local, promoted)
+}
+
+func (s *draftSync) reportSaveError(err error) {
+	msg := problemOf("Unsent drafts could not be saved", err)
+	if s.onError != nil && msg != s.lastErr {
+		s.lastErr = msg
+		s.onError(msg)
+	}
+}
+
+func (s *draftSync) applyResult(local persistedDrafts, promoted []persistedDraft) {
+	s.lastErr = ""
+	s.hadFile = true
+	s.deletedSessions = nil
+	s.synced = local.Drafts
+	if s.synced == nil {
+		s.synced = map[string]persistedDraft{}
+	}
+	s.syncedRescued = mergeSyncedRescued(local.Rescued, promoted)
+	if len(promoted) > 0 && s.onRescuedSync != nil {
+		s.onRescuedSync(promoted)
+	}
+}
+
 func readDraftsFile(path string) (persistedDrafts, bool, error) {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -32,26 +136,37 @@ func readDraftsFile(path string) (persistedDrafts, bool, error) {
 	return saved, true, nil
 }
 
-func (ds *draftStore) encodePersisted() persistedDrafts {
+func (s *draftSync) encode(bySession map[string]savedDraft) persistedDrafts {
 	out := persistedDrafts{Version: draftsVersion}
-	for id, entry := range ds.bySession {
+	var pendingID string
+	var pendingPID int
+	if s.activePending != nil {
+		pendingID, pendingPID = s.activePending()
+	}
+	for id, entry := range bySession {
 		if pd, ok := encodeDraftEntry(entry); ok {
+			if id == "" && pendingID != "" {
+				pd.ID = pendingID
+				pd.PendingPID = pendingPID
+				out.Rescued = append(out.Rescued, pd)
+				continue
+			}
 			if out.Drafts == nil {
 				out.Drafts = map[string]persistedDraft{}
 			}
 			out.Drafts[id] = pd
 		}
 	}
-	out.Rescued = ds.encodeRescued()
+	out.Rescued = append(out.Rescued, s.encodeRescued()...)
 	return out
 }
 
-func (ds *draftStore) encodeRescued() []persistedDraft {
-	if ds.rescued == nil {
+func (s *draftSync) encodeRescued() []persistedDraft {
+	if s.rescued == nil {
 		return nil
 	}
 	var out []persistedDraft
-	for _, m := range ds.rescued() {
+	for _, m := range s.rescued() {
 		why := m.why
 		if why == deletedDraftWhy {
 			why = ""
@@ -78,47 +193,56 @@ func encodeDraftEntry(s savedDraft) (persistedDraft, bool) {
 	return boundPersistedEntry(persistedDraft{Text: said(raw), Files: files, UpdatedAt: s.updated}, nil)
 }
 
+type draftChange struct {
+	next    persistedDraft
+	base    persistedDraft
+	hasBase bool
+}
+
 type draftDelta struct {
-	changed        map[string]persistedDraft
-	deleted        map[string]bool
-	rescuedAdded   []persistedDraft
-	rescuedRemoved []persistedDraft
+	changed         map[string]draftChange
+	deleted         map[string]persistedDraft
+	deletedSessions map[string]bool
+	rescuedAdded    []persistedDraft
+	rescuedRemoved  []persistedDraft
 }
 
 func (d draftDelta) empty() bool {
-	return len(d.changed) == 0 && len(d.deleted) == 0 && len(d.rescuedAdded) == 0 && len(d.rescuedRemoved) == 0
+	return len(d.changed) == 0 && len(d.deleted) == 0 && len(d.deletedSessions) == 0 && len(d.rescuedAdded) == 0 && len(d.rescuedRemoved) == 0
 }
 
-func computeDraftDelta(local persistedDrafts, synced map[string]persistedDraft, syncedRescued []persistedDraft) draftDelta {
+func computeDraftDelta(local persistedDrafts, synced map[string]persistedDraft, syncedRescued []persistedDraft, deletedSessions map[string]bool) draftDelta {
 	return draftDelta{
-		changed:        changedPersistedDrafts(local.Drafts, synced),
-		deleted:        deletedPersistedDrafts(local.Drafts, synced),
-		rescuedAdded:   diffPersistedSlice(local.Rescued, syncedRescued),
-		rescuedRemoved: diffPersistedSlice(syncedRescued, local.Rescued),
+		changed:         changedPersistedDrafts(local.Drafts, synced),
+		deleted:         deletedPersistedDrafts(local.Drafts, synced),
+		deletedSessions: deletedSessions,
+		rescuedAdded:    diffPersistedSlice(local.Rescued, syncedRescued),
+		rescuedRemoved:  diffPersistedSlice(syncedRescued, local.Rescued),
 	}
 }
 
-func changedPersistedDrafts(local, synced map[string]persistedDraft) map[string]persistedDraft {
-	var changed map[string]persistedDraft
+func changedPersistedDrafts(local, synced map[string]persistedDraft) map[string]draftChange {
+	var changed map[string]draftChange
 	for id, pd := range local {
-		if prev, ok := synced[id]; !ok || !samePersistedDraft(prev, pd) {
+		prev, ok := synced[id]
+		if !ok || !samePersistedDraft(prev, pd) {
 			if changed == nil {
-				changed = map[string]persistedDraft{}
+				changed = map[string]draftChange{}
 			}
-			changed[id] = pd
+			changed[id] = draftChange{next: pd, base: prev, hasBase: ok}
 		}
 	}
 	return changed
 }
 
-func deletedPersistedDrafts(local, synced map[string]persistedDraft) map[string]bool {
-	var deleted map[string]bool
-	for id := range synced {
+func deletedPersistedDrafts(local, synced map[string]persistedDraft) map[string]persistedDraft {
+	var deleted map[string]persistedDraft
+	for id, prev := range synced {
 		if _, ok := local[id]; !ok {
 			if deleted == nil {
-				deleted = map[string]bool{}
+				deleted = map[string]persistedDraft{}
 			}
-			deleted[id] = true
+			deleted[id] = prev
 		}
 	}
 	return deleted
@@ -201,14 +325,16 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, []per
 		maps.Copy(drafts, disk.Drafts)
 	}
 	added := upgradeRescuedFromDisk(drafts, delta.rescuedAdded)
-	for id := range delta.deleted {
-		delete(drafts, id)
-	}
-	maps.Copy(drafts, delta.changed)
-	rescued := mergeRescuedSlices(disk.Rescued, added, delta.rescuedRemoved)
+	deletedRescued := applyDraftDeletes(drafts, delta)
+	displaced := applyDraftChanges(drafts, delta.changed)
+	allAdded := make([]persistedDraft, 0, len(added)+len(deletedRescued)+len(displaced))
+	allAdded = append(allAdded, added...)
+	allAdded = append(allAdded, deletedRescued...)
+	allAdded = append(allAdded, displaced...)
+	rescued := mergeRescuedSlices(disk.Rescued, allAdded, delta.rescuedRemoved)
 	// Compute promotions before boundPersistedDrafts so aggregate disk image caps
 	// never strip intact in-memory attachments from live rescues.
-	promoted := collectPromotedRescues(delta.rescuedAdded, rescued)
+	promoted := collectPromotedRescues(delta.rescuedAdded, deletedRescued, rescued)
 	return boundPersistedDrafts(drafts, rescued), promoted, nil
 }
 

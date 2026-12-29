@@ -2,6 +2,8 @@ package window
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"slices"
 	"strings"
 
@@ -118,25 +120,45 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 		a.daemon.post(func() {
 			a.convs.sends.answered(p.RequestID)
 			a.handing.discardSentByRequest(p.RequestID)
-			m := unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)}
+			m := unsent{
+				text:     p.Text,
+				files:    p.Attachments,
+				why:      notSent(making.err),
+				persist:  true,
+				rescueID: "pending:" + p.RequestID,
+				updated:  a.now(),
+			}
 			if making.detached {
 				// [DATA-LOSS] Detached creation prompts wait in unsent and persist instead of contaminating another new conversation.
-				m.persist = true
-				m.rescueID = "pending:" + p.RequestID
-				m.updated = a.now()
 				a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
 				a.drafts.flush(a.draft, &a.handing)
 				return
 			}
 			a.giveBack(m)
+			a.drafts.flush(a.draft, &a.handing)
 		})
 	})
+}
+
+func (a *App) nextPendingID() string {
+	a.nextRescue++
+	return fmt.Sprintf("pending:%d-%d", os.Getpid(), a.nextRescue)
+}
+
+func (a *App) activeMakingPending() (string, int) {
+	if a.making == nil || a.making.followUpID == "" {
+		return "", 0
+	}
+	if a.making.abandoned {
+		return a.making.followUpID, 0
+	}
+	return a.making.followUpID, os.Getpid()
 }
 
 // create asks the Daemon for the Session of the new conversation the person is
 // in.
 func (a *App) create(backend Backend) {
-	making := &unmade{workspace: a.workspace.Peek()}
+	making := &unmade{workspace: a.workspace.Peek(), followUpID: a.nextPendingID()}
 	a.making = making
 	a.daemon.inOrder(&making.line, func() {
 		info, err := backend.NewSession(a.daemon.ctx, contract.NewSession{Workspace: making.workspace})
@@ -155,6 +177,9 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	}
 	if making.err != nil {
 		a.returnMakingFollowUp(making)
+		if here {
+			a.drafts.flush(a.draft, &a.handing)
+		}
 		return
 	}
 	a.handing.assignSession(making.requests, info.ID)
@@ -162,8 +187,8 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	a.convs.followNow(info.ID)
 	a.convs.byID[info.ID].line = &making.line
 	if !here {
-		if !making.followUp.empty() {
-			a.drafts.putStored(info.ID, making.followUp, a.draft, &a.handing)
+		if !making.followUp.empty() && !a.drafts.putStored(info.ID, making.followUp, a.draft, &a.handing) {
+			a.queueFollowUpUnsent(info.ID, making, displacedDraftWhy)
 		}
 		return
 	}
@@ -183,10 +208,15 @@ func (a *App) returnMakingFollowUp(making *unmade) {
 	if making.followUp.empty() {
 		return
 	}
+	a.queueFollowUpUnsent("", making, notSent(making.err))
+}
+
+func (a *App) queueFollowUpUnsent(session string, making *unmade, why string) {
 	m := unsent{
+		session:  session,
 		text:     said(making.followUp.text),
 		files:    attachments(namedIn(making.followUp.text, making.followUp.files)),
-		why:      notSent(making.err),
+		why:      why,
 		persist:  true,
 		rescueID: making.followUpID,
 		updated:  making.followUp.updated,

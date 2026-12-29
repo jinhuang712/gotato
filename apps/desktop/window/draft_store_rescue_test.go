@@ -138,3 +138,173 @@ func TestDraftStoreLivePeerPendingIsolation(t *testing.T) {
 		t.Fatalf("abandoned follow-up not recovered after A closed: %q", rC.tt.Texts())
 	}
 }
+
+func TestDraftStoreRevisionAwareSameKeyMerge(t *testing.T) {
+	t.Run("active conversation external delete rescues newer peer draft", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		t0 := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+		t1 := t0.Add(time.Minute)
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}}
+
+		rB := newDraftRig(t, prefsPath, sessions)
+		rB.app.drafts.now = func() time.Time { return t0 }
+		rB.app.open("s1")
+		rB.until("s1 read", func() bool { return rB.app.convs.byID["s1"].read.Peek() })
+		rB.tt.Type("older in B")
+		rB.app.FlushDrafts()
+
+		// Build A saves a newer revision for s1 and quits.
+		storeA := newDraftStore(draftsPath, func() time.Time { return t1 })
+		dA := newDraft()
+		hA := newHanding(dA, nil, nil, nil)
+		storeA.active = "s1"
+		dA.words.Set("newer in A")
+		storeA.flush(dA, &hA)
+
+		// s1 is deleted externally while active in B: B keeps its composer and rescues A's newer revision.
+		rB.app.deletedElsewhere("s1")
+		settle(rB.tt)
+		if got := rB.app.draft.Peek(); got != "older in B" {
+			t.Fatalf("expected local active draft in composer, got %q", got)
+		}
+		unsentList := rB.app.unsent.Peek()
+		if !slices.ContainsFunc(unsentList, func(m unsent) bool { return m.text == "newer in A" }) {
+			t.Fatalf("expected newer peer draft to be rescued, got %+v", unsentList)
+		}
+		rB.app.Close()
+		reloaded := newDraftStore(draftsPath, nil)
+		if !slices.ContainsFunc(reloaded.initialRescued, func(m unsent) bool { return m.text == "newer in A" }) {
+			t.Fatalf("newer peer draft lost on disk after active delete: %+v", reloaded.initialRescued)
+		}
+	})
+
+	t.Run("sending older draft preserves newer peer draft and concurrent empty-key writes preserve displaced copy", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, draftsFile)
+		t0 := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+		t1 := t0.Add(time.Minute)
+		t2 := t1.Add(time.Minute)
+
+		storeB := newDraftStore(path, func() time.Time { return t0 })
+		dB := newDraft()
+		hB := newHanding(dB, nil, nil, nil)
+		storeB.active = "s1"
+		dB.words.Set("older s1")
+		storeB.flush(dB, &hB)
+
+		// Peer A updates s1 to newer revision and quits; B then clears/sends s1.
+		storeA := newDraftStore(path, func() time.Time { return t1 })
+		dA := newDraft()
+		hA := newHanding(dA, nil, nil, nil)
+		storeA.active = "s1"
+		dA.words.Set("newer s1")
+		storeA.flush(dA, &hA)
+
+		storeB.drop("s1", dB, &hB)
+		afterSend := newDraftStore(path, nil)
+		if got := afterSend.bySession["s1"].text; got != "newer s1" {
+			t.Fatalf("older clear erased newer peer s1 draft: got %q", got)
+		}
+
+		// Two builds open concurrently on "" (new conversation): B saves first, A types over it and sends.
+		sB := newDraftStore(path, func() time.Time { return t1 })
+		sA := newDraftStore(path, func() time.Time { return t2 })
+		dNewB, dNewA := newDraft(), newDraft()
+		hNewB, hNewA := newHanding(dNewB, nil, nil, nil), newHanding(dNewA, nil, nil, nil)
+		dNewB.words.Set("new conv from B")
+		sB.flush(dNewB, &hNewB)
+
+		dNewA.words.Set("new conv from A")
+		sA.flush(dNewA, &hNewA)
+		sA.drop("", dNewA, &hNewA)
+
+		reloaded := newDraftStore(path, nil)
+		if !slices.ContainsFunc(reloaded.initialRescued, func(m unsent) bool { return m.text == "new conv from B" }) {
+			t.Fatalf("displaced peer empty-key draft was lost: %+v", reloaded.initialRescued)
+		}
+	})
+}
+
+func TestDraftStorePendingLifecycleAndExternalDeleteIsolation(t *testing.T) {
+	t.Run("live pending follow-up is hidden before startNew and recovered on close", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+
+		rA := newDraftRig(t, prefsPath, nil)
+		rA.daemon.slow = make(chan error, 4)
+		rA.say("first-live", 0)
+		rA.tt.Type("un-detached follow-up")
+		rA.app.FlushDrafts() // flushed WITHOUT calling startNew()
+
+		rB := newDraftRig(t, prefsPath, nil)
+		if got := rB.app.draft.Peek(); got != "" {
+			t.Fatalf("build B exposed A's un-detached live pending follow-up in composer: %q", got)
+		}
+		if len(rB.app.unsent.Peek()) != 0 {
+			t.Fatalf("build B exposed A's un-detached live pending follow-up in unsent: %+v", rB.app.unsent.Peek())
+		}
+		rB.app.Close()
+		rA.app.Close()
+		close(rA.daemon.slow)
+
+		rC := newDraftRig(t, prefsPath, nil)
+		if !slices.ContainsFunc(rC.app.unsent.Peek(), func(m unsent) bool { return m.text == "un-detached follow-up" }) {
+			t.Fatalf("abandoned un-detached follow-up not recovered after A closed: %+v", rC.app.unsent.Peek())
+		}
+	})
+
+	t.Run("external deletion of another conversation does not attach its draft to pending creation", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s2", Title: "Beta"}}
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.daemon.slow = make(chan error, 4)
+		r.say("first-delayed", 0)
+		r.tt.Type("pending follow-up")
+		r.app.open("s2")
+		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.tt.Type("s2 unrelated draft")
+
+		r.app.deletedElsewhere("s2")
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "s2 unrelated draft" {
+			t.Fatalf("expected s2 draft preserved in composer, got %q", got)
+		}
+
+		// Finish NewSession: the new conversation must receive ONLY its own follow-up, never s2's draft.
+		r.daemon.slow <- nil
+		r.until("new session created", func() bool { return r.app.convs.byID["s1"] != nil })
+		if got := r.app.draft.Peek(); got != "s2 unrelated draft" {
+			t.Fatalf("composer changed after pending creation finished: %q", got)
+		}
+		r.app.open("s1")
+		r.until("s1 read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		if got := r.app.draft.Peek(); got != "pending follow-up" {
+			t.Fatalf("expected new session s1 to hold only its own follow-up, got %q", got)
+		}
+		r.app.Close()
+	})
+
+	t.Run("failed first message after plain switch persists across restart", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s2", Title: "Beta"}}
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.daemon.slow = make(chan error, 4)
+		r.say("first-switched-fail", 0)
+		r.app.open("s2")
+		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.daemon.slow <- fmt.Errorf("create failed")
+		r.until("failed prompt queued", func() bool { return len(r.app.unsent.Peek()) == 1 })
+		r.app.Close()
+
+		r2 := newDraftRig(t, prefsPath, sessions)
+		if !slices.ContainsFunc(r2.app.unsent.Peek(), func(m unsent) bool { return m.text == "first-switched-fail" }) {
+			t.Fatalf("failed first message after plain switch lost across restart: %+v", r2.app.unsent.Peek())
+		}
+	})
+}

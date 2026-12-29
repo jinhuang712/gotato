@@ -2,8 +2,6 @@ package window
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -74,7 +72,6 @@ func (a *App) startNew() {
 func (a *App) letGoOpen() {
 	bump(a.started)
 	a.detachMakingFollowUp()
-	a.making = nil
 	a.problem.Set("")
 	a.drafts.switchTo("", a.draft, &a.handing)
 	a.convs.selected.Set("")
@@ -83,21 +80,24 @@ func (a *App) letGoOpen() {
 
 // detachMakingFollowUp preserves any follow-up typed for an in-flight new
 // Session (whether still active in "" or stored when switching to another
-// conversation) onto a.making and persists it until NewSession finishes.
+// conversation) onto the pending creation and persists it until NewSession finishes.
 func (a *App) detachMakingFollowUp() {
-	if a.making == nil {
+	making := a.making
+	if making == nil {
 		return
 	}
-	a.making.detached = true
+	a.making = nil
+	making.detached = true
+	if making.followUpID == "" {
+		making.followUpID = a.nextPendingID()
+	}
 	if a.convs.selected.Peek() == "" {
 		cur := a.drafts.snapshot(a.draft, &a.handing)
 		if cur.empty() {
 			return
 		}
-		a.nextRescue++
-		a.making.followUp = cur
-		a.making.followUpID = fmt.Sprintf("pending:%d-%d", os.Getpid(), a.nextRescue)
-		a.pendingMaking = append(a.pendingMaking, a.making)
+		making.followUp = cur
+		a.pendingMaking = append(a.pendingMaking, making)
 		a.drafts.drop("", a.draft, &a.handing)
 		return
 	}
@@ -105,10 +105,8 @@ func (a *App) detachMakingFollowUp() {
 	if !ok || taken.empty() {
 		return
 	}
-	a.nextRescue++
-	a.making.followUp = taken
-	a.making.followUpID = fmt.Sprintf("pending:%d-%d", os.Getpid(), a.nextRescue)
-	a.pendingMaking = append(a.pendingMaking, a.making)
+	making.followUp = taken
+	a.pendingMaking = append(a.pendingMaking, making)
 	a.drafts.flush(a.draft, &a.handing)
 }
 
@@ -225,6 +223,9 @@ func (a *App) deletedElsewhere(id string) {
 	} else {
 		a.draft.stayHere()
 	}
+	// Detach any pending new-conversation creation before reusing "" for the
+	// deleted conversation's composer text so its draft never contaminates the new Session.
+	a.detachMakingFollowUp()
 	// [DATA-LOSS] Preserve what the person was typing in the deleted conversation onto the new conversation composer.
 	a.drafts.promotePreserve("", a.draft, &a.handing)
 	a.leaveDeleted()
