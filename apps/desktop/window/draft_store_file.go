@@ -259,12 +259,45 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, error
 	if ok {
 		maps.Copy(drafts, disk.Drafts)
 	}
+	added := upgradeRescuedFromDisk(drafts, delta.rescuedAdded)
 	for id := range delta.deleted {
 		delete(drafts, id)
 	}
 	maps.Copy(drafts, delta.changed)
-	rescued := mergeRescuedSlices(disk.Rescued, delta.rescuedAdded, delta.rescuedRemoved)
+	rescued := mergeRescuedSlices(disk.Rescued, added, delta.rescuedRemoved)
 	return boundPersistedDrafts(drafts, rescued), nil
+}
+
+func upgradeRescuedFromDisk(drafts map[string]persistedDraft, added []persistedDraft) []persistedDraft {
+	if len(added) == 0 || len(drafts) == 0 {
+		return added
+	}
+	out := make([]persistedDraft, 0, len(added))
+	for _, item := range added {
+		out = append(out, upgradeOneRescued(drafts, item)...)
+	}
+	return out
+}
+
+func upgradeOneRescued(drafts map[string]persistedDraft, item persistedDraft) []persistedDraft {
+	sid, ok := strings.CutPrefix(item.ID, "deleted:")
+	if !ok {
+		return []persistedDraft{item}
+	}
+	onDisk, exists := drafts[sid]
+	if !exists {
+		return []persistedDraft{item}
+	}
+	if onDisk.UpdatedAt.After(item.UpdatedAt) {
+		item.Text, item.Files, item.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
+		return []persistedDraft{item}
+	}
+	if onDisk.UpdatedAt.Equal(item.UpdatedAt) && (onDisk.Text != item.Text || len(onDisk.Files) != len(item.Files)) {
+		alt := item
+		alt.Text, alt.Files, alt.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
+		return []persistedDraft{item, alt}
+	}
+	return []persistedDraft{item}
 }
 
 type keyedPersisted struct {
