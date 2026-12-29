@@ -4,7 +4,7 @@ const { resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
 
-test("the site restores one language and keeps the readings visible", async t => {
+test("the site restores one language and keeps controls and readings in view", async t => {
   const browser = await chromium.launch({ channel: "chrome" });
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -14,7 +14,9 @@ test("the site restores one language and keeps the readings visible", async t =>
   await checkLocale("zh-CN");
   await page.evaluate(() => document.fonts.ready);
   await checkCards(1200);
+  await checkCards(850);
   await checkCards(700);
+  await checkCards(620);
   await checkCards(390);
   await checkCards(320);
 
@@ -39,10 +41,27 @@ test("the site restores one language and keeps the readings visible", async t =>
       const scene = deck.querySelector(".scene");
       for (const language of document.querySelectorAll("[data-set]")) {
         language.click();
+        checkLayout();
         for (const tab of document.querySelectorAll("#cards [role=tab]")) {
           tab.click();
           checkForms();
         }
+      }
+
+      function checkLayout() {
+        const visible = [".top nav", ".actions", "#how .scroll", "#cards .tabs", "#start .tabs"];
+        for (const selector of visible) {
+          const row = document.querySelector(selector);
+          if (row.scrollWidth > row.clientWidth + 1) throw Error(selector + " overflows at " + innerWidth);
+        }
+        for (const selector of [".top nav", ".actions", "#start .tabs"]) {
+          const row = document.querySelector(selector);
+          if (row.firstElementChild.offsetTop !== row.lastElementChild.offsetTop) {
+            throw Error(selector + " wraps at " + innerWidth);
+          }
+        }
+        const tabs = [...document.querySelectorAll("#cards [role=tab]")];
+        if (tabs.at(-1).offsetTop !== tabs.at(-2).offsetTop) throw Error("The last tab is alone at " + innerWidth);
       }
 
       function checkForms() {

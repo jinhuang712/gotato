@@ -30,7 +30,11 @@ const (
 	colCost    = 40
 	colSize    = 150
 	colDefault = 88
-	colSwitch  = 44
+	colSwitch  = 36
+	// Below modelOneLine, keep the model's name, Default and switch together
+	// and show the remaining values below them.
+	modelNameRoom = 72
+	modelOneLine  = modelIndent + modelNameRoom + colWindow + colCost + colSize + colDefault + colSwitch + 5*rowGap + rowEnd
 	// columnIcon is the size of the icon that heads a column, and searchButton
 	// and searchIcon the sizes of the search of the models.
 	columnIcon   = 13
@@ -69,8 +73,10 @@ func (m *modelsView) modelsPart() {
 		return out
 	}
 	ui.Show(func() bool { return len(connected()) > 0 }, func() {
-		ui.Column().Key("models-part").Style(s.Gap(partHeadGap), s.Margin(partGap, 0, 0, 0)).Children(func() {
-			partHeadRow(iconChat, "Models", m.modelColumns)
+		part := ui.Column().Key("models-part").Style(s.Gap(partHeadGap), s.Margin(partGap, 0, 0, 0))
+		size := part.Size()
+		part.Children(func() {
+			partHeadRow(iconChat, "Models", func() { m.modelColumns(size) })
 			plainBlock("model-groups", func() {
 				ui.Show(m.modelSearch.open, m.modelSearchField)
 				ui.Column().Style(s.Gap(groupGap)).Children(func() {
@@ -82,32 +88,39 @@ func (m *modelsView) modelsPart() {
 }
 
 // modelColumns builds the heads of the models' columns, each over its
-// column, and the search of the models.
-func (m *modelsView) modelColumns() {
-	head := func(svg *ui.SVG, tip string) {
-		ui.Icon(svg).Label(tip).Tooltip(tip).Style(s.Width(columnIcon), s.Height(columnIcon), s.TextColor(colors.muted))
-	}
-	modelCell(colWindow, s.Justify(s.End), func() { head(iconWindow, "Context window") })
-	modelCell(colCost, s.Justify(s.Center), func() {})
-	modelCell(colSize, s.Justify(s.Start), func() {
-		ui.Box().Style(s.Padding(0, sizeBoxPad, 0, sizeBoxPad)).Children(func() { head(iconCompaction, "Compacted past") })
-	})
-	modelCell(colDefault, s.Justify(s.End), func() {})
-	modelCell(colSwitch, s.Justify(s.End), func() {
-		iconButtonOf("search-models", iconSearch, "Search the models", searchButton, searchIcon).OnClick(func() {
-			if m.modelSearch.open.Peek() {
-				m.modelSearch.close()
-				return
-			}
-			m.modelSearch.show()
+// column, and the search of the models. They stand as far apart as the cells of
+// a model's row.
+func (m *modelsView) modelColumns(size ui.Reader[ui.Size]) {
+	ui.Row().Style(s.NoShrink(true), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
+		ui.Show(func() bool { return !under(size.Get().Width, modelOneLine) }, func() {
+			modelCell(colWindow, s.Justify(s.End), func() { modelHeading(iconWindow, "Context window") })
+			modelCell(colCost, s.Justify(s.Center), func() {})
+			modelCell(colSize, s.Justify(s.Start), func() {
+				ui.Box().Style(s.Padding(0, sizeBoxPad, 0, sizeBoxPad)).Children(func() { modelHeading(iconCompaction, "Compacted past") })
+			})
+			modelCell(colDefault, s.Justify(s.End), func() {})
+		})
+		modelCell(colSwitch, s.Justify(s.End), func() {
+			iconButtonOf("search-models", iconSearch, "Search the models", searchButton, searchIcon).OnClick(func() {
+				if m.modelSearch.open.Peek() {
+					m.modelSearch.close()
+					return
+				}
+				m.modelSearch.show()
+			})
 		})
 	})
 }
 
+// modelHeading labels a column, or an individual value when rows wrap.
+func modelHeading(svg *ui.SVG, tip string) {
+	ui.Icon(svg).Label(tip).Tooltip(tip).Style(s.Width(columnIcon), s.Height(columnIcon), s.TextColor(colors.muted))
+}
+
 // modelCell builds a column of a model's row: its width, and where what
 // body builds stands in it.
-func modelCell(width float32, justify s.Attr, body func()) {
-	ui.Row().Style(s.Width(width), s.NoShrink(true), justify, s.Align(s.Center), s.Gap(gapTight)).Children(body)
+func modelCell(width float32, justify s.Attr, body func()) ui.Element {
+	return ui.Row().Style(s.Width(width), s.NoShrink(true), justify, s.Align(s.Center), s.Gap(gapTight)).Children(body)
 }
 
 // modelSearchField builds the field that narrows the models to those whose name
@@ -216,28 +229,44 @@ func (m *modelsView) modelRow(x contract.ShownModel) {
 	name := cmp.Or(x.Name, ui.Untrack(func() string { return a.catalog.name(x.ID) }))
 	hovered, typing := ui.NewSignal(false), ui.NewSignal(false)
 	lit := func() bool { return hovered.Get() || typing.Get() }
-	row := ui.Row().Key(x.ID).OnHover(hovered.Set).
-		Style(s.Height(modelRowHeight), s.Padding(0, rowEnd, 0, modelIndent), s.Gap(rowGap), s.Align(s.Center), s.When(lit, s.Background(colors.fill2)))
+	row := ui.Row().Key(x.ID).OnHover(hovered.Set)
+	size := row.Size()
+	compact := func() bool { return under(size.Get().Width, modelOneLine) }
+	row.Style(s.MinHeight(modelRowHeight), s.Padding(0, rowEnd, 0, modelIndent), s.Gap(rowGap), s.Align(s.Center), s.When(lit, s.Background(colors.fill2)),
+		s.When(compact, s.Wrap(true), s.GapY(gapTight), s.Padding(settingRowPad, rowEnd, settingRowPad, rowStart)))
 	m.defaultMenu(row, x.ID, func() bool { return x.Shown && a.catalog.Peek().DefaultModel != x.ID })
 	row.Children(func() {
 		ink := colors.text2
 		if x.Shown {
 			ink = colors.text
 		}
-		ui.Text(name).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Text(name).Tooltip(name).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0))
+		m.modelValues(x, name, compact, lit, typing)
+		modelCell(colDefault, s.Justify(s.End), func() { m.defaultCell(x, hovered) }).Style(s.MinHeight(makeDefaultHeight))
+		modelCell(colSwitch, s.Justify(s.End), func() { m.showSwitch(x, name) })
+	})
+}
+
+// modelValues keeps the editor mounted when the data cells wrap below the
+// name and switch. An unavailable size reserves space only in a single row.
+func (m *modelsView) modelValues(x contract.ShownModel, name string, compact, lit func() bool, typing *ui.Signal[bool]) {
+	ui.Row().Style(s.Align(s.Center), s.Gap(rowGap), s.NoShrink(true),
+		s.When(compact, s.Order(1), s.Width(s.Fill), s.Wrap(true), s.GapY(gapTight))).Children(func() {
 		modelCell(colWindow, s.Justify(s.End), func() {
 			if x.WindowTokens > 0 {
+				ui.Show(compact, func() { modelHeading(iconWindow, "Context window") })
 				ui.Text(thousands(x.WindowTokens)).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 			}
-		})
+		}).Style(s.When(compact, s.Width(s.Auto)))
 		modelCell(colCost, s.Justify(s.Center), func() { costMarks(x.Rates) })
-		modelCell(colSize, s.Justify(s.Start), func() {
-			if x.Shown {
+		if x.Shown {
+			modelCell(colSize, s.Justify(s.Start), func() {
+				ui.Show(compact, func() { modelHeading(iconCompaction, "Compacted past") })
 				m.sizeCell(x.ID, name, lit, typing)
-			}
-		})
-		modelCell(colDefault, s.Justify(s.End), func() { m.defaultCell(x, hovered) })
-		modelCell(colSwitch, s.Justify(s.End), func() { m.showSwitch(x, name) })
+			}).Style(s.When(compact, s.Width(s.Auto)))
+		} else {
+			ui.Show(func() bool { return !compact() }, func() { ui.Box().Style(s.Width(colSize)) })
+		}
 	})
 }
 

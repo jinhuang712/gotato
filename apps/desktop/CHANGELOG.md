@@ -7,6 +7,10 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
+In narrow windows, Search filters wrap and the workspace button fits the composer. Model names and switches stay together, with the context window, cost and compaction setting below when needed. Appearance keeps every choice in view. Long provider names leave room for connection errors and actions.
+
+The sidebar, queued messages, cards and Settings now align labels with their headings and nearby controls. The plan note moves into the model tooltip sooner to leave room for the model name.
+
 Escape closes Find even after you click back in the composer. Previously it could stop a running task while leaving Find open.
 
 The sidebar keeps time on long runs, drops the last step’s name when the plan is complete and labels background tasks separately. Search distinguishes title-only results from matches in messages and replies.

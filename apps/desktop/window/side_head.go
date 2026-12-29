@@ -63,7 +63,7 @@ func (b *sidebar) folderHead(it sideItem) {
 func (b *sidebar) folderLine(it sideItem) {
 	a := b.a
 	ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
-		ui.Icon(a.spaces.places().icon(it.path)).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
+		headMark(a.spaces.places().icon(it.path))
 		headName(it.name)
 		if it.near != "" {
 			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted.Alpha(nearAlpha)), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))
@@ -152,7 +152,7 @@ func foldHead(it sideItem, svg *ui.SVG, toggle func()) {
 	head.Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
 			if svg != nil {
-				ui.Icon(svg).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
+				headMark(svg)
 			}
 			headName(it.name)
 			if !it.folded {

@@ -283,3 +283,90 @@ func TestTheSidePanesTakeTurns(t *testing.T) {
 	tt.Resize(1300, 780)
 	shows("in a wide window", true, true)
 }
+
+// The sidebar can be reopened even at minimum width. A taller viewport
+// lets the test inspect the same columns without scrolling past providers.
+func TestSettingsWithTheSidebarOpen(t *testing.T) {
+	for _, c := range roomCases {
+		t.Run(c.name, func(t *testing.T) {
+			c.height = modelsSnapHeight * c.zoom
+			a := modelsApp(sampleHeld)
+			r := &rig{t: t, app: a, tt: ui.NewTester(a.View, c.width, c.height)}
+			r.room(c)
+			left, right := c.pane(rowStart)
+			check := func(names ...string) {
+				t.Helper()
+				for _, name := range names {
+					at, ok := r.tt.AccessNamed(name)
+					if !ok {
+						t.Errorf("missing %s", name)
+						continue
+					}
+					shownWhole(t, name, at, left, right)
+				}
+			}
+			check("Search the models", "Offer Sonnet 5.5")
+			name := boxOf(t, r.tt, "Sonnet 5.5")
+			sw, _ := r.tt.AccessNamed("Offer Sonnet 5.5")
+			if name.W < textWidth("Sonnet 5.5", sizeUI)*c.zoom-1 || name.Y > sw.Bounds.Y+sw.Bounds.H || name.Y+name.H < sw.Bounds.Y {
+				t.Errorf("model name %v no longer fits beside the switch %v", name, sw.Bounds)
+			}
+			for _, v := range []string{"250k", "300k", "Nearly full"} {
+				if b := boxOf(t, r.tt, v); b.W == 0 || b.X+b.W > right {
+					t.Errorf("%s lies at %v", v, b)
+				}
+			}
+			a.panes.showPage(pageAppearance)
+			settle(r.tt)
+			check("Dark", "Large", "Wrap", "Verbose")
+		})
+	}
+}
+
+// In a narrow footer the tooltip still names the plan, leaving the
+// available space for the actual model name.
+func TestPlanKeepsTheModelReadable(t *testing.T) {
+	for _, running := range []bool{false, true} {
+		r := newRig(t)
+		if running {
+			r.running()
+			r.tt.Type("next")
+			r.tt.Resize(800, 600)
+		} else {
+			r.tt.Resize(minWidth, minHeight)
+			r.app.ToggleOverview()
+		}
+		const id = contract.ProviderChatGPT + "/one"
+		const name = "GPT-6 Codex"
+		c := r.app.catalog.Peek()
+		c.DefaultModel = id
+		c.Providers = []contract.ProviderInfo{{ID: contract.ProviderChatGPT, Name: "ChatGPT", Connected: true}}
+		c.Models = []contract.ModelInfo{{ID: id, Provider: "ChatGPT", Name: name, Efforts: sampleEfforts}}
+		r.app.catalog.hear(c)
+		r.app.picker.pickedEffort.Set("xhigh")
+		settle(r.tt)
+		if model := boxOf(t, r.tt, name); model.W < textWidth(name, sizeUI)-1 || r.shows(lineOnPlan) || r.app.picker.modelTip() != name+" · "+lineOnPlan {
+			t.Errorf("running=%v model %v, tooltip %q", running, model, r.app.picker.modelTip())
+		}
+	}
+}
+
+// A hover reveals Make default without moving the switch or the model below it.
+func TestModelControlsStayStillOnHover(t *testing.T) {
+	a := modelsApp(sampleHeld)
+	tt := ui.NewTester(a.View, minWidth, modelsSnapHeight)
+	settle(tt)
+	a.ToggleSidebar()
+	settle(tt)
+	positions := func() [2]ui.Rect {
+		return [2]ui.Rect{boxOf(t, tt, "Offer Haiku 5.5"), boxOf(t, tt, "Sonnet 5.5")}
+	}
+	before := positions()
+	if err := tt.Hover("Haiku 5.5"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tt)
+	if after := positions(); before != after || !tt.HasText("Make default") {
+		t.Errorf("hover moved %v to %v, Make default visible %v", before, after, tt.HasText("Make default"))
+	}
+}

@@ -122,9 +122,14 @@ func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string])
 	} else if !f.Deleted {
 		cell.OnClick(func() { a.opener.openFile(f.Path) })
 	}
+	gap := float32(cardMarkGap)
+	if selected != nil {
+		gap = gapLoose
+	}
 	cell.Children(func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { iconIn(kind.mark, kind.ink, iconSize) })
-		rowText(filepath.Base(f.Path), ink, func() string { return v.folderOf(f.Path) }, s.Of())
+		rowLead(kind.mark, kind.ink, gap, func() {
+			rowText(filepath.Base(f.Path), ink, func() string { return v.folderOf(f.Path) }, s.Of())
+		})
 		fileCounts(linesOf(f))
 	})
 	v.fileMenu(cell, f)

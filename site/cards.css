@@ -54,6 +54,7 @@
 }
 @media (max-width: 560px) {
   .thread li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 1rem; }
+  .thread p { overflow-wrap: anywhere; }
   .thread li::after { top: 20px; }
   .thread li:first-child::before { top: 25px; }
   .thread li:last-child::before { bottom: auto; height: 25px; }
@@ -65,8 +66,8 @@
 
 /* One tab per card, with the three forms it can take in the same window. Only a
    panel card has sizes. */
-#cards .tabs { gap: 2px clamp(12px, 2vw, 32px); margin-top: 22px; padding-block: 3px; }
-#cards .tabs button { flex: none; font-size: clamp(.89rem, 2vw, 1.02rem); padding: 8px 0; scroll-margin-top: 74px; }
+#cards .tabs { display: grid; grid-template-columns: repeat(10, max-content); gap: 0 min(2vw, 28px); margin-top: 20px; }
+#cards .tabs button { font-size: clamp(.89rem, 2vw, 1.02rem); font-weight: 500; padding: 8px 0; scroll-margin-top: 74px; }
 #cards .defs { display: none; }
 #cards .deck { margin-top: 18px; touch-action: pan-y pinch-zoom; }
 #cards .layout-controls { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -165,7 +166,7 @@
 #cards .tools, #cards .cost i:last-child { background: #b49660; }
 #cards .notice { background: #b39adc; }
 #cards .rules { background: #5a6697; }
-#cards .context ul { max-width: 254px; grid-template-columns: auto 1fr; column-gap: 12px; font-size: 12px; }
+#cards .context ul { grid-template-columns: repeat(2, minmax(max-content, 1fr)); column-gap: 12px; font-size: 12px; }
 #cards .cost .bar { grid-template-columns: 2fr 1fr 1fr; }
 #cards .curve { display: block; width: 100%; height: 34px; margin-top: 8px; fill: none; stroke: #6c93c0; stroke-width: 2; }
 #cards .curve path:nth-child(2) { stroke: #b0748a; }
@@ -212,11 +213,16 @@
   [data-motion="on"] #cards .done .dock .progress ul { transition-delay: .3s; }
 }
 @keyframes cardSlide { from { transform: translateY(6px); opacity: .35; } }
-@media (max-width: 800px) {
+@media (max-width: 51em) {
+  #cards .tabs { gap: 0; justify-content: space-between; }
   #cards .conversation { padding-inline: 14px; }
   #cards [role="group"] button { padding-inline: 11px; }
   #cards .layout-controls .rest { position: absolute; clip-path: inset(50%); }
   #cards .words { min-height: 82px; }
+}
+@media (max-width: 45em) {
+  #cards .tabs { grid-template-columns: repeat(5, max-content); }
+  #cards .tabs button { text-align: left; }
 }
 @media (max-width: 610px) {
   #cards .scene[data-place="sidebar"] { grid-template-columns: minmax(0, 1fr) min(300px, 100%); }
@@ -228,8 +234,10 @@
   #cards .scene[data-place="composer"] .rail { display: none; }
   #cards [role="group"] button { min-width: 34px; padding-inline: 8px; font-size: .86rem; }
 }
-@media (max-width: 535px) {
-  #cards .layout-controls { row-gap: 6px; }
+@media (max-width: 34.5em) {
+  #cards .tabs { margin-top: 12px; }
+  #cards .deck { margin-top: 14px; }
+  #cards .layout-controls { row-gap: 8px; }
   #cards [role="group"] { width: 100%; }
   #cards [role="group"] button { flex-grow: 1; }
   #cards-progress .words p { grid-column: 1 / -1; }
@@ -237,17 +245,23 @@
   #cards .scene[data-place="sidebar"] .conversation { display: none; }
   #cards .scene[data-place="sidebar"] { grid-template-columns: minmax(0, 1fr); }
   #cards .scene[data-place="sidebar"] .rail { border-left: 0; }
+  #cards .words { margin-top: 16px; }
+  #cards .caption { min-height: 48px; padding-block: 6px; }
 }
 @media (max-width: 450px) {
-  #cards .tabs { gap: 0 14px; margin-top: 12px; }
-  #cards .tabs button { padding-block: 5px; }
+  #cards .tabs button { font-size: .875rem; padding-block: 7px; }
   #cards .layout-controls svg { display: none; }
   #cards .caption { font-size: .8rem; gap: 2px 8px; }
   #cards .rail { padding-inline: 10px; }
-  #cards .words { min-height: 108px; }
+  #cards .words { min-height: 90px; }
 }
-@media (max-width: 375px) {
+@media (max-width: 23.5em) {
+  [data-l="en"] #cards .tabs { grid-template-columns: repeat(4, max-content); }
   #cards [role="group"] button { padding-inline: 4px; }
+  [data-l="en"] #cards [aria-labelledby="cards-place"] button { white-space: normal; line-height: 1.25; flex-basis: 0; }
   #cards .rail { padding-inline: 7px; }
   #cards .context ul { font-size: 11px; column-gap: 8px; }
+}
+@media (max-width: 17em) {
+  [data-l="en"] #cards .tabs { grid-template-columns: repeat(2, 1fr); }
 }

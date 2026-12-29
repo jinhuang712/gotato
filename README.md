@@ -20,12 +20,12 @@ Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a sh
 
 [Architecture](#layers) · [Benchmarks](#benchmarks) · [Quick start](#quick-start)
 
-| Layer | What it gives you |
+| Layer | What it does |
 | --- | --- |
-| [Desktop](apps/desktop/README.md) | Inspect file changes and tool calls in a native window. Reopen the window to follow a task still running in the daemon. |
-| [Harness](docs/harness/README.md) | Desktop and its bundled CLI share a local daemon. It manages tools and rules and pools MCP connections across sessions. |
-| [Runtime](docs/runtime/README.md) | An in-process agent loop in `core`, with storage, context compaction and recovery in `runtime`. |
-| [Models](docs/models/specs/model.md) | An in-process API gateway for four model protocols, with backoff and retries for temporary rate limits. It uses only the Go standard library. |
+| [Desktop](apps/desktop/README.md) | Inspect file changes and steer running tasks in a native macOS window. |
+| [Harness](docs/harness/README.md) | Share sessions, tools and MCP connections across Desktop and the CLI. |
+| [Runtime](docs/runtime/README.md) | Run agents in Go, compact context and resume saved sessions. |
+| [Models](docs/models/specs/model.md) | Call four model APIs through an in-process gateway that retries rate-limited requests. |
 
 **One Language. One Binary.** The macOS app ships the native window, CLI and daemon in one executable. Go draws the window without cgo or a webview.
 

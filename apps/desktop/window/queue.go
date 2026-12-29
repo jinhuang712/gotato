@@ -31,10 +31,11 @@ func (c *conversations) queued() []timeline.Queued {
 }
 
 // queueBlock builds the messages that wait for the Run: one line each, cut to
-// one line of text, in a block of their own on the composer.
+// one line of text, in a block of their own on the composer. Their text starts
+// where that of the message being typed does.
 func (a *App) queueBlock() {
 	ui.Show(func() bool { return len(a.convs.queued()) > 0 }, func() {
-		block().Style(s.Padding(0, blockPad, blockFoot-queueTrim, blockPad)).Children(func() {
+		block().Style(s.Padding(0, composerPadSide, blockFoot-queueTrim, composerPadSide)).Children(func() {
 			ui.Row().Style(s.Height(blockHead-queueTrim), s.Gap(gapTight)).Children(func() {
 				iconIn(iconQueue, colors.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(colors.text2))

@@ -61,7 +61,12 @@ func settingsScroll(body func()) {
 // settingsColumn shapes the column a page is drawn in, centered as the
 // conversation's.
 func settingsColumn(col ui.Element) ui.Element {
-	return col.Style(s.Width(s.Fill), s.MaxWidth(columnWidth+2*settingsPad), s.Margin(0, s.AutoMargin), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
+	size := col.Size()
+	narrow := func() bool { return under(size.Get().Width, 2*settingsPad+rowStart+markControlWidth+rowEnd) }
+	// At high zoom, share the outer gutter with each row's own padding.
+	const inset = settingsPad - rowEnd
+	return col.Style(s.Width(s.Fill), s.MaxWidth(columnWidth+2*settingsPad), s.Margin(0, s.AutoMargin),
+		s.Padding(sidePad, settingsPad, settingsPad, settingsPad), s.When(narrow, s.Padding(sidePad, inset, settingsPad, inset)))
 }
 
 // settingsBlock builds rows of a page of Settings that belong together in a
@@ -113,14 +118,13 @@ func settingRow(key, name string, body, end func()) ui.Element {
 	})
 }
 
-// controlRow builds a row whose value is a control, which is centered on
-// the row's name and keeps its width: where the row is narrow, the name
-// takes two lines first.
+// controlRow centers a control beside its name. If that leaves too little
+// room for the name, the control goes below it.
 func controlRow(key, name string, control func()) {
 	settingFrame(key, s.Center, func() {
-		ui.Text(name).Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(settingRowNameLeast), s.MaxLines(2))
-		ui.Row().Style(s.NoShrink(true)).Children(control)
-	})
+		ui.Text(name).Style(s.FontSize(sizeUI), s.Basis(settingRowNameLeast), s.Grow(1), s.MinWidth(settingRowNameLeast), s.MaxLines(2))
+		ui.Row().Style(s.NoShrink(true), s.MaxWidth(s.Fill)).Children(control)
+	}).Style(s.Wrap(true), s.GapY(gapTight))
 }
 
 // aboutRow builds a row of About: its name, its value on one line, and its
@@ -139,7 +143,7 @@ func value(text string) ui.Element {
 	return ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.Grow(1), s.MinWidth(0))
 }
 
-// rowAction is a quiet button at the end of a row.
+// rowAction pairs a button's label with what it does.
 type rowAction struct {
 	label string
 	do    func()
@@ -165,16 +169,30 @@ func rowActions(key string, actions []rowAction) {
 	})
 }
 
-// settingsAction builds a row that is one action, with its icon where the rows
-// over it have the mark of a provider, and what end builds at its end, which may
-// be nil.
+// settingsAction builds a row that is one action, with its icon and its label in
+// line with those of a partHeadRow, and what end builds at its end, which may be
+// nil.
 func settingsAction(key string, svg *ui.SVG, label string, do, end func()) {
-	ui.ButtonBase().Key(key).Label(label).OnClick(do).
+	actionRow(key, rowAction{label, do}, gapLoose, func() { plainIcon(svg) }, end)
+}
+
+// providerAction is a settingsAction among the rows of providers, with its icon
+// in the room of their marks and its label in line with their names.
+func providerAction(key string, svg *ui.SVG, label string, do func()) {
+	actionRow(key, rowAction{label, do}, rowGap, func() { rowIcon(svg) }, nil)
+}
+
+// actionRow builds a row that is one action: what mark builds, the label gap
+// after it, and what end builds, which may be nil.
+func actionRow(key string, action rowAction, gap float32, mark, end func()) {
+	ui.ButtonBase().Key(key).Label(action.label).OnClick(action.do).
 		Style(s.TextColor(colors.text2), s.Hover(s.TextColor(colors.text))).
 		Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Height(actionRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-				rowIcon(svg)
-				ui.Text(label).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gap), s.Align(s.Center)).Children(func() {
+					mark()
+					ui.Text(action.label).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				})
 				if end != nil {
 					end()
 				}
@@ -182,11 +200,14 @@ func settingsAction(key string, svg *ui.SVG, label string, do, end func()) {
 		})
 }
 
-// rowIcon builds an icon in the room of a provider's mark.
+// plainIcon builds the icon of a row in the color of its text.
+func plainIcon(svg *ui.SVG) {
+	ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
+}
+
+// rowIcon builds a plainIcon in the room of a provider's mark.
 func rowIcon(svg *ui.SVG) {
-	ui.Box().Style(s.Width(providerMarkSize), s.Height(providerMarkSize), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize))
-	})
+	ui.Box().Style(s.Width(providerMarkSize), s.Height(providerMarkSize), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() { plainIcon(svg) })
 }
 
 // field builds a text field of the page: filled, with no border.

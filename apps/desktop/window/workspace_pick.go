@@ -38,7 +38,7 @@ const placeTip = "Where this conversation works"
 // the icon and the name of the Workspace, or the folder, cut where the room
 // ends, and the panel that picks another.
 func (s *spaceState) placeButton() {
-	b := ui.ButtonBase().Key("workspace").Tooltip(placeTip).
+	b := ui.ButtonBase().Key("workspace").Tooltip(func() string { return placeTip + " · " + s.a.folder() }).
 		Style(style.Height(controlHeight), style.MaxWidth(style.Fill), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeCaption), style.TextColor(colors.muted),
 			style.When(s.pickOpen, style.Background(colors.fill)), ground)
 	b.Children(func() {

@@ -133,8 +133,10 @@ func (v *taskCard) tasksMedium(now mediumKey) {
 	ui.Column().Style(s.Margin(listOver, 0, 0, 0)).Children(func() {
 		for _, t := range now.lines[:now.n] {
 			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-				taskIcon(t)
-				ui.Text(t.Command).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextColor(taskInk(t))).TruncateMiddle()
+				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(cardMarkGap)).Children(func() {
+					taskIcon(t)
+					ui.Text(t.Command).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextColor(taskInk(t))).TruncateMiddle()
+				})
 				figuresOf(v.taskTime(t), colors.muted)
 			})
 		}
@@ -186,13 +188,13 @@ func (v *taskCard) tasksList(columns func() int) {
 // click offers the log, the command and what the card's own menu does.
 func (v *taskCard) taskCell(t contract.TaskInfo) {
 	log := t.Log
-	cell := rowCell("task-"+t.ID, t.Command+", "+taskSigns[taskStateOf(t)].word(), ground).Group().Tooltip(t.Command)
+	state := taskSigns[taskStateOf(t)]
+	cell := rowCell("task-"+t.ID, t.Command+", "+state.word(), ground).Group().Tooltip(t.Command)
 	if v.opener.opensLog(log) {
 		cell.OnClick(func() { v.opener.open(log) })
 	}
 	cell.Children(func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { taskIcon(t) })
-		rowText(t.Command, taskInk(t), v.taskTime(t), s.FontFeatures("tnum"))
+		rowLead(state.mark, state.ink, cardMarkGap, func() { rowText(t.Command, taskInk(t), v.taskTime(t), s.FontFeatures("tnum")) })
 		if t.Running {
 			v.stopButton(t.ID)
 		}

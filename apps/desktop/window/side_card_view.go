@@ -7,8 +7,9 @@ import (
 
 // The sizes of a conversation's card, in points. The room over and under a
 // card's text is the same in every state, so that its title stays where it is
-// as its state changes. rowIndent is the column of the mark, which is that of
-// the icon in a folder's header.
+// as its state changes. The mark before a title and the icon in a folder's
+// header stand in the column of the icon of a sideAction, and rowIndent is how
+// far the text after them starts, as the label of a sideAction does.
 const (
 	rowPadY    = 7
 	titleTall  = 18
@@ -16,8 +17,8 @@ const (
 	cardBelow  = 2
 	cardLeast  = titleTall + 2*rowPadY
 	headIcon   = 14
-	headGap    = 7
-	rowIndent  = headIcon + headGap
+	headGap    = gapLoose
+	rowIndent  = iconSize + headGap
 	placeRaise = 2
 	textLines  = 2
 )
@@ -143,9 +144,18 @@ func (b *sidebar) sideField(c sideCard) {
 // sideMark builds the mark of a card's state in the column before its title,
 // which is there in every state so that the title never moves.
 func sideMark(c sideCard) {
-	ui.Box().Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-		ui.DynamicOn(func() cardState { return c.facts.Get().state }, stateMark)
-	})
+	markSlot(func() { ui.DynamicOn(func() cardState { return c.facts.Get().state }, stateMark) })
+}
+
+// markSlot builds the column before the text of a row of the list, with what
+// mark builds in its middle.
+func markSlot(mark func()) {
+	ui.Box().Style(style.Width(iconSize), style.Height(headIcon), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(mark)
+}
+
+// headMark builds the icon of a group's header in its markSlot.
+func headMark(svg *ui.SVG) {
+	markSlot(func() { ui.Icon(svg).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true)) })
 }
 
 // sideTitle builds a card's title, which is stronger while the card has

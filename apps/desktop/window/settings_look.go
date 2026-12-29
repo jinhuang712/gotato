@@ -23,9 +23,11 @@ func (a *App) lookChoice(s setting) {
 	controlRow(s.name, s.title, func() {
 		chosen := a.prefs.chosen(s)
 		seg := segmentFrame(chosen)
-		seg.Group.Key(s.name + "-ways").Style(style.Width(markControlWidth)).Children(func() {
+		size := seg.Group.Size()
+		icons := func() bool { return !under(size.Get().Width, markControlWidth) }
+		seg.Group.Key(s.name+"-ways").Style(style.Width(markControlWidth), style.MaxWidth(style.Fill)).Children(func() {
 			for i, c := range s.choices {
-				markSegment(seg.Segment(), s.name, c.label, func() bool { return chosen.Get() == i }, c.mark)
+				markSegment(seg.Segment(), s.name, c.label, func() bool { return chosen.Get() == i }, func() { ui.Show(icons, c.mark) })
 			}
 		})
 	})

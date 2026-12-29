@@ -70,7 +70,7 @@ func (m *modelsView) providersPart() {
 		plainBlock("to-connect", func() {
 			ui.For(m.popularProviders, providerID, m.providerRow)
 			m.findRow()
-			settingsAction("ask", iconCompose, "Something else? Ask the agent", m.askTheAgent, nil)
+			providerAction("ask", iconCompose, "Something else? Ask the agent", m.askTheAgent)
 		})
 	})
 }
@@ -270,7 +270,7 @@ func (m *modelsView) findRow() {
 		})
 		ui.For(m.foundProviders, providerID, m.providerRow)
 	}, func() {
-		settingsAction("find-open", iconSearch, "Find another provider", m.providerSearch.show, nil)
+		providerAction("find-open", iconSearch, "Find another provider", m.providerSearch.show)
 	})
 }
 

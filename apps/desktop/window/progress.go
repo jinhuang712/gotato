@@ -129,7 +129,7 @@ func (v *cardsView) progressFace(card CardPref) {
 		})
 	case card.Size == cardMedium:
 		headLine(progressTitle, func() { figuresOf(count, colors.muted) })
-		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { v.stepUnderWay(card, plan.inCard) })
+		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(cardMarkGap)).Children(func() { v.stepUnderWay(card, plan.inCard) })
 	case card.Place == placeComposer:
 		// The line is as high as the card comes to be, and so stays level with
 		// the card's mark while the card folds.
@@ -211,7 +211,7 @@ func stepLookOf(st contract.Step) stepLook {
 // stepLine builds one step in one line: a mark of its state and its label.
 func stepLine(st contract.Step) {
 	look := stepLookOf(st)
-	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
+	ui.Row().Style(s.Height(stepRow), s.Gap(cardMarkGap)).Children(func() {
 		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(look.ink))
 		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(look.ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0), look.stress)
 	})

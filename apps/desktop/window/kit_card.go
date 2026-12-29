@@ -9,11 +9,14 @@ import (
 
 // The sizes of what a card shows, in points.
 const (
-	// cardHead is the height of the first line of a card, cardRow that of one of
-	// its other lines, and cardIconSlot the room the mark before its title takes.
+	// cardHead is the height of the first line of a card, and cardRow that of one
+	// of its other lines. cardMarkGap is the room between the mark at the start of
+	// a line and its text, and cardIconSlot the room the two take, which is the
+	// same for a card's title and for its rows.
 	cardHead     = 16
 	cardRow      = 22
-	cardIconSlot = iconSize + gapTight
+	cardMarkGap  = gapTight
+	cardIconSlot = iconSize + cardMarkGap
 	// sizeCardFigure is the figure of a small card, which trackFigure sets tight,
 	// and sizeLeadFigure the one that leads a card's page.
 	sizeCardFigure = 26
@@ -289,6 +292,15 @@ func rowsHead(name string, count int, over float32) {
 func rowCell(key, label string, hover s.Attr) ui.Element {
 	cell := ui.ButtonBase().Key(key).Label(label)
 	return cell.Style(s.Height(listRow), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(gapLoose), s.Padding(0, listPad), s.Radius(radiusControl-cardPadX/2), s.Align(s.Start), s.Justify(s.Start), hover)
+}
+
+// rowLead builds the start of a row: its icon, and gap after it what text builds,
+// which takes the room up to the end of the row.
+func rowLead(mark *ui.SVG, ink s.Color, gap float32, text func()) {
+	ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gap), s.Align(s.Start)).Children(func() {
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { iconIn(mark, ink, iconSize) })
+		text()
+	})
 }
 
 // rowText builds the name of a row in the color ink, and under it the text sub

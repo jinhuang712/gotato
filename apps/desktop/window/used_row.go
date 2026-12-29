@@ -77,8 +77,7 @@ func (it usedItem) key() string {
 // of its kind, and its name over a second line.
 func (v *cardsView) usedCell(card string, it usedItem) {
 	v.usedButton(card, it, func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { iconIn(it.kind.mark, it.kind.ink, iconSize) })
-		rowText(it.title, colors.text, v.usedUnder(it), s.Of())
+		rowLead(it.kind.mark, it.kind.ink, cardMarkGap, func() { rowText(it.title, colors.text, v.usedUnder(it), s.Of()) })
 	})
 }
 

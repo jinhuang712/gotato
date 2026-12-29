@@ -87,7 +87,7 @@
           <video muted loop playsinline preload="none" data-src="assets/window-dark.mp4" aria-hidden="true"></video>
         </a>
       </div>
-      <div class="caption"><p><strong lang="en"><!-- made: binary -->One Language. One Binary.<!-- /made --></strong> · <a href="#handoff"><span class="zh">桌面与 CLI 共用一个后台服务</span><span class="en">Desktop and its CLI share one daemon</span></a></p>
+      <div class="caption"><p><strong lang="en"><!-- made: binary -->One Language. One Binary.<!-- /made --></strong> <span class="separator" aria-hidden="true">·</span> <a href="#handoff"><span class="zh">桌面与 CLI 共用一个后台服务</span><span class="en">Desktop and its CLI share one daemon</span></a></p>
         <button type="button" id="replay" hidden>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path class="pause" d="M4 2h3v12H4zM9 2h3v12H9z"/><path class="play" d="M3 2l11 6-11 6z"/></svg>
           <span class="pause"><span class="zh">暂停回放</span><span class="en">Pause replay</span></span>
@@ -171,7 +171,14 @@
   <section id="how" class="wrap">
     <h2 lang="en"><!-- made: durable -->Durable on Day One.<!-- /made --></h2>
     <p class="intro"><span class="zh">Runtime 把每一步写进你的存储。实例 A 停在第 47 步，实例 B 从第 48 步接手。</span><span class="en">The Runtime saves each step to your store. If instance A stops after step 47, instance B can resume at step 48.</span></p>
-    <div class="scroll" tabindex="0" role="region" aria-label="A Session on two instances">
+    <div class="scroll" role="region" aria-label="A Session on two instances">
+      <div class="handover" aria-hidden="true">
+        <b><span class="zh">实例 A 中断</span><span class="en">A stops</span></b>
+        <b><span class="zh">实例 B 接手</span><span class="en">B resumes</span></b>
+        <span>44</span><span>45</span><span>46</span><span>47</span>
+        <span>48</span><span>49</span><span>50</span><span>51</span><span>52</span><span>53</span>
+        <p><span class="zh">存储拒绝实例 A 迟到的写入，保留实例 B 的结果。</span><span class="en">The store rejects A’s late write and keeps B’s result.</span></p>
+      </div>
       <!-- made: handover --><svg viewBox="0 0 880 236" class="moves" aria-hidden="true">
 <style>@media (prefers-reduced-motion:no-preference){@keyframes h0{0%,4%{fill:var(--empty)}5%,96.5%{fill:var(--own)}97.5%,100%{fill:var(--empty)}}@keyframes h0n{0%,4%{opacity:0}5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h1{0%,9.167%{fill:var(--empty)}10.17%,96.5%{fill:var(--own)}97.5%,100%{fill:var(--empty)}}@keyframes h1n{0%,9.167%{opacity:0}10.17%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h2{0%,14.33%{fill:var(--empty)}15.33%,96.5%{fill:var(--own)}97.5%,100%{fill:var(--empty)}}@keyframes h2n{0%,14.33%{opacity:0}15.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h3{0%,19.5%{fill:var(--empty)}20.5%,96.5%{fill:var(--own)}97.5%,100%{fill:var(--empty)}}@keyframes h3n{0%,19.5%{opacity:0}20.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h4{0%,37.33%{fill:var(--empty)}38.33%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h4n{0%,37.33%{opacity:0}38.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h5{0%,42.5%{fill:var(--empty)}43.5%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h5n{0%,42.5%{opacity:0}43.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h6{0%,47.67%{fill:var(--empty)}48.67%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h6n{0%,47.67%{opacity:0}48.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h7{0%,52.83%{fill:var(--empty)}53.83%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h7n{0%,52.83%{opacity:0}53.83%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h8{0%,58%{fill:var(--empty)}59%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h8n{0%,58%{opacity:0}59%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h9{0%,63.17%{fill:var(--empty)}64.17%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h9n{0%,63.17%{opacity:0}64.17%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes ha{0%,24.67%{opacity:0}25.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hr{0%,57.33%{opacity:0}58.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hx{0%,61.5%{opacity:0}62.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hb{0%,30.67%{opacity:0}31.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}}</style>
 <text class="en" x="0" y="114" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">The Record</text>
@@ -560,7 +567,7 @@
 
   <section id="cards" class="wrap">
     <h2 id="cards-title"><span class="zh">卡片的位置和大小</span><span class="en">Move and resize cards</span></h2>
-    <p class="intro"><span class="zh">上下文、缓存和速度始终保留在你选的位置。暂时没有读数时显示「—」。其他卡片按会话内容出现。</span><span class="en">Context, Cache and Speed stay where you put them. A dash means there’s no reading yet. Other cards appear as the session needs them.</span></p>
+    <p class="intro"><span class="zh">上下文、缓存和速度始终保留在你选的位置。没有读数时显示「—」，其他卡片按需出现。</span><span class="en">Context, Cache and Speed stay in place. A dash means no reading yet. Other cards appear as needed.</span></p>
     <div class="tabs" role="tablist" aria-labelledby="cards-title">
       <button type="button" role="tab" id="cards-tab-context" aria-controls="cards-context" aria-selected="true"><span class="zh">上下文</span><span class="en">Context</span></button>
       <button type="button" role="tab" id="cards-tab-progress" data-place="composer" aria-controls="cards-progress" aria-selected="false" tabindex="-1"><span class="zh">进度</span><span class="en">Progress</span></button>
@@ -854,9 +861,9 @@
     <h2><span class="zh">开始使用</span><span class="en">Get started</span></h2>
     <p class="intro"><span class="zh">Go 库已可安装，建议固定版本。需要 Go <!-- made: go -->1.27.5<!-- /made --> 以上。</span><span class="en">Pin the Go libraries to a release. Gotato requires Go <!-- made: go -->1.27.5<!-- /made --> or newer.</span></p>
     <div class="tabs" role="tablist" aria-label="Quick start">
-      <button type="button" role="tab" id="in-go" aria-controls="panel-go" aria-selected="true"><span class="zh">放进 Go 程序</span><span class="en">In a Go program</span></button>
-      <button type="button" role="tab" id="as-command" aria-controls="panel-command" aria-selected="false" tabindex="-1"><span class="zh">作为命令</span><span class="en">As a command</span></button>
-      <button type="button" role="tab" id="as-app" aria-controls="panel-app" aria-selected="false" tabindex="-1"><span class="zh">作为桌面应用</span><span class="en">As a desktop app</span></button>
+      <button type="button" role="tab" id="in-go" aria-controls="panel-go" aria-selected="true"><span class="zh">Go 程序</span><span class="en">Go library</span></button>
+      <button type="button" role="tab" id="as-command" aria-controls="panel-command" aria-selected="false" tabindex="-1"><span class="zh">命令行</span><span class="en">CLI</span></button>
+      <button type="button" role="tab" id="as-app" aria-controls="panel-app" aria-selected="false" tabindex="-1"><span class="zh">桌面应用</span><span class="en">Desktop</span></button>
     </div>
     <div role="tabpanel" id="panel-go" aria-labelledby="in-go">
       <p><span class="zh">新建一个文件夹，把这段代码存为 <code>main.go</code>：</span><span class="en">Save this as <code>main.go</code> in a new folder.</span></p>

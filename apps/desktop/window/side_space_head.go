@@ -46,7 +46,7 @@ func (b *sidebar) spaceLink(it sideItem) {
 	link.Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
 			ui.Row().Style(style.Gap(headGap), style.MinWidth(0), style.Margin(0, spaceNamePad, 0, 0)).Children(func() {
-				ui.Icon(iconWorkspace).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
+				headMark(iconWorkspace)
 				headName(it.name).Style(style.When(b.spaceShows(it.space), style.TextColor(colors.text)))
 			})
 			b.spaceChevron(it)

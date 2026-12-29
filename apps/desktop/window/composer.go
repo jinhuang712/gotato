@@ -24,7 +24,9 @@ const (
 	sendMenuWidth = 240
 
 	// The composer widths at which the footer makes room for the send
-	// controls, giving up the provider, the arrow and finally the effort.
+	// controls. The plan note yields first, then the provider, the send
+	// arrow and finally the effort. The model tooltip always names the plan.
+	hidePlanAt      = 600
 	hideProviderAt  = 480
 	hideSendArrowAt = 372
 	hideEffortAt    = 318
@@ -154,14 +156,19 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 			c.a.handing.handedStrip()
 			ui.Row().Style(s.Align(s.Start)).Children(func() { c.draftField(dock, size) })
 		})
-		showProvider := func() bool { return !c.a.convs.running() || size.Get().Width > hideProviderAt }
+		showProvider := func() bool {
+			width := size.Get().Width
+			return width == 0 || width > hideProviderAt
+		}
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 			if c.a.cfg.PickFiles != nil {
 				iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
 			}
 			c.a.picker.modelButton(showProvider)
 			ui.Show(func() bool { return !c.a.convs.running() || size.Get().Width > hideEffortAt }, c.a.picker.effortButton)
-			ui.Show(showProvider, c.a.models.planLabel)
+			ui.Show(func() bool {
+				return showProvider() && (!c.a.convs.running() || size.Get().Width >= hidePlanAt)
+			}, c.a.models.planLabel)
 			ui.Spacer()
 			c.runControls(size)
 		})

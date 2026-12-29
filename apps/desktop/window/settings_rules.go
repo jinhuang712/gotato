@@ -65,8 +65,8 @@ func (k *keptRules) rulesProblems() []contract.Problem {
 
 // suggestRow builds the switch that lets the Agent suggest rules.
 func (k *keptRules) suggestRow(f *form) {
-	ui.Row().Style(s.Padding(gapLoose, rowEnd, gapLoose, rowStart), s.Gap(rowGap), s.Align(s.Center), s.TextColor(colors.text2)).Children(func() {
-		rowIcon(iconChat)
+	ui.Row().Style(s.Padding(gapLoose, rowEnd, gapLoose, rowStart), s.Gap(gapLoose), s.Align(s.Center), s.TextColor(colors.text2)).Children(func() {
+		plainIcon(iconChat)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
 				ui.Text("Suggest rules").Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true))
