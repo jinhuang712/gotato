@@ -29,6 +29,12 @@ type slot struct {
 	runner *runner
 }
 
+// replicates reports whether s and other are trials of one task on one model,
+// on the same side or not.
+func (s slot) replicates(other slot) bool {
+	return s.task.ID == other.task.ID && s.runner.env.Model == other.runner.env.Model
+}
+
 // slotsOf is every trial of tasks in the order it is started: each trial of
 // each task on each runner in turn, so that the two sides of a comparison
 // start each trial together and meet the same provider.
@@ -44,10 +50,16 @@ func slotsOf(tasks []task.Task, trials int, runners ...*runner) []slot {
 	return all
 }
 
+// costRounding is what sums of costs may be off by, in US dollars, so that a
+// trial that ends exactly at the cap is not taken to pass it.
+const costRounding = 1e-9
+
 // pool plays trials at once, as many as the machine and the cost cap allow:
 // it starts them in order, each once the machine has room for one more and
-// the cost spent, with the estimated cost of the trials running, is under the
-// cap.
+// the cost spent, with the estimated cost of the trials running and of this
+// one, is within the cap. The replicas of a task wait for its first trials to
+// tell what it costs, while other tasks play. A trial may cost more than its
+// estimate, so the cap holds back what starts and bounds no bill.
 type pool struct {
 	maxCost float64
 	log     io.Writer
@@ -83,15 +95,23 @@ func newPool(maxCost float64, log io.Writer, seed *costs) *pool {
 // or with the context's error.
 func (p *pool) play(ctx context.Context, all []slot) error {
 	var wg sync.WaitGroup
-	for i, s := range all {
-		if err := p.wait(ctx, s); err != nil {
+	left := slices.Clone(all)
+	for len(left) > 0 {
+		next, running, err := p.wait(ctx, left)
+		if err != nil {
 			wg.Wait()
 			if errors.Is(err, errCostCap) {
-				fmt.Fprintln(p.log, p.stopped(len(all)-i, len(all)))
+				fmt.Fprintln(p.log, p.stopped(len(left), len(all)))
 			}
 			return err
 		}
-		running := p.start(s)
+		s := left[next]
+		left = slices.Delete(left, next, next+1)
+		// [CONTRACT] the other side of a pair that began goes first, or replicas that may start by now would part the two.
+		if next < len(left) && left[next].replicates(s) && left[next].n == s.n {
+			other := left[next]
+			left = slices.Insert(slices.Delete(left, next, next+1), 0, other)
+		}
 		wg.Go(func() {
 			t, err := s.runner.trial(ctx, s.task, s.n)
 			p.end(running, t, err)
@@ -101,12 +121,13 @@ func (p *pool) play(ctx context.Context, all []slot) error {
 	return p.failed
 }
 
-// wait returns once s may start, or with why it may not: a trial that failed,
-// the context's end, or the cap reached with no trial running.
-func (p *pool) wait(ctx context.Context, s slot) error {
+// wait starts a trial of left once one may, and returns its place there, or why
+// none may: a trial that failed, the context's end, or a cap that no trial left
+// fits with none running.
+func (p *pool) wait(ctx context.Context, left []slot) (int, *runningTrial, error) {
 	for {
-		if ready, err := p.ready(ctx, s); ready || err != nil {
-			return err
+		if next, started, err := p.startNext(ctx, left); started != nil || err != nil {
+			return next, started, err
 		}
 		select {
 		case <-p.ended:
@@ -116,34 +137,91 @@ func (p *pool) wait(ctx context.Context, s slot) error {
 	}
 }
 
-// ready reports whether s may start now, or why it never may, as wait says.
-func (p *pool) ready(ctx context.Context, s slot) (bool, error) {
+// startNext starts the next trial of left when it may start now, and returns its
+// place there. It starts none when none may yet, and says why when none ever
+// may, as wait does.
+func (p *pool) startNext(ctx context.Context, left []slot) (int, *runningTrial, error) {
 	p.mu.Lock()
-	failed, running := p.failed, len(p.running)
-	committed := p.spent + p.runningCost()
-	alone := s.runner.signsIn() && slices.ContainsFunc(p.running, func(t *runningTrial) bool { return t.runner.signsIn() })
+	running := len(p.running)
 	p.mu.Unlock()
+	// [CONCURRENCY] the load is slow to read and trials end meanwhile, so it is read with mu free and before anything is decided.
+	room := running == 0 || p.room(running)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	next := p.next(left)
 	switch {
-	case failed != nil:
-		return false, failed
+	case p.failed != nil:
+		return -1, nil, p.failed
 	case ctx.Err() != nil:
-		return false, ctx.Err()
-	case committed >= p.maxCost && running == 0:
-		return false, errCostCap
-	case committed >= p.maxCost:
-		return false, nil
+		return -1, nil, ctx.Err()
+	// [LIVENESS] with no trial running, none will end that lets another start.
+	case next < 0 && len(p.running) == 0:
+		return -1, nil, errCostCap
+	// [CONTRACT] a trial that runs may cost less than its estimate and leave room, or be the observation that others wait for.
+	case next < 0 || p.passesCap(left[next], p.spent+p.runningCost()):
+		return -1, nil, nil
 	// [SECURITY] two processes that renew one sign-in at once can lose it, so the trials that use it run one at a time, whatever their models.
-	case alone:
-		return false, nil
+	case left[next].runner.signsIn() && slices.ContainsFunc(p.running, func(t *runningTrial) bool { return t.runner.signsIn() }):
+		return -1, nil, nil
+	// [CONCURRENCY] trials that share a busy machine measure its load, and one alone always may start.
+	case len(p.running) > 0 && !room:
+		return -1, nil, nil
 	}
-	return running == 0 || p.room(running), nil
+	return next, p.start(left[next]), nil
+}
+
+// next is the place in left of the first trial that waits for no observation
+// and fits what is not spent, or -1; the caller holds mu.
+func (p *pool) next(left []slot) int {
+	return slices.IndexFunc(left, func(s slot) bool {
+		// [CONTRACT] a task goes on with its first trial left or not at all, or its cheaper side would play on with nothing to compare.
+		first := left[slices.IndexFunc(left, s.replicates)]
+		return first.n == s.n && first.runner == s.runner && !p.unobserved(s) && !p.passesCap(s, p.spent)
+	})
+}
+
+// unobserved reports whether s is to wait for what its task costs: another
+// trial of the task on its model runs, on a side that has no known cost of the
+// task yet. The two sides of a pair do not wait for each other. The caller
+// holds mu.
+func (p *pool) unobserved(s slot) bool {
+	return slices.ContainsFunc(p.running, func(t *runningTrial) bool {
+		return t.replicates(s) && t.n != s.n && !t.runner.run.observed(s.task.ID)
+	})
+}
+
+// passesCap reports whether s is estimated to take committed past the cap; the
+// caller holds mu.
+func (p *pool) passesCap(s slot, committed float64) bool {
+	usd := p.estimate(s)
+	// [LIVENESS] a trial of a cost unknown starts under a cap not reached, or no cost would ever be known.
+	if math.IsInf(usd, 1) {
+		usd = 0
+	}
+	return committed >= p.maxCost || committed+usd > p.maxCost+costRounding
+}
+
+// estimate is what s is likely to cost: the mean of what trials of the task
+// cost on its own side, or else what the costs of all say, and then no less than
+// what those known before the pool played say. The caller holds mu.
+func (p *pool) estimate(s slot) float64 {
+	m := s.runner.priced()
+	own := func(e spending) bool { return e.side == s.runner.run && e.task == s.task.ID }
+	if usd, ok := meanOn(m, p.costs.ended, own); ok {
+		return usd
+	}
+	usd := p.costs.estimate(s.task.ID, m)
+	history := (&costs{known: p.costs.known}).estimate(s.task.ID, m)
+	// [CONTRACT] the cheap end of one side says nothing of the other, whose trial may still run and cost what history says.
+	if !math.IsInf(history, 1) {
+		usd = max(usd, history*p.costs.drift(m))
+	}
+	return usd
 }
 
 // start counts s as running, and every running trial as having run beside as
-// many as now run.
+// many as now run; the caller holds mu.
 func (p *pool) start(s slot) *runningTrial {
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	started := &runningTrial{slot: s}
 	p.running = append(p.running, started)
 	for _, other := range p.running {
@@ -174,7 +252,7 @@ func (p *pool) end(ended *runningTrial, t trial, err error) {
 		p.failed = cmp.Or(p.failed, err)
 		return
 	}
-	p.charge(t, r.priced())
+	p.charge(ended.slot, t)
 	p.note(ended.slot, t.note())
 }
 
@@ -201,33 +279,39 @@ func (p *pool) wake() {
 func (p *pool) runningCost() float64 {
 	sum := 0.0
 	for _, t := range p.running {
-		sum += p.costs.estimate(t.task.ID, t.runner.priced())
+		sum += p.estimate(t.slot)
 	}
 	return sum
 }
 
-// charge counts what t cost on m toward the cap, and as what its task costs. A
-// cost that is not known, or not whole, counts at the estimate of one when that
-// is more; the caller holds mu.
-func (p *pool) charge(t trial, m pricedModel) {
-	usd := p.costs.estimate(t.Task, m)
+// charge counts what t, the trial of s, cost toward the cap, and as what its
+// task costs. A cost that is not known, or not whole, counts at the estimate of
+// one when that is more; the caller holds mu.
+func (p *pool) charge(s slot, t trial) {
+	usd := p.estimate(s)
 	if known := t.Metrics.CostUSD; known != nil {
-		whole := t.Metrics.UnpricedRequests+t.Metrics.UnpricedSubagents == 0
-		if whole || math.IsInf(usd, 1) || usd < *known {
+		if t.costKnown() || math.IsInf(usd, 1) || usd < *known {
 			usd = *known
 		}
 	}
 	p.spent += usd
 	if !math.IsInf(usd, 1) {
-		p.costs.ended = append(p.costs.ended, spendingOf(t, usd))
+		ended := spendingOf(t, usd)
+		if t.costKnown() {
+			ended.side = s.runner.run
+		}
+		p.costs.ended = append(p.costs.ended, ended)
 	}
 }
 
 // stopped is the line that says why the cap left trials of all unstarted.
 func (p *pool) stopped(left, all int) string {
 	why := cost(p.spent) + " spent of"
-	if math.IsInf(p.spent, 1) {
+	switch {
+	case math.IsInf(p.spent, 1):
 		why = "the cost of a trial is not known, so nothing holds"
+	case p.spent < p.maxCost:
+		why = cost(p.spent) + " spent, and each trial left is estimated to pass"
 	}
 	return fmt.Sprintf("stopped: %s the $%.2f cap; %d of %d trials not started", why, p.maxCost, left, all)
 }

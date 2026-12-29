@@ -58,6 +58,11 @@ func (t trial) stripped() trial {
 	return t
 }
 
+// costKnown reports whether the cost of t is known, and whole.
+func (t trial) costKnown() bool {
+	return t.Metrics.CostUSD != nil && t.Metrics.UnpricedRequests+t.Metrics.UnpricedSubagents == 0
+}
+
 // run is the trials of one setting, played now or read from a file. A run
 // with no trial is one that did not play.
 type run struct {
@@ -129,6 +134,12 @@ func (r *run) spent() float64 {
 		}
 	}
 	return sum
+}
+
+// observed reports whether a trial of the task of this id ended with its cost
+// known.
+func (r *run) observed(id string) bool {
+	return slices.ContainsFunc(r.trials, func(t trial) bool { return t.Task == id && t.costKnown() })
 }
 
 // lastPlayed is when the run's last trial started, and the zero time when none

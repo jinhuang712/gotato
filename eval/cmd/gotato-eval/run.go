@@ -71,7 +71,7 @@ func (f *runFlags) bind(fs *flag.FlagSet) {
 	fs.StringVar(&f.effort, "effort", "", "the model's effort; empty is the agent's default")
 	fs.StringVar(&f.variant, "variant", "", "a `name` for what this run tries, kept in each trial")
 	fs.IntVar(&f.trials, "trials", 1, "trials of each task")
-	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial once the trials cost this many US dollars (required)")
+	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial estimated to take the cost of the trials past this many US dollars (required)")
 	fs.StringVar(&f.out, "out", "", "the run's `folder`, which holds no run yet (default eval/results/<time> of the repository)")
 	fs.StringVar(&f.gotato, "gotato", "", "`path` to a built gotato executable")
 	fs.BoolVar(&f.noSubagents, "no-subagents", false, "pass --no-subagents to gotato for ablation runs")
@@ -128,7 +128,7 @@ func (f *runFlags) printTrials(out io.Writer, tasks []task.Task) {
 				t.ID, i, f.model, cmp.Or(f.effort, "-"), cmp.Or(f.variant, "-"), t.LimitSeconds)
 		}
 	}
-	fmt.Fprintf(out, "%d trials, at most $%.2f\n", n, f.maxCost)
+	fmt.Fprintf(out, "%d trials, started under a cap of $%.2f\n", n, f.maxCost)
 }
 
 // newRunner is the runner of the flags' run, in the folder they name or in one

@@ -204,8 +204,8 @@ func TestACheckThatCountsGivesAScore(t *testing.T) {
 	}
 }
 
-// The run starts no trial once the cost so far reaches its cap, says so,
-// and returns an error.
+// The run starts no trial that would take the cost so far past its cap, says
+// so, and returns an error.
 func TestTheRunStopsAtItsMaxCost(t *testing.T) {
 	root := t.TempDir()
 	tasks := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b"), stubTask(t, root, "c")}
@@ -214,10 +214,10 @@ func TestTheRunStopsAtItsMaxCost(t *testing.T) {
 	if !errors.Is(err, errCostCap) {
 		t.Fatalf("err = %v, want the cost cap", err)
 	}
-	if stub.runs.Load() != 2 {
-		t.Errorf("trials run = %d, want 2: the second reaches the cap", stub.runs.Load())
+	if stub.runs.Load() != 1 {
+		t.Errorf("trials run = %d, want 1: a second would take the cost to $2, past the cap", stub.runs.Load())
 	}
-	if !strings.Contains(log, "1 of 3 trials not started") {
+	if !strings.Contains(log, "$1.0000 spent, and each trial left is estimated to pass the $1.50 cap; 2 of 3 trials not started") {
 		t.Errorf("the log does not say what was not started:\n%s", log)
 	}
 }

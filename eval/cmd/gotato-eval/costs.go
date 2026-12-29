@@ -21,6 +21,9 @@ type spending struct {
 	task  string
 	usage models.Usage
 	usd   float64
+	// side is the run whose trial was seen to cost usd, and nil for a cost that
+	// was estimated, known in part or known before.
+	side *run
 }
 
 // spendingOf is what t cost, usd.

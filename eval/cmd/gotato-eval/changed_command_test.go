@@ -2,11 +2,16 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // answering is a gotato whose model answered one request, and mute is one that
@@ -104,6 +109,37 @@ func TestChangedPlaysTheForkAndTheTree(t *testing.T) {
 				t.Errorf("a checkout is left: %s, %v", trees, err)
 			}
 		})
+	}
+}
+
+// changed whose trials cost far more than the baseline says plays one pair,
+// learns their cost from it, and stops there with the two sides compared.
+func TestChangedStopsAfterADearPair(t *testing.T) {
+	dear := strings.Replace(answering, `"input_tokens":1000,`, `"input_tokens":1000000,`, 1)
+	root := changedRepo(t, dear, dear+"\n// changed\n")
+	t.Chdir(string(root))
+	rates, err := ratesOf(catalog.Embedded(), "anthropic/claude-haiku-5-5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	twoAndAHalf := strconv.FormatFloat(2.5*rates.Cost(models.Usage{InputTokens: 1_000_000, OutputTokens: 10}), 'f', -1, 64)
+	out, err := callEval(t, "changed", "--base", "main", "--task", "answer", "--max-cost", twoAndAHalf)
+	if !errors.Is(err, errCostCap) {
+		t.Errorf("err = %v, want the cost cap", err)
+	}
+	for _, want := range []string{"4 of 6 trials not started", "commit them with the change"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("changed does not say %q:\n%s", want, out)
+		}
+	}
+	records, _ := filepath.Glob(root.path(runsDir, "*.jsonl"))
+	for _, record := range records {
+		if trials, err := readTrials(record); err != nil || len(trials) != 1 {
+			t.Errorf("%s holds %d trials, want 1: %v", record, len(trials), err)
+		}
+	}
+	if len(records) != 2 {
+		t.Errorf("the records are %q, want one of each side", records)
 	}
 }
 

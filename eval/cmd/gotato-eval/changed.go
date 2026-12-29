@@ -64,7 +64,7 @@ func (f *changedFlags) bind(fs *flag.FlagSet) {
 	})
 	fs.Func("on", "the model of a wire, as `wire=provider/model`, that a change of the wire's code plays on; repeat it for more", f.setOn)
 	fs.IntVar(&f.trials, "trials", f.trials, "trials of each task on each side")
-	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial once both sides' trials cost this many US dollars (required unless -n)")
+	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial estimated to take the cost of both sides' trials past this many US dollars (required unless -n)")
 	fs.BoolVar(&f.dryRun, "n", false, "print the plan and play nothing")
 }
 
