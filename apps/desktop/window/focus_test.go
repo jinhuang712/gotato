@@ -145,6 +145,77 @@ func TestEscapeClosesAPanelBeforeItStopsTheRun(t *testing.T) {
 	r.until("the stop reaches the Daemon", func() bool { return r.daemon.count(func() int { return r.daemon.aborts }) == 1 })
 }
 
+// Escape in the composer closes Find first, and stops the Run as it is pressed
+// again. A panel over the composer closes before both, and Interrupt still
+// sends while Find is open.
+func TestEscapeClosesFindBeforeItStopsTheRun(t *testing.T) {
+	r := keymapRig(t, map[string]string{"escape": "CmdOrCtrl+G"})
+	cv := r.running()
+	escape := func() {
+		r.tt.Key(ui.Cmd, ui.KeyG)
+		r.tt.Advance(ended)
+	}
+	find := func() {
+		r.t.Helper()
+		r.tt.Key(ui.Cmd, ui.KeyF)
+		r.tt.Advance(ended)
+		r.tt.Type("abc")
+		field := r.app.draft.field.LayoutBounds()
+		r.tt.ClickAt(ui.Point{X: field.X + field.W/2, Y: field.Y + field.H/2})
+		r.tt.Advance(ended)
+		if !r.app.find.open.Peek() || !r.typing() {
+			t.Fatal("Find is not open beside a composer with the focus")
+		}
+	}
+
+	find()
+	r.openModels()
+	escape()
+	if r.app.picker.modelOpen.Peek() || !r.app.find.open.Peek() || cv.stopAsked != "" {
+		t.Fatal("Escape on a panel did more than close it")
+	}
+	escape()
+	if r.app.find.open.Peek() || cv.stopAsked != "" {
+		t.Fatalf("Escape left Find open %v, and asked to stop %q", r.app.find.open.Peek(), cv.stopAsked)
+	}
+	r.typingAfter("Escape closed Find")
+
+	find()
+	r.tt.Type("now")
+	r.tt.Key(ui.Alt, ui.KeyPeriod)
+	r.until("the interrupt is sent", func() bool { return r.sentSoFar() == 1 })
+	if m := r.daemon.messages[0]; m.Kind != contract.MessageInterrupt || m.Text != "now" {
+		t.Errorf("with Find open, Interrupt sent %+v", m)
+	}
+	escape()
+	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 || cv.stopAsked != "" {
+		t.Fatal("Escape stopped the Run while Find was open")
+	}
+	escape()
+	r.until("the stop reaches the Daemon", func() bool { return r.daemon.count(func() int { return r.daemon.aborts }) == 1 })
+}
+
+// Escape in the composer closes Find before it takes back the earlier message
+// picked to go back to.
+func TestEscapeClosesFindBeforeItStaysHere(t *testing.T) {
+	k := newTalk(t)
+	k.exchange("First", "One")
+	k.tt.Key(ui.Cmd, ui.KeyF)
+	k.rest()
+	k.app.draft.rewindTo(k.app.convs.byID["s1"].live.Peek().Items()[0])
+	k.typingAfter("an earlier message was picked")
+	k.tt.Key(0, ui.KeyEscape)
+	k.rest()
+	if k.app.find.open.Peek() || k.app.draft.back.Peek().key == "" {
+		t.Fatalf("Escape left Find open %v, with the pick %+v", k.app.find.open.Peek(), k.app.draft.back.Peek())
+	}
+	k.tt.Key(0, ui.KeyEscape)
+	k.rest()
+	if k.app.draft.back.Peek().key != "" {
+		t.Error("Escape again left the pick")
+	}
+}
+
 // Command+Down jumps to the end of a conversation scrolled up, from the
 // composer as from anywhere.
 func TestCommandDownJumpsToTheEnd(t *testing.T) {

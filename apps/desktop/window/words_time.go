@@ -80,17 +80,24 @@ func remaining(minutes int) string {
 // age writes how long ago something happened in a few characters: now, 12m,
 // 2h, 3d, 5w.
 func age(d time.Duration) string {
-	switch {
-	case d < time.Minute:
+	if d < time.Minute {
 		return "now"
+	}
+	unit, suffix := ageUnit(d)
+	return fmt.Sprintf("%d%s", d/unit, suffix)
+}
+
+// ageUnit keeps the displayed age and the sidebar's next refresh in step.
+func ageUnit(d time.Duration) (time.Duration, string) {
+	switch {
 	case d < time.Hour:
-		return fmt.Sprintf("%dm", d/time.Minute)
+		return time.Minute, "m"
 	case d < day:
-		return fmt.Sprintf("%dh", d/time.Hour)
+		return time.Hour, "h"
 	case d < week:
-		return fmt.Sprintf("%dd", d/day)
+		return day, "d"
 	default:
-		return fmt.Sprintf("%dw", d/week)
+		return week, "w"
 	}
 }
 

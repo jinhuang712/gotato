@@ -99,7 +99,7 @@
 
 /* The chat stays anchored to the bottom as the card above it grows. */
 #cards .scene {
-  display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 44px 376px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 44px minmax(390px, auto);
   border: 1px solid var(--app-line); border-radius: 16px; overflow: hidden;
   background: var(--app); box-shadow: 0 10px 28px rgb(0 0 0 / .06);
   font: 400 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -180,7 +180,6 @@
 #cards .progress[data-size="medium"] li:not(:last-child), #cards .tasks[data-size="medium"] li small,
 #cards .tasks[data-size="medium"] li:last-child,
 #cards .card[data-size="small"] > :not(.head), #cards [data-size="small"] :is(em, del) { display: none; }
-#cards .rail :is(.files, .cache, .speed)[data-size="large"] ~ [data-size="medium"] { display: none; }
 #cards .rail [data-size="small"] { grid-column: auto; height: 88px; }
 #cards .rail [data-size="small"] .head { flex-wrap: wrap; gap: 1px 5px; font-size: 12px; }
 #cards .rail [data-size="small"] .head b { flex-basis: 100%; font-size: 23px; line-height: 1.3; margin-top: 2px; }
@@ -236,9 +235,8 @@
   #cards-progress .words p { grid-column: 1 / -1; }
   #cards .finish { grid-row: 1; }
   #cards .scene[data-place="sidebar"] .conversation { display: none; }
-  #cards .scene[data-place="sidebar"] .rail { grid-column: 2; }
-  #cards .scene[data-place="sidebar"] { grid-template-columns: minmax(0, 1fr) min(100%, 340px); background: var(--app-code); }
-  #cards .scene[data-place="sidebar"] :is(.rail, .titlebar) { background: var(--app); }
+  #cards .scene[data-place="sidebar"] { grid-template-columns: minmax(0, 1fr); }
+  #cards .scene[data-place="sidebar"] .rail { border-left: 0; }
 }
 @media (max-width: 450px) {
   #cards .tabs { gap: 0 14px; margin-top: 12px; }

@@ -137,13 +137,13 @@ func (c cardSource) sizeIn(f cardFold) string {
 	return f.size(c.state)
 }
 
-// tasksLine says that background tasks of the conversation run, and nothing when
-// none does.
+// tasksLine says how many background tasks of the conversation run, and nothing
+// when none does.
 func (c cardSource) tasksLine() cardLine {
 	if c.tasks == 0 {
 		return cardLine{}
 	}
-	return cardLine{kind: lineQuiet, text: plural(c.tasks, "task") + " running"}
+	return cardLine{kind: lineQuiet, text: plural(c.tasks, "background task")}
 }
 
 // facts are what the card shows at a size.
@@ -268,11 +268,14 @@ func (l liveFacts) count() string {
 	return l.steps.tight()
 }
 
-// progress is how far the plan is and the step a card names, and "" without
-// steps.
+// progress is how far the plan is and the step a card names, which is none once
+// every step is done, and "" without steps.
 func (l liveFacts) progress() string {
 	if l.steps.all == 0 {
 		return ""
+	}
+	if l.steps.n == l.steps.all {
+		return l.steps.words()
 	}
 	return l.steps.words() + " · " + l.step
 }

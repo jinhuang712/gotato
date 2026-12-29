@@ -12,8 +12,8 @@ import (
 // grouped, ordered and filtered by the person's choices, which the list
 // follows at once. The list is virtual, so a person with thousands of
 // conversations has only the rows in view made. The ages it shows follow the
-// clock: tick changes as the next age under an hour changes, as a new result
-// grows old, and as the day does.
+// clock: tick changes as the next age under an hour or of a Run changes, as a
+// new result grows old, and as the day does.
 func (b *sidebar) conversations() {
 	tick := ui.NewSignal(0)
 	b.followClock(tick)
@@ -66,9 +66,9 @@ func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 	return arrange(a.convs.sessions.Get(), l)
 }
 
-// followClock moves tick on as the next age of a row under an hour changes, as
-// a new result grows old, and as the day changes while the view counts days. It
-// waits for nothing while there is none of these.
+// followClock moves tick on as the next age of a row under an hour or of a Run
+// changes, as a new result grows old, and as the day changes while the view
+// counts days. It waits for nothing while there is none of these.
 func (b *sidebar) followClock(tick *ui.Signal[int]) {
 	a := b.a
 	c := ui.Current()
@@ -80,7 +80,7 @@ func (b *sidebar) followClock(tick *ui.Signal[int]) {
 		now := a.now()
 		wait, ok := nextChange(a.convs.sessions.Get(), now, a.prefs.Get())
 		for _, at := range starts.Get() {
-			if next, soon := nextMinute(at, now); soon && (!ok || next < wait) {
+			if next := untilAgeChange(now.Sub(at)); !ok || next < wait {
 				wait, ok = next, true
 			}
 		}

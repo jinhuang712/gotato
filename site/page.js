@@ -238,9 +238,9 @@
     return () => hovering;
   }
 
-  // Fill the remaining space with other cards from this session. The small
-  // tiles come in pairs, including the selected card if it occupies half a row.
-  function companions(scene, cards, active) {
+  // Keep Context, Cache and Speed in the scene when a card moves. A small
+  // panel card takes half a row, including when it is the selected card.
+  function companions(rail, dock, cards, active) {
     function example(name, size) {
       const card = cards.get(name).cloneNode(true);
       card.setAttribute("aria-hidden", "true");
@@ -248,15 +248,14 @@
       return card;
     }
 
-    const rail = scene.querySelector(".rail");
-    const dock = scene.querySelector(".dock");
-    const small = rail.firstElementChild?.dataset.size === "small";
-    const fullRow = rail.childElementCount && !small;
+    const small = rail.querySelectorAll('[data-size="small"]').length;
+    const fullRow = rail.childElementCount > small;
     if (!dock.childElementCount) dock.append(example(active === "cards-progress" ? "cards-cost" : "cards-progress", "small"));
-    const pair = ["cards-cache", "cards-speed", "cards-cost"].filter(name => name !== active);
-    rail.append(example(pair[0], "small"));
-    if (!small) rail.append(example(pair[1], "small"));
-    rail.append(example(active === "cards-context" ? "cards-mcp" : "cards-context", fullRow ? "medium" : "large"));
+    const tiles = ["cards-cache", "cards-speed"].filter(name => name !== active);
+    const summary = active === "cards-context" ? "cards-cost" : "cards-context";
+    if ((tiles.length + small) % 2) tiles.push(summary);
+    for (const name of tiles) rail.append(example(name, "small"));
+    if (!tiles.includes(summary)) rail.append(example(summary, fullRow ? "medium" : "large"));
     if (!fullRow) rail.append(example(active === "cards-files" ? "cards-extensions" : "cards-files", "medium"));
   }
 
@@ -304,6 +303,7 @@
     const cards = new Map(all('[role="tabpanel"]', deck).map(panel =>
       [panel.id, panel.querySelector(".card")]));
     const controls = deck.querySelector(".layout-controls");
+    const rail = scene.querySelector(".rail"), dock = scene.querySelector(".dock");
     const step = lastStep(deck);
     let active, place, size;
     let custom = false;
@@ -313,10 +313,10 @@
       const card = cards.get(active);
       card.dataset.size = size;
       scene.dataset.place = place;
-      scene.querySelector(".rail").replaceChildren();
-      scene.querySelector(".dock").replaceChildren();
-      scene.querySelector(place === "sidebar" ? ".rail" : ".dock").append(card);
-      companions(scene, cards, active);
+      rail.replaceChildren();
+      dock.replaceChildren();
+      (place === "sidebar" ? rail : dock).append(card);
+      companions(rail, dock, cards, active);
       if (moves() && !calm.matches) animateCard(card, before);
     }
 

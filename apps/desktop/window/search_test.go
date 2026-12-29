@@ -71,7 +71,7 @@ func TestTheButtonsOfASearch(t *testing.T) {
 	r.tt.Frame()
 	r.tt.Type("chat.go")
 	r.tt.Advance(searchPause)
-	r.until("the search answers", func() bool { return r.shows("2 conversations, 5 matches") })
+	r.until("the search answers", func() bool { return r.shows("2 conversations · 5 matches in messages") })
 
 	r.clickNamed("Said by")
 	r.clickNamed("Agent")
@@ -94,7 +94,7 @@ func TestTheButtonsOfASearch(t *testing.T) {
 	// the first of its name, since All places holds A.
 	r.tt.Key(0, ui.KeyL)
 	r.tt.Frame()
-	r.until("the place filters", func() bool { return r.shows("the filters hide 1 more") })
+	r.until("the place filters", func() bool { return r.shows("1 conversation · 1 match in messages · 1 hidden") })
 	if got := idsOf(r.app.search.foundShown()); !slices.Equal(got, []string{"s2"}) {
 		t.Errorf("%s lists %q", place, got)
 	}
@@ -125,7 +125,7 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 		t.Fatalf("a search went before the pause ended: %q", got)
 	}
 	r.tt.Advance(searchPause)
-	r.until("the search answers", func() bool { return r.shows("1 conversation, 4 matches") })
+	r.until("the search answers", func() bool { return r.shows("1 conversation · 4 matches in messages") })
 	if got := r.daemon.asked(); !slices.Equal(got, []string{"chat.go"}) {
 		t.Errorf("the Daemon was asked %q, want chat.go once", got)
 	}
@@ -140,7 +140,7 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 	}
 
 	r.clickNamed("Search")
-	if !r.shows("1 conversation, 4 matches") || r.app.search.text.Peek() != "chat.go" {
+	if !r.shows("1 conversation · 4 matches in messages") || r.app.search.text.Peek() != "chat.go" {
 		t.Errorf("the way back shows %q", r.tt.Texts())
 	}
 	r.tt.Key(0, ui.KeyEscape)
@@ -159,7 +159,7 @@ func TestEnterOpensOnlyWhatTheTextFound(t *testing.T) {
 	r.tt.Frame()
 	r.tt.Type("task")
 	r.tt.Advance(searchPause)
-	r.until("the search answers", func() bool { return r.shows("1 conversation, 0 matches") })
+	r.until("the search answers", func() bool { return r.shows("1 conversation · Title match") })
 	r.daemon.mu.Lock()
 	r.daemon.found = nil
 	r.daemon.mu.Unlock()
@@ -184,7 +184,7 @@ func TestASearchOpensWhatItFoundFirst(t *testing.T) {
 	r.tt.Frame()
 	r.tt.Type("task")
 	r.tt.Advance(searchPause)
-	r.until("the search answers", func() bool { return r.shows("1 conversation, 0 matches") })
+	r.until("the search answers", func() bool { return r.shows("1 conversation · Title match") })
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Frame()
 	if r.app.convs.selected.Peek() != "s1" || r.app.find.open.Peek() {

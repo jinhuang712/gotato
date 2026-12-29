@@ -108,15 +108,18 @@ func (a *App) shortcuts() {
 		a.prefs.keys[shortcutJumpToEnd].bind(a.jumpToEnd)
 		a.prefs.keys[shortcutFind].bind(a.find.show)
 	})
-	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() }, func() { a.prefs.keys[shortcutEscape].bind(a.draft.stayHere) })
-	ui.Show(a.stoppable, func() {
-		a.prefs.keys[shortcutEscape].bind(a.abort)
-		a.prefs.keys[shortcutInterrupt].bind(func() { a.send(contract.MessageInterrupt) })
-	})
+	ui.Show(func() bool { return a.finding() && a.unpaneled() }, func() { a.prefs.keys[shortcutEscape].bind(a.find.close) })
+	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() && !a.finding() }, func() { a.prefs.keys[shortcutEscape].bind(a.draft.stayHere) })
+	ui.Show(func() bool { return a.stoppable() && !a.finding() }, func() { a.prefs.keys[shortcutEscape].bind(a.abort) })
+	ui.Show(a.stoppable, func() { a.prefs.keys[shortcutInterrupt].bind(func() { a.send(contract.MessageInterrupt) }) })
 }
 
-// stoppable says Escape would stop a Run: one is in flight in the open
-// conversation, and there is nothing that Escape closes first.
+// finding says the find field is open in the conversation. Escape closes it
+// first, also while the composer has the focus.
+func (a *App) finding() bool { return a.find.open.Get() && a.convs.current() != nil }
+
+// stoppable says there is a Run to stop or to interrupt: one is in flight in
+// the open conversation, with no panel open and no earlier message picked.
 func (a *App) stoppable() bool {
 	return a.convs.running() && a.unpaneled() && !a.draft.goesBack()
 }

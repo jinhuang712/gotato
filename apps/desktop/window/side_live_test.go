@@ -202,6 +202,55 @@ func sideSays(r *rig) []string {
 	return texts[:max(slices.Index(texts, "Settings"), 0)]
 }
 
+// The card of a Run keeps its age past an hour while nothing else
+// changes.
+func TestTheAgeOfARunGoesOnPastAnHour(t *testing.T) {
+	k := newTalk(t)
+	now := fixedNow
+	k.app.cfg.Now = func() time.Time { return now }
+	k.at = fixedNow
+	k.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", UpdatedAt: fixedNow, Running: true}})
+	k.asks("A question")
+	gone := func(to time.Duration) {
+		for step := time.Minute; now.Sub(fixedNow) < to; {
+			now = now.Add(step)
+			k.tt.Advance(step)
+		}
+		settle(k.tt)
+	}
+	for _, c := range []struct {
+		after time.Duration
+		want  string
+	}{{59 * time.Minute, "59m"}, {time.Hour, "1h"}, {2*time.Hour - time.Minute, "1h"}, {2 * time.Hour, "2h"}, {3*time.Hour + 5*time.Minute, "3h"}} {
+		gone(c.after)
+		if !slices.Contains(sideSays(k.rig), c.want) {
+			t.Errorf("%v into the Run the sidebar says %q, want %s", c.after, sideSays(k.rig), c.want)
+		}
+	}
+}
+
+// The next age of a Run comes as the last digit of the one shown changes.
+func TestUntilAgeChange(t *testing.T) {
+	for _, c := range []struct{ gone, want time.Duration }{
+		{0, time.Minute},
+		{59*time.Minute + 50*time.Second, 10 * time.Second},
+		{time.Hour, time.Hour},
+		{23*time.Hour + 10*time.Minute, 50 * time.Minute},
+		{day, day},
+		{6*day + 20*time.Hour, 4 * time.Hour},
+		{week, week},
+		{2*week + day, week - day},
+	} {
+		got := untilAgeChange(c.gone)
+		if got != c.want {
+			t.Errorf("%v into a Run the next age is in %v, want %v", c.gone, got, c.want)
+		}
+		if was, just, next := age(c.gone), age(c.gone+got-1), age(c.gone+got); just != was || next == was {
+			t.Errorf("%v into a Run the age goes %s, %s, %s", c.gone, was, just, next)
+		}
+	}
+}
+
 // The list and the Events of a conversation come apart, and the Events come
 // first: a card whose list still names the Run before says that a Run goes
 // once its Events start one, and what that Run came to once they end it,

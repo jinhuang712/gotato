@@ -6,11 +6,10 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// nextMinute is how long until the age counted from at changes, and false for
-// one past an hour, which no timer follows.
-func nextMinute(at, now time.Time) (time.Duration, bool) {
-	d := now.Sub(at)
-	return d.Truncate(time.Minute) + time.Minute - d, d < time.Hour
+// untilAgeChange is the time left before the next change to the displayed age.
+func untilAgeChange(d time.Duration) time.Duration {
+	unit, _ := ageUnit(d)
+	return d.Truncate(unit) + unit - d
 }
 
 // nextAge is how long until the next age of a row under an hour changes,
@@ -20,7 +19,11 @@ func nextAge(sessions []contract.SessionInfo, now time.Time) (time.Duration, boo
 	var wait time.Duration
 	found := false
 	for _, s := range sessions {
-		if next, ok := nextMinute(s.UpdatedAt, now); ok && !s.Running && (!found || next < wait) {
+		elapsed := now.Sub(s.UpdatedAt)
+		if s.Running || elapsed >= time.Hour {
+			continue
+		}
+		if next := untilAgeChange(elapsed); !found || next < wait {
 			wait, found = next, true
 		}
 	}

@@ -88,7 +88,8 @@ func (s *searching) summary() {
 }
 
 // summaryOf says what a search found: listed conversations, of which the
-// filters leave shown.
+// filters leave shown. The Daemon counts the matches in messages alone, so
+// conversations with none were found by their titles.
 func summaryOf(found searchFound, shown []contract.SessionFound, listed int) string {
 	switch {
 	case found.failed != "":
@@ -104,9 +105,14 @@ func summaryOf(found searchFound, shown []contract.SessionFound, listed int) str
 	for _, f := range shown {
 		matches += f.Count
 	}
-	line := plural(len(shown), "conversation") + ", " + plural(matches, "match")
+	line := plural(len(shown), "conversation") + " · "
+	if matches == 0 {
+		line += "Title " + pluralWord(len(shown), "match")
+	} else {
+		line += plural(matches, "match") + " in messages"
+	}
 	if hidden := listed - len(shown); hidden > 0 {
-		line += "; the filters hide " + grouped(hidden) + " more"
+		line += " · " + grouped(hidden) + " hidden"
 	}
 	return line
 }

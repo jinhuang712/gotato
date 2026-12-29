@@ -51,9 +51,11 @@ Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a sh
 </picture>
 </p>
 
-**Shared Resources as a Service.** A new session keeps its own history and builds its own context. The [Harness](docs/harness/README.md) lets it reuse the daemon’s tool services, sandbox and matching MCP connections. That makes delegation lightweight. Each subagent needs a session, with no separate agent process to start.
+**Shared Resources as a Service.** Each new session runs inside the same [Harness](docs/harness/README.md) daemon. It gets its own history, context and scratchpad, while the daemon manages the tools and sandbox. For example, 12 sessions using the same issue tracker configuration can share one MCP connection. No extra agent processes start.
 
-**Subagents as a Tool Call.** Each `spawn` call gives one task to a subagent in a separate session. By default, the subagent’s final reply becomes the tool result. Here, 12 subagents work in three groups to add passkey sign-in.
+**Subagents as a Tool Call.** The agent decides when to split the work. Each `spawn` call starts one subagent in a separate session. In the default `wait` mode, the final reply comes back as the tool result. Model calls and tool use still count toward the cost.
+
+Here the agent splits passkey sign-in into three groups of four tasks.
 
 <p>
 <picture>

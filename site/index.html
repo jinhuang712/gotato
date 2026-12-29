@@ -25,10 +25,12 @@
       try { return localStorage.getItem(name); } catch (e) { return null; /* storage may be off */ }
     };
     var root = document.documentElement;
-    root.dataset.theme = saved("gotato-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    root.dataset.l = saved("lang") || (/^zh/i.test(navigator.language) ? "zh" : "en");
+    var theme = saved("gotato-theme");
+    root.dataset.theme = theme === "dark" || theme === "light" ? theme : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    // Other pages can store a full locale such as zh-CN or en-US under this shared key.
+    root.dataset.l = /^zh\b/i.test(saved("lang") || navigator.language) ? "zh" : "en";
     root.lang = root.dataset.l === "zh" ? "zh-CN" : "en";
-    root.dataset.motion = saved("gotato-motion") || "on";
+    root.dataset.motion = saved("gotato-motion") === "off" ? "off" : "on";
   })();
 </script>
 <link rel="stylesheet" href="styles.css">
@@ -218,13 +220,19 @@
 
   <section id="resources" class="wrap">
     <h2 lang="en"><!-- made: resources -->Shared Resources as a Service.<!-- /made --></h2>
-    <p class="intro"><span class="zh">新会话在已有的 Go 进程里运行。每个会话独立保存记录、构建上下文，工具服务和沙箱由 Harness 统一管理。</span><span class="en">New sessions run in the same Go process. Each session keeps its own history and builds its own context. The harness manages tool services and the sandbox across sessions.</span></p>
-    <p class="intro"><span class="zh">例如，12 个会话查询同一个工单系统时，可以共用一条 MCP 连接。</span><span class="en">For example, 12 sessions can query the same issue tracker over one MCP connection.</span></p>
+    <p class="intro"><span class="zh">新会话直接在已有的守护进程里运行。每个会话有自己的历史、上下文和临时工作区，工具服务和沙箱由 Harness 统一管理。</span><span class="en">A new session runs inside the existing daemon. It gets its own history, context and scratchpad. The Harness manages tool services and the sandbox across sessions.</span></p>
+    <p class="intro"><span class="zh">以查询工单为例，使用相同 MCP 配置的会话可以复用连接。</span><span class="en">For example, sessions that use the same MCP configuration for an issue tracker can reuse its connection.</span></p>
+    <ul class="sharing">
+      <li><b>12</b><span class="en">independent sessions</span><span class="zh">个独立会话</span></li>
+      <li><b>1</b><span class="en">shared MCP connection</span><span class="zh">条共享 MCP 连接</span></li>
+      <li><b>0</b><span class="en">extra agent processes</span><span class="zh">个额外 Agent 进程</span></li>
+    </ul>
+    <p class="note"><span class="zh">节省的是启动进程、建立连接的开销。模型调用和工具执行仍有成本，Shell 命令也会启动自己的进程。</span><span class="en">Sharing saves process startup and connection setup. Model calls and tools still cost resources, and shell commands can start their own processes.</span></p>
   </section>
 
   <section id="parallel" class="wrap">
     <h2 lang="en"><!-- made: subagents -->Subagents as a Tool Call.<!-- /made --></h2>
-    <p class="intro"><span class="zh">主 Agent 调用一次 <code>spawn</code>，就能把一个任务交给独立会话中的子 Agent。默认的 <code>wait</code> 模式会把子 Agent 的最终回复作为工具结果返回。</span><span class="en">Each <code>spawn</code> call gives one task to a subagent in a separate session. In the default <code>wait</code> mode, the subagent’s final reply becomes the tool result.</span></p>
+    <p class="intro"><span class="zh">Agent 自己决定何时分工、怎么拆任务。每次调用 <code>spawn</code>，一个子 Agent 就在独立会话里接手任务。默认的 <code>wait</code> 模式会把它的最终回复作为工具结果返回。</span><span class="en">The agent decides when to delegate and how to split the work. Each <code>spawn</code> call starts one subagent in its own session. In the default <code>wait</code> mode, its final reply comes back as the tool result.</span></p>
 
     <div class="scroll" tabindex="0" role="region" aria-label="An agent and its sub-agents">
       <!-- made: spawn --><svg preserveAspectRatio="xMinYMin" viewBox="0 0 880 380" class="moves" aria-hidden="true">
@@ -405,9 +413,9 @@
 </svg>
 <p class="unseen"><span class="zh">以添加通行密钥登录为例，主 Agent 调用工具 spawn，prompt 是“查找通行密钥的调用方”，mode 为默认的 wait。子 Agent 在独立会话里完成任务，回复“找到 3 个调用方”作为这次调用的结果返回主 Agent。整个工作有十二个任务，所以要调用十二次 spawn，每次对应一个子 Agent。探索：通行密钥调用方、登录代码、接口文档、历史问题。实现：数据库、服务端、网页、移动端。验证：安全审查、单元测试、界面测试、文档。</span><span class="en">To add passkey sign-in, the main agent calls the tool spawn with the prompt “Find passkey callers”. The mode is wait, the default. A subagent does the job in a Session of its own, and its reply, “Found 3 callers”, comes back to the main agent as the result of that same call. The whole job has twelve tasks, so it takes twelve spawn calls, one for each subagent. Explore: Passkey callers, Auth code, API docs, Past issues. Build: Database, Server, Web page, Mobile app. Check: Security, Unit tests, UI tests, Docs.</span></p><!-- /made -->
     </div>
-    <p class="note"><span class="zh">图中，主 Agent 为通行密钥登录功能分派了 12 个任务，分三批执行，每批 4 个子 Agent 并行工作。</span><span class="en">Here, the main agent delegates 12 tasks to add passkey sign-in. Four subagents work in parallel in each of three batches.</span></p>
+    <p class="note"><span class="zh">图中，主 Agent 把通行密钥登录拆成调研、实现和验证三批任务，每批四个子 Agent 并行工作。</span><span class="en">Here the agent splits passkey sign-in into three stages. Four subagents explore the code, four build the feature and four check it.</span></p>
     <details>
-      <summary><span class="zh">查看这次 <code>call</code> 的参数</span><span class="en">See the arguments to <code>call</code></span></summary>
+      <summary><span class="zh">查看第一次 <code>spawn</code> 调用</span><span class="en">See the first <code>spawn</code> call</span></summary>
       <div class="code"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><pre><code>{
   "name": "spawn",
   "parameters": {
@@ -552,6 +560,7 @@
 
   <section id="cards" class="wrap">
     <h2 id="cards-title"><span class="zh">卡片的位置和大小</span><span class="en">Move and resize cards</span></h2>
+    <p class="intro"><span class="zh">上下文、缓存和速度始终保留在你选的位置。暂时没有读数时显示「—」。其他卡片按会话内容出现。</span><span class="en">Context, Cache and Speed stay where you put them. A dash means there’s no reading yet. Other cards appear as the session needs them.</span></p>
     <div class="tabs" role="tablist" aria-labelledby="cards-title">
       <button type="button" role="tab" id="cards-tab-context" aria-controls="cards-context" aria-selected="true"><span class="zh">上下文</span><span class="en">Context</span></button>
       <button type="button" role="tab" id="cards-tab-progress" data-place="composer" aria-controls="cards-progress" aria-selected="false" tabindex="-1"><span class="zh">进度</span><span class="en">Progress</span></button>
@@ -667,7 +676,7 @@
         </div>
         <div class="words">
           <h3><span class="zh">做到哪一步</span><span class="en">What’s left to do</span></h3>
-          <p><span class="zh">完成后只收起清单，卡片宽度不变。</span><span class="en">Progress folds to a full-width header.</span></p>
+          <p><span class="zh">全部完成时，输入框上方的进度卡片收起清单，宽度不变。侧栏卡片保留所选尺寸。</span><span class="en">The Composer card folds to a single line at full width when all steps are done. The Panel card keeps its size.</span></p>
           <button type="button" class="finish"><span class="pending"><span class="zh">完成最后一步</span><span class="en">Complete last step</span></span><span class="finished"><span class="zh">重播最后一步</span><span class="en">Replay last step</span></span></button>
         </div>
       </div>

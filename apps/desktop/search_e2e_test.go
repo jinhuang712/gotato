@@ -32,7 +32,7 @@ func TestASearchOpensTheReplyItFound(t *testing.T) {
 	w.tt.Key(ui.Cmd|ui.Shift, ui.KeyF)
 	w.tt.Frame()
 	w.tt.Type("the world")
-	w.until("1 conversation, 5 matches", "The note greets the world.")
+	w.until("1 conversation · 5 matches in messages", "The note greets the world.")
 	info, ok := w.tt.AccessNamed("The note greets the world.")
 	if !ok {
 		t.Fatalf("the reply found is not a button; the window shows %q", w.tt.Texts())

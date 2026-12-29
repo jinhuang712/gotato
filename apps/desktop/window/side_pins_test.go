@@ -167,18 +167,18 @@ func TestPinAndUnpinMoveACard(t *testing.T) {
 // Daemon says run, and stops saying so once they ended.
 func TestACardSaysTheTasksTheDaemonRuns(t *testing.T) {
 	r, _ := sideRig(t)
-	if r.tt.HasText("task running") {
+	if r.tt.HasText("background task") {
 		t.Fatalf("a card says a task runs before any does: %q", r.tt.Texts())
 	}
 	tasks := []contract.TaskInfo{{ID: "t1", Session: "s1", Running: true}, {ID: "t2", Session: "s1"}, {ID: "t3", Session: "s2", Running: true}, {ID: "t4", Session: "s2", Running: true}}
 	r.app.tasks.hear(tasks)
 	settle(r.tt)
-	if !r.tt.HasExactText("1 task running") || !r.tt.HasExactText("2 tasks running") {
+	if !r.tt.HasExactText("1 background task") || !r.tt.HasExactText("2 background tasks") {
 		t.Fatalf("the cards do not say the tasks that run: %q", r.tt.Texts())
 	}
 	r.app.tasks.hear(nil)
 	settle(r.tt)
-	if r.tt.HasText("task running") || r.tt.HasText("tasks running") {
+	if r.tt.HasText("background task") {
 		t.Errorf("a card says a task runs after all ended: %q", r.tt.Texts())
 	}
 }
