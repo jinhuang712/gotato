@@ -99,19 +99,7 @@ func (f *follower) sendAll(ctx context.Context, conv conversation) error {
 // send sends one prompt and waits for its Run to end, and fails unless it
 // completed. An interrupt while it waits stops the Run.
 func (f *follower) send(ctx context.Context, prompt contract.Prompt) error {
-	admitCtx, cancel := context.WithTimeout(ctx, admitTimeout)
-	err := f.client.Prompt(admitCtx, f.session, prompt)
-	cancel()
-	if err != nil {
-		if ctx.Err() != nil {
-			return f.abortUnacknowledged(ctx)
-		}
-		if errors.Is(admitCtx.Err(), context.DeadlineExceeded) {
-			f.bestEffortAbort(ctx)
-			// Return a distinct error (not context.DeadlineExceeded) so a stalled
-			// admission is not mistaken for the user's --timeout.
-			return errors.New("the Daemon did not admit the prompt in time")
-		}
+	if err := f.admit(ctx, prompt); err != nil {
 		return err
 	}
 	var ticks <-chan time.Time
@@ -134,10 +122,36 @@ func (f *follower) send(ctx context.Context, prompt contract.Prompt) error {
 	}
 }
 
-// abortUnacknowledged stops the Session if admission raced with Control+C or
-// --timeout, without hanging forever when no Run ever started.
+// admit submits prompt bounded by admitTimeout, aborting on failure only if
+// the watch already observed our RequestID as the active Run.
+func (f *follower) admit(ctx context.Context, prompt contract.Prompt) error {
+	admitCtx, cancel := context.WithTimeout(ctx, admitTimeout)
+	err := f.client.Prompt(admitCtx, f.session, prompt)
+	cancel()
+	if err == nil {
+		return nil
+	}
+	if ctx.Err() != nil {
+		return f.abortUnacknowledged(ctx)
+	}
+	if errors.Is(admitCtx.Err(), context.DeadlineExceeded) {
+		if f.printer.ownsActiveRun() {
+			f.bestEffortAbort(ctx)
+		}
+		// Return a distinct error (not context.DeadlineExceeded) so a stalled
+		// admission is not mistaken for the user's --timeout.
+		return errors.New("the Daemon did not admit the prompt in time")
+	}
+	return err
+}
+
+// abortUnacknowledged stops the Session only if our submission's RequestID was
+// already observed as the active Run, so interrupting a queued/stalled prompt
+// never terminates another client's Run.
 func (f *follower) abortUnacknowledged(ctx context.Context) error {
-	f.bestEffortAbort(ctx)
+	if f.printer.ownsActiveRun() {
+		f.bestEffortAbort(ctx)
+	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return ctx.Err()
 	}

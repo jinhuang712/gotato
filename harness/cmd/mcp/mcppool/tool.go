@@ -36,10 +36,12 @@ func (t *tool) Execute(ctx context.Context, use models.ToolUse, progress models.
 	callCtx, stop, touch := withIdleTimeout(ctx, limit)
 	defer stop()
 	wrapped := progress
-	if progress != nil {
+	if limit > 0 {
 		wrapped = func(p string) {
 			touch()
-			progress(p)
+			if progress != nil {
+				progress(p)
+			}
 		}
 	}
 	res, err := t.Tool.Execute(callCtx, use, wrapped)

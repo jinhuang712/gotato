@@ -90,13 +90,39 @@ func mergePeerProbes(dataDir string, started time.Time, before map[string]peerRu
 		youngerSockets: map[string]bool{},
 	}
 	m := peerMerger{dataDir: dataDir, started: started, now: time.Now(), before: before, youngerBefore: youngerBefore}
+	// [CONCURRENCY] apply live peer observations before cached/backed-off entries so stale ownership never overwrites fresh evidence.
 	for _, r := range results {
-		m.apply(&found, r)
+		if !r.skipped && r.err == nil {
+			m.applyLive(&found, r)
+		}
+	}
+	for _, r := range results {
+		if r.skipped || r.err != nil {
+			m.applyOther(&found, r)
+		}
 	}
 	return found
 }
 
-func (m peerMerger) apply(found *peerLook, r peerProbe) {
+func (m peerMerger) applyLive(found *peerLook, r peerProbe) {
+	if r.status.DataDir != m.dataDir {
+		return
+	}
+	found.daemons[r.socket] = true
+	if !r.status.Draining && r.status.StartedAt.After(m.started) {
+		found.younger = true
+		found.youngerSockets[r.socket] = true
+	}
+	found.tasks += r.status.Leases.Tasks
+	for _, session := range r.status.Running {
+		found.at[session.ID] = peerRun{
+			socket: r.socket, title: session.Title, pause: session.Pause,
+			byPerson: slices.Contains(r.status.Paused, session.ID),
+		}
+	}
+}
+
+func (m peerMerger) applyOther(found *peerLook, r peerProbe) {
 	switch {
 	case r.skipped:
 		found.daemons[r.socket] = true
@@ -105,23 +131,10 @@ func (m peerMerger) apply(found *peerLook, r peerProbe) {
 			found.younger = true
 			found.youngerSockets[r.socket] = true
 		}
-		maps.Copy(found.at, runsOn(m.before, r.socket))
+		copyMissingRuns(found.at, m.before, r.socket)
 	case isGone(r.err):
 		found.dead[r.socket] = true
-	case r.err == nil && r.status.DataDir == m.dataDir:
-		found.daemons[r.socket] = true
-		if !r.status.Draining && r.status.StartedAt.After(m.started) {
-			found.younger = true
-			found.youngerSockets[r.socket] = true
-		}
-		found.tasks += r.status.Leases.Tasks
-		for _, session := range r.status.Running {
-			found.at[session.ID] = peerRun{
-				socket: r.socket, title: session.Title, pause: session.Pause,
-				byPerson: slices.Contains(r.status.Paused, session.ID),
-			}
-		}
-	case r.err != nil:
+	default:
 		found.daemons[r.socket] = true
 		wasYounger := m.youngerBefore[r.socket]
 		found.silent[r.socket] = silentPeer{until: m.now.Add(silentPeerBackoff), younger: wasYounger}
@@ -130,7 +143,20 @@ func (m peerMerger) apply(found *peerLook, r peerProbe) {
 			found.youngerSockets[r.socket] = true
 		}
 		// [LIVENESS] a Daemon that is slow once keeps its Sessions, so their streams do not move back and forth.
-		maps.Copy(found.at, runsOn(m.before, r.socket))
+		copyMissingRuns(found.at, m.before, r.socket)
+	}
+}
+
+// copyMissingRuns copies cached runs on socket into dst without overwriting
+// sessions already claimed by a live probe.
+func copyMissingRuns(dst, src map[string]peerRun, socket string) {
+	for id, run := range src {
+		if run.socket != socket {
+			continue
+		}
+		if _, fresh := dst[id]; !fresh {
+			dst[id] = run
+		}
 	}
 }
 

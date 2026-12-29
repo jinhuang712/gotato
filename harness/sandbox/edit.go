@@ -83,16 +83,33 @@ func replace(content, name string, args contract.EditArgs) (updated string, plac
 
 // matchEdit finds exact occurrences of oldText in content, falling back to
 // matching LF oldText against CRLF content while preserving CRLF line endings
-// in newText without rewriting unrelated lines or doubling CR before leading LF.
+// in newText without rewriting unrelated lines or splitting CRLF boundaries.
 func matchEdit(content, oldText, newText string) (oldMatch, newMatch string, places int) {
-	if n := strings.Count(content, oldText); n > 0 {
-		// Only expand LF in newText when oldText is a single-line match; a
-		// multi-line exact match may start after '\r' or intentionally change EOLs.
-		if !strings.Contains(oldText, "\n") && isPureCRLF(content) && !strings.Contains(newText, "\r\n") {
-			newText = strings.ReplaceAll(newText, "\n", "\r\n")
-		}
-		return oldText, newText, n
+	exact := strings.Count(content, oldText)
+	if oldM, newM, n, ok := matchLeadingLFInCRLF(content, oldText, newText, exact); ok {
+		return oldM, newM, n
 	}
+	if exact > 0 {
+		if !strings.Contains(oldText, "\n") && isPureCRLF(content) {
+			newText = normalizeNewCRLF(newText)
+		}
+		return oldText, newText, exact
+	}
+	return matchCRLFEdit(content, oldText, newText)
+}
+
+func matchLeadingLFInCRLF(content, oldText, newText string, exact int) (oldMatch, newMatch string, places int, ok bool) {
+	if exact == 0 || !strings.HasPrefix(oldText, "\n") || strings.Contains(oldText, "\r\n") || !strings.Contains(content, "\r\n") {
+		return "", "", 0, false
+	}
+	crlfOld := strings.ReplaceAll(oldText, "\n", "\r\n")
+	if crlfCount := strings.Count(content, crlfOld); crlfCount > 0 && crlfCount == exact {
+		return crlfOld, normalizeNewCRLF(newText), crlfCount, true
+	}
+	return "", "", 0, false
+}
+
+func matchCRLFEdit(content, oldText, newText string) (oldMatch, newMatch string, places int) {
 	if !strings.Contains(content, "\r\n") || !strings.Contains(oldText, "\n") || strings.Contains(oldText, "\r\n") {
 		return oldText, newText, 0
 	}
@@ -101,11 +118,14 @@ func matchEdit(content, oldText, newText string) (oldMatch, newMatch string, pla
 	if n == 0 {
 		return oldText, newText, 0
 	}
-	crlfNew := newText
-	if !strings.Contains(crlfNew, "\r\n") {
-		crlfNew = strings.ReplaceAll(crlfNew, "\n", "\r\n")
+	return crlfOld, normalizeNewCRLF(newText), n
+}
+
+func normalizeNewCRLF(newText string) string {
+	if strings.Contains(newText, "\r\n") {
+		return newText
 	}
-	return crlfOld, crlfNew, n
+	return strings.ReplaceAll(newText, "\n", "\r\n")
 }
 
 func isPureCRLF(s string) bool {

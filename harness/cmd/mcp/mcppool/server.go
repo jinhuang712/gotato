@@ -121,14 +121,12 @@ func (t *stderrTail) summary(scrub func(string) string) string {
 	return flat
 }
 
-// minGeneralSecretLen avoids corrupting normal error prose with 1-3 char
-// non-credential env values such as MODE=o or DEBUG=1 while still redacting
-// short secrets and all credential-named keys.
+// Bounds for stderr capture, stdio shutdown, and inherited env scrubbing.
 const (
-	minGeneralSecretLen = 4
-	stderrCaptureBytes  = 16 << 10
-	stderrSummaryBytes  = 512
-	stdioWaitDelay      = 100 * time.Millisecond
+	minInheritedSecretLen = 4
+	stderrCaptureBytes    = 16 << 10
+	stderrSummaryBytes    = 512
+	stdioWaitDelay        = 100 * time.Millisecond
 )
 
 // newServer is the server of a definition, not started.
@@ -144,15 +142,17 @@ func (p *Pool) newServer(def contract.MCPServer) *server {
 
 // collectServerSecrets builds the longest-first deduplicated list of secret
 // strings to redact from a server's error and stderr output.
+// [SECURITY] every configured env value, header value, and credential arg is always scrubbed regardless of length.
 func collectServerSecrets(def contract.MCPServer) []string {
 	var secrets []string
 	for _, value := range def.Headers {
 		secrets = appendSecretVariants(secrets, value)
 	}
-	for key, value := range def.Env {
-		if shouldScrubEnv(key, value) {
-			secrets = appendSecretVariants(secrets, value)
-		}
+	for _, value := range def.Env {
+		secrets = appendSecretVariants(secrets, value)
+	}
+	for _, value := range argCredentialValues(def.Args) {
+		secrets = appendSecretVariants(secrets, value)
 	}
 	slices.SortFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
 	return slices.Compact(secrets)
@@ -172,30 +172,53 @@ func appendSecretVariants(dst []string, raw string) []string {
 		return dst
 	}
 	for line := range strings.SplitSeq(raw, "\n") {
-		if piece := strings.TrimSpace(line); len(piece) >= minGeneralSecretLen {
+		if piece := strings.TrimSpace(line); len(piece) >= minInheritedSecretLen {
 			dst = append(dst, piece)
 		}
 	}
 	return dst
 }
 
-// shouldScrubEnv reports whether an env value should be redacted from error text.
-// [SECURITY] credential-named keys, token-prefixed values, and opaque values of 4+ bytes are always redacted.
-func shouldScrubEnv(key, value string) bool {
-	if value == "" {
+// inheritedSecrets collects credential-like values from the Daemon's process
+// environment so a stdio child printing inherited secrets never leaks them.
+func inheritedSecrets() []string {
+	var secrets []string
+	for _, entry := range os.Environ() {
+		key, value, ok := strings.Cut(entry, "=")
+		if !ok || !shouldScrubInheritedEnv(key, value) {
+			continue
+		}
+		secrets = appendSecretVariants(secrets, value)
+	}
+	slices.SortFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
+	return slices.Compact(secrets)
+}
+
+func shouldScrubInheritedEnv(key, value string) bool {
+	trimmed := strings.TrimSpace(value)
+	if len(trimmed) < minInheritedSecretLen {
 		return false
 	}
-	return scrubEnvKey(key) || hasCredentialPrefix(value) || len(strings.TrimSpace(value)) >= minGeneralSecretLen
+	if hasCredentialPrefix(trimmed) {
+		return true
+	}
+	low := strings.ToLower(strings.ReplaceAll(key, "-", "_"))
+	for _, suffix := range []string{"_sock", "_path", "_dir", "_file", "_home"} {
+		if strings.HasSuffix(low, suffix) {
+			return false
+		}
+	}
+	return scrubEnvKey(key)
 }
 
 // scrubEnvKey uses a broader secret-name heuristic than CLI argument warnings
-// so password/cookie env vars are scrubbed without false warnings on flags like --max-tokens.
+// so password/cookie/token env vars are scrubbed without false warnings on flags like --max-tokens.
 func scrubEnvKey(name string) bool {
 	if credentialName(name) {
 		return true
 	}
 	low := strings.ToLower(strings.ReplaceAll(name, "-", "_"))
-	for _, part := range []string{"pass", "pwd", "secret", "token", "auth", "cookie", "private", "cert"} {
+	for _, part := range []string{"pass", "pwd", "secret", "token", "auth", "cookie", "private", "cert", "key", "cred", "jwt"} {
 		if strings.Contains(low, part) {
 			return true
 		}
@@ -204,8 +227,9 @@ func scrubEnvKey(name string) bool {
 }
 
 // knownSecretPattern redacts common bearer/provider token formats even if
-// printed from args or inherited parent environment variables.
-var knownSecretPattern = regexp.MustCompile(`(?i)(bearer\s+\S+|(?:sk|pk|ghp|gho|ghu|ghs|glpat|xox[baprs])[-_][A-Za-z0-9._-]{8,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16})`)
+// printed from args or inherited parent environment variables, requiring a
+// non-identifier boundary so normal words like task-scheduler stay intact.
+var knownSecretPattern = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_-])(?:(?:bearer|basic)\s+\S+|(?:sk|pk|ghp|gho|ghu|ghs|glpat|xox[baprs]|npm|pypi)[-_][A-Za-z0-9._-]{8,}|github_pat_[A-Za-z0-9_]{8,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})`)
 
 // update lets edit change how the server stands, under the Pool's mu, and
 // tells the Clients when the list then shows it otherwise than before.
@@ -233,13 +257,16 @@ func (s *server) updateQuietly(edit func()) (tell func()) {
 	return p.changed
 }
 
-// scrub replaces every value of the entry's env and headers and common token
-// formats in text.
+// scrub replaces every value of the entry's env, headers, credential args,
+// inherited credential env values, and common token formats in text.
 func (s *server) scrub(text string) string {
 	for _, secret := range s.secrets {
 		text = strings.ReplaceAll(text, secret, hidden)
 	}
-	return knownSecretPattern.ReplaceAllString(text, hidden)
+	for _, secret := range inheritedSecrets() {
+		text = strings.ReplaceAll(text, secret, hidden)
+	}
+	return knownSecretPattern.ReplaceAllString(text, "${1}"+hidden)
 }
 
 // named is an error of the server that says why, for one who reads it with no name

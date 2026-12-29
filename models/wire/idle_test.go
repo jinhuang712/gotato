@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -156,5 +157,47 @@ func TestCallerCancelBeatsIdleTimeout(t *testing.T) {
 	_, err := st.Recv(ctx)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
+	}
+}
+
+type ctxOnlyBody struct{ ctx context.Context }
+
+func (b ctxOnlyBody) Read([]byte) (int, error) {
+	<-b.ctx.Done()
+	return 0, b.ctx.Err()
+}
+func (ctxOnlyBody) Close() error { return nil }
+
+type ctxOnlyTransport struct{ hits atomic.Int32 }
+
+func (tr *ctxOnlyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if tr.hits.Add(1) == 1 {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+			Body:       ctxOnlyBody{ctx: req.Context()},
+		}, nil
+	}
+	body := "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n" +
+		"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n" +
+		"data: [DONE]\n\n"
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
+		Body:       io.NopCloser(strings.NewReader(body)),
+	}, nil
+}
+
+func TestIdleTimeoutCancelsRequestContextForCustomTransport(t *testing.T) {
+	t.Parallel()
+	tr := &ctxOnlyTransport{}
+	c := newClientFor(t, ChatCompletions{}, "http://example.invalid", modelOf(models.ModelFacts{}),
+		WithRetry(quickRetry(2)),
+		WithStreamIdleTimeout(100*time.Millisecond),
+	)
+	c.httpClient = &http.Client{Transport: tr}
+	events, err := collectEvents(t, open(t, context.Background(), c, hello()))
+	if err != nil || textOf(events) != "ok" || tr.hits.Load() != 2 {
+		t.Fatalf("text=%q err=%v hits=%d, want ok after 2 hits", textOf(events), err, tr.hits.Load())
 	}
 }

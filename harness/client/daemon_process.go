@@ -91,34 +91,57 @@ func Start(ctx context.Context, executable, runDir, logFile string) (socket stri
 		return "", fmt.Errorf("client: start the Daemon %s: %w", executable, err)
 	}
 	exited := make(chan error, 1)
+	done := make(chan struct{})
 	// [LIVENESS] the Daemon is reaped when it ends, so it leaves no zombie.
-	go func() { exited <- cmd.Wait() }()
+	go func() {
+		exited <- cmd.Wait()
+		close(done)
+	}()
 	socket = contract.SocketPath(runDir, cmd.Process.Pid)
-	if err := awaitHealthy(ctx, socket, exited); err != nil {
+	if processExited, err := awaitHealthy(ctx, socket, exited); err != nil {
+		if !processExited {
+			stopUnreadyDaemon(cmd, done)
+		}
 		return "", fmt.Errorf("client: the Daemon %s (pid %d): %w", executable, cmd.Process.Pid, err)
 	}
 	return socket, nil
 }
 
+// stopUnreadyDaemon terminates a Daemon child that never became healthy before
+// returning so releasing the start lock cannot leave a duplicate racing the next caller.
+// [LIVENESS] kill an unready Daemon before releasing the start lock so a second caller cannot spawn a duplicate beside it.
+func stopUnreadyDaemon(cmd *exec.Cmd, done <-chan struct{}) {
+	if cmd.Process == nil {
+		return
+	}
+	if err := cmd.Process.Kill(); err != nil {
+		return
+	}
+	select {
+	case <-done:
+	case <-time.After(probeTimeout):
+	}
+}
+
 // awaitHealthy polls the socket until it answers Healthy, the process ends,
 // ctx ends or startTimeout passes.
-func awaitHealthy(ctx context.Context, socket string, exited <-chan error) error {
+func awaitHealthy(ctx context.Context, socket string, exited <-chan error) (processExited bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
 	ticker := time.NewTicker(startPoll)
 	defer ticker.Stop()
 	for {
 		if probe(ctx, socket, "") {
-			return nil
+			return false, nil
 		}
 		select {
 		case err := <-exited:
 			if err == nil {
 				err = errors.New("exit status 0")
 			}
-			return fmt.Errorf("exited before it answered, see its log: %w", err)
+			return true, fmt.Errorf("exited before it answered, see its log: %w", err)
 		case <-ctx.Done():
-			return fmt.Errorf("did not answer on %s: %w", socket, ctx.Err())
+			return false, fmt.Errorf("did not answer on %s: %w", socket, ctx.Err())
 		case <-ticker.C:
 		}
 	}

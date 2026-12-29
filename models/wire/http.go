@@ -13,21 +13,25 @@ import (
 // events, or a Failure that says what went wrong; any other error is a request
 // that can never be sent.
 func (c *Client) post(ctx context.Context, body []byte, header http.Header) (io.ReadCloser, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.conn.Endpoint, bytes.NewReader(body))
+	attemptCtx, attemptCancel := context.WithCancel(ctx)
+	req, err := http.NewRequestWithContext(attemptCtx, http.MethodPost, c.conn.Endpoint, bytes.NewReader(body))
 	if err != nil {
+		attemptCancel()
 		return nil, err
 	}
 	req.Header = header.Clone()
 	response, err := c.httpClient.Do(req)
 	if err != nil {
+		attemptCancel()
 		return nil, Failure{Message: transportMessage, Err: err}
 	}
-	guarded := newIdleReader(response.Body, c.streamIdleTimeout())
+	guarded := newIdleReader(response.Body, c.streamIdleTimeout(), attemptCancel)
 	reply := replyBody{Reader: bufio.NewReader(guarded), Closer: guarded}
 	status := response.StatusCode
 	if status >= 200 && status < 300 {
 		if !reply.startsWithJSONObject() {
 			if ctx.Err() == nil && guarded.timedOut.Load() {
+				attemptCancel()
 				_ = response.Body.Close()
 				return nil, Failure{Message: streamInterruptedMessage, Err: errStreamIdle}
 			}
@@ -37,7 +41,10 @@ func (c *Client) post(ctx context.Context, body []byte, header http.Header) (io.
 		// provider's error told with a success status.
 		status = 0
 	}
-	defer func() { _ = response.Body.Close() }()
+	defer func() {
+		attemptCancel()
+		_ = response.Body.Close()
+	}()
 	return nil, refusalFrom(status, response.Header, reply)
 }
 

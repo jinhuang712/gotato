@@ -37,7 +37,7 @@ func TestEditHandlesCRLFWithoutMixingLineEndings(t *testing.T) {
 		t.Fatalf("after single-line expansion = %q", got)
 	}
 
-	// Leading-LF exact match inside CRLF must not double '\r'.
+	// Leading-LF exact match inside CRLF must not double '\r', corrupt deletion, or mix EOLs.
 	writeFile(t, path, "x\r\nfoo\r\nz\r\n")
 	r = call(t, s, contract.ToolEdit, contract.EditArgs{
 		Path:    "win.txt",
@@ -47,6 +47,28 @@ func TestEditHandlesCRLFWithoutMixingLineEndings(t *testing.T) {
 	wantStatus(t, r, models.ToolResultStatusOK)
 	if got := readFile(t, path); got != "x\r\nbar\r\nz\r\n" {
 		t.Fatalf("leading-LF edit corrupted CRLF: %q", got)
+	}
+
+	writeFile(t, path, "x\r\nfoo\r\nz\r\n")
+	r = call(t, s, contract.ToolEdit, contract.EditArgs{
+		Path:    "win.txt",
+		OldText: "\nfoo",
+		NewText: "",
+	})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := readFile(t, path); got != "x\r\nz\r\n" {
+		t.Fatalf("leading-LF deletion corrupted CRLF: %q", got)
+	}
+
+	writeFile(t, path, "x\r\nfoo\r\nz\r\n")
+	r = call(t, s, contract.ToolEdit, contract.EditArgs{
+		Path:    "win.txt",
+		OldText: "\nfoo",
+		NewText: "\nbar\nbaz",
+	})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := readFile(t, path); got != "x\r\nbar\r\nbaz\r\nz\r\n" {
+		t.Fatalf("leading-LF multiline edit corrupted CRLF: %q", got)
 	}
 
 	// Explicit CRLF-to-LF replacement is applied and not silently turned into a no-op.

@@ -26,6 +26,10 @@ const (
 //
 // [CONCURRENCY] the lock file stays in place so concurrent waiters serialize on the same inode.
 func acquireStartLock(ctx context.Context, runDir string) (func(), error) {
+	return acquireStartLockWithin(ctx, runDir, startLockTimeout)
+}
+
+func acquireStartLockWithin(ctx context.Context, runDir string, timeout time.Duration) (func(), error) {
 	if err := os.MkdirAll(runDir, contract.RunDirMode); err != nil {
 		return nil, fmt.Errorf("client: create the run directory %s: %w", runDir, err)
 	}
@@ -34,7 +38,7 @@ func acquireStartLock(ctx context.Context, runDir string) (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("client: open start lock %s: %w", path, err)
 	}
-	lockCtx, cancel := context.WithTimeout(ctx, startLockTimeout)
+	lockCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if err := waitStartLock(lockCtx, f); err != nil {
 		_ = f.Close()
@@ -52,6 +56,9 @@ func acquireStartLock(ctx context.Context, runDir string) (func(), error) {
 
 func waitStartLock(ctx context.Context, f *os.File) error {
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
 			return nil

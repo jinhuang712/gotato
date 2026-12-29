@@ -152,7 +152,8 @@ func noKeyError() error {
 	return &client.Error{
 		Status:  http.StatusBadRequest,
 		Code:    contract.CodeNoKey,
-		Message: "no provider is connected yet; set a key with 'gotato config providers key <provider>' or sign in with 'gotato config providers sign-in chatgpt'",
+		NotRun:  true,
+		Message: "no provider is connected yet; set a key with 'gotato config providers key set <provider>' or sign in with 'gotato config providers sign-in chatgpt'",
 	}
 }
 

@@ -52,6 +52,20 @@ func (p *printer) expect() string {
 	return p.request
 }
 
+// ownsActiveRun reports whether the watch has already observed RunStarted for
+// this submission's RequestID and its Run has not ended yet. When false, it
+// clears any pending request expectation so a later event cannot claim ownership.
+// [CONCURRENCY] an unacknowledged submission must never abort another client's active Run.
+func (p *printer) ownsActiveRun() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.current != "" {
+		return true
+	}
+	p.request = ""
+	return false
+}
+
 // belongs runs on the watch goroutine with mu held. Session-level events
 // such as creation and claims have no Run ID and remain in the event log
 // until the last prompt's Run ends.

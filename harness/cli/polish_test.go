@@ -88,14 +88,15 @@ func TestNoKeyPrecheckAvoidsOrphanSessionAndGuidesSetup(t *testing.T) {
 		t.Fatalf("code=%d out=%q err=%q, want exitFailure", code, out.String(), notes.String())
 	}
 	var diag struct {
-		Code  string `json:"code"`
-		Error string `json:"error"`
+		Code   string `json:"code"`
+		NotRun bool   `json:"not_run"`
+		Error  string `json:"error"`
 	}
 	if err := json.Unmarshal(notes.Bytes(), &diag); err != nil {
 		t.Fatalf("unmarshal diagnostic %q: %v", notes.String(), err)
 	}
-	if diag.Code != "no_api_key" || !strings.Contains(diag.Error, "gotato config providers") {
-		t.Fatalf("diagnostic = %+v, want no_api_key with setup guidance", diag)
+	if diag.Code != "no_api_key" || !diag.NotRun || !strings.Contains(diag.Error, "gotato config providers key set <provider>") {
+		t.Fatalf("diagnostic = %+v, want no_api_key with not_run=true and key set guidance", diag)
 	}
 
 	// --format json still writes a structured failure receipt to stdout.

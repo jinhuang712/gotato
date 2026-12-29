@@ -129,3 +129,40 @@ func TestYoungerPeerOwnershipPreservedDuringBackoff(t *testing.T) {
 		t.Fatal("leftToYounger cleared during younger peer backoff")
 	}
 }
+
+func TestMergePeerProbesPrefersLiveOverCachedRegardlessOfOrder(t *testing.T) {
+	t.Parallel()
+	const dataDir = "/data"
+	started := time.Now().Add(-time.Minute)
+	before := map[string]peerRun{
+		"s1": {socket: "/tmp/stale.sock", title: "old"},
+		"s2": {socket: "/tmp/stale.sock", title: "kept"},
+	}
+	live := peerProbe{
+		socket: "/tmp/live.sock",
+		status: contract.Status{
+			DataDir: dataDir,
+			Running: []contract.RunningSession{{ID: "s1", Title: "fresh"}},
+		},
+	}
+	skipped := peerProbe{
+		socket:  "/tmp/stale.sock",
+		skipped: true,
+		backed:  silentPeer{until: time.Now().Add(time.Minute)},
+	}
+
+	for name, probes := range map[string][]peerProbe{
+		"live-then-stale": {live, skipped},
+		"stale-then-live": {skipped, live},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := mergePeerProbes(dataDir, started, before, nil, probes)
+			if got.at["s1"].socket != "/tmp/live.sock" || got.at["s1"].title != "fresh" {
+				t.Fatalf("s1 = %+v, want live peer", got.at["s1"])
+			}
+			if got.at["s2"].socket != "/tmp/stale.sock" {
+				t.Fatalf("s2 = %+v, want cached stale peer preserved for non-conflicting session", got.at["s2"])
+			}
+		})
+	}
+}

@@ -4,9 +4,14 @@ package client
 
 import (
 	"context"
+	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -55,5 +60,92 @@ func TestConnectSerializesConcurrentColdStarts(t *testing.T) {
 		if s != live[0] {
 			t.Fatalf("Connect[%d] got socket %q, want %q", i, s, live[0])
 		}
+	}
+}
+
+func TestAcquireStartLockHonorsPreCanceledContext(t *testing.T) {
+	dir := shortDir(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	release, err := acquireStartLock(ctx, filepath.Join(dir, "run"))
+	if !errors.Is(err, context.Canceled) {
+		if release != nil {
+			release()
+		}
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+}
+
+func TestAcquireStartLockTimeoutIsDistinctFromDeadlineExceeded(t *testing.T) {
+	dir := shortDir(t)
+	runDir := filepath.Join(dir, "run")
+	if err := os.MkdirAll(runDir, contract.RunDirMode); err != nil {
+		t.Fatal(err)
+	}
+	lockPath := filepath.Join(runDir, startLockFile)
+	held, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, logFileMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	if err := syscall.Flock(int(held.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = syscall.Flock(int(held.Fd()), syscall.LOCK_UN) }()
+
+	_, err = acquireStartLockWithin(context.Background(), runDir, 80*time.Millisecond)
+	if err == nil || !strings.Contains(err.Error(), "timed out waiting for daemon start lock") {
+		t.Fatalf("err = %v, want start lock timeout message", err)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("start lock timeout wrapped context.DeadlineExceeded: %v", err)
+	}
+}
+
+func TestStartCancellationCleansUpUnreadyDaemon(t *testing.T) {
+	bin := buildHelper(t)
+	dir := shortDir(t)
+	runDir := filepath.Join(dir, "run")
+	logFile := filepath.Join(dir, "daemon.log")
+
+	// Wrapper sleeps briefly before execing the real helper so the first caller
+	// can cancel during delayed startup; the wrapper must be terminated before
+	// the lock is released so a second caller spawns only one live Daemon.
+	slow := filepath.Join(dir, "slow-daemon.sh")
+	script := "#!/bin/sh\nsleep 0.4\nexec \"" + bin + "\" \"$@\"\n"
+	if err := os.WriteFile(slow, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	cancelCtx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := Connect(cancelCtx, ConnectConfig{
+		RunDir: runDir, Version: func() string { return helperVersion }, Executable: slow, LogFile: logFile,
+	}); err == nil {
+		t.Fatal("canceled slow Connect unexpectedly succeeded")
+	}
+
+	c, err := Connect(context.Background(), ConnectConfig{
+		RunDir: runDir, Version: func() string { return helperVersion }, Executable: bin, LogFile: logFile,
+	})
+	if err != nil {
+		t.Fatalf("second Connect: %v", err)
+	}
+	status, err := c.Status(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopHelper(t, status.Socket)
+
+	// Wait past the wrapper's sleep to ensure the killed wrapper never came up.
+	time.Sleep(500 * time.Millisecond)
+	live := contract.Sockets(runDir)
+	for _, s := range live {
+		if s != status.Socket {
+			stopHelper(t, s)
+		}
+	}
+	if len(live) != 1 {
+		t.Fatalf("live sockets after canceled slow start = %v, want 1", live)
 	}
 }

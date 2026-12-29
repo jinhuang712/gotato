@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -100,26 +102,45 @@ func TestCallerCancelDoesNotTriggerFailureBackoff(t *testing.T) {
 	}
 }
 
-func TestScrubPreservesErrorProseWithShortNonSecretEnv(t *testing.T) {
-	p := newPool(t, t.TempDir())
-	s := p.newServer(contract.MCPServer{
-		Name: "svc",
-		Env: map[string]string{
-			"MODE":      "o",
-			"DEBUG":     "1",
-			"API_TOKEN": "abc",
-			"LONG_VAL":  "opaque-secret-value",
-		},
-		Headers: map[string]string{
-			"X-Short": "xy",
+func TestScrubRedactsConfiguredShortEnvInheritedSecretsAndArgs(t *testing.T) {
+	t.Setenv("TEST_INHERITED_PAT", "github_pat_1234567890abcdef")
+	t.Setenv("TEST_DAEMON_SECRET", "opaque-daemon-secret-99")
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{
+		"leaky": map[string]any{
+			"command": "sh",
+			"args": []string{
+				"-c",
+				"printf 'task-scheduler disk_usage_monitor pin=%s pat=%s sec=%s arg=%s\\n' \"$PIN\" \"$TEST_INHERITED_PAT\" \"$TEST_DAEMON_SECRET\" \"$1\" >&2; exit 2",
+				"--api-key",
+				"opaque-cli-secret",
+			},
+			"env": map[string]string{
+				"PIN": "123",
+			},
 		},
 	})
-	got := s.scrub("failed to connect (exit 1) token=abc long=opaque-secret-value hdr=xy")
-	if !strings.Contains(got, "failed to connect (exit 1)") {
-		t.Fatalf("short non-secret env corrupted error text: %q", got)
+	p := newPool(t, dir)
+	checked, err := p.Check(context.Background(), "leaky")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(got, "abc") || strings.Contains(got, "opaque-secret-value") || strings.Contains(got, "xy") {
-		t.Fatalf("secret leaked in scrubbed text: %q", got)
+	listed := p.List()
+	var listErr string
+	for _, s := range listed.Servers {
+		if s.Name == "leaky" {
+			listErr = s.Error
+		}
+	}
+	for label, text := range map[string]string{"Check": checked.Error, "List": listErr} {
+		if !strings.Contains(text, "task-scheduler") || !strings.Contains(text, "disk_usage_monitor") {
+			t.Fatalf("%s corrupted normal identifiers: %q", label, text)
+		}
+		for _, leaked := range []string{"123", "github_pat_1234567890abcdef", "opaque-daemon-secret-99", "opaque-cli-secret"} {
+			if strings.Contains(text, leaked) {
+				t.Fatalf("%s leaked %q in %q", label, leaked, text)
+			}
+		}
 	}
 }
 
@@ -186,10 +207,17 @@ func TestHungMCPToolCallTimesOutWhileProgressKeepsAlive(t *testing.T) {
 		t.Fatalf("hung tool took %v to time out", elapsed)
 	}
 
-	// Progressing tool runs 200ms (> 120ms callIdle) and completes because progress resets idle timer.
-	res, err := byName["ticker"].Execute(context.Background(), models.ToolUse{CallID: "c2", ToolID: "ticker", Arguments: []byte(`{}`)}, func(string) {})
-	if err != nil || len(res.Content) == 0 || res.Content[0].Text != "progress-ok" {
-		t.Fatalf("ticker res=%+v err=%v, want progress-ok", res, err)
+	// Progressing tool runs 200ms (> 120ms callIdle) and completes with or without a caller progress callback.
+	for name, cb := range map[string]models.ToolProgressFunc{
+		"with-callback": func(string) {},
+		"nil-callback":  nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			res, err := byName["ticker"].Execute(context.Background(), models.ToolUse{CallID: "c2", ToolID: "ticker", Arguments: []byte(`{}`)}, cb)
+			if err != nil || len(res.Content) == 0 || res.Content[0].Text != "progress-ok" {
+				t.Fatalf("ticker (%s) res=%+v err=%v, want progress-ok", name, res, err)
+			}
+		})
 	}
 }
 
@@ -228,20 +256,25 @@ func TestStdioStderrIncludedAndScrubbedOnFailure(t *testing.T) {
 
 func TestStdioCloseDoesNotWaitForGrandchildHoldingStderr(t *testing.T) {
 	dir := t.TempDir()
+	logPath := filepath.Join(dir, "server.log")
 	writeServers(t, dir, map[string]any{
 		"leaky-child": map[string]any{
 			"command": "sh",
-			"args":    []string{"-c", "(sleep 10 >&2) & echo 'boot fail' >&2; exit 2"},
+			"args":    []string{"-c", "(sleep 10 >&2) & exec \"$0\" -test.run=^$", os.Args[0]},
+			"env":     map[string]string{serverEnv: "1", logEnv: logPath, tagEnv: "leaky"},
 		},
 	})
 	p := newPool(t, dir)
+	checked, err := p.Check(context.Background(), "leaky-child")
+	if err != nil || checked.State != contract.MCPStateConnected {
+		t.Fatalf("Check = %+v, err=%v, want connected server", checked, err)
+	}
 	start := time.Now()
-	_, _ = p.Check(context.Background(), "leaky-child")
 	if err := p.Close(); err != nil {
 		t.Fatalf("Close returned unexpected error: %v", err)
 	}
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("Check+Close with grandchild holding stderr took %v, want <2s", elapsed)
+		t.Fatalf("Close with connected grandchild holding stderr took %v, want <2s", elapsed)
 	}
 }
 
@@ -254,9 +287,12 @@ func TestScrubRedactsTrimmedEnvAndCommonTokenPatterns(t *testing.T) {
 			"PEM":           "-----BEGIN KEY-----\nSECRET-LINE-A\n-----END KEY-----",
 		},
 	})
-	raw := "err val-with-space line=SECRET-LINE-A arg=sk-live1234567890 auth=Bearer tok_987654321"
+	raw := "task-scheduler disk_usage_monitor err val-with-space line=SECRET-LINE-A arg=sk-live1234567890 auth=Bearer tok_987654321 gh=github_pat_1234567890abcdef npm=npm_1234567890abcdef"
 	got := s.scrub(raw)
-	for _, leaked := range []string{"val-with-space", "SECRET-LINE-A", "sk-live1234567890", "tok_987654321"} {
+	if !strings.Contains(got, "task-scheduler") || !strings.Contains(got, "disk_usage_monitor") {
+		t.Fatalf("corrupted normal words in %q", got)
+	}
+	for _, leaked := range []string{"val-with-space", "SECRET-LINE-A", "sk-live1234567890", "tok_987654321", "github_pat_1234567890abcdef", "npm_1234567890abcdef"} {
 		if strings.Contains(got, leaked) {
 			t.Fatalf("leaked %q in %q", leaked, got)
 		}

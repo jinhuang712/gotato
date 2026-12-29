@@ -174,6 +174,60 @@ func bearerValue(value string) (string, bool) {
 	return strings.TrimSpace(credential), found && strings.EqualFold(scheme, "Bearer")
 }
 
+// argCredentialValues returns literal credential values embedded in command
+// arguments so stderr scrubbing hides them if the server echoes its flags.
+func argCredentialValues(args []string) []string {
+	var values []string
+	for i := 0; i < len(args); i++ {
+		val, skipNext := argCredentialValueAt(args[i:])
+		if val != "" {
+			values = append(values, val)
+		}
+		if skipNext {
+			i++
+		}
+	}
+	return values
+}
+
+func argCredentialValueAt(args []string) (value string, skipNext bool) {
+	arg := args[0]
+	if !strings.HasPrefix(arg, "-") {
+		if hasCredentialPrefix(arg) {
+			return arg, false
+		}
+		return "", false
+	}
+	flag, val, assigned := strings.Cut(arg, "=")
+	if !assigned && len(args) > 1 && !strings.HasPrefix(args[1], "-") {
+		val = args[1]
+		skipNext = true
+	}
+	val = strings.TrimSpace(val)
+	if (credentialName(strings.TrimLeft(flag, "-")) && literalValue(val)) || credentialHeader(flag, val) {
+		return extractHeaderSecret(flag, val), skipNext
+	}
+	if assigned && hasCredentialPrefix(val) {
+		return val, false
+	}
+	return "", false
+}
+
+func extractHeaderSecret(flag, val string) string {
+	if flag != "-H" && flag != "--header" {
+		return val
+	}
+	_, rest, ok := strings.Cut(val, ":")
+	if !ok {
+		return val
+	}
+	rest = strings.TrimSpace(rest)
+	if cred, ok := bearerValue(rest); ok {
+		return cred
+	}
+	return rest
+}
+
 func hasCredentialPrefix(value string) bool {
 	if credential, ok := bearerValue(value); ok {
 		return literalValue(credential)
