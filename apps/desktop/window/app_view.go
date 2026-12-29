@@ -138,10 +138,14 @@ func (a *App) composerPanelOpen() bool {
 
 // ToggleSidebar shows or hides the sidebar. While the window is too
 // narrow for it, the choice lasts until the window has room again.
-func (a *App) ToggleSidebar() { a.room.toggleSidebar() }
+func (a *App) ToggleSidebar() {
+	a.showWindow()
+	a.room.toggleSidebar()
+}
 
 // ToggleOverview shows or hides the Overview pane.
 func (a *App) ToggleOverview() {
+	a.showWindow()
 	if ui.Untrack(a.room.overviewSeen) {
 		a.room.closeOverview()
 		return
@@ -151,6 +155,7 @@ func (a *App) ToggleOverview() {
 
 // ToggleSettings shows the Settings view, or goes back to the conversation.
 func (a *App) ToggleSettings() {
+	a.showWindow()
 	if a.panes.now.Peek().kind == paneSettings {
 		a.panes.close()
 		return

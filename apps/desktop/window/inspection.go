@@ -15,6 +15,7 @@ type inspectionTarget struct {
 // ToggleContext opens Context from the conversation or another card.
 // Invoking it again returns to the conversation.
 func (a *App) ToggleContext() {
+	a.showWindow()
 	if a.panes.now.Peek().target.card == cardContext {
 		a.panes.close()
 		return

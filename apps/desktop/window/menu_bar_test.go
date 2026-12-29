@@ -96,18 +96,19 @@ func TestMenuBarNativeShortcuts(t *testing.T) {
 	}, rigWidth, rigHeight)
 	tt.Frame()
 	shortcuts := map[string]string{}
-	var copyRole, pasteRole bool
+	var copyRole, pasteRole, closeRole bool
 	for _, section := range menu.Items() {
 		for _, item := range section.Submenu {
 			copyRole = copyRole || item.Role == mygo.RoleCopy
 			pasteRole = pasteRole || item.Role == mygo.RolePaste
+			closeRole = closeRole || item.Role == mygo.RoleClose
 			if item.Click != nil && item.Accelerator != "" {
 				shortcuts[item.Accelerator] = item.Label
 			}
 		}
 	}
-	if !copyRole || !pasteRole {
-		t.Fatal("native copy or paste role missing")
+	if !copyRole || !pasteRole || !closeRole {
+		t.Fatalf("native menu roles missing: copy=%v paste=%v close=%v", copyRole, pasteRole, closeRole)
 	}
 	for chord, want := range map[string]string{
 		"CmdOrCtrl+F": "Find in Conversation", "CmdOrCtrl+Shift+F": "Search",
@@ -202,6 +203,14 @@ func TestMenuBarHelpAndExport(t *testing.T) {
 	r.pickBar(bar["Open Daemon Logs"])
 	if opened != "/data/logs" {
 		t.Fatalf("opened %q", opened)
+	}
+	shows := 0
+	r.app.cfg.ShowWindow = func() { shows++ }
+	r.pickBar(bar["New Conversation"])
+	r.pickBar(bar["Settings…"])
+	r.pickBar(bar["Search"])
+	if shows != 3 {
+		t.Fatalf("ShowWindow called %d times, want 3", shows)
 	}
 	r.pickBar(bar["Keyboard Shortcuts"])
 	r.pickBar(bar["Keyboard Shortcuts"])

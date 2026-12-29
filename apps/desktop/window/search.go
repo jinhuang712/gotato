@@ -50,7 +50,10 @@ func newSearching(a *App) searching {
 // OpenSearch shows the search view in the conversation's place, with the
 // text it held, which it looks for again since conversations change. It is
 // what the menu's Search does.
-func (a *App) OpenSearch() { a.search.open() }
+func (a *App) OpenSearch() {
+	a.showWindow()
+	a.search.open()
+}
 
 // open shows the search view, gives its field the focus, and looks for
 // the text it held again.

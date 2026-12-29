@@ -11,11 +11,15 @@ import (
 
 // NewConversation opens an empty conversation. It is what the menu's New
 // Conversation does.
-func (a *App) NewConversation() { a.startNew() }
+func (a *App) NewConversation() {
+	a.showWindow()
+	a.startNew()
+}
 
 // OpenSession brings the Session requested by the CLI into view, even if
 // the window was inspecting Context. Call it on the UI thread.
 func (a *App) OpenSession(id string) {
+	a.showWindow()
 	// What went wrong before the window opened is not read yet.
 	problem := a.problem.Peek()
 	a.open(id)

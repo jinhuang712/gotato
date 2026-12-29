@@ -33,6 +33,8 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 			}, func() { a.export(a.convs.currentPeek()) }),
 			mygo.Separator(),
 			a.barItem("Settings…", shortcutSettings, nil, a.ToggleSettings),
+			mygo.Separator(),
+			{Role: mygo.RoleClose},
 		}},
 		a.editMenu(),
 		a.viewMenu(),

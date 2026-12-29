@@ -28,6 +28,9 @@ type Config struct {
 	// SetMinSize sets the smallest size of the window, in points, as MinSize
 	// changes with the zoom. Nil leaves it.
 	SetMinSize func(width, height int)
+	// ShowWindow brings a hidden window back to the front when a menu command or
+	// session open runs while the app is kept alive in the Dock. Nil is a no-op.
+	ShowWindow func()
 	// Home is the person's home directory, which a path is shown relative to.
 	Home string
 	// Workspace is the folder a new conversation works in until the person
@@ -275,4 +278,10 @@ func (a *App) Close() {
 // file open/save failure) in the banner and Settings. Must be called on the UI thread.
 func (a *App) ShowProblem(msg string) {
 	a.windowProblem.Set(msg)
+}
+
+func (a *App) showWindow() {
+	if a.cfg.ShowWindow != nil {
+		a.cfg.ShowWindow()
+	}
 }

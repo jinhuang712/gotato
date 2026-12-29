@@ -49,9 +49,17 @@ func runWindow(session string) error {
 	stampFrames()
 	var win *mygo.Window
 	var app *window.App
+	showWindow := func() {
+		mygo.App.Show()
+		if win != nil {
+			win.Restore()
+			win.Show()
+		}
+	}
 	// [CONCURRENCY] queue window creation before MyGo can queue a second launch.
 	mygo.App.WhenReady(func() {
 		win = newWindow(app)
+		installWindowLifecycle(win, nil, showWindow)
 		app.Start()
 		if session != "" {
 			win.Update(func() { app.OpenSession(session) })
@@ -60,27 +68,34 @@ func runWindow(session string) error {
 			if id := requestedSession(args); id != "" {
 				win.Update(func() { app.OpenSession(id) })
 			}
-			mygo.App.Show()
-			win.Restore()
-			win.Show()
+			showWindow()
 		})
 	})
 	conn := cli.ConnectConfig(home, "")
 	if !firstWindow(conn) {
 		return nil
 	}
+	cfg := desktopConfig(home, conn, &win, &app, showWindow)
+	app = window.New(cfg)
+	// Run does not return when the system ends the person's session.
+	mygo.App.OnQuit(app.Close)
+	return mygo.App.Run()
+}
+
+func desktopConfig(home string, conn client.ConnectConfig, win **mygo.Window, app **window.App, show func()) window.Config {
 	cfg := window.Config{
 		Home:       home,
 		SetRunning: prepareDockMotion(),
-		Post:       func(fn func()) { win.Update(fn) },
-		SetMinSize: func(width, height int) { win.SetMinimumSize(width, height) },
-		PickFolder: func(from string) (string, bool) { return pickFolder(win, from) },
-		PickFiles:  func(from string) []string { return pickFiles(win, from) },
+		Post:       func(fn func()) { (*win).Update(fn) },
+		SetMinSize: func(width, height int) { (*win).SetMinimumSize(width, height) },
+		ShowWindow: show,
+		PickFolder: func(from string) (string, bool) { return pickFolder(*win, from) },
+		PickFiles:  func(from string) []string { return pickFiles(*win, from) },
 		Preview:    preview,
 		PrefsPath:  filepath.Join(local.DirsOf(home).Data, prefsFile),
-		OpenPath:   func(path string) { openPath(win, app, home, path) },
+		OpenPath:   func(path string) { openPath(*win, *app, home, path) },
 		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
-		SaveFile:   func(name string, data []byte) { saveFile(win, app, home, name, data) },
+		SaveFile:   func(name string, data []byte) { saveFile(*win, *app, home, name, data) },
 	}
 	daemon, err := client.Connect(context.Background(), conn)
 	if err != nil {
@@ -88,10 +103,7 @@ func runWindow(session string) error {
 		daemon = client.ConnectLazy(conn)
 	}
 	cfg.Backend = window.NewRemote(daemon)
-	app = window.New(cfg)
-	// Run does not return when the system ends the person's session.
-	mygo.App.OnQuit(app.Close)
-	return mygo.App.Run()
+	return cfg
 }
 
 func newWindow(app *window.App) *mygo.Window {
