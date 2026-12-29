@@ -224,6 +224,9 @@ func findOrStart(ctx context.Context, cfg ConnectConfig) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	return startWithLock(ctx, lock, startSpec{executable: executable, runDir: cfg.RunDir, logFile: cfg.LogFile, version: version})
 }
 
@@ -245,6 +248,12 @@ func resolveExecutable(executable string) (string, error) {
 	return self, nil
 }
 
+type pendingDaemon struct {
+	pid             int
+	socket, version string
+	remaining       time.Duration
+}
+
 // awaitRecordedStart waits for an already-launched Daemon recorded in
 // start.lock by an earlier process that exited before readiness, preventing
 // duplicate Daemons across independent CLI invocations.
@@ -253,26 +262,57 @@ func awaitRecordedStart(ctx context.Context, lock *startLock, runDir, version st
 	if !hasPending {
 		return "", false, nil
 	}
-	socket = contract.SocketPath(runDir, pid)
-	waitCtx, cancel := context.WithTimeout(ctx, remaining)
+	pending := pendingDaemon{pid: pid, socket: contract.SocketPath(runDir, pid), version: version, remaining: remaining}
+	if ready, gone := checkRecorded(ctx, lock, pending); ready || gone {
+		return pending.socket, ready, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", false, err
+	}
+	if pending.remaining <= 0 {
+		// [LIVENESS] a recorded Daemon PID is still alive past startTimeout: return a bounded error instead of spawning a duplicate beside it.
+		return "", false, fmt.Errorf("client: Daemon (pid %d) is still starting on %s", pending.pid, pending.socket)
+	}
+	return pollRecordedStart(ctx, lock, pending)
+}
+
+func checkRecorded(ctx context.Context, lock *startLock, p pendingDaemon) (ready, gone bool) {
+	if probe(ctx, p.socket, p.version) {
+		lock.clear()
+		return true, false
+	}
+	if !processAlive(p.pid) {
+		lock.clear()
+		return false, true
+	}
+	return false, false
+}
+
+func pollRecordedStart(ctx context.Context, lock *startLock, p pendingDaemon) (string, bool, error) {
+	waitCtx, cancel := context.WithTimeout(ctx, p.remaining)
 	defer cancel()
 	ticker := time.NewTicker(startPoll)
 	defer ticker.Stop()
 	for {
-		if probe(waitCtx, socket, version) {
-			lock.clear()
-			return socket, true, nil
-		}
-		if !processAlive(pid) {
-			lock.clear()
-			return "", false, nil
-		}
 		select {
 		case <-ctx.Done():
 			return "", false, ctx.Err()
 		case <-waitCtx.Done():
-			return "", false, nil
+			return finishRecordedWait(ctx, lock, p)
 		case <-ticker.C:
+			if ready, gone := checkRecorded(waitCtx, lock, p); ready || gone {
+				return p.socket, ready, nil
+			}
 		}
 	}
+}
+
+func finishRecordedWait(ctx context.Context, lock *startLock, p pendingDaemon) (string, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return "", false, err
+	}
+	if ready, gone := checkRecorded(ctx, lock, p); ready || gone {
+		return p.socket, ready, nil
+	}
+	return "", false, fmt.Errorf("client: Daemon (pid %d) is still starting on %s", p.pid, p.socket)
 }

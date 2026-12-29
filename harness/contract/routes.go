@@ -46,6 +46,11 @@ const (
 	// RoutePause made is lifted, and no other. The same Run goes on: there is no
 	// new prompt or Run, and nothing is rewound.
 	RouteResume = "/daemon/v1/sessions/{id}/resume"
+	// RouteAbortRun answers POST with 202 by stopping Run {run} of Session {id}
+	// only when {run} is still the active Run on that Session, failing with
+	// no_run otherwise. Using a distinct route ensures older Daemons reject it
+	// with no_route rather than unconditionally stopping a different Run.
+	RouteAbortRun = "/daemon/v1/sessions/{id}/runs/{run}/abort"
 	// RouteTitle answers POST (Rename) with 204 once the title the person
 	// gave is kept. The Agent's later reports do not replace it.
 	RouteTitle = "/daemon/v1/sessions/{id}/title"

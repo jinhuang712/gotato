@@ -83,6 +83,7 @@ func (h *Harness) mountSessionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+contract.RouteMessage, h.whereItRuns(routeChanges, h.withdraw))
 	mux.HandleFunc("POST "+contract.RoutePause, h.pauseRun)
 	mux.HandleFunc("POST "+contract.RouteResume, h.resumeRun)
+	mux.HandleFunc("POST "+contract.RouteAbortRun, h.whereItRuns(routeRuntime, h.abortRun))
 	mux.HandleFunc("POST "+contract.RouteTitle, h.whereItRuns(routeChanges, h.rename))
 	mux.HandleFunc("POST "+contract.RouteSessionWorkspace, h.whereItRuns(routeChanges, h.setSessionWorkspace))
 	mux.HandleFunc("GET "+contract.RouteHelpers, h.helpers)

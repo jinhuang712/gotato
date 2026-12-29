@@ -30,16 +30,7 @@ func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
 // with no Run left to end, until something they write takes it back.
 func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	id, refused := r.PathValue("id"), false
-	expectedRun := models.RunID(r.URL.Query().Get(contract.QueryRunID))
 	defer h.sessions.beginAbort(id)()
-	if expectedRun != "" {
-		if err := h.abortExpectedRun(r.Context(), id, expectedRun); err != nil {
-			WriteError(w, err)
-			return
-		}
-		WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})
-		return
-	}
 	// [CONCURRENCY] asked once no Run can be reserved any more, so what the person wrote since the last stop has taken that back.
 	owed := h.sessions.owesStop(id)
 	noted := owed || h.isAdmitted(id)
@@ -67,6 +58,23 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	}
 	if failure := stopFailure(unstored, err, noted, owed); failure != nil {
 		WriteError(w, failure)
+		return
+	}
+	WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})
+}
+
+// abortRun answers POST RouteAbortRun by stopping only the named Run {run}
+// atomically at the Runner, never stopping a follow-on or later Run.
+func (h *Harness) abortRun(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	expectedRun := models.RunID(r.PathValue("run"))
+	if expectedRun == "" {
+		WriteError(w, host.ErrNoRun)
+		return
+	}
+	defer h.sessions.beginAbort(id)()
+	if err := h.abortExpectedRun(r.Context(), id, expectedRun); err != nil {
+		WriteError(w, err)
 		return
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})

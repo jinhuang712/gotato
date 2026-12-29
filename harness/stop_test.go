@@ -2,10 +2,14 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -251,7 +255,7 @@ func TestAbortWithExpectedRunIDNeverStopsLaterRun(t *testing.T) {
 		got := r.h.sessions.runOf(s.ID)
 		return got != "" && got != runA && calls.Load() == 1
 	})
-	abortA := path(contract.RuntimeRouteAbort, s.ID) + "?" + contract.QueryRunID + "=" + string(runA)
+	abortA := "/daemon/v1/sessions/" + s.ID + "/runs/" + string(runA) + "/abort"
 	if status := r.do(http.MethodPost, abortA, nil, nil); status/100 == 2 {
 		t.Fatalf("stale abort for run A returned %d, want non-2xx", status)
 	}
@@ -274,7 +278,7 @@ func TestAbortWithExpectedRunIDNeverStopsLaterRun(t *testing.T) {
 		runC = r.h.sessions.runOf(s.ID)
 		return runC != "" && calls.Load() == 2
 	})
-	abortC := path(contract.RuntimeRouteAbort, s.ID) + "?" + contract.QueryRunID + "=" + string(runC)
+	abortC := "/daemon/v1/sessions/" + s.ID + "/runs/" + string(runC) + "/abort"
 	if status := r.do(http.MethodPost, abortC, nil, nil); status != http.StatusAccepted {
 		t.Fatalf("matching abort for run C = %d, want 202", status)
 	}
@@ -310,7 +314,7 @@ func TestAbortExpectedRunNeverStopsQueuedFollowOnRun(t *testing.T) {
 	})
 
 	// Delayed abort for Run A must fail atomically at the Runner without touching Run B.
-	abortA := path(contract.RuntimeRouteAbort, s.ID) + "?" + contract.QueryRunID + "=" + string(runA)
+	abortA := "/daemon/v1/sessions/" + s.ID + "/runs/" + string(runA) + "/abort"
 	if status := r.do(http.MethodPost, abortA, nil, nil); status/100 == 2 {
 		t.Fatalf("abort for replaced run A = %d, want non-2xx", status)
 	}
@@ -322,5 +326,49 @@ func TestAbortExpectedRunNeverStopsQueuedFollowOnRun(t *testing.T) {
 	}
 	if n := r.stopNotices(s.ID); n != 0 {
 		t.Fatalf("stopNotices = %d, want 0", n)
+	}
+}
+
+// Forwarding RouteAbortRun to an older peer Daemon that does not know the
+// conditional endpoint must fail with 404 rather than hitting unscoped
+// RuntimeRouteAbort and stopping the peer's current Run.
+func TestAbortRunRejectedByLegacyPeerWithoutStoppingCurrentRun(t *testing.T) {
+	t.Parallel()
+	runDir, err := os.MkdirTemp("/tmp", "glp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(runDir) })
+	legacySock := filepath.Join(runDir, "legacy.sock")
+
+	var unscopedAborted atomic.Bool
+	var dataDir atomic.Value
+	r := newRig(t, nil, func(c *testConfig) {
+		c.Peers = func() []string { return []string{legacySock} }
+	})
+	dataDir.Store(r.h.cfg.DataDir)
+	serveOn(t, legacySock, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case contract.RouteStatus:
+			_ = json.NewEncoder(w).Encode(contract.Status{
+				DataDir:   dataDir.Load().(string),
+				StartedAt: r.h.started.Add(-time.Minute),
+				Running:   []contract.RunningSession{{ID: "s-peer", Title: "Peer Run"}},
+			})
+		case "/v1/sessions/s-peer/abort":
+			unscopedAborted.Store(true)
+			w.WriteHeader(http.StatusAccepted)
+		default:
+			// Legacy daemon does not implement RouteAbortRun.
+			WriteError(w, models.ErrorOf(contract.CodeNoRoute, "harness: no such route"))
+		}
+	}))
+
+	status := r.do(http.MethodPost, "/daemon/v1/sessions/s-peer/runs/old-run/abort", nil, nil)
+	if status != http.StatusNotFound {
+		t.Fatalf("forwarded RouteAbortRun to legacy peer = %d, want 404", status)
+	}
+	if unscopedAborted.Load() {
+		t.Fatal("forwarded RouteAbortRun triggered unscoped abort on legacy peer")
 	}
 }

@@ -77,8 +77,11 @@ func TestSendAbortsOwnRunWhenRunStartedObservedBeforeAdmissionEnds(t *testing.T)
 			case <-r.Context().Done():
 			case <-stop:
 			}
+		case "/daemon/v1/sessions/s1/runs/our-run/abort":
+			abortedRun.Store("our-run")
+			w.WriteHeader(http.StatusAccepted)
 		case "/v1/sessions/s1/abort":
-			abortedRun.Store(r.URL.Query().Get(contract.QueryRunID))
+			abortedRun.Store("unscoped")
 			w.WriteHeader(http.StatusAccepted)
 		default:
 			w.WriteHeader(http.StatusOK)

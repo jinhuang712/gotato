@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -51,11 +50,10 @@ func (c *Client) Abort(ctx context.Context, session string) error {
 // AbortRun stops the Session's Run only when the active Run matches runID
 // (or any active Run when runID is empty).
 func (c *Client) AbortRun(ctx context.Context, session string, runID models.RunID) error {
-	path := pathOf(contract.RuntimeRouteAbort, session)
-	if runID != "" {
-		path += "?" + url.Values{contract.QueryRunID: {string(runID)}}.Encode()
+	if runID == "" {
+		return c.call(ctx, http.MethodPost, pathOf(contract.RuntimeRouteAbort, session), nil)
 	}
-	return c.call(ctx, http.MethodPost, path, nil)
+	return c.call(ctx, http.MethodPost, pathOf(contract.RouteAbortRun, session, string(runID)), nil)
 }
 
 // Compact compacts the Session's history now, with the Daemon's policy.

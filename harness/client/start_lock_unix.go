@@ -18,9 +18,13 @@ import (
 )
 
 const (
-	startLockFile    = "start.lock"
-	startLockPoll    = 25 * time.Millisecond
-	startLockTimeout = 15 * time.Second
+	startLockFile     = "start.lock"
+	startLockPoll     = 25 * time.Millisecond
+	startLockTimeout  = 15 * time.Second
+	startLockMaxBytes = 1024
+	// maxPendingAge bounds trusting a recorded PID in start.lock against PID
+	// reuse after a stale crash, while covering slow boots past startTimeout.
+	maxPendingAge = 5 * time.Minute
 )
 
 // startLock serializes Daemon cold-start attempts across processes sharing
@@ -93,7 +97,7 @@ func (l *startLock) clear() {
 }
 
 // pending reports a live Daemon process recorded in the lock file whose launch
-// is still within startTimeout, along with the time remaining to wait for it.
+// is still within maxPendingAge, along with remaining time within startTimeout.
 func (l *startLock) pending(version string) (pid int, remaining time.Duration, ok bool) {
 	if l == nil || l.file == nil {
 		return 0, 0, false
@@ -102,19 +106,22 @@ func (l *startLock) pending(version string) (pid int, remaining time.Duration, o
 	if err != nil || info.Size() == 0 {
 		return 0, 0, false
 	}
-	remaining = startTimeout - time.Since(info.ModTime())
-	if remaining <= 0 {
+	elapsed := time.Since(info.ModTime())
+	if elapsed > maxPendingAge {
 		return 0, 0, false
 	}
 	if _, err := l.file.Seek(0, io.SeekStart); err != nil {
 		return 0, 0, false
 	}
-	raw, err := io.ReadAll(io.LimitReader(l.file, 1024))
+	raw, err := io.ReadAll(io.LimitReader(l.file, startLockMaxBytes))
 	if err != nil {
 		return 0, 0, false
 	}
 	pid, ok = parsePendingStart(string(raw), version)
-	return pid, remaining, ok
+	if !ok {
+		return 0, 0, false
+	}
+	return pid, max(0, startTimeout-elapsed), true
 }
 
 func parsePendingStart(raw, version string) (int, bool) {

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -230,6 +231,17 @@ func TestStartCancellationAcrossProcessesDoesNotDuplicate(t *testing.T) {
 		t.Fatal("first subprocess unexpectedly succeeded before daemon ready")
 	}
 
+	// Read the exact PID Process 1 recorded in start.lock before Process 2 runs.
+	rawLock, err := os.ReadFile(filepath.Join(runDir, startLockFile))
+	if err != nil {
+		t.Fatalf("read start.lock after p1: %v", err)
+	}
+	origLine, _, _ := strings.Cut(string(rawLock), "\n")
+	origPID, err := strconv.Atoi(strings.TrimSpace(origLine))
+	if err != nil || origPID <= 0 {
+		t.Fatalf("invalid recorded PID %q in start.lock", string(rawLock))
+	}
+
 	// Process 2 (an independent OS process) connects immediately after Process 1
 	// exited; it must wait for the recorded PID instead of spawning a second daemon.
 	p2 := exec.Command(os.Args[0], "-test.run=^TestHelperConnectSubprocess$")
@@ -251,7 +263,70 @@ func TestStartCancellationAcrossProcessesDoesNotDuplicate(t *testing.T) {
 	if len(live) != 1 {
 		t.Fatalf("independent subprocesses spawned %d daemons (%v), want 1", len(live), live)
 	}
+	if gotPID := contract.SocketPID(live[0]); gotPID != origPID {
+		t.Fatalf("adopted daemon PID = %d, want original PID %d", gotPID, origPID)
+	}
 	if !New(Config{Socket: live[0]}).Healthy(context.Background()) {
 		t.Fatalf("single daemon %s is not healthy", live[0])
+	}
+}
+
+func TestPendingStartPastTimeoutDoesNotSpawnDuplicate(t *testing.T) {
+	bin := buildHelper(t)
+	dir := shortDir(t)
+	runDir := filepath.Join(dir, "run")
+	if err := os.MkdirAll(runDir, contract.RunDirMode); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a live child recorded 11s ago (> startTimeout) that has not bound its socket yet.
+	sleeper := exec.Command("sleep", "10")
+	if err := sleeper.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = sleeper.Process.Kill()
+		_ = sleeper.Wait()
+	})
+	lockPath := filepath.Join(runDir, startLockFile)
+	if err := os.WriteFile(lockPath, []byte(strconv.Itoa(sleeper.Process.Pid)+"\n"+helperVersion+"\n"), logFileMode); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-(startTimeout + time.Second))
+	if err := os.Chtimes(lockPath, past, past); err != nil {
+		t.Fatal(err)
+	}
+
+	// Connect must return a bounded error without spawning a second Daemon.
+	_, err := Connect(context.Background(), ConnectConfig{
+		RunDir: runDir, Version: func() string { return helperVersion }, Executable: bin, LogFile: filepath.Join(dir, "log"),
+	})
+	if err == nil || !strings.Contains(err.Error(), "still starting") {
+		t.Fatalf("Connect err = %v, want bounded 'still starting' error", err)
+	}
+	if live := contract.Sockets(runDir); len(live) != 0 {
+		for _, s := range live {
+			stopHelper(t, s)
+		}
+		t.Fatalf("spawned duplicate daemons %v while recorded PID was still alive", live)
+	}
+
+	// If caller cancels during a live pending start, Connect returns cancel error and spawns nothing.
+	fresh := time.Now()
+	if err := os.Chtimes(lockPath, fresh, fresh); err != nil {
+		t.Fatal(err)
+	}
+	cancelCtx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+	defer cancel()
+	_, err = Connect(cancelCtx, ConnectConfig{
+		RunDir: runDir, Version: func() string { return helperVersion }, Executable: bin, LogFile: filepath.Join(dir, "log"),
+	})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("canceled Connect err = %v, want context.DeadlineExceeded", err)
+	}
+	if live := contract.Sockets(runDir); len(live) != 0 {
+		for _, s := range live {
+			stopHelper(t, s)
+		}
+		t.Fatalf("spawned duplicate daemons %v after caller cancel", live)
 	}
 }
