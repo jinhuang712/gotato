@@ -105,10 +105,11 @@ type MessageResult struct {
 // not fit the next Run's queues says queue_full, and one whose following Run
 // fails before its live Session takes it says run_failed (the store failed to
 // open the Session, the Session was deleted, its Agent is gone, the writer was
-// fenced). That drop is in the Record when the following Run opened it and can
-// still write; when nothing can be written, it is on the Instance's stream
-// alone and not stored. A writer that dies loses them, as it loses any
-// accepted message.
+// fenced). The following Run records the drop if it can still write and the
+// message still waits. Otherwise it reports run_failed on the Instance's
+// stream alone. If another Instance has already claimed the Session and
+// recorded writer_gone, this Instance discards its copy without delivering
+// the message or recording a second drop.
 func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResult, error) {
 	if request.Kind == "" {
 		request.Kind = MessageKindSteer

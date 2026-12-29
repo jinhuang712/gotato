@@ -20,6 +20,8 @@ type hostInbox = interface {
 	Paused() bool
 	Resume(runID models.RunID, key string) (core.PauseState, bool)
 	Empty() []core.Queued
+	Waiting() []models.MessageID
+	Keep(ids []models.MessageID) []core.Queued
 }
 
 // The calls the core keeps for the host of its Sessions (decision 048). The core
@@ -87,6 +89,7 @@ var (
 	viewRecord     = hostlink.ViewRecord.(func([]record.Entry) (*record.Record, error))
 	cloneRecord    = hostlink.Clone.(func([]record.Entry, string, []string) (*record.Record, error))
 	cloneRecordAt  = hostlink.CloneAt.(func([]record.Entry, string, []string) (*record.Record, error))
+	stillWaiting   = hostlink.StillWaiting.(func(*record.Record, []models.MessageID) []models.MessageID)
 	rewindRecord   = hostlink.Rewind.(func(*record.Record, []record.Entry, hostlink.RewindPoint, []string) (core.SessionRewound, error))
 )
 

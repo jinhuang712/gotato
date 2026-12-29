@@ -68,6 +68,7 @@ func (r *Runner) take(ctx context.Context, writer *store.Writer, why core.ClaimW
 	c := &claimed{r: r, writer: writer, feed: r.feeds.use(keyOf(rec), agentName(rec)), before: writer.Stats()}
 	err := watch(c.feed.Feed)
 	if err == nil {
+		r.keepLive(rec)
 		err = r.landed(rec, claimWriter(writer, ctx, why, c.feed.publish))
 	}
 	if err != nil {
@@ -76,6 +77,16 @@ func (r *Runner) take(ctx context.Context, writer *store.Writer, why core.ClaimW
 	}
 	r.endOutdated(ctx, rec.ID(), rec.RecordEpoch())
 	return c, nil
+}
+
+// keepLive readies rec, which this Instance is about to claim, so that the claim
+// does not drop the messages that wait here for a Run to follow. What proves it
+// is the inbox that holds each, and not the name of the last writer.
+// [DATA-LOSS] a message dropped as left by a writer that is gone, and then run, has two ends in the Record.
+func (r *Runner) keepLive(rec *record.Record) {
+	for _, handle := range r.runs.Of(rec.ID()) {
+		stillWaiting(rec, handle.inbox.Waiting())
+	}
 }
 
 // landed returns err, the result of the first write of rec for this Instance. A

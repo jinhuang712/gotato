@@ -60,6 +60,8 @@ func (s *Record) startLog(instance string) {
 		s.totals.forgetOpen(s.importedRun)
 	}
 	s.importedRun = ""
+	// [CONTRACT] no Entry of this log says that these messages wait, so a later Checkpoint must not name them.
+	s.queued = nil
 	waiting := s.notices
 	s.notices = nil
 	for _, notice := range waiting {

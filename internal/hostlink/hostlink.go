@@ -199,6 +199,11 @@ var (
 	// read from the Record's whole log, without the waiting notices of the
 	// kinds given.
 	Rewind any
+	// StillWaiting is func(*record.Record, []models.MessageID)
+	// []models.MessageID: those of the messages given, which a live inbox of the
+	// host holds, that wait in the Record too. A claim of the Record that comes
+	// after does not drop them.
+	StillWaiting any
 	// EntriesBefore is func([]record.Entry, models.MessageID)
 	// ([]record.Entry, error): the Entries of a Record's whole log from before
 	// the Run that a user Message started.

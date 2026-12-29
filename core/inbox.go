@@ -33,6 +33,10 @@ type hostInbox = interface {
 	// Empty removes all that waits, once no Run is to come for it, and returns
 	// the messages.
 	Empty() []Queued
+	// Waiting returns the IDs of the messages that wait, in order.
+	Waiting() []models.MessageID
+	// Keep returns and removes the waiting messages whose IDs are absent from ids.
+	Keep(ids []models.MessageID) []Queued
 }
 
 // begin says that the Run runID goes, under the keys that wait for it.
@@ -106,14 +110,32 @@ func (b *inbox) takeNext() control {
 	return next
 }
 
-func (b *inbox) Empty() (left []Queued) {
+func (b *inbox) Empty() []Queued {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.pause = pauseGate{}
-	for _, c := range b.split(everyControl) {
-		left = append(left, Queued{Message: c.message, Source: c.source, number: c.number})
+	return queuedOf(b.split(everyControl))
+}
+
+func (b *inbox) Waiting() (ids []models.MessageID) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, c := range b.items {
+		ids = append(ids, c.message.ID)
 	}
-	return left
+	return ids
+}
+
+func (b *inbox) Keep(ids []models.MessageID) []Queued {
+	return queuedOf(b.drain(func(c control) bool { return !slices.Contains(ids, c.message.ID) }))
+}
+
+// queuedOf converts the removed entries to the messages the host sees.
+func queuedOf(taken []control) (out []Queued) {
+	for _, c := range taken {
+		out = append(out, Queued{Message: c.message, Source: c.source, number: c.number})
+	}
+	return out
 }
 
 // hold pauses the Run going under key. It reports false when that is not the

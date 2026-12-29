@@ -654,11 +654,21 @@ type PendingNotice struct {
 	Number uint64 `json:"number"`
 }
 
+// PendingMessage names a Steer, FollowUp or Interrupt that was queued and not
+// yet committed or dropped, so that whoever takes the Session over from a Writer
+// that died can drop it. The Message itself is in its MessageQueued Event.
+type PendingMessage struct {
+	MessageID models.MessageID `json:"message_id"`
+	Source    MessageSource    `json:"source"`
+	// RunID is the Run that was in flight when it was queued, if any.
+	RunID models.RunID `json:"run_id,omitempty"`
+}
+
 // CompactionEnded is published when a compaction appends its Checkpoint: the
 // Segments by number, the Messages and metadata the Session continues with,
-// every compaction so far, the Claim in force, and the totals and pending
-// notices of the Record, so that a load that starts here needs nothing before
-// it.
+// every compaction so far, the Claim in force, and the totals, pending notices
+// and pending messages of the Record, so that a load that starts here needs
+// nothing before it.
 type CompactionEnded struct {
 	Header
 
@@ -686,6 +696,10 @@ type CompactionEnded struct {
 	Running models.RunID `json:"running,omitempty"`
 	// Notices are the notices queued and neither committed nor dropped.
 	Notices []PendingNotice `json:"notices,omitempty"`
+	// Queued are the user messages queued and neither committed nor dropped, in
+	// the order they were queued. An earlier version did not store them, so an
+	// Event without any does not say that none waited.
+	Queued []PendingMessage `json:"queued,omitempty"`
 }
 
 // SessionRewound is published when a Session goes back to where it stood before
@@ -718,11 +732,13 @@ type SessionRewound struct {
 	Notices    []PendingNotice   `json:"notices,omitempty"`
 	LastRunEnd time.Time         `json:"last_run_end,omitzero"`
 	// Metadata, History, Runs and Usage are as they are now, with what was
-	// left behind counted: it happened, and it was paid for.
+	// left behind counted: it happened, and it was paid for. So is Queued, which
+	// is as in CompactionEnded: the messages still wait for the next Run.
 	Metadata map[string]string `json:"metadata,omitempty"`
 	History  []Compaction      `json:"history,omitempty"`
 	Runs     int               `json:"runs,omitempty"`
 	Usage    models.Usage      `json:"usage,omitzero"`
+	Queued   []PendingMessage  `json:"queued,omitempty"`
 }
 
 // SegmentClosed is published when a compaction closes a Segment. It is written

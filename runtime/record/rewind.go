@@ -12,10 +12,10 @@ import (
 
 // rewind takes the Record back to point, and appends the session_rewound
 // Checkpoint that holds it. entries are the Record's whole log. The Context and
-// the notices that waited are as they were then; the metadata, the usage and
-// the count of Runs stay as they are. A notice that waits now and is not among
-// those of then is dropped with a message_dropped Event, and so is one whose
-// kind is in drop.
+// the notices that waited are as they were then; the metadata, the usage, the
+// count of Runs and the messages that wait stay as they are. A notice that waits
+// now and is not among those of then is dropped with a message_dropped Event,
+// and so is one whose kind is in drop.
 //
 // Nothing written before is rewritten, and it must not run while a Run is
 // using the Record. When it returns an error, nothing changed.

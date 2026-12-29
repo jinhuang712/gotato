@@ -13,6 +13,8 @@ type hostInbox = interface {
 	Paused() bool
 	Resume(runID models.RunID, key string) (core.PauseState, bool)
 	Empty() []core.Queued
+	Waiting() []models.MessageID
+	Keep(ids []models.MessageID) []core.Queued
 }
 
 // The host calls, as a test outside the core reaches them: through

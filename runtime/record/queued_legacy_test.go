@@ -23,6 +23,11 @@ const (
 	currentQueued  = `{"seq":4,"kind":"message_queued","layer":"fact","at":"2026-12-28T18:03:44Z","instance":"instance-a","data":{"kind":"message_queued","time":"2026-12-28T18:03:44Z","session_id":"legacy","number":4,"run_id":"run-1","turn":1,"message":{"id":"m-steer","role":"user","parts":[{"kind":"text","text":"steer"}]},"source":"steer"}}`
 	steerCommitted = `{"seq":5,"kind":"message_committed","layer":"fact","at":"2026-12-28T18:03:44Z","instance":"instance-a","data":{"kind":"message_committed","time":"2026-12-28T18:03:44Z","session_id":"legacy","number":5,"run_id":"run-1","turn":1,"message":{"id":"m-steer","role":"user","parts":[{"kind":"text","text":"steer"}]},"source":"steer"}}`
 	steerDropped   = `{"seq":5,"kind":"message_dropped","layer":"fact","at":"2026-12-28T18:03:44Z","instance":"instance-a","data":{"kind":"message_dropped","time":"2026-12-28T18:03:44Z","session_id":"legacy","number":5,"run_id":"run-1","turn":1,"message_id":"m-steer","source":"steer","why":"run_ended"}}`
+
+	// A Checkpoint of the open Run: an earlier version wrote it without the
+	// messages that wait.
+	earlierCheckpoint = `{"seq":5,"kind":"compaction_ended","layer":"fact","at":"2026-12-28T18:03:44Z","instance":"instance-a","data":{"kind":"compaction_ended","time":"2026-12-28T18:03:44Z","session_id":"legacy","number":5,"instance":"instance-a","epoch":1,"why":"past_ceiling","messages":[],"runs":1,"running":"run-1"}}`
+	currentCheckpoint = `{"seq":5,"kind":"compaction_ended","layer":"fact","at":"2026-12-28T18:03:44Z","instance":"instance-a","data":{"kind":"compaction_ended","time":"2026-12-28T18:03:44Z","session_id":"legacy","number":5,"instance":"instance-a","epoch":1,"why":"past_ceiling","messages":[],"runs":1,"running":"run-1","queued":[{"message_id":"m-steer","source":"steer","run_id":"run-1"}]}}`
 )
 
 // A takeover drops the messages the last writer queued and did not resolve,
@@ -41,6 +46,10 @@ func TestTakeoverDropsOnlyTheQueuedMessagesNothingResolved(t *testing.T) {
 		{"legacy, unresolved", []string{queuedLogStart, legacyQueued}, 1},
 		{"current, delivered", []string{queuedLogStart, currentQueued, steerCommitted}, 0},
 		{"current, unresolved", []string{queuedLogStart, currentQueued}, 1},
+		{"legacy, unresolved at a Checkpoint", []string{queuedLogStart, legacyQueued, currentCheckpoint}, 1},
+		{"current, unresolved at a Checkpoint", []string{queuedLogStart, currentQueued, currentCheckpoint}, 1},
+		// A load does not read what is before the Checkpoint, which does not say.
+		{"unresolved at an earlier version's Checkpoint", []string{queuedLogStart, currentQueued, earlierCheckpoint}, 0},
 	} {
 		for kind, st := range segmentStores(t) {
 			t.Run(tc.name+"/"+kind, func(t *testing.T) {

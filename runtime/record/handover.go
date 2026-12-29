@@ -32,6 +32,7 @@ func init() {
 	hostlink.Clone = clone
 	hostlink.CloneAt = cloneAt
 	hostlink.Rewind = rewind
+	hostlink.StillWaiting = stillWaiting
 
 	// How a host sizes the tail of a warm copy and describes a live Session.
 	hostlink.EstimateTokens = estimateTokens

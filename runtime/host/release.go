@@ -117,6 +117,7 @@ func (r *Runner) settleRecord(ctx context.Context, writer *store.Writer) error {
 	rec := writer.Record()
 	feed := r.feeds.use(keyOf(rec), agentName(rec))
 	defer feed.done()
+	r.keepLive(rec)
 	if err := claimIdleWriter(writer, ctx, claimWhyOf(rec), feed.publish); err != nil {
 		return err
 	}

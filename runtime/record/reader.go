@@ -21,8 +21,6 @@ type reader struct {
 	lastCalls int
 	// streaming are the replies that were streaming.
 	streaming []replyPart
-	// queued are the user messages queued and neither committed nor dropped.
-	queued []core.MessageQueued
 }
 
 // replyPart is the text a streaming reply had produced.
@@ -63,7 +61,8 @@ func (r *reader) read(entries, segments []Entry) (*Record, error) {
 // last writer left unsettled: it answers the Tool calls that have no result,
 // ends the replies that were streaming, and puts the Segments in front.
 func (r *reader) finish() error {
-	left := unsettled{queued: r.queued}
+	// [DATA-LOSS] it is a copy: settle takes each message off the Record's own list, and would skip the next one.
+	left := unsettled{queued: slices.Clone(r.rec.queued)}
 	var last []models.Message
 	r.rec.messages, last = repair(r.rec.messages, r.started)
 	if len(last) > 0 && last[0].RunID != "" && last[0].RunID == r.rec.totals.running {
@@ -138,8 +137,8 @@ func (r *reader) fold(event core.Event) {
 	r.foldLog(event)
 }
 
-// restore takes on the state of a Checkpoint, after which nothing from before
-// it is in flight.
+// restore takes on the state of a Checkpoint, after which no reply and no Tool
+// call from before it is in flight.
 func (r *reader) restore(event core.Event, from checkpoint) {
 	switch e := event.(type) {
 	case core.SessionCreated:
@@ -187,15 +186,9 @@ func (r *reader) foldMessage(event core.Event) {
 }
 
 // foldInFlight folds an Event that begins or ends something a writer can leave
-// open: a message in the queue, a reply, a Tool call.
+// open: a reply, a Tool call. The queue is part of the state.
 func (r *reader) foldInFlight(event core.Event) {
 	switch e := event.(type) {
-	case core.MessageQueued:
-		r.queued = append(r.queued, e)
-	case core.MessageCommitted:
-		r.unqueue(e.Message.ID)
-	case core.MessageDropped:
-		r.unqueue(e.MessageID)
 	case core.ReplyPartKept:
 		r.addPart(replyPart{runID: e.RunID, messageID: e.MessageID, text: e.Text})
 	case core.ToolStarted:
@@ -220,10 +213,6 @@ func (r *reader) foldLog(event core.Event) {
 	case core.SessionReleased:
 		r.rec.log.busy = false
 	}
-}
-
-func (r *reader) unqueue(id models.MessageID) {
-	r.queued = slices.DeleteFunc(r.queued, func(queued core.MessageQueued) bool { return queued.Message.ID == id })
 }
 
 // addPart collects a part of a reply that was streaming.

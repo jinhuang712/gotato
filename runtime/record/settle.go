@@ -17,7 +17,7 @@ type unsettled struct {
 	// cutOff are the replies that were streaming, as Cut-off replies.
 	cutOff []models.Message
 	// queued are the user messages it had accepted and not committed.
-	queued []core.MessageQueued
+	queued []core.PendingMessage
 }
 
 // settlement says why what a Run left open is settled: the reason its queued
@@ -109,11 +109,26 @@ func (s *Record) settle(how settlement) {
 		s.tellCutOff(cut)
 	}
 	for _, queued := range left.queued {
-		s.commit(core.MessageDropped{Header: s.headerOf(queued.RunID), MessageID: queued.Message.ID, Source: queued.Source, Why: how.why})
+		s.commit(core.MessageDropped{Header: s.headerOf(queued.RunID), MessageID: queued.MessageID, Source: queued.Source, Why: how.why})
 	}
 	if running := s.totals.running; running != "" {
 		s.commit(core.RunEnded{Header: s.headerOf(running), Status: core.RunStatusFailed, Cause: codeInterrupted})
 	}
+}
+
+// stillWaiting returns the IDs present in both the live inbox and this
+// Record's queue. A claim leaves those messages for the following Run.
+func stillWaiting(s *Record, ids []models.MessageID) []models.MessageID {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var waits []models.MessageID
+	for _, pending := range s.queued {
+		if slices.Contains(ids, pending.MessageID) {
+			waits = append(waits, pending.MessageID)
+		}
+	}
+	s.left.queued = slices.DeleteFunc(s.left.queued, func(p core.PendingMessage) bool { return slices.Contains(waits, p.MessageID) })
+	return waits
 }
 
 // headerOf is the Header of an Event the Record itself produces for a Run.

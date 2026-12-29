@@ -22,7 +22,9 @@ type state struct {
 	metadata map[string]string
 	// notices are the notices queued and neither committed nor dropped.
 	notices []core.PendingNotice
-	totals  runTotals
+	// queued are the user messages queued and neither committed nor dropped.
+	queued []core.PendingMessage
+	totals runTotals
 }
 
 // checkpoint is a state as a Checkpoint Event holds it: with the tail alone,
@@ -35,6 +37,7 @@ type checkpoint struct {
 	compactions []core.Compaction
 	metadata    map[string]string
 	notices     []core.PendingNotice
+	queued      []core.PendingMessage
 	runs        int
 	usage       models.Usage
 	lastRunEnd  time.Time
@@ -51,6 +54,7 @@ func (s *state) checkpoint() checkpoint {
 		compactions: slices.Clone(s.compactions),
 		metadata:    maps.Clone(s.metadata),
 		notices:     slices.Clone(s.notices),
+		queued:      slices.Clone(s.queued),
 		runs:        s.totals.count(),
 		usage:       s.totals.usage,
 		lastRunEnd:  s.totals.lastRunEnd,
@@ -69,6 +73,7 @@ func (s *state) restore(from checkpoint) {
 	s.compactions = from.compactions
 	s.setMetadata(from.metadata)
 	s.keepNotices(from.notices)
+	s.keepQueued(from.queued)
 	s.totals.baseRuns = from.runs - len(s.totals.runs)
 	s.totals.usage = from.usage
 	s.totals.lastRunEnd = from.lastRunEnd.UTC()
@@ -86,20 +91,20 @@ func checkpointOf(event core.Event) (from checkpoint, ok bool) {
 	case core.CompactionEnded:
 		return checkpoint{
 			tail: e.Messages, positions: e.Tail, segments: e.Segments, compactions: e.History, metadata: e.Metadata, notices: e.Notices,
-			runs: e.Runs, usage: e.Usage, lastRunEnd: e.LastRunEnd, running: e.Running,
+			queued: e.Queued, runs: e.Runs, usage: e.Usage, lastRunEnd: e.LastRunEnd, running: e.Running,
 		}, true
 	case core.SessionRewound:
 		return checkpoint{
 			tail: e.Messages, positions: e.Tail, segments: e.Segments, compactions: e.History, metadata: e.Metadata, notices: e.Notices,
-			runs: e.Runs, usage: e.Usage, lastRunEnd: e.LastRunEnd,
+			queued: e.Queued, runs: e.Runs, usage: e.Usage, lastRunEnd: e.LastRunEnd,
 		}, true
 	}
 	return checkpoint{}, false
 }
 
 // created is e, the first Entry of a Record, with the state c. No Run goes and
-// no notice waits then, so the Event has no field for either: startLog queues
-// the notices that wait after it.
+// nothing waits then, so the Event has no field for either: startLog queues the
+// notices that wait after it, and forgets the messages.
 func (c checkpoint) created(e core.SessionCreated) core.SessionCreated {
 	e.Messages, e.Tail, e.Segments, e.Compactions, e.Metadata = c.tail, c.positions, c.segments, c.compactions, c.metadata
 	e.Runs, e.Usage, e.LastRunEnd = c.runs, c.usage, c.lastRunEnd
@@ -109,7 +114,7 @@ func (c checkpoint) created(e core.SessionCreated) core.SessionCreated {
 // compacted is e, the end of a compaction, with the state c.
 func (c checkpoint) compacted(e core.CompactionEnded) core.CompactionEnded {
 	e.Messages, e.Tail, e.Segments, e.History, e.Metadata, e.Notices = c.tail, c.positions, c.segments, c.compactions, c.metadata, c.notices
-	e.Runs, e.Usage, e.LastRunEnd, e.Running = c.runs, c.usage, c.lastRunEnd, c.running
+	e.Queued, e.Runs, e.Usage, e.LastRunEnd, e.Running = c.queued, c.runs, c.usage, c.lastRunEnd, c.running
 	return e
 }
 
@@ -117,11 +122,11 @@ func (c checkpoint) compacted(e core.CompactionEnded) core.CompactionEnded {
 // between two Runs, so the Event has no field for one that goes.
 func (c checkpoint) rewound(e core.SessionRewound) core.SessionRewound {
 	e.Messages, e.Tail, e.Segments, e.History, e.Metadata, e.Notices = c.tail, c.positions, c.segments, c.compactions, c.metadata, c.notices
-	e.Runs, e.Usage, e.LastRunEnd = c.runs, c.usage, c.lastRunEnd
+	e.Queued, e.Runs, e.Usage, e.LastRunEnd = c.queued, c.runs, c.usage, c.lastRunEnd
 	return e
 }
 
-// fold applies an Event about a Run, a notice or the metadata. A live Session
+// fold applies an Event about a Run, a queue or the metadata. A live Session
 // has put its Messages in the state before it writes their Events, so the
 // Messages are folded by the reader of a log alone.
 func (s *state) fold(event core.Event) {
@@ -135,9 +140,15 @@ func (s *state) fold(event core.Event) {
 		s.queueNotice(e)
 	case core.NoticeCommitted:
 		s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return e.Queued != 0 && p.Number == e.Queued })
+	case core.MessageQueued:
+		s.queued = append(s.queued, core.PendingMessage{MessageID: e.Message.ID, Source: e.Source, RunID: e.RunID})
+	case core.MessageCommitted:
+		s.unqueue(e.Message.ID)
 	case core.MessageDropped:
 		if e.Source == core.MessageSourceNotice {
 			s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return p.Message.ID == e.MessageID })
+		} else {
+			s.unqueue(e.MessageID)
 		}
 	case core.MetadataChanged:
 		s.set(e.Key, e.Value)
@@ -156,6 +167,23 @@ func (s *state) queueNotice(e core.NoticeQueued) {
 // keepNotices takes on copies of those of notices that a service sent.
 func (s *state) keepNotices(notices []core.PendingNotice) {
 	s.notices = slices.DeleteFunc(cloneNotices(notices), func(p core.PendingNotice) bool { return !fromService(p.Message) })
+}
+
+// unqueue forgets a user message that waits no more.
+func (s *state) unqueue(id models.MessageID) {
+	s.queued = slices.DeleteFunc(s.queued, func(p core.PendingMessage) bool { return p.MessageID == id })
+}
+
+// keepQueued adds the messages that waited at a Checkpoint to those read before
+// it.
+func (s *state) keepQueued(queued []core.PendingMessage) {
+	read := s.queued
+	for _, message := range queued {
+		// [CONTRACT] a whole log holds the message_queued of each too, and one message is dropped once.
+		if !slices.ContainsFunc(read, func(p core.PendingMessage) bool { return p.MessageID == message.MessageID }) {
+			s.queued = append(s.queued, message)
+		}
+	}
 }
 
 // fromService reports whether message is a notice of a service. A notice that

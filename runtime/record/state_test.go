@@ -12,7 +12,7 @@ import (
 
 // Each Checkpoint Event gives back the whole state that was put in it, but for
 // what a kind has no field for: a Record's first Entry starts with no Run open
-// and no notice waiting.
+// and nothing waiting.
 func TestEveryCheckpointHoldsTheWholeState(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC)
@@ -23,6 +23,7 @@ func TestEveryCheckpointHoldsTheWholeState(t *testing.T) {
 		compactions: []core.Compaction{{Segment: 1}},
 		metadata:    map[string]string{"title": "Draft"},
 		notices:     []core.PendingNotice{{Message: models.Message{ID: "n1"}}},
+		queued:      []core.PendingMessage{{MessageID: "m2", Source: core.MessageSourceSteer, RunID: "run-5"}},
 		runs:        4,
 		usage:       models.Usage{InputTokens: 7},
 		lastRunEnd:  at,
@@ -35,7 +36,7 @@ func TestEveryCheckpointHoldsTheWholeState(t *testing.T) {
 		}
 	}
 	first, rewound := whole, whole
-	first.running, first.notices = "", nil
+	first.running, first.notices, first.queued = "", nil, nil
 	rewound.running = ""
 	for _, tc := range []struct {
 		name  string

@@ -145,6 +145,9 @@ func (st *runState) start(ctx, runCtx context.Context) (*core.Session, *compacti
 	if err := st.openSession(ctx, runCtx); err != nil {
 		return nil, nil, err
 	}
+	if err := st.forgetGone(); err != nil {
+		return nil, nil, err
+	}
 	if err := st.resolveAgent(runCtx); err != nil {
 		return nil, nil, err
 	}
@@ -228,6 +231,38 @@ func (st *runState) promptWithDeadline(ctx context.Context, live *core.Session) 
 	}
 }
 
+// forgetGone takes out of the inbox the messages of a following Run that wait no
+// more in the Record it claimed: another Instance claimed the Session before it
+// and dropped them, or the Session was deleted and created again. It fails when
+// none is left to run. What the Record says stands, so the drop is told on the
+// Instance's stream alone.
+// [OWNERSHIP] it reads the Record after the claim landed, so nobody drops a message between the look and the Run.
+func (st *runState) forgetGone() error {
+	if !st.follows {
+		return nil
+	}
+	inbox := st.handle.inbox
+	waits := stillWaiting(st.s, inbox.Waiting())
+	for _, event := range st.runFailedDrops(inbox.Keep(waits)) {
+		st.r.announce(event, st.request.Agent)
+	}
+	if len(waits) == 0 {
+		// [CONTRACT] a Run that follows starts with a message that was left, and with none it must not begin.
+		return models.ErrorOf(models.CodeInvalidState, "no message waits for the Run that follows")
+	}
+	return nil
+}
+
+// runFailedDrops are the Events that say why no following Run took the messages
+// of left.
+func (st *runState) runFailedDrops(left []core.Queued) []core.Event {
+	events := make([]core.Event, len(left))
+	for i, m := range left {
+		events[i] = core.MessageDropped{Header: sessionHeader(st.sessionID), MessageID: m.Message.ID, Source: m.Source, Why: core.DropWhyRunFailed}
+	}
+	return events
+}
+
 // dropFollow reports the messages a following Run was to take as dropped, with
 // why run_failed, when the Run failed before its live Session took them; from
 // then on the Session owns them and its own drops apply. The Events go in the
@@ -236,13 +271,9 @@ func (st *runState) promptWithDeadline(ctx context.Context, live *core.Session) 
 // the Session or a Session deleted meanwhile, they go to the Instance's stream
 // alone: the drop is not stored.
 func (st *runState) dropFollow(runCtx context.Context) {
-	left := st.handle.inbox.Empty()
-	if len(left) == 0 {
+	events := st.runFailedDrops(st.handle.inbox.Empty())
+	if len(events) == 0 {
 		return
-	}
-	events := make([]core.Event, len(left))
-	for i, m := range left {
-		events[i] = core.MessageDropped{Header: sessionHeader(st.sessionID), MessageID: m.Message.ID, Source: m.Source, Why: core.DropWhyRunFailed}
 	}
 	if st.held != nil {
 		if _, err := st.held.writer.Write(runCtx, events); err == nil {
