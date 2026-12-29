@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -74,6 +75,7 @@ func (r streamRow) folds() bool {
 // messages, every tool call, every thought and all the model said on the way
 // is that work.
 func streamRows(items []*timeline.Item, run timeline.Run) []streamRow {
+	items = visibleStreamItems(items)
 	var rows []streamRow
 	for len(items) > 0 {
 		n := slices.IndexFunc(items, stands)
@@ -92,6 +94,26 @@ func streamRows(items []*timeline.Item, run timeline.Run) []streamRow {
 		rows = append(rows, streamRow{kind: rowWork, live: true})
 	}
 	return withRules(rows)
+}
+
+// visibleStreamItems omits model-facing reply_cut_off notices from the
+// conversation stream; cut-off replies and Run end rows already show a single
+// human-facing status cue, while Context inspection retains the raw notice.
+func visibleStreamItems(items []*timeline.Item) []*timeline.Item {
+	if !slices.ContainsFunc(items, isCutOffNotice) {
+		return items
+	}
+	out := make([]*timeline.Item, 0, len(items))
+	for _, it := range items {
+		if !isCutOffNotice(it) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func isCutOffNotice(it *timeline.Item) bool {
+	return it.Kind == timeline.ItemNotice && it.NoticeKind == core.NoticeReplyCutOff
 }
 
 // stands reports whether an item is always a row of its own: a message of the

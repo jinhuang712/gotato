@@ -162,44 +162,91 @@ func TestTipsAndNoticesRenderWithIcons(t *testing.T) {
 	}
 }
 
-// A reply that an interrupt cut off keeps what it said, and under it stands the
-// line the model is told, before the message that interrupted it.
-func TestACutOffReplySaysWhyItStops(t *testing.T) {
+// A reply cut off by an interrupt keeps what it said under a single
+// "Interrupted" rule before the interrupting message, hiding the raw
+// model-facing reply_cut_off notice pill from the conversation stream.
+func TestACutOffReplyShowsOneConsolidatedCue(t *testing.T) {
 	const said, why = "I will split the file", "The reply above was cut off here due to user interrupt."
-	a := sampleApp()
-	cv := newConversation("s1", func() {})
-	var n uint64
-	head := func() core.Header {
-		n++
-		h := core.NewHeader("s1", "run-1", 1)
-		h.Number, h.Time = n, fixedNow.Add(time.Duration(n)*time.Second)
-		return h
-	}
-	text := func(s string) []models.ContentPart {
-		return []models.ContentPart{{Kind: models.ContentKindText, Text: s}}
-	}
-	for _, e := range []core.Event{
-		core.RunStarted{Header: head()},
-		core.MessageCommitted{Header: head(), Message: models.UserMessage("Split it"), Source: core.MessageSourcePrompt},
-		core.ReplyStarted{Header: head(), MessageID: "a1"},
-		core.ReplyCutOff{Header: head(), Message: models.Message{ID: "a1", Role: models.RoleAssistant, Parts: text(said)}},
-		core.NoticeCommitted{Header: head(), Message: models.Message{ID: "n1", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: core.NoticeReplyCutOff}, Parts: text(why)}},
-		core.MessageCommitted{Header: head(), Message: models.UserMessage("Stop, rename it"), Source: core.MessageSourceInterrupt},
-	} {
-		cv.live.Peek().Apply(e)
-	}
-	a.convs.byID["s1"] = cv
-	a.convs.selected.Set("s1")
-	tt := ui.NewTester(a.View, snapWidth, snapHeight)
-	settle(tt)
-	at := -1
-	for _, want := range []string{said, why, "Stop, rename it"} {
-		next := slices.Index(tt.Texts(), want)
-		if next <= at {
-			t.Fatalf("%q does not follow what comes before it: %q", want, tt.Texts())
+	build := func(extra ...core.Event) *ui.Tester {
+		t.Helper()
+		a := sampleApp()
+		cv := newConversation("s1", func() {})
+		var n uint64
+		head := func() core.Header {
+			n++
+			h := core.NewHeader("s1", "run-1", 1)
+			h.Number, h.Time = n, fixedNow.Add(time.Duration(n)*time.Second)
+			return h
 		}
-		at = next
+		text := func(s string) []models.ContentPart {
+			return []models.ContentPart{{Kind: models.ContentKindText, Text: s}}
+		}
+		events := []core.Event{
+			core.RunStarted{Header: head()},
+			core.MessageCommitted{Header: head(), Message: models.UserMessage("Split it"), Source: core.MessageSourcePrompt},
+			core.ReplyStarted{Header: head(), MessageID: "a1"},
+			core.ReplyCutOff{Header: head(), Message: models.Message{ID: "a1", Role: models.RoleAssistant, Parts: text(said)}},
+			core.NoticeCommitted{Header: head(), Message: models.Message{ID: "n1", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: core.NoticeReplyCutOff}, Parts: text(why)}},
+		}
+		events = append(events, extra...)
+		for _, e := range events {
+			cv.live.Peek().Apply(e)
+		}
+		a.convs.byID["s1"] = cv
+		a.convs.selected.Set("s1")
+		tt := ui.NewTester(a.View, snapWidth, snapHeight)
+		settle(tt)
+		return tt
 	}
+
+	t.Run("mid-run interrupt shows Interrupted only", func(t *testing.T) {
+		h := core.NewHeader("s1", "run-1", 1)
+		h.Number, h.Time = 6, fixedNow.Add(6*time.Second)
+		tt := build(core.MessageCommitted{Header: h, Message: models.UserMessage("Stop, rename it"), Source: core.MessageSourceInterrupt})
+		texts := tt.Texts()
+		if slices.Contains(texts, why) {
+			t.Fatalf("raw model-facing cut-off notice leaked into stream: %q", texts)
+		}
+		at := -1
+		for _, want := range []string{said, "Interrupted", "Stop, rename it"} {
+			next := slices.Index(texts, want)
+			if next <= at {
+				t.Fatalf("%q does not follow what comes before it: %q", want, texts)
+			}
+			at = next
+		}
+	})
+
+	t.Run("stopped run shows Stopped only without duplicate Interrupted", func(t *testing.T) {
+		h := core.NewHeader("s1", "run-1", 1)
+		h.Number, h.Time = 6, fixedNow.Add(6*time.Second)
+		tt := build(core.RunEnded{Header: h, Status: core.RunStatusCanceled})
+		texts := tt.Texts()
+		if slices.Contains(texts, why) || slices.Contains(texts, "Interrupted") {
+			t.Fatalf("expected single Stopped cue without Interrupted or raw notice: %q", texts)
+		}
+		at := -1
+		for _, want := range []string{said, "Stopped"} {
+			next := slices.Index(texts, want)
+			if next <= at {
+				t.Fatalf("%q does not follow what comes before it: %q", want, texts)
+			}
+			at = next
+		}
+	})
+
+	t.Run("failed stream shows failure block without duplicate Interrupted", func(t *testing.T) {
+		h := core.NewHeader("s1", "run-1", 1)
+		h.Number, h.Time = 6, fixedNow.Add(6*time.Second)
+		tt := build(core.RunEnded{Header: h, Status: core.RunStatusFailed, Cause: models.CodeModelFailure, Error: "stream dropped"})
+		texts := tt.Texts()
+		if slices.Contains(texts, why) || slices.Contains(texts, "Interrupted") {
+			t.Fatalf("expected failure card alone without Interrupted or raw notice: %q", texts)
+		}
+		if !strings.Contains(strings.Join(texts, "\n"), "stream dropped") {
+			t.Fatalf("missing failure detail: %q", texts)
+		}
+	})
 }
 
 // Snapshots the four notice and tip surfaces in light and dark appearance.

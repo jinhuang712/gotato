@@ -1,6 +1,8 @@
 package window
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
@@ -48,33 +50,60 @@ func (a *App) reply(v *streamView, it *timeline.Item) {
 			size := a.prefs.bodySize()
 			return replyLook{size: size, wrap: a.prefs.Get().WrapCode, widest: widest(size)}
 		}, func(look replyLook) {
-			theme := *v.theme
-			theme.FontSize, theme.TableMaxColumn = look.size, look.widest
-			opts := markdown.Options{Theme: &theme, Reveal: &shownAsItComes, ShareSelection: true, WrapCode: look.wrap}
-			md := markdown.Stream(func() string {
-				cv.state()
-				return it.Text
-			}, func() bool {
-				cv.state()
-				return !it.Streaming
-			}, &opts)
-			md.HighlightText(&ui.TextHighlight{
-				Terms: func() []string { return v.spot.Get().search().needles },
-				Current: func() int {
-					if spot := v.spot.Get(); spot.item == it.ID && v.found.Get().move == a.find.moves.Get() {
-						return spot.nth
-					}
-					return -1
-				},
-				Color: colors.found, CurrentColor: colors.foundNow,
-			})
-			md.Style(ui.LiveOpacity(func() float32 {
-				if cutOff() {
-					return alphaMuted
-				}
-				return 1
-			}))
+			a.replyMarkdown(v, it, look, cutOff)
 		})
-		ui.Show(cutOff, func() { rule("Interrupted") })
+		ui.Show(func() bool { return cutOff() && !cutOffFollowedByRunEnd(v.index.Get(), it.ID) }, func() { rule("Interrupted") })
 	})
+}
+
+// replyMarkdown builds the streaming Markdown element for one reply with Find
+// highlighting and muted opacity when cut off.
+func (a *App) replyMarkdown(v *streamView, it *timeline.Item, look replyLook, cutOff func() bool) {
+	cv := v.cv
+	theme := *v.theme
+	theme.FontSize, theme.TableMaxColumn = look.size, look.widest
+	opts := markdown.Options{Theme: &theme, Reveal: &shownAsItComes, ShareSelection: true, WrapCode: look.wrap}
+	md := markdown.Stream(func() string {
+		cv.state()
+		return it.Text
+	}, func() bool {
+		cv.state()
+		return !it.Streaming
+	}, &opts)
+	md.HighlightText(&ui.TextHighlight{
+		Terms: func() []string { return v.spot.Get().search().needles },
+		Current: func() int {
+			if spot := v.spot.Get(); spot.item == it.ID && v.found.Get().move == a.find.moves.Get() {
+				return spot.nth
+			}
+			return -1
+		},
+		Color: colors.found, CurrentColor: colors.foundNow,
+	})
+	md.Style(ui.LiveOpacity(func() float32 {
+		if cutOff() {
+			return alphaMuted
+		}
+		return 1
+	}))
+}
+
+// cutOffFollowedByRunEnd reports whether the reply id stands immediately before
+// a Run-end row (such as Stopped or a failure card), which already explains the
+// cut-off without drawing a duplicate Interrupted divider.
+func cutOffFollowedByRunEnd(ix streamIndex, id string) bool {
+	at, ok := ix.at[id]
+	if !ok {
+		at = slices.IndexFunc(ix.rows, func(r streamRow) bool {
+			return r.kind == rowWork && len(r.work) > 0 && r.work[len(r.work)-1].ID == id
+		})
+		if at < 0 {
+			return false
+		}
+	}
+	if at+1 >= len(ix.rows) {
+		return false
+	}
+	next := ix.rows[at+1]
+	return next.kind == rowItem && next.item.Kind == timeline.ItemRunEnd
 }

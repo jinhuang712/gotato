@@ -212,7 +212,7 @@ func TestFindRevealsToolLineAndMidRunNoticeAndClearsOnClose(t *testing.T) {
 		Message: models.Message{
 			ID:     "n-mid",
 			Role:   models.RoleNotice,
-			Notice: &models.NoticeInfo{Kind: core.NoticeReplyCutOff},
+			Notice: &models.NoticeInfo{Kind: "sub_agent"},
 			Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: "Mid-run notice checkpoint"}},
 		},
 	})
