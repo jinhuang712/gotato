@@ -138,7 +138,7 @@ type blockingAbortDaemon struct {
 	gate chan error
 }
 
-func (b *blockingAbortDaemon) Abort(ctx context.Context, id string) error {
+func (b *blockingAbortDaemon) Abort(ctx context.Context, _ string) error {
 	select {
 	case err := <-b.gate:
 		return err

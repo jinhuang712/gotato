@@ -77,12 +77,20 @@ func (s *spaceState) pickFolder() {
 // movedLine builds the quiet line over a message of the person that says where
 // the conversation works from there on, when that is another place than before.
 func (a *App) movedLine(cv *conversation, it *timeline.Item) {
-	ui.DynamicOn(func() string {
+	type movedNote struct {
+		words string
+		icon  *ui.SVG
+	}
+	ui.DynamicOn(func() movedNote {
 		cv.state()
-		return a.movedWords(it.Moved)
-	}, func(words string) {
-		if words != "" {
-			noteOver("moved", a.spaces.places().icon(it.Moved.Folder), words)
+		words := a.movedWords(it.Moved)
+		if words == "" {
+			return movedNote{}
+		}
+		return movedNote{words: words, icon: a.spaces.places().icon(it.Moved.Folder)}
+	}, func(n movedNote) {
+		if n.words != "" {
+			noteOver("moved", n.icon, n.words)
 		}
 	})
 }

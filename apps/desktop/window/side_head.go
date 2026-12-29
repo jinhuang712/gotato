@@ -63,7 +63,7 @@ func (b *sidebar) folderHead(it sideItem) {
 func (b *sidebar) folderLine(it sideItem) {
 	a := b.a
 	ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
-		headMark(a.spaces.places().icon(it.path))
+		ui.DynamicOn(func() *ui.SVG { return a.spaces.places().icon(it.path) }, headMark)
 		headName(it.name)
 		if it.near != "" {
 			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted.Alpha(nearAlpha)), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))

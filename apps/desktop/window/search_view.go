@@ -180,8 +180,10 @@ func entryIcon(svg *ui.SVG, ink style.Color) {
 func (s *searching) entryPlace(info contract.SessionInfo) {
 	dir := info.Workspace
 	ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.TextColor(colors.muted)).Children(func() {
-		ui.Icon(s.a.spaces.places().icon(dir)).Style(style.Width(placeIconSize), style.Height(placeIconSize), style.NoShrink(true))
-		ui.Text(s.a.spaces.places().name(dir)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
+		ui.DynamicOn(func() *ui.SVG { return s.a.spaces.places().icon(dir) }, func(svg *ui.SVG) {
+			ui.Icon(svg).Style(style.Width(placeIconSize), style.Height(placeIconSize), style.NoShrink(true))
+		})
+		ui.Text(func() string { return s.a.spaces.places().name(dir) }).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
 	})
 }
 
