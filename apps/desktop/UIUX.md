@@ -208,7 +208,7 @@ Explored icon treatments for tips, banners, stream notices, compaction dividers,
 
 Implemented in `apps/desktop/window/{icons,compact_size,dock,signin,stream,queue}.go` and verified in `apps/desktop/window/notice_icons_test.go`.
 
-**Proof**: Offscreen 2026-12-22. TestTipsAndNoticesRenderWithIcons, TestNoticeIconsParseAndChoose, TestACutOffReplySaysWhyItStops, TestAThoughtAloneStandsAsItsOwnLine, TestACompactionUnfoldsWhatItKept and TestAFailedRunShowsWhatTheProviderAnswered passed. TestSnapshotNoticeIcons draws both themes. No person has checked them on a lit screen.
+**Proof**: Offscreen 2026-12-22 and 2026-12-29. TestTipsAndNoticesRenderWithIcons, TestNoticeIconsParseAndChoose, TestACutOffReplyShowsOneConsolidatedCue, TestAThoughtAloneStandsAsItsOwnLine, TestACompactionUnfoldsWhatItKept and TestAFailedRunShowsWhatTheProviderAnswered passed. TestSnapshotNoticeIcons draws both themes. Consolidated Stopped cue also verified on a live macOS Retina window.
 
 **Files** (2):
 

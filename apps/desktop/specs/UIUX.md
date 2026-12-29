@@ -259,7 +259,7 @@ The macOS menu bar follows the visible pane and the active Session. The native E
 | Menu | Available commands |
 |---|---|
 | **Gotato** | Standard application menu. Quitting the window leaves the Daemon running. |
-| **File** | New Conversation (`⌘N`) · Attach Files… (`⌘O`) · Export Conversation as Markdown… · Settings… (`⌘,`) |
+| **File** | New Conversation (`⌘N`) · Attach Files… (`⌘O`) · Export Conversation as Markdown… · Settings… (`⌘,`) · Close Window (`⌘W`) |
 | **Edit** | Native editing commands · Copy Conversation as Markdown · Paste as Quoted Context · Find in Conversation (`⌘F`) |
 | **View** | Toggle Sidebar (`⌘\`) · Toggle Overview (`⌘I`) · Context (`⇧⌘I`) · Search (`⇧⌘F`) · Jump to Bottom (`⌘↓`) · Expand All Tool Calls · Collapse All Tool Calls · Actual Size (`⌘0`) · Zoom In (`⌘+`) · Zoom Out (`⌘−`) |
 | **Session** | Rename Title · Fork Session · Stop Run (`⌘.`) · Compact Context Now |
@@ -270,7 +270,7 @@ Fork and compaction require an idle conversation. Stop acts on the running conve
 
 Copy and export take the displayed version of the conversation. Quoted paste inserts a plain Markdown block in the draft at the caret, replaces a selection as one undoable edit and waits for active input method composition to finish. It never sends the draft. Expanding tool calls opens their enclosing work. Collapsing closes only their outputs. Neither command changes the detail preference.
 
-Other proposals include a quick Session (`⌘K`), opening the configuration folder, JSONL export, Close Window (`⌘W`), navigating to a parent (`⌘[`), checking updates, reporting an issue and quitting while draining the Daemon (`⌥⌘Q`). The composer handles FollowUp (`⌘↩`) and Interrupt (`⌥.`).
+On macOS, `Close Window` (`⌘W`) hides the window while keeping Gotato alive in the Dock; Dock activation or interactive menu commands restore it. Other proposals include a quick Session (`⌘K`), opening the configuration folder, JSONL export, navigating to a parent (`⌘[`), checking updates, reporting an issue and quitting while draining the Daemon (`⌥⌘Q`). The composer handles FollowUp (`⌘↩`) and Interrupt (`⌥.`).
 
 <a id="desktop-spec-uiux-inline-popover"></a>
 ### Inline Popover & Dropdown Menus (7)
