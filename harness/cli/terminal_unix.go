@@ -5,9 +5,16 @@ package cli
 import (
 	"io"
 	"os"
+	"syscall"
 
 	"golang.org/x/sys/unix"
 )
+
+// temporaryStopSignals are the extra termination signals trapped for --temporary
+// runs so in-process harnesses clean up child processes and temp sockets.
+func temporaryStopSignals() []os.Signal {
+	return []os.Signal{syscall.SIGTERM, syscall.SIGHUP}
+}
 
 // terminal reports whether w is an interactive terminal wide enough for the mark.
 func terminal(w io.Writer) bool {

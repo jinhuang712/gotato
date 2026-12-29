@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -279,9 +280,13 @@ func given(f *flag.FlagSet, name string) (found bool) {
 	return found
 }
 
-// usagef is an ErrUsage that says what is wrong.
+// usagef is an ErrUsage that says what is wrong without double-wrapping ErrUsage.
 func usagef(format string, args ...any) error {
-	return fmt.Errorf("%w: %w", ErrUsage, fmt.Errorf(format, args...))
+	inner := fmt.Errorf(format, args...)
+	if errors.Is(inner, ErrUsage) {
+		return inner
+	}
+	return fmt.Errorf("%w: %w", ErrUsage, inner)
 }
 
 // find is the operation args begin with, and the words after its path.

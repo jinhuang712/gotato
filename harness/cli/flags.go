@@ -3,6 +3,8 @@ package cli
 import (
 	"errors"
 	"flag"
+	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -18,6 +20,7 @@ type options struct {
 	model, effort           string
 	promptsFile, promptFile string
 	format                  format
+	jsonStream              bool
 	output                  string
 	cont, temporary         bool
 	fork, dryRun, desktop   bool
@@ -49,7 +52,7 @@ func (o *options) flags() *flag.FlagSet {
 	f.BoolVar(&o.noSubagents, "no-subagents", false, "Disable subagent tools (spawn, send, peek and control) for a new or forked session")
 	f.DurationVar(&o.timeout, "timeout", 0, "Stop this invocation after a duration such as 30s or 5m")
 	f.Var(choice[format]{&o.format, outputFormats}, "format", "Output text, json (one result) or jsonl (event stream)")
-	f.Bool("json", false, "Stream one JSON object per event, equivalent to --format jsonl")
+	f.BoolVar(&o.jsonStream, "json", false, "Stream one JSON object per event, equivalent to --format jsonl")
 	f.StringVar(&o.output, "output-last-message", "", "Write the last successful answer to FILE")
 	f.BoolVar(&o.dryRun, "dry-run", false, "Validate inputs and print a JSON plan without starting the Daemon or a model")
 	addShortNames(f)
@@ -100,7 +103,7 @@ func parseOptions(args []string) (options, error) {
 	if given(f, "resume") && !isID(o.session) {
 		return o, usagef("--resume requires a session ID")
 	}
-	if given(f, "json") {
+	if o.jsonStream {
 		if o.format == formatJSON {
 			return o, usagef("choose --json for events or --format json for one result")
 		}
@@ -200,12 +203,38 @@ func (o *options) resolvePaths() error {
 	if o.output == "-" {
 		return errors.New("choose a file for --output-last-message")
 	}
+	if o.output != "" {
+		if err := checkOutputPath(o.output); err != nil {
+			return err
+		}
+	}
+	return o.resolveAttachments(dir)
+}
+
+func (o *options) resolveAttachments(dir string) error {
 	for _, name := range o.files {
 		a, err := attachment(dir, name, len(o.attachments)+1)
 		if err != nil {
 			return err
 		}
 		o.attachments = append(o.attachments, a)
+	}
+	return nil
+}
+
+// checkOutputPath verifies upfront that --output-last-message points into an
+// existing directory and is not a directory itself, before starting a Run.
+func checkOutputPath(path string) error {
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return fmt.Errorf("--output-last-message is a directory: %s", path)
+	}
+	parent := filepath.Dir(path)
+	info, err := os.Stat(parent)
+	if err != nil {
+		return fmt.Errorf("--output-last-message directory does not exist: %s", parent)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("--output-last-message parent is not a directory: %s", parent)
 	}
 	return nil
 }

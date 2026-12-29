@@ -6,8 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"os/signal"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
 )
 
@@ -54,6 +58,13 @@ func (inv invocation) run(ctx context.Context, args []string) error {
 	if o.dryRun {
 		return o.preview(inv.out)
 	}
+	if o.temporary {
+		if extra := temporaryStopSignals(); len(extra) > 0 {
+			var stop context.CancelFunc
+			ctx, stop = signal.NotifyContext(ctx, extra...)
+			defer stop()
+		}
+	}
 	if o.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, o.timeout)
@@ -84,7 +95,10 @@ func (inv invocation) follow(ctx context.Context, o *options) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, closeHarness()) }()
-	inv.sayProblems(ctx, c, o.workspace)
+	catalog := inv.sayProblems(ctx, c, o.workspace)
+	if catalog != nil && !catalog.KeySet {
+		return noKeyError()
+	}
 	session, after, err := sessionFor(ctx, c, o)
 	if err != nil {
 		return err
@@ -104,10 +118,25 @@ func (inv invocation) follow(ctx context.Context, o *options) (err error) {
 		prompts: o.prompts, attachments: o.attachments, model: o.model, effort: o.effort,
 		render: render, after: after, mark: inv.progressFor(o),
 	})
-	if errors.Is(err, errInterrupted) && ctx.Err() == context.DeadlineExceeded {
-		err = context.DeadlineExceeded
+	return finish(wrapTimeout(ctx, o.timeout, err))
+}
+
+func wrapTimeout(ctx context.Context, limit time.Duration, err error) error {
+	if errors.Is(err, errInterrupted) && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("timed out after %s (%w)", limit, context.DeadlineExceeded)
 	}
-	return finish(err)
+	if limit > 0 && errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("timed out after %s (%w)", limit, context.DeadlineExceeded)
+	}
+	return err
+}
+
+func noKeyError() error {
+	return &client.Error{
+		Status:  http.StatusBadRequest,
+		Code:    contract.CodeNoKey,
+		Message: "no provider is connected yet; set a key with 'gotato config providers key <provider>' or sign in with 'gotato config providers sign-in chatgpt'",
+	}
 }
 
 // open reaches the harness the options ask for: the Daemon, or a harness of
@@ -134,17 +163,22 @@ func (inv invocation) open(ctx context.Context, o *options) (*client.Client, fun
 }
 
 // sayProblems writes to notes what could not be read of the person's files,
-// such as a key of the models file that names nothing, one line each. The
-// window shows the same in its Settings, and the command has no other place
-// to say it.
-func (inv invocation) sayProblems(ctx context.Context, c *client.Client, workspace string) {
-	catalog, err := c.Catalog(ctx, workspace)
-	if err != nil {
-		return
+// such as a key of the models file that names nothing or a broken mcp.json,
+// one line each. It returns the catalog when fetched so follow can check KeySet.
+func (inv invocation) sayProblems(ctx context.Context, c *client.Client, workspace string) *contract.Catalog {
+	var out *contract.Catalog
+	if catalog, err := c.Catalog(ctx, workspace); err == nil {
+		out = &catalog
+		for _, problem := range catalog.Problems {
+			inv.warn(problem.String())
+		}
 	}
-	for _, problem := range catalog.Problems {
-		inv.warn(problem.String())
+	if servers, err := c.MCPServers(ctx); err == nil {
+		for _, problem := range servers.Problems {
+			inv.warn(problem.String())
+		}
 	}
+	return out
 }
 
 // warn writes to notes what does not fail the command, as one line.

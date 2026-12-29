@@ -382,7 +382,8 @@ func ownProvider(id string, p contract.NewProvider) (entry, error) {
 	case id == "":
 		return entry{}, invalid("the name has no letter or digit")
 	case !catalog.Wire(p.Wire).Known():
-		return entry{}, invalid("the wire is not known")
+		return entry{}, invalid("unknown wire %q; choose one of %s, %s, %s, %s",
+			p.Wire, catalog.WireAnthropicMessages, catalog.WireResponses, catalog.WireChatCompletions, catalog.WireGemini)
 	case err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "":
 		return entry{}, invalid("the endpoint is not a web address")
 	}

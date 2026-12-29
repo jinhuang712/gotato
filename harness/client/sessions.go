@@ -8,10 +8,42 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// Sessions returns the Sessions, most recently updated first.
+// Sessions returns the Sessions, most recently updated first, following
+// pagination cursors when more than one page exists.
 func (c *Client) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
 	out, err := c.ask[contract.SessionList](ctx, http.MethodGet, contract.RouteSessions, nil)
-	return out.Sessions, err
+	if err != nil || out.Next == "" {
+		return out.Sessions, err
+	}
+	return c.collectSessions(ctx, out)
+}
+
+func (c *Client) collectSessions(ctx context.Context, first contract.SessionList) ([]contract.SessionInfo, error) {
+	all := make([]contract.SessionInfo, 0, len(first.Sessions))
+	seen := make(map[string]bool, len(first.Sessions))
+	add := func(items []contract.SessionInfo) {
+		for _, s := range items {
+			if !seen[s.ID] {
+				seen[s.ID] = true
+				all = append(all, s)
+			}
+		}
+	}
+	add(first.Sessions)
+	seenCursors := map[string]bool{first.Next: true}
+	for cursor := first.Next; cursor != ""; {
+		page, err := c.SessionsPage(ctx, 0, cursor)
+		if err != nil {
+			return nil, err
+		}
+		add(page.Sessions)
+		if page.Next == "" || seenCursors[page.Next] {
+			break
+		}
+		seenCursors[page.Next] = true
+		cursor = page.Next
+	}
+	return all, nil
 }
 
 // SessionsPage returns one page of Sessions, most recently updated first.

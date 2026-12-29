@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness"
@@ -93,8 +94,8 @@ func (inv invocation) dispatch(args []string) error {
 	if topic, form, ok := helpRequest(ops, args); ok {
 		return inv.help(topic, form, inv.out)
 	}
-	if isDaemon(args) {
-		return inv.runDaemon()
+	if handled, err := inv.handleDaemon(args); handled {
+		return err
 	}
 	switch args[0] {
 	case "--version":
@@ -113,7 +114,56 @@ func (inv invocation) dispatch(args []string) error {
 	if isGroup(ops, args[0]) {
 		return usagef("unknown command")
 	}
+	if target := commandTypo(ops, args); target != "" {
+		return usagef("unknown command %q; did you mean \"gotato %s\"? Use -- for literal text", args[0], target)
+	}
 	return inv.converse(args)
+}
+
+func (inv invocation) handleDaemon(args []string) (bool, error) {
+	if args[0] != daemonWord {
+		return false, nil
+	}
+	if len(args) == 1 {
+		return true, inv.runDaemon()
+	}
+	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+		_, err := fmt.Fprintln(inv.out, "usage: gotato daemon\n\nRun the background harness daemon (started automatically by gotato and Desktop).")
+		return true, err
+	}
+	// [CONTRACT] Extra arguments after daemon must not silently submit as a paid prompt.
+	return true, usagef("use gotato daemon (or use -- for literal text)")
+}
+
+// commandAliases maps common plural/singular/short mistypings to real command groups.
+var commandAliases = map[string]string{
+	"sessions":   "session",
+	"workspaces": "workspace",
+	"tasks":      "task",
+	"schedules":  "schedule",
+	"configs":    "config",
+	"rule":       "rules",
+	"proposal":   "proposals",
+	"providers":  "config providers",
+	"models":     "config models",
+	"mcp":        "config mcp",
+}
+
+// commandTypo returns the intended command group when args starts with a common
+// mistyped command name in command shape (bare word, help flag, or known subcommand).
+func commandTypo(ops []operation, args []string) string {
+	target, ok := commandAliases[args[0]]
+	if !ok {
+		return ""
+	}
+	if len(args) == 1 || args[1] == "--help" || args[1] == "-h" {
+		return target
+	}
+	candidate := target + " " + args[1]
+	if isGroup(ops, candidate) || slices.ContainsFunc(ops, func(op operation) bool { return op.path == candidate }) {
+		return target
+	}
+	return ""
 }
 
 func (inv invocation) dispatchBare() error {

@@ -140,10 +140,33 @@ func (f *files) readKeys() (map[string]string, error) {
 }
 
 // keyLine reads a line of the key file. ok is false for one that sets no
-// variable, such as a comment.
+// variable, such as a comment. An optional leading "export " and matched
+// surrounding single or double quotes around the value are stripped.
 func keyLine(line string) (variable, value string, ok bool) {
-	variable, value, ok = strings.Cut(line, "=")
-	return strings.TrimSpace(variable), strings.TrimSpace(value), ok
+	trimmed := strings.TrimSpace(line)
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+		return "", "", false
+	}
+	if rest, had := strings.CutPrefix(trimmed, "export"); had && len(rest) > 0 && (rest[0] == ' ' || rest[0] == '\t') {
+		trimmed = strings.TrimSpace(rest)
+	}
+	variable, value, ok = strings.Cut(trimmed, "=")
+	if !ok {
+		return "", "", false
+	}
+	variable = strings.TrimSpace(variable)
+	if variable == "" {
+		return "", "", false
+	}
+	value = unwrapQuoted(strings.TrimSpace(value))
+	return variable, value, true
+}
+
+func unwrapQuoted(v string) string {
+	if len(v) >= 2 && ((v[0] == '"' && v[len(v)-1] == '"') || (v[0] == '\'' && v[len(v)-1] == '\'')) {
+		return v[1 : len(v)-1]
+	}
+	return v
 }
 
 // keys are the values of variables, as the environment and the key file set

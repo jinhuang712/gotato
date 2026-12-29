@@ -105,11 +105,30 @@ func (h *Harness) newest(ctx context.Context) ([]record.Info, error) {
 	return page.Infos, err
 }
 
-// listed is the first page of the list a Client is given: the listLimit
-// conversations updated last, and no helper.
+// listed returns all non-helper conversations, paginating across store pages
+// so search reaches history past the single-page limit.
 func (h *Harness) listed(ctx context.Context) ([]contract.SessionInfo, error) {
-	list, err := h.collectSessionPage(ctx, sessionPageFilter{query: store.ListQuery{Limit: listLimit}})
-	return list.Sessions, err
+	var all []contract.SessionInfo
+	seen := map[string]bool{}
+	seenCursors := map[string]bool{}
+	cursor := ""
+	for {
+		list, err := h.collectSessionPage(ctx, sessionPageFilter{query: store.ListQuery{Limit: listLimit, Cursor: cursor}})
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range list.Sessions {
+			if !seen[s.ID] {
+				seen[s.ID] = true
+				all = append(all, s)
+			}
+		}
+		if list.Next == "" || seenCursors[list.Next] {
+			return all, nil
+		}
+		seenCursors[list.Next] = true
+		cursor = list.Next
+	}
 }
 
 // listSessions answers GET RouteSessions. By default inline wait and background
