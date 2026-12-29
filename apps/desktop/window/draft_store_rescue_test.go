@@ -388,7 +388,7 @@ func TestDraftStoreMultiConflictAndPeerBackgroundDelete(t *testing.T) {
 }
 
 func TestDraftStoreRefusedPromptForkAndCrossSessionRestore(t *testing.T) {
-	t.Run("refused first prompt after NewSession succeeds and switch survives restart", func(t *testing.T) {
+	t.Run("refused first prompt after NewSession succeeds and switch preserves session across restart", func(t *testing.T) {
 		dir := t.TempDir()
 		prefsPath := filepath.Join(dir, "window.json")
 		sessions := []contract.SessionInfo{{ID: "s2", Title: "Beta"}}
@@ -399,18 +399,34 @@ func TestDraftStoreRefusedPromptForkAndCrossSessionRestore(t *testing.T) {
 		r.app.open("s2")
 		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
 
-		// NewSession succeeds, then Prompt is definitively refused while viewing s2.
+		// NewSession succeeds (creating s1), then Prompt is definitively refused while viewing s2.
 		r.daemon.slow <- nil
 		r.daemon.slow <- errRefused
 		r.until("refused prompt queued", func() bool {
-			return slices.ContainsFunc(r.app.unsent.Peek(), func(m unsent) bool { return m.text == "first-prompt-refused" })
+			return slices.ContainsFunc(r.app.unsent.Peek(), func(m unsent) bool { return m.text == "first-prompt-refused" && m.session == "s1" })
 		})
 		r.app.Close()
 
-		r2 := newDraftRig(t, prefsPath, sessions)
-		if !slices.ContainsFunc(r2.app.unsent.Peek(), func(m unsent) bool { return m.text == "first-prompt-refused" }) {
-			t.Fatalf("refused first prompt after switch lost across restart: %+v", r2.app.unsent.Peek())
+		// After restart with s1 present, the refused prompt stays scoped to s1 and restores into s1.
+		restartedSessions := []contract.SessionInfo{{ID: "s1", Title: "New"}, {ID: "s2", Title: "Beta"}}
+		r2 := newDraftRig(t, prefsPath, restartedSessions)
+		if !slices.ContainsFunc(r2.app.unsent.Peek(), func(m unsent) bool { return m.text == "first-prompt-refused" && m.session == "s1" }) {
+			t.Fatalf("refused first prompt lost its session across restart: %+v", r2.app.unsent.Peek())
 		}
+		if r2.shows("Restore draft") {
+			t.Fatalf("s1 refused prompt leaked onto unrelated new conversation banner")
+		}
+		r2.app.open("s1")
+		r2.until("s1 read", func() bool { return r2.app.convs.byID["s1"].read.Peek() })
+		r2.clickNamed("Restore draft")
+		settle(r2.tt)
+		if got := r2.app.convs.selected.Peek(); got != "s1" {
+			t.Fatalf("expected restore to stay in s1, got %q", got)
+		}
+		if got := r2.app.draft.Peek(); got != "first-prompt-refused" {
+			t.Fatalf("expected refused prompt restored into s1 composer, got %q", got)
+		}
+		r2.app.Close()
 	})
 
 	t.Run("forking an idle sidebar conversation while NewSession is blocked does not steal pending follow-up", func(t *testing.T) {
@@ -466,6 +482,85 @@ func TestDraftStoreRefusedPromptForkAndCrossSessionRestore(t *testing.T) {
 		saved, ok, err := readDraftsFile(draftsPath)
 		if err != nil || !ok || saved.Drafts[""].Text != "rescued text" || saved.Drafts["s2"].Text != "s2 stays saved" || len(saved.Rescued) != 0 {
 			t.Fatalf("unexpected drafts.json after cross-session restore: %+v (ok=%v err=%v)", saved, ok, err)
+		}
+		r.app.Close()
+	})
+}
+
+func TestDraftStoreDelayedDeletionAndPaginationGuard(t *testing.T) {
+	t.Run("delayed deletion in second build does not resurrect rescue dismissed by first build", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		seed := newDraftStore(draftsPath, nil)
+		dSeed := newDraft()
+		hSeed := newHanding(dSeed, nil, nil, nil)
+		seed.active = "s1"
+		dSeed.words.Set("shared draft")
+		seed.flush(dSeed, &hSeed)
+
+		rA := newDraftRig(t, prefsPath, sessions)
+		rB := newDraftRig(t, prefsPath, sessions)
+		rA.app.open("s2")
+		rA.until("A s2 read", func() bool { return rA.app.convs.byID["s2"].read.Peek() })
+		rB.app.open("s2")
+		rB.until("B s2 read", func() bool { return rB.app.convs.byID["s2"].read.Peek() })
+
+		// Build A receives the external deletion first and dismisses the rescue.
+		rA.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(rA.tt)
+		rA.clickNamed("Dismiss")
+		settle(rA.tt)
+
+		// Build B receives the same deletion later with its unchanged local copy: no resurrection.
+		rB.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(rB.tt)
+		if len(rB.app.unsent.Peek()) != 0 {
+			t.Fatalf("delayed deletion resurrected dismissed rescue in B's unsent: %+v", rB.app.unsent.Peek())
+		}
+		rA.app.Close()
+		rB.app.Close()
+
+		reloaded := newDraftStore(draftsPath, nil)
+		if len(reloaded.initialRescued) != 0 {
+			t.Fatalf("delayed deletion resurrected dismissed rescue on disk: %+v", reloaded.initialRescued)
+		}
+	})
+
+	t.Run("paginated session list at 5000 cap does not falsely rescue aged-out session draft", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		initial := make([]contract.SessionInfo, sessionListCap)
+		for i := range initial {
+			initial[i] = contract.SessionInfo{ID: fmt.Sprintf("s-%d", i), Title: fmt.Sprintf("S%d", i)}
+		}
+
+		r := newDraftRig(t, prefsPath, initial[:2])
+		r.app.open("s-1")
+		r.until("s-1 read", func() bool { return r.app.convs.byID["s-1"].read.Peek() })
+		r.tt.Type("aged-out draft")
+		r.app.open("s-0")
+		r.until("s-0 read", func() bool { return r.app.convs.byID["s-0"].read.Peek() })
+
+		// Feed a full 5000-item list containing s-1, then push s-1 past the 5000 cap with a newer list.
+		r.app.convs.sessions.hear(initial)
+		settle(r.tt)
+		shifted := make([]contract.SessionInfo, sessionListCap)
+		shifted[0] = contract.SessionInfo{ID: "s-newest", Title: "Newest"}
+		shifted[1] = initial[0]
+		for i := 2; i < sessionListCap; i++ {
+			shifted[i] = contract.SessionInfo{ID: fmt.Sprintf("s-%d", i), Title: fmt.Sprintf("S%d", i)}
+		}
+		r.app.convs.sessions.hear(shifted)
+		settle(r.tt)
+
+		if len(r.app.unsent.Peek()) != 0 {
+			t.Fatalf("paginated 5000-item list falsely rescued aged-out session draft: %+v", r.app.unsent.Peek())
+		}
+		if got := r.app.drafts.bySession["s-1"].text; got != "aged-out draft" {
+			t.Fatalf("aged-out session draft was removed from bySession: got %q", got)
 		}
 		r.app.Close()
 	})

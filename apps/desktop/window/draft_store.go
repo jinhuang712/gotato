@@ -44,6 +44,7 @@ func (s savedDraft) empty() bool {
 
 type persistedDraft struct {
 	ID         string                `json:"id,omitempty"`
+	Session    string                `json:"session,omitempty"`
 	Why        string                `json:"why,omitempty"`
 	PendingPID int                   `json:"pending_pid,omitempty"`
 	Text       string                `json:"text"`
@@ -95,6 +96,7 @@ func unsentFromPersisted(pd persistedDraft) (unsent, bool) {
 		return unsent{}, false
 	}
 	return unsent{
+		session:  pd.Session,
 		text:     pd.Text,
 		files:    files,
 		why:      cmp.Or(pd.Why, deletedDraftWhy),

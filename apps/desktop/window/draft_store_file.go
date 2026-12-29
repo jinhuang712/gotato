@@ -23,7 +23,7 @@ type draftSync struct {
 	initialRescued  []unsent
 	rescued         func() []unsent
 	activePending   func() (string, int)
-	onRescuedSync   func([]persistedDraft)
+	onRescuedSync   func([]persistedDraft, []string)
 	corrupt         bool
 	loadProblem     string
 	onError         func(string)
@@ -113,9 +113,9 @@ func (s *draftSync) applyResult(local persistedDrafts, res flushOutcome) {
 	if s.synced == nil {
 		s.synced = map[string]persistedDraft{}
 	}
-	s.syncedRescued = mergeSyncedRescued(local.Rescued, res.promoted)
-	if len(res.promoted) > 0 && s.onRescuedSync != nil {
-		s.onRescuedSync(res.promoted)
+	s.syncedRescued = mergeSyncedRescued(local.Rescued, res.promoted, res.dropped)
+	if (len(res.promoted) > 0 || len(res.dropped) > 0) && s.onRescuedSync != nil {
+		s.onRescuedSync(res.promoted, res.dropped)
 	}
 }
 
@@ -175,7 +175,7 @@ func (s *draftSync) encodeRescued() []persistedDraft {
 		case "":
 			why = sentence(failedToSend)
 		}
-		if pd, ok := boundPersistedEntry(persistedDraft{ID: m.rescueID, Why: why, PendingPID: m.pendingPID, Text: m.text, Files: m.files, UpdatedAt: m.updated}, nil); ok {
+		if pd, ok := boundPersistedEntry(persistedDraft{ID: m.rescueID, Session: m.session, Why: why, PendingPID: m.pendingPID, Text: m.text, Files: m.files, UpdatedAt: m.updated}, nil); ok {
 			out = append(out, pd)
 		}
 	}
@@ -254,6 +254,7 @@ func deletedPersistedDrafts(local, synced map[string]persistedDraft) map[string]
 
 type flushOutcome struct {
 	promoted []persistedDraft
+	dropped  []string
 	wrote    bool
 }
 
@@ -301,7 +302,7 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, flush
 	if ok {
 		maps.Copy(drafts, disk.Drafts)
 	}
-	added := upgradeRescuedFromDisk(drafts, delta.rescuedAdded)
+	added, dropped := upgradeRescuedFromDisk(drafts, delta.deleted, disk.Rescued, delta.rescuedAdded)
 	deletedRescued, clearedConflicts := applyDraftDeletes(drafts, delta)
 	displaced, replacedConflicts := applyDraftChanges(drafts, delta.changed)
 	if !deltaHasDiskMutation(delta, deletedRescued) {
@@ -319,7 +320,7 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, flush
 	// Compute promotions before boundPersistedDrafts so aggregate disk image caps
 	// never strip intact in-memory attachments from live rescues.
 	promoted := collectPromotedRescues(delta.rescuedAdded, deletedRescued, rescued)
-	return boundPersistedDrafts(drafts, rescued), flushOutcome{promoted: promoted, wrote: true}, nil
+	return boundPersistedDrafts(drafts, rescued), flushOutcome{promoted: promoted, dropped: dropped, wrote: true}, nil
 }
 
 func deltaHasDiskMutation(delta draftDelta, deletedRescued []persistedDraft) bool {
@@ -386,7 +387,7 @@ func boundPersistedEntry(pd persistedDraft, imgBudget *int) (persistedDraft, boo
 	if len(kept) == 0 && strings.TrimSpace(text) == "" {
 		return persistedDraft{}, false
 	}
-	return persistedDraft{ID: pd.ID, Why: pd.Why, PendingPID: pd.PendingPID, Text: text, Files: kept, UpdatedAt: pd.UpdatedAt}, true
+	return persistedDraft{ID: pd.ID, Session: pd.Session, Why: pd.Why, PendingPID: pd.PendingPID, Text: text, Files: kept, UpdatedAt: pd.UpdatedAt}, true
 }
 
 func writeDraftsFile(target string, data []byte) error {

@@ -235,21 +235,26 @@ func (a *App) rescuedUnsent() []unsent {
 }
 
 // syncRescuedUnsent updates live persisted rescue entries in a.unsent when the
-// locked disk merge promoted a newer revision or preserved an equal-timestamp
-// conflict from another Desktop build.
-func (a *App) syncRescuedUnsent(updated []persistedDraft) {
-	ids := rescuedIDSet(updated)
+// locked disk merge promoted a newer revision, preserved an equal-timestamp
+// conflict, or suppressed a stale duplicate already dismissed by another build.
+func (a *App) syncRescuedUnsent(updated []persistedDraft, dropped []string) {
+	ids := rescuedIDSet(updated, dropped)
 	if len(ids) == 0 {
 		return
 	}
 	a.unsent.Update(func(all []unsent) []unsent { return replaceRescuedUnsent(all, ids, updated) })
 }
 
-func rescuedIDSet(items []persistedDraft) map[string]bool {
+func rescuedIDSet(items []persistedDraft, dropped []string) map[string]bool {
 	ids := map[string]bool{}
 	for _, pd := range items {
 		if pd.ID != "" {
 			ids[pd.ID] = true
+		}
+	}
+	for _, id := range dropped {
+		if id != "" {
+			ids[id] = true
 		}
 	}
 	return ids

@@ -10,7 +10,7 @@ import (
 )
 
 func samePersistedDraft(a, b persistedDraft) bool {
-	if a.ID != b.ID || a.Why != b.Why || a.PendingPID != b.PendingPID || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
+	if a.ID != b.ID || a.Session != b.Session || a.Why != b.Why || a.PendingPID != b.PendingPID || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
 		return false
 	}
 	for i := range a.Files {
@@ -81,7 +81,7 @@ func matchedRemoved(diskItem persistedDraft, removed []persistedDraft, used []bo
 // (ignoring a stale dead owner's PendingPID) with zero or more pasted image
 // attachments and their marks trimmed by the aggregate disk budget.
 func isImageTrimOf(diskItem, rem persistedDraft) bool {
-	if diskItem.ID != rem.ID || diskItem.Why != rem.Why || !diskItem.UpdatedAt.Equal(rem.UpdatedAt) {
+	if diskItem.ID != rem.ID || diskItem.Session != rem.Session || diskItem.Why != rem.Why || !diskItem.UpdatedAt.Equal(rem.UpdatedAt) {
 		return false
 	}
 	stripped, ok := trimmedImageMarks(diskItem.Files, rem.Files)
@@ -173,39 +173,67 @@ func mergeEqualTimeRescued(existing, incoming persistedDraft) (persistedDraft, b
 	}
 }
 
-func upgradeRescuedFromDisk(drafts map[string]persistedDraft, added []persistedDraft) []persistedDraft {
-	if len(added) == 0 || len(drafts) == 0 {
-		return added
+func upgradeRescuedFromDisk(drafts, deleted map[string]persistedDraft, diskRescued, added []persistedDraft) ([]persistedDraft, []string) {
+	if len(added) == 0 {
+		return added, nil
 	}
 	out := make([]persistedDraft, 0, len(added))
+	var dropped []string
 	for _, item := range added {
-		out = append(out, upgradeOneRescued(drafts, item)...)
+		items, suppress := upgradeOneRescued(drafts, deleted, diskRescued, item)
+		if suppress {
+			dropped = append(dropped, item.ID)
+			continue
+		}
+		out = append(out, items...)
 	}
-	return out
+	return out, dropped
 }
 
-func upgradeOneRescued(drafts map[string]persistedDraft, item persistedDraft) []persistedDraft {
+func upgradeOneRescued(drafts, deleted map[string]persistedDraft, diskRescued []persistedDraft, item persistedDraft) ([]persistedDraft, bool) {
 	sid, ok := strings.CutPrefix(item.ID, "deleted:")
 	if !ok {
-		return []persistedDraft{item}
+		return []persistedDraft{item}, false
 	}
 	onDisk, exists := drafts[sid]
 	if !exists {
-		return []persistedDraft{item}
+		return resolveMissingDiskDraft(deleted, diskRescued, sid, item)
 	}
 	if onDisk.UpdatedAt.After(item.UpdatedAt) {
 		item.Text, item.Files, item.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
-		return []persistedDraft{item}
+		return []persistedDraft{item}, false
 	}
 	if !onDisk.UpdatedAt.Equal(item.UpdatedAt) {
-		return []persistedDraft{item}
+		return []persistedDraft{item}, false
 	}
 	alt := item
 	alt.Text, alt.Files, alt.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
 	if merged, matched := mergeEqualTimeRescued(item, alt); matched {
-		return []persistedDraft{merged}
+		return []persistedDraft{merged}, false
 	}
-	return []persistedDraft{item, alt}
+	return []persistedDraft{item, alt}, false
+}
+
+// resolveMissingDiskDraft prevents a delayed deletion notification in another
+// build from resurrecting a rescue that was already processed and dismissed on
+// disk when this build's local draft never diverged from its synced baseline.
+func resolveMissingDiskDraft(deleted map[string]persistedDraft, diskRescued []persistedDraft, sid string, item persistedDraft) ([]persistedDraft, bool) {
+	base, hadBase := deleted[sid]
+	if !hadBase || !sameRescuedContent(item, base) {
+		return []persistedDraft{item}, false
+	}
+	if len(rescuedByID(diskRescued, item.ID)) > 0 {
+		return nil, false
+	}
+	return nil, true
+}
+
+func sameRescuedContent(rescued, draftBase persistedDraft) bool {
+	draftBase.ID = rescued.ID
+	draftBase.Session = rescued.Session
+	draftBase.Why = rescued.Why
+	draftBase.PendingPID = rescued.PendingPID
+	return sameOrImageTrim(rescued, draftBase)
 }
 
 // applyDraftDeletes removes local draft deletions only when disk still matches
@@ -309,12 +337,12 @@ func matchesDraftBaseline(onDisk persistedDraft, ch draftChange) bool {
 
 // mergeSyncedRescued keeps the local synchronization baseline intact (so
 // rescues dismissed by another build are never re-added) while updating only
-// IDs explicitly promoted during this flush.
-func mergeSyncedRescued(local, promoted []persistedDraft) []persistedDraft {
-	if len(promoted) == 0 {
+// IDs explicitly promoted or suppressed as stale during this flush.
+func mergeSyncedRescued(local, promoted []persistedDraft, dropped []string) []persistedDraft {
+	if len(promoted) == 0 && len(dropped) == 0 {
 		return local
 	}
-	ids := rescuedIDSet(promoted)
+	ids := rescuedIDSet(promoted, dropped)
 	out := make([]persistedDraft, 0, len(local)+len(promoted))
 	for _, item := range local {
 		if !ids[item.ID] {
