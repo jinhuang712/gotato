@@ -179,10 +179,8 @@ func bearerValue(value string) (string, bool) {
 func argCredentialValues(args []string) []string {
 	var values []string
 	for i := 0; i < len(args); i++ {
-		val, skipNext := argCredentialValueAt(args[i:])
-		if val != "" {
-			values = append(values, val)
-		}
+		found, skipNext := argCredentialValuesAt(args[i:])
+		values = append(values, found...)
 		if skipNext {
 			i++
 		}
@@ -190,13 +188,16 @@ func argCredentialValues(args []string) []string {
 	return values
 }
 
-func argCredentialValueAt(args []string) (value string, skipNext bool) {
+func argCredentialValuesAt(args []string) (values []string, skipNext bool) {
 	arg := args[0]
+	if isHTTPURL(arg) {
+		return urlCredentialValues(arg), false
+	}
 	if !strings.HasPrefix(arg, "-") {
 		if hasCredentialPrefix(arg) {
-			return arg, false
+			return []string{arg}, false
 		}
-		return "", false
+		return nil, false
 	}
 	flag, val, assigned := strings.Cut(arg, "=")
 	if !assigned && len(args) > 1 && !strings.HasPrefix(args[1], "-") {
@@ -204,28 +205,89 @@ func argCredentialValueAt(args []string) (value string, skipNext bool) {
 		skipNext = true
 	}
 	val = strings.TrimSpace(val)
-	if (credentialName(strings.TrimLeft(flag, "-")) && literalValue(val)) || credentialHeader(flag, val) {
-		return extractHeaderSecret(flag, val), skipNext
+	if extracted := flagCredentialSecret(flag, val); extracted != "" {
+		return []string{extracted}, skipNext
 	}
 	if assigned && hasCredentialPrefix(val) {
-		return val, false
+		return []string{val}, false
 	}
-	return "", false
+	if isHTTPURL(val) {
+		return urlCredentialValues(val), skipNext
+	}
+	return nil, false
 }
 
-func extractHeaderSecret(flag, val string) string {
-	if flag != "-H" && flag != "--header" {
+func flagCredentialSecret(flag, val string) string {
+	if flag == "-e" || flag == "--env" {
+		return envAssignmentSecret(val)
+	}
+	if flag == "-H" || flag == "--header" {
+		return headerArgSecret(val)
+	}
+	if credentialName(strings.TrimLeft(flag, "-")) && literalValue(val) {
 		return val
 	}
-	_, rest, ok := strings.Cut(val, ":")
-	if !ok {
+	return ""
+}
+
+func envAssignmentSecret(pair string) string {
+	key, val, ok := strings.Cut(pair, "=")
+	val = strings.TrimSpace(val)
+	if !ok || !literalValue(val) {
+		return ""
+	}
+	if scrubEnvKey(key) || hasCredentialPrefix(val) {
 		return val
+	}
+	return ""
+}
+
+func headerArgSecret(val string) string {
+	name, rest, ok := strings.Cut(val, ":")
+	if !ok {
+		return ""
 	}
 	rest = strings.TrimSpace(rest)
-	if cred, ok := bearerValue(rest); ok {
-		return cred
+	if cred, isBearer := bearerValue(rest); isBearer {
+		rest = cred
 	}
-	return rest
+	if !literalValue(rest) {
+		return ""
+	}
+	if credentialHeader("-H", val) || scrubEnvKey(strings.TrimSpace(name)) || hasCredentialPrefix(rest) {
+		return rest
+	}
+	return ""
+}
+
+// urlCredentialValues returns literal userinfo passwords and secret query
+// parameter values from raw URLs so stderr echoing them is scrubbed.
+func urlCredentialValues(raw string) []string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	var values []string
+	if u.User != nil {
+		if pass, ok := u.User.Password(); ok && literalValue(pass) {
+			values = append(values, pass)
+		}
+	}
+	return append(values, queryCredentialValues(u.Query())...)
+}
+
+func queryCredentialValues(query url.Values) []string {
+	var values []string
+	for key, vals := range query {
+		secretKey := scrubEnvKey(key)
+		for _, v := range vals {
+			v = strings.TrimSpace(v)
+			if literalValue(v) && (secretKey || hasCredentialPrefix(v)) {
+				values = append(values, v)
+			}
+		}
+	}
+	return values
 }
 
 func hasCredentialPrefix(value string) bool {

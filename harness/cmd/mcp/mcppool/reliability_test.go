@@ -103,6 +103,7 @@ func TestCallerCancelDoesNotTriggerFailureBackoff(t *testing.T) {
 }
 
 func TestScrubRedactsConfiguredShortEnvInheritedSecretsAndArgs(t *testing.T) {
+	t.Setenv("PWD", "/Users/someone/work")
 	t.Setenv("TEST_INHERITED_PAT", "github_pat_1234567890abcdef")
 	t.Setenv("TEST_DAEMON_SECRET", "opaque-daemon-secret-99")
 	dir := t.TempDir()
@@ -111,9 +112,11 @@ func TestScrubRedactsConfiguredShortEnvInheritedSecretsAndArgs(t *testing.T) {
 			"command": "sh",
 			"args": []string{
 				"-c",
-				"printf 'task-scheduler disk_usage_monitor pin=%s pat=%s sec=%s arg=%s\\n' \"$PIN\" \"$TEST_INHERITED_PAT\" \"$TEST_DAEMON_SECRET\" \"$1\" >&2; exit 2",
-				"--api-key",
-				"opaque-cli-secret",
+				"printf 'Cannot find /Users/someone/work/index.js task-scheduler disk_usage_monitor pin=%s pat=%s sec=%s arg=%s envarg=%s url=%s hdr=%s\\n' \"$PIN\" \"$TEST_INHERITED_PAT\" \"$TEST_DAEMON_SECRET\" \"$1\" \"$3\" \"$4\" \"$6\" >&2; exit 2",
+				"--api-key", "opaque-cli-secret",
+				"-e", "GITHUB_TOKEN=opaque-env-arg",
+				"https://api.example.com/mcp?api_key=url-query-secret",
+				"-H", "X-Custom-Token: hdr-custom-secret",
 			},
 			"env": map[string]string{
 				"PIN": "123",
@@ -133,10 +136,17 @@ func TestScrubRedactsConfiguredShortEnvInheritedSecretsAndArgs(t *testing.T) {
 		}
 	}
 	for label, text := range map[string]string{"Check": checked.Error, "List": listErr} {
+		if !strings.Contains(text, "/Users/someone/work/index.js") {
+			t.Fatalf("%s hid $PWD path in %q", label, text)
+		}
 		if !strings.Contains(text, "task-scheduler") || !strings.Contains(text, "disk_usage_monitor") {
 			t.Fatalf("%s corrupted normal identifiers: %q", label, text)
 		}
-		for _, leaked := range []string{"123", "github_pat_1234567890abcdef", "4567890abcdef", "opaque-daemon-secret-99", "opaque-cli-secret"} {
+		for _, leaked := range []string{
+			"123", "github_pat_1234567890abcdef", "4567890abcdef",
+			"opaque-daemon-secret-99", "opaque-cli-secret",
+			"opaque-env-arg", "url-query-secret", "hdr-custom-secret",
+		} {
 			if strings.Contains(text, leaked) {
 				t.Fatalf("%s leaked %q in %q", label, leaked, text)
 			}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
@@ -19,9 +20,11 @@ type printer struct {
 	// after is the number of the last stored Event of the Session's past.
 	after uint64
 	mark  *progress
-	// attached has one value once the watch is attached, and ended the end of
-	// the Run of each prompt.
+	// attached has one value once the watch is attached, started receives our
+	// own submitted Run's ID once RunStarted arrives, and ended the end of the
+	// Run of each prompt.
 	attached chan struct{}
+	started  chan models.RunID
 	ended    chan core.RunEnded
 
 	mu sync.Mutex
@@ -41,7 +44,7 @@ type printer struct {
 func newPrinter(conv conversation) *printer {
 	return &printer{
 		render: conv.render, after: conv.after, runs: len(conv.prompts), mark: conv.mark,
-		attached: make(chan struct{}, 1), ended: make(chan core.RunEnded, len(conv.prompts)),
+		attached: make(chan struct{}, 1), started: make(chan models.RunID, 1), ended: make(chan core.RunEnded, len(conv.prompts)),
 	}
 }
 
@@ -51,15 +54,35 @@ func (p *printer) expect() string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.submitted = ""
+	select {
+	case <-p.started:
+	default:
+	}
 	p.request = rand.Text()
 	return p.request
 }
 
-// activeRun returns the RunID if the watch has already observed RunStarted for
-// this submission's RequestID and its Run has not ended yet. Otherwise it clears
-// any pending request expectation so a later event cannot claim ownership.
+// awaitSubmitted returns our submission's RunID if already observed, or waits
+// up to wait for a late RunStarted matching our RequestID before clearing the
+// pending expectation so an interrupted admission still aborts its own Run.
 // [CONCURRENCY] track submission ownership separately from printed helper Runs so admission cancel never aborts an unrelated Run.
-func (p *printer) activeRun() models.RunID {
+func (p *printer) awaitSubmitted(wait time.Duration, stopped <-chan struct{}) models.RunID {
+	p.mu.Lock()
+	if p.submitted != "" {
+		id := p.submitted
+		p.mu.Unlock()
+		return id
+	}
+	p.mu.Unlock()
+
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case id := <-p.started:
+		return id
+	case <-stopped:
+	case <-timer.C:
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.submitted != "" {
@@ -77,6 +100,10 @@ func (p *printer) belongs(e core.Event) bool {
 		switch {
 		case p.request != "" && start.RequestID == p.request:
 			p.current, p.submitted, p.request = start.RunID, start.RunID, ""
+			select {
+			case p.started <- start.RunID:
+			default:
+			}
 		case p.helpers.started && contract.ByAgent(start.RequestID):
 			p.current, p.helpers.running = start.RunID, true
 		}

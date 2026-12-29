@@ -16,7 +16,10 @@ const abortWait = 10 * time.Second
 
 // admitTimeout bounds waiting for the Daemon to admit one Prompt request.
 // [LIVENESS] a stalled Daemon must not strand the CLI past timeout or Control+C during admission.
-const admitTimeout = 30 * time.Second
+const (
+	admitTimeout   = 30 * time.Second
+	unackStartWait = 750 * time.Millisecond
+)
 
 // conversation is what a run sends: its prompts in order, each on the same
 // model and effort, with what writes their Runs and what to leave unprinted
@@ -40,8 +43,10 @@ type follower struct {
 	client  *client.Client
 	session string
 	printer *printer
-	// watched is how the watch ended by itself.
+	// watched is how the watch ended by itself, and stopped closes when its
+	// goroutine returns.
 	watched chan error
+	stopped chan struct{}
 }
 
 // follow watches the Session, sends the first prompt once the watch is
@@ -53,8 +58,8 @@ func follow(ctx context.Context, c *client.Client, session string, conv conversa
 	// The watch outlives the interrupt: it must see the end of the Run that the interrupt stops.
 	watchCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	p := newPrinter(conv)
-	f := &follower{client: c, session: session, printer: p, watched: make(chan error, 1)}
 	stopped := make(chan struct{})
+	f := &follower{client: c, session: session, printer: p, watched: make(chan error, 1), stopped: stopped}
 	go func() {
 		defer close(stopped)
 		// A replaced Record needs no Reset here: the Runs are known by their IDs, and what is numbered as the past was stays unprinted.
@@ -136,7 +141,7 @@ func (f *follower) admit(ctx context.Context, prompt contract.Prompt) error {
 		return f.abortUnacknowledged(ctx)
 	}
 	if errors.Is(admitCtx.Err(), context.DeadlineExceeded) {
-		if runID := f.printer.activeRun(); runID != "" {
+		if runID := f.printer.awaitSubmitted(unackStartWait, f.stopped); runID != "" {
 			f.bestEffortAbortRun(ctx, runID)
 		}
 		// Return a distinct error (not context.DeadlineExceeded) so a stalled
@@ -146,11 +151,11 @@ func (f *follower) admit(ctx context.Context, prompt contract.Prompt) error {
 	return err
 }
 
-// abortUnacknowledged stops the Session only if our submission's RequestID was
-// already observed as the active Run, passing that RunID to the Daemon for an
-// atomic match so interrupting a queued/stalled prompt never terminates a later Run.
+// abortUnacknowledged waits briefly for a late RunStarted matching our
+// RequestID and stops only that Run atomically via AbortRun, so interrupting
+// during admission neither leaks our Run nor terminates another client's Run.
 func (f *follower) abortUnacknowledged(ctx context.Context) error {
-	if runID := f.printer.activeRun(); runID != "" {
+	if runID := f.printer.awaitSubmitted(unackStartWait, f.stopped); runID != "" {
 		f.bestEffortAbortRun(ctx, runID)
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {

@@ -97,6 +97,9 @@ func collectServerSecrets(def contract.MCPServer) []string {
 	for _, value := range argCredentialValues(def.Args) {
 		secrets = appendSecretVariants(secrets, value)
 	}
+	for _, value := range urlCredentialValues(def.URL) {
+		secrets = appendSecretVariants(secrets, value)
+	}
 	slices.SortFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
 	return slices.Compact(secrets)
 }
@@ -157,10 +160,13 @@ func shouldScrubInheritedEnv(key, value string) bool {
 // scrubEnvKey uses a broader secret-name heuristic than CLI argument warnings
 // so password/cookie/token env vars are scrubbed without false warnings on flags like --max-tokens.
 func scrubEnvKey(name string) bool {
+	low := strings.ToLower(strings.ReplaceAll(name, "-", "_"))
+	if low == "pwd" || low == "oldpwd" {
+		return false
+	}
 	if credentialName(name) {
 		return true
 	}
-	low := strings.ToLower(strings.ReplaceAll(name, "-", "_"))
 	for _, part := range []string{"pass", "pwd", "secret", "token", "auth", "cookie", "private", "cert", "key", "cred", "jwt"} {
 		if strings.Contains(low, part) {
 			return true
