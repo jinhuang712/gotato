@@ -88,6 +88,7 @@ func (a *App) detachMakingFollowUp() {
 	if a.making == nil {
 		return
 	}
+	a.making.detached = true
 	if a.convs.selected.Peek() == "" {
 		cur := a.drafts.snapshot(a.draft, &a.handing)
 		if cur.empty() {
@@ -167,6 +168,7 @@ func (a *App) rescueDeletedDraft(id string) {
 			why:      deletedDraftWhy,
 			persist:  true,
 			rescueID: "deleted:" + id,
+			updated:  entry.updated,
 		})
 	})
 	a.drafts.flush(a.draft, &a.handing)

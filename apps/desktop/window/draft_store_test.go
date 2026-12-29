@@ -876,3 +876,68 @@ func TestDraftStoreFailedCreationAndIdenticalPendingFollowUpsSurviveQuit(t *test
 		}
 	})
 }
+
+func TestDraftStoreStaleRescueAndDetachedCreationFailureIsolation(t *testing.T) {
+	t.Run("stale build rescue does not overwrite newer rescued revision", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), draftsFile)
+		t0 := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+		t1 := t0.Add(time.Minute)
+
+		seed := newDraftStore(path, func() time.Time { return t0 })
+		dSeed := newDraft()
+		hSeed := newHanding(dSeed, nil, nil, nil)
+		seed.active = "s1"
+		dSeed.words.Set("stale text")
+		seed.flush(dSeed, &hSeed)
+
+		// Both builds load the initial draft; A updates and rescues it, then B rescues its stale copy.
+		storeA := newDraftStore(path, func() time.Time { return t1 })
+		storeB := newDraftStore(path, func() time.Time { return t0 })
+		dA, dB := newDraft(), newDraft()
+		hA, hB := newHanding(dA, nil, nil, nil), newHanding(dB, nil, nil, nil)
+		var rescuedA, rescuedB []unsent
+		storeA.rescued = func() []unsent { return rescuedA }
+		storeB.rescued = func() []unsent { return rescuedB }
+
+		storeA.active = "s1"
+		dA.words.Set("newer edited text")
+		storeA.switchTo("s2", dA, &hA)
+		entryA, _ := storeA.take("s1")
+		rescuedA = []unsent{{text: said(entryA.text), why: deletedDraftWhy, persist: true, rescueID: "deleted:s1", updated: entryA.updated}}
+		storeA.flush(dA, &hA)
+
+		entryB, _ := storeB.take("s1")
+		rescuedB = []unsent{{text: said(entryB.text), why: deletedDraftWhy, persist: true, rescueID: "deleted:s1", updated: entryB.updated}}
+		storeB.flush(dB, &hB)
+
+		reloaded := newDraftStore(path, nil)
+		if len(reloaded.initialRescued) != 1 || reloaded.initialRescued[0].text != "newer edited text" {
+			t.Fatalf("stale rescue overwrote newer revision: %+v", reloaded.initialRescued)
+		}
+	})
+
+	t.Run("failed detached creation does not contaminate a second pending new conversation", func(t *testing.T) {
+		r := slowRig(t)
+		// Start creation A with a follow-up, then detach into creation B with its own follow-up.
+		r.say("first-a", 0)
+		r.tt.Type("follow-up A")
+		r.app.startNew()
+		settle(r.tt)
+		r.say("first-b", 0)
+		r.tt.Type("follow-up B")
+
+		// Fail creation A while creation B is awaiting NewSession.
+		r.daemon.slow <- errRefused
+		r.until("A failure queued without touching B", func() bool { return len(r.app.unsent.Peek()) >= 1 })
+		if got := r.app.draft.Peek(); got != "follow-up B" {
+			t.Fatalf("detached creation A contaminated B's composer: got %q, want %q", got, "follow-up B")
+		}
+		// Let creation B finish; B keeps only follow-up B.
+		r.daemon.slow <- nil
+		r.daemon.slow <- nil
+		r.until("B created", func() bool { return r.app.convs.byID["s1"] != nil })
+		if got := r.app.draft.Peek(); got != "follow-up B" {
+			t.Fatalf("created conversation B holds %q, want %q", got, "follow-up B")
+		}
+	})
+}

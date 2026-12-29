@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -20,6 +21,7 @@ type unsent struct {
 	request            string
 	persist            bool
 	rescueID           string
+	updated            time.Time
 }
 
 // unsure reports whether the message may have arrived.
@@ -199,6 +201,7 @@ func (a *App) rescuedUnsent() []unsent {
 				why:      deletedDraftWhy,
 				persist:  true,
 				rescueID: mk.followUpID,
+				updated:  mk.followUp.updated,
 			})
 		}
 	}

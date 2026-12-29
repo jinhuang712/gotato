@@ -48,6 +48,7 @@ func unsentFromPersisted(pd persistedDraft) (unsent, bool) {
 		why:      cmp.Or(pd.Why, deletedDraftWhy),
 		persist:  true,
 		rescueID: pd.ID,
+		updated:  pd.UpdatedAt,
 	}, true
 }
 
@@ -90,7 +91,7 @@ func (ds *draftStore) encodeRescued() []persistedDraft {
 		if why == deletedDraftWhy {
 			why = ""
 		}
-		if pd, ok := boundPersistedEntry(persistedDraft{ID: m.rescueID, Why: why, Text: m.text, Files: m.files}, nil); ok {
+		if pd, ok := boundPersistedEntry(persistedDraft{ID: m.rescueID, Why: why, Text: m.text, Files: m.files, UpdatedAt: m.updated}, nil); ok {
 			out = append(out, pd)
 		}
 	}
@@ -193,15 +194,28 @@ func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
 func mergeRescuedSlices(disk, added, removed []persistedDraft) []persistedDraft {
 	kept := diffPersistedSlice(disk, removed)
 	for _, item := range added {
-		if item.ID != "" {
-			if at := slices.IndexFunc(kept, func(other persistedDraft) bool { return other.ID == item.ID }); at >= 0 {
-				kept[at] = item
-				continue
-			}
-		}
-		kept = append(kept, item)
+		kept = mergeOneRescued(kept, item)
 	}
 	return kept
+}
+
+func mergeOneRescued(kept []persistedDraft, item persistedDraft) []persistedDraft {
+	if item.ID == "" {
+		return append(kept, item)
+	}
+	at := slices.IndexFunc(kept, func(other persistedDraft) bool { return other.ID == item.ID })
+	if at < 0 {
+		return append(kept, item)
+	}
+	if item.UpdatedAt.After(kept[at].UpdatedAt) {
+		kept[at] = item
+		return kept
+	}
+	if item.UpdatedAt.Before(kept[at].UpdatedAt) || samePersistedDraft(kept[at], item) {
+		return kept
+	}
+	// Equal timestamps with conflicting text keep both entries rather than discarding either.
+	return append(kept, item)
 }
 
 // updateDraftsFile locks path.lock, merges delta onto the current drafts.json

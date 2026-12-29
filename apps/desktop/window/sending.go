@@ -94,6 +94,8 @@ type unmade struct {
 	requests []string
 	// followUp holds a draft typed in "" after sending before the person started
 	// another new conversation while NewSession was still in flight.
+	// detached is true once letGoOpen left this creation for another new conversation.
+	detached   bool
 	followUp   savedDraft
 	followUpID string
 }
@@ -114,7 +116,13 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 		a.daemon.post(func() {
 			a.convs.sends.answered(p.RequestID)
 			a.handing.discardSentByRequest(p.RequestID)
-			a.giveBack(unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)})
+			m := unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)}
+			if making.detached {
+				// [DATA-LOSS] Detached creation prompts wait in unsent instead of contaminating another new conversation.
+				a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
+				return
+			}
+			a.giveBack(m)
 		})
 	})
 }
@@ -140,16 +148,7 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 		a.making = nil
 	}
 	if making.err != nil {
-		if !making.followUp.empty() {
-			a.giveBack(unsent{
-				text:     said(making.followUp.text),
-				files:    attachments(namedIn(making.followUp.text, making.followUp.files)),
-				why:      notSent(making.err),
-				persist:  true,
-				rescueID: making.followUpID,
-			})
-			a.drafts.flush(a.draft, &a.handing)
-		}
+		a.returnMakingFollowUp(making)
 		return
 	}
 	a.handing.assignSession(making.requests, info.ID)
@@ -172,6 +171,23 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	if picked := a.workspace.Peek(); picked != making.workspace {
 		a.spaces.workIn(a.convs.currentPeek(), picked)
 	}
+}
+
+func (a *App) returnMakingFollowUp(making *unmade) {
+	if making.followUp.empty() {
+		return
+	}
+	m := unsent{
+		text:     said(making.followUp.text),
+		files:    attachments(namedIn(making.followUp.text, making.followUp.files)),
+		why:      notSent(making.err),
+		persist:  true,
+		rescueID: making.followUpID,
+		updated:  making.followUp.updated,
+	}
+	// [DATA-LOSS] Queue detached creation failures explicitly so they never contaminate another pending conversation's composer.
+	a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
+	a.drafts.flush(a.draft, &a.handing)
 }
 
 // prompt starts a Run of the conversation. When one goes that the window has
