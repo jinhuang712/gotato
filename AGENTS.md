@@ -287,6 +287,8 @@ A change is not complete until:
 - `pmo` reflects the new state (feature/issue/bug/eval statuses updated via `pmo`, `CHANGELOG.md` updated via `pmo edit`, `pmo check` and `pmo render --check` clean);
 - the commit follows *Git flow* below.
 
+**After every update, rebuild the project from the final revision and remove obsolete local builds.** For Desktop, run `scripts/desktop-app.sh` to refresh `apps/desktop/build/Gotato.app` in the main checkout. Verify the new build and keep any older build still in use.
+
 Do not report work as complete when a test fails or a step was skipped. Say so explicitly.
 
 <a id="agents-editing-the-project-documents"></a>
