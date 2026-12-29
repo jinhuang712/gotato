@@ -102,17 +102,17 @@ func TestAcquireStartLockTimeoutIsDistinctFromDeadlineExceeded(t *testing.T) {
 	}
 }
 
-func TestStartCancellationCleansUpUnreadyDaemon(t *testing.T) {
+func TestStartCancellationDoesNotDuplicateOrKillAdoptedDaemon(t *testing.T) {
 	bin := buildHelper(t)
 	dir := shortDir(t)
 	runDir := filepath.Join(dir, "run")
 	logFile := filepath.Join(dir, "daemon.log")
 
-	// Wrapper sleeps briefly before execing the real helper so the first caller
-	// can cancel during delayed startup; the wrapper must be terminated before
-	// the lock is released so a second caller spawns only one live Daemon.
+	// Wrapper sleeps briefly before execing the real helper. When caller 1
+	// cancels during startup, start.lock stays held until the shared Daemon is
+	// healthy so caller 2 connects to it without spawning a duplicate.
 	slow := filepath.Join(dir, "slow-daemon.sh")
-	script := "#!/bin/sh\nsleep 0.4\nexec \"" + bin + "\" \"$@\"\n"
+	script := "#!/bin/sh\nsleep 0.3\nexec \"" + bin + "\" \"$@\"\n"
 	if err := os.WriteFile(slow, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -137,8 +137,6 @@ func TestStartCancellationCleansUpUnreadyDaemon(t *testing.T) {
 	}
 	stopHelper(t, status.Socket)
 
-	// Wait past the wrapper's sleep to ensure the killed wrapper never came up.
-	time.Sleep(500 * time.Millisecond)
 	live := contract.Sockets(runDir)
 	for _, s := range live {
 		if s != status.Socket {
@@ -147,5 +145,38 @@ func TestStartCancellationCleansUpUnreadyDaemon(t *testing.T) {
 	}
 	if len(live) != 1 {
 		t.Fatalf("live sockets after canceled slow start = %v, want 1", live)
+	}
+
+	// Verify an already-adopted Daemon survives when its launcher cancels.
+	dir2 := shortDir(t)
+	runDir2 := filepath.Join(dir2, "run")
+	logFile2 := filepath.Join(dir2, "daemon.log")
+	launchCtx, cancelLaunch := context.WithCancel(context.Background())
+	defer cancelLaunch()
+	launched := make(chan struct{})
+	go func() {
+		defer close(launched)
+		_, _ = Connect(launchCtx, ConnectConfig{
+			RunDir: runDir2, Version: func() string { return helperVersion }, Executable: bin, LogFile: logFile2,
+		})
+	}()
+	var adopted string
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if sock, ok := Find(context.Background(), runDir2, helperVersion); ok {
+			adopted = sock
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if adopted == "" {
+		t.Fatal("second client never discovered launched daemon")
+	}
+	stopHelper(t, adopted)
+	cancelLaunch()
+	<-launched
+	time.Sleep(150 * time.Millisecond)
+	if !New(Config{Socket: adopted}).Healthy(context.Background()) {
+		t.Fatal("canceling launcher killed the Daemon already adopted by another client")
 	}
 }

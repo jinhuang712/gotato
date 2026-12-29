@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // abortWait bounds how long the command waits, after Control+C, for the Run
@@ -135,8 +136,8 @@ func (f *follower) admit(ctx context.Context, prompt contract.Prompt) error {
 		return f.abortUnacknowledged(ctx)
 	}
 	if errors.Is(admitCtx.Err(), context.DeadlineExceeded) {
-		if f.printer.ownsActiveRun() {
-			f.bestEffortAbort(ctx)
+		if runID := f.printer.activeRun(); runID != "" {
+			f.bestEffortAbortRun(ctx, runID)
 		}
 		// Return a distinct error (not context.DeadlineExceeded) so a stalled
 		// admission is not mistaken for the user's --timeout.
@@ -146,11 +147,11 @@ func (f *follower) admit(ctx context.Context, prompt contract.Prompt) error {
 }
 
 // abortUnacknowledged stops the Session only if our submission's RequestID was
-// already observed as the active Run, so interrupting a queued/stalled prompt
-// never terminates another client's Run.
+// already observed as the active Run, passing that RunID to the Daemon for an
+// atomic match so interrupting a queued/stalled prompt never terminates a later Run.
 func (f *follower) abortUnacknowledged(ctx context.Context) error {
-	if f.printer.ownsActiveRun() {
-		f.bestEffortAbort(ctx)
+	if runID := f.printer.activeRun(); runID != "" {
+		f.bestEffortAbortRun(ctx, runID)
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return ctx.Err()
@@ -158,10 +159,10 @@ func (f *follower) abortUnacknowledged(ctx context.Context) error {
 	return errInterrupted
 }
 
-func (f *follower) bestEffortAbort(ctx context.Context) {
+func (f *follower) bestEffortAbortRun(ctx context.Context, runID models.RunID) {
 	wait, cancel := afterInterrupt(ctx)
 	defer cancel()
-	_ = f.client.Abort(wait, f.session)
+	_ = f.client.AbortRun(wait, f.session, runID)
 }
 
 // interrupt stops the Run of the Session, as Stop does in the window, and

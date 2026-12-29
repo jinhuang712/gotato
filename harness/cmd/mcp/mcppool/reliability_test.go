@@ -136,7 +136,7 @@ func TestScrubRedactsConfiguredShortEnvInheritedSecretsAndArgs(t *testing.T) {
 		if !strings.Contains(text, "task-scheduler") || !strings.Contains(text, "disk_usage_monitor") {
 			t.Fatalf("%s corrupted normal identifiers: %q", label, text)
 		}
-		for _, leaked := range []string{"123", "github_pat_1234567890abcdef", "opaque-daemon-secret-99", "opaque-cli-secret"} {
+		for _, leaked := range []string{"123", "github_pat_1234567890abcdef", "4567890abcdef", "opaque-daemon-secret-99", "opaque-cli-secret"} {
 			if strings.Contains(text, leaked) {
 				t.Fatalf("%s leaked %q in %q", label, leaked, text)
 			}

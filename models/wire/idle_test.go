@@ -160,22 +160,31 @@ func TestCallerCancelBeatsIdleTimeout(t *testing.T) {
 	}
 }
 
-type ctxOnlyBody struct{ ctx context.Context }
+type ctxOnlyBody struct {
+	ctx    context.Context
+	closes *atomic.Int32
+}
 
 func (b ctxOnlyBody) Read([]byte) (int, error) {
 	<-b.ctx.Done()
 	return 0, b.ctx.Err()
 }
-func (ctxOnlyBody) Close() error { return nil }
+func (b ctxOnlyBody) Close() error {
+	b.closes.Add(1)
+	return nil
+}
 
-type ctxOnlyTransport struct{ hits atomic.Int32 }
+type ctxOnlyTransport struct {
+	hits        atomic.Int32
+	firstCloses atomic.Int32
+}
 
 func (tr *ctxOnlyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if tr.hits.Add(1) == 1 {
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": []string{"text/event-stream"}},
-			Body:       ctxOnlyBody{ctx: req.Context()},
+			Body:       ctxOnlyBody{ctx: req.Context(), closes: &tr.firstCloses},
 		}, nil
 	}
 	body := "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n" +
@@ -199,5 +208,8 @@ func TestIdleTimeoutCancelsRequestContextForCustomTransport(t *testing.T) {
 	events, err := collectEvents(t, open(t, context.Background(), c, hello()))
 	if err != nil || textOf(events) != "ok" || tr.hits.Load() != 2 {
 		t.Fatalf("text=%q err=%v hits=%d, want ok after 2 hits", textOf(events), err, tr.hits.Load())
+	}
+	if got := tr.firstCloses.Load(); got != 1 {
+		t.Fatalf("first attempt body Close called %d times, want 1", got)
 	}
 }

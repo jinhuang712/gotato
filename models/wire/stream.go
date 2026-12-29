@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -19,13 +20,15 @@ const defaultStreamIdleTimeout = 5 * time.Minute
 // errStreamIdle marks a stream closed by the transport inactivity bound.
 var errStreamIdle = errors.New("stream idle timeout")
 
-// idleReader cancels the attempt context and closes body if a single Read
-// receives no bytes within limit.
+// idleReader cancels the attempt context and closes body at most once if a
+// single Read receives no bytes within limit.
 type idleReader struct {
-	body     io.ReadCloser
-	limit    time.Duration
-	cancel   context.CancelFunc
-	timedOut atomic.Bool
+	body      io.ReadCloser
+	limit     time.Duration
+	cancel    context.CancelFunc
+	timedOut  atomic.Bool
+	closeOnce sync.Once
+	closeErr  error
 }
 
 func newIdleReader(body io.ReadCloser, limit time.Duration, cancel context.CancelFunc) *idleReader {
@@ -38,10 +41,7 @@ func (r *idleReader) Read(p []byte) (int, error) {
 	}
 	timer := time.AfterFunc(r.limit, func() {
 		r.timedOut.Store(true)
-		if r.cancel != nil {
-			r.cancel()
-		}
-		_ = r.body.Close()
+		_ = r.Close()
 	})
 	n, err := r.body.Read(p)
 	timer.Stop()
@@ -52,10 +52,13 @@ func (r *idleReader) Read(p []byte) (int, error) {
 }
 
 func (r *idleReader) Close() error {
-	if r.cancel != nil {
-		r.cancel()
-	}
-	return r.body.Close()
+	r.closeOnce.Do(func() {
+		if r.cancel != nil {
+			r.cancel()
+		}
+		r.closeErr = r.body.Close()
+	})
+	return r.closeErr
 }
 
 // stream is the one stream loop of every wire API. It reads the reply of a

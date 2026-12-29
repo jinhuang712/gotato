@@ -64,7 +64,7 @@ func TestSendNeverAbortsForeignRunWhenAdmissionCancels(t *testing.T) {
 func TestSendAbortsOwnRunWhenRunStartedObservedBeforeAdmissionEnds(t *testing.T) {
 	t.Parallel()
 	stop := make(chan struct{})
-	var aborted atomic.Bool
+	var abortedRun atomic.Value
 	var srv *httptest.Server
 	var p *printer
 	var reqID string
@@ -78,7 +78,7 @@ func TestSendAbortsOwnRunWhenRunStartedObservedBeforeAdmissionEnds(t *testing.T)
 			case <-stop:
 			}
 		case "/v1/sessions/s1/abort":
-			aborted.Store(true)
+			abortedRun.Store(r.URL.Query().Get(contract.QueryRunID))
 			w.WriteHeader(http.StatusAccepted)
 		default:
 			w.WriteHeader(http.StatusOK)
@@ -101,7 +101,7 @@ func TestSendAbortsOwnRunWhenRunStartedObservedBeforeAdmissionEnds(t *testing.T)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("send err = %v, want context.DeadlineExceeded", err)
 	}
-	if !aborted.Load() {
-		t.Error("expected abort when our own RequestID already started a Run")
+	if got, _ := abortedRun.Load().(string); got != "our-run" {
+		t.Fatalf("abort run_id = %q, want %q", got, "our-run")
 	}
 }

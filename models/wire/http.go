@@ -26,12 +26,12 @@ func (c *Client) post(ctx context.Context, body []byte, header http.Header) (io.
 		return nil, Failure{Message: transportMessage, Err: err}
 	}
 	guarded := newIdleReader(response.Body, c.streamIdleTimeout(), attemptCancel)
+	response.Body = guarded
 	reply := replyBody{Reader: bufio.NewReader(guarded), Closer: guarded}
 	status := response.StatusCode
 	if status >= 200 && status < 300 {
 		if !reply.startsWithJSONObject() {
 			if ctx.Err() == nil && guarded.timedOut.Load() {
-				attemptCancel()
 				_ = response.Body.Close()
 				return nil, Failure{Message: streamInterruptedMessage, Err: errStreamIdle}
 			}
@@ -41,10 +41,7 @@ func (c *Client) post(ctx context.Context, body []byte, header http.Header) (io.
 		// provider's error told with a success status.
 		status = 0
 	}
-	defer func() {
-		attemptCancel()
-		_ = response.Body.Close()
-	}()
+	defer func() { _ = response.Body.Close() }()
 	return nil, refusalFrom(status, response.Header, reply)
 }
 

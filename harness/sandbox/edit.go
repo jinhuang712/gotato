@@ -99,14 +99,37 @@ func matchEdit(content, oldText, newText string) (oldMatch, newMatch string, pla
 }
 
 func matchLeadingLFInCRLF(content, oldText, newText string, exact int) (oldMatch, newMatch string, places int, ok bool) {
-	if exact == 0 || !strings.HasPrefix(oldText, "\n") || strings.Contains(oldText, "\r\n") || !strings.Contains(content, "\r\n") {
+	if exact == 0 || !allExactMatchesSplitCRLF(content, oldText) {
 		return "", "", 0, false
 	}
 	crlfOld := strings.ReplaceAll(oldText, "\n", "\r\n")
-	if crlfCount := strings.Count(content, crlfOld); crlfCount > 0 && crlfCount == exact {
+	if crlfCount := strings.Count(content, crlfOld); crlfCount == exact {
 		return crlfOld, normalizeNewCRLF(newText), crlfCount, true
 	}
 	return "", "", 0, false
+}
+
+// allExactMatchesSplitCRLF reports whether oldText starts with LF and every
+// exact occurrence in content sits immediately after '\r', so replacing it
+// literally would split a CRLF pair.
+func allExactMatchesSplitCRLF(content, oldText string) bool {
+	if !strings.HasPrefix(oldText, "\n") || strings.Contains(oldText, "\r\n") {
+		return false
+	}
+	found := false
+	for off := 0; off < len(content); {
+		idx := strings.Index(content[off:], oldText)
+		if idx < 0 {
+			break
+		}
+		pos := off + idx
+		found = true
+		if pos == 0 || content[pos-1] != '\r' {
+			return false
+		}
+		off = pos + len(oldText)
+	}
+	return found
 }
 
 func matchCRLFEdit(content, oldText, newText string) (oldMatch, newMatch string, places int) {

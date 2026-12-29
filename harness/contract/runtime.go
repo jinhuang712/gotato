@@ -12,7 +12,11 @@ const (
 	// Record.
 	RuntimeRouteSession = "/v1/sessions/{id}"
 	// RuntimeRouteAbort answers POST by stopping the Run of the Session {id}.
+	// An optional QueryRunID query parameter restricts the stop atomically to
+	// that Run ID and fails with not_found/no_run if another Run is active.
 	RuntimeRouteAbort = "/v1/sessions/{id}/abort"
+	// QueryRunID names the optional expected Run ID on RuntimeRouteAbort.
+	QueryRunID = "run_id"
 	// RuntimeRouteCompact answers POST by compacting the history of the
 	// Session {id} now.
 	RuntimeRouteCompact = "/v1/sessions/{id}/compact"

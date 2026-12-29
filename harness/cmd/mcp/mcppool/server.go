@@ -1,7 +1,6 @@
 package mcppool
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,10 +9,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"regexp"
 	"slices"
-	"strings"
-	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
@@ -21,8 +17,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
 
-// hidden stands in an error text for the value of an env or a header.
-const hidden = "[hidden]"
+// stdioWaitDelay bounds waiting for grandchildren holding stdio pipes after exit.
+const stdioWaitDelay = 100 * time.Millisecond
 
 // server holds the connection shared by Runs. The fields after secrets are
 // guarded by the Pool's mu.
@@ -59,76 +55,6 @@ type server struct {
 	stderr     *stderrTail
 }
 
-// stderrTail keeps trailing raw bytes written to a stdio server's stderr so
-// connect failures report the child's diagnostic without leaking secrets.
-type stderrTail struct {
-	mu        sync.Mutex
-	buf       []byte
-	limit     int
-	truncated bool
-}
-
-func (t *stderrTail) reset() {
-	if t == nil {
-		return
-	}
-	t.mu.Lock()
-	t.buf = t.buf[:0]
-	t.truncated = false
-	t.mu.Unlock()
-}
-
-func (t *stderrTail) Write(p []byte) (int, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if len(p) >= t.limit {
-		t.buf = append(t.buf[:0], p[len(p)-t.limit:]...)
-		t.truncated = true
-		return len(p), nil
-	}
-	t.buf = append(t.buf, p...)
-	if extra := len(t.buf) - t.limit; extra > 0 {
-		t.buf = append(t.buf[:0], t.buf[extra:]...)
-		t.truncated = true
-	}
-	return len(p), nil
-}
-
-// summary scrubs raw stderr BEFORE normalizing whitespace or slicing the tail.
-// [SECURITY] scrubbing raw text before cutting catches multi-line and long secrets without leaking fragments.
-func (t *stderrTail) summary(scrub func(string) string) string {
-	if t == nil {
-		return ""
-	}
-	t.mu.Lock()
-	raw, truncated := string(t.buf), t.truncated
-	t.mu.Unlock()
-	if raw == "" {
-		return ""
-	}
-	cleaned := scrub(raw)
-	if truncated {
-		_, after, hasNL := strings.Cut(cleaned, "\n")
-		if !hasNL {
-			return ""
-		}
-		cleaned = after
-	}
-	flat := strings.Join(strings.Fields(cleaned), " ")
-	if len(flat) > stderrSummaryBytes {
-		flat = flat[len(flat)-stderrSummaryBytes:]
-	}
-	return flat
-}
-
-// Bounds for stderr capture, stdio shutdown, and inherited env scrubbing.
-const (
-	minInheritedSecretLen = 4
-	stderrCaptureBytes    = 16 << 10
-	stderrSummaryBytes    = 512
-	stdioWaitDelay        = 100 * time.Millisecond
-)
-
 // newServer is the server of a definition, not started.
 func (p *Pool) newServer(def contract.MCPServer) *server {
 	return &server{
@@ -139,97 +65,6 @@ func (p *Pool) newServer(def contract.MCPServer) *server {
 		stderr:  &stderrTail{limit: stderrCaptureBytes},
 	}
 }
-
-// collectServerSecrets builds the longest-first deduplicated list of secret
-// strings to redact from a server's error and stderr output.
-// [SECURITY] every configured env value, header value, and credential arg is always scrubbed regardless of length.
-func collectServerSecrets(def contract.MCPServer) []string {
-	var secrets []string
-	for _, value := range def.Headers {
-		secrets = appendSecretVariants(secrets, value)
-	}
-	for _, value := range def.Env {
-		secrets = appendSecretVariants(secrets, value)
-	}
-	for _, value := range argCredentialValues(def.Args) {
-		secrets = appendSecretVariants(secrets, value)
-	}
-	slices.SortFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
-	return slices.Compact(secrets)
-}
-
-// appendSecretVariants adds raw, its trimmed form, and trimmed non-trivial
-// lines of multi-line values (such as PEM keys) so partial echoes are redacted.
-func appendSecretVariants(dst []string, raw string) []string {
-	if raw == "" {
-		return dst
-	}
-	dst = append(dst, raw)
-	if trimmed := strings.TrimSpace(raw); trimmed != "" && trimmed != raw {
-		dst = append(dst, trimmed)
-	}
-	if !strings.Contains(raw, "\n") {
-		return dst
-	}
-	for line := range strings.SplitSeq(raw, "\n") {
-		if piece := strings.TrimSpace(line); len(piece) >= minInheritedSecretLen {
-			dst = append(dst, piece)
-		}
-	}
-	return dst
-}
-
-// inheritedSecrets collects credential-like values from the Daemon's process
-// environment so a stdio child printing inherited secrets never leaks them.
-func inheritedSecrets() []string {
-	var secrets []string
-	for _, entry := range os.Environ() {
-		key, value, ok := strings.Cut(entry, "=")
-		if !ok || !shouldScrubInheritedEnv(key, value) {
-			continue
-		}
-		secrets = appendSecretVariants(secrets, value)
-	}
-	slices.SortFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
-	return slices.Compact(secrets)
-}
-
-func shouldScrubInheritedEnv(key, value string) bool {
-	trimmed := strings.TrimSpace(value)
-	if len(trimmed) < minInheritedSecretLen {
-		return false
-	}
-	if hasCredentialPrefix(trimmed) {
-		return true
-	}
-	low := strings.ToLower(strings.ReplaceAll(key, "-", "_"))
-	for _, suffix := range []string{"_sock", "_path", "_dir", "_file", "_home"} {
-		if strings.HasSuffix(low, suffix) {
-			return false
-		}
-	}
-	return scrubEnvKey(key)
-}
-
-// scrubEnvKey uses a broader secret-name heuristic than CLI argument warnings
-// so password/cookie/token env vars are scrubbed without false warnings on flags like --max-tokens.
-func scrubEnvKey(name string) bool {
-	if credentialName(name) {
-		return true
-	}
-	low := strings.ToLower(strings.ReplaceAll(name, "-", "_"))
-	for _, part := range []string{"pass", "pwd", "secret", "token", "auth", "cookie", "private", "cert", "key", "cred", "jwt"} {
-		if strings.Contains(low, part) {
-			return true
-		}
-	}
-	return false
-}
-
-// knownSecretPattern redacts common bearer/provider token formats even if
-// printed from args or inherited parent environment variables, requiring a
-// non-identifier boundary so normal words like task-scheduler stay intact.
-var knownSecretPattern = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_-])(?:(?:bearer|basic)\s+\S+|(?:sk|pk|ghp|gho|ghu|ghs|glpat|xox[baprs]|npm|pypi)[-_][A-Za-z0-9._-]{8,}|github_pat_[A-Za-z0-9_]{8,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})`)
 
 // update lets edit change how the server stands, under the Pool's mu, and
 // tells the Clients when the list then shows it otherwise than before.
@@ -255,18 +90,6 @@ func (s *server) updateQuietly(edit func()) (tell func()) {
 	// The Clients read the whole list again, so this tells them of an edit found before it too.
 	p.untold = false
 	return p.changed
-}
-
-// scrub replaces every value of the entry's env, headers, credential args,
-// inherited credential env values, and common token formats in text.
-func (s *server) scrub(text string) string {
-	for _, secret := range s.secrets {
-		text = strings.ReplaceAll(text, secret, hidden)
-	}
-	for _, secret := range inheritedSecrets() {
-		text = strings.ReplaceAll(text, secret, hidden)
-	}
-	return knownSecretPattern.ReplaceAllString(text, "${1}"+hidden)
 }
 
 // named is an error of the server that says why, for one who reads it with no name

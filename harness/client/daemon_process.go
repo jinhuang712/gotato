@@ -99,7 +99,8 @@ func Start(ctx context.Context, executable, runDir, logFile string) (socket stri
 	}()
 	socket = contract.SocketPath(runDir, cmd.Process.Pid)
 	if processExited, err := awaitHealthy(ctx, socket, exited); err != nil {
-		if !processExited {
+		// [LIVENESS] only kill a Daemon that timed out without answering; never kill one on caller cancellation because another client may have already adopted it.
+		if !processExited && ctx.Err() == nil && !probe(context.Background(), socket, "") {
 			stopUnreadyDaemon(cmd, done)
 		}
 		return "", fmt.Errorf("client: the Daemon %s (pid %d): %w", executable, cmd.Process.Pid, err)
@@ -177,32 +178,67 @@ func Connect(ctx context.Context, cfg ConnectConfig) (*Client, error) {
 
 // findOrStart returns the socket of a Daemon it finds, or of one it starts.
 func findOrStart(ctx context.Context, cfg ConnectConfig) (string, error) {
-	version := ""
-	if cfg.Version != nil {
-		version = cfg.Version()
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
-	if socket, ok := Find(ctx, cfg.RunDir, version); ok {
+	if socket, ok := findConfigured(ctx, cfg); ok {
 		return socket, nil
 	}
 	release, err := acquireStartLock(ctx, cfg.RunDir)
 	if err != nil {
 		return "", err
 	}
-	defer release()
 	// [CONCURRENCY] recheck under the cross-process lock so simultaneous cold starts spawn one Daemon.
+	if socket, ok := findConfigured(ctx, cfg); ok {
+		release()
+		return socket, nil
+	}
+	executable, err := resolveExecutable(cfg.Executable)
+	if err != nil {
+		release()
+		return "", err
+	}
+	return startSharedUnderLock(ctx, release, executable, cfg.RunDir, cfg.LogFile)
+}
+
+func findConfigured(ctx context.Context, cfg ConnectConfig) (string, bool) {
+	version := ""
 	if cfg.Version != nil {
 		version = cfg.Version()
 	}
-	if socket, ok := Find(ctx, cfg.RunDir, version); ok {
-		return socket, nil
+	return Find(ctx, cfg.RunDir, version)
+}
+
+func resolveExecutable(executable string) (string, error) {
+	if executable != "" {
+		return executable, nil
 	}
-	executable := cfg.Executable
-	if executable == "" {
-		self, err := os.Executable()
-		if err != nil {
-			return "", fmt.Errorf("client: find this program to start the Daemon: %w", err)
-		}
-		executable = self
+	self, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("client: find this program to start the Daemon: %w", err)
 	}
-	return Start(ctx, executable, cfg.RunDir, cfg.LogFile)
+	return self, nil
+}
+
+// startSharedUnderLock launches the shared Daemon decoupled from caller
+// cancellation while keeping start.lock held until the Daemon either answers
+// Healthy or fails startTimeout, preventing duplicate spawns and avoiding
+// killing a Daemon another client already adopted.
+func startSharedUnderLock(ctx context.Context, release func(), executable, runDir, logFile string) (string, error) {
+	type result struct {
+		socket string
+		err    error
+	}
+	done := make(chan result, 1)
+	go func() {
+		defer release()
+		socket, err := Start(context.WithoutCancel(ctx), executable, runDir, logFile)
+		done <- result{socket: socket, err: err}
+	}()
+	select {
+	case res := <-done:
+		return res.socket, res.err
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
 }

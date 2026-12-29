@@ -189,3 +189,70 @@ func TestAPromptRightAfterAStopRunsAndTheNoticeIsKept(t *testing.T) {
 		t.Errorf("the Record holds %d notices of the stopped Run, want 1", n)
 	}
 }
+
+// A delayed abort carrying an earlier RunID must fail without stopping a later
+// Run or marking the Session as human-stopped, while a matching RunID stops it.
+func TestAbortWithExpectedRunIDNeverStopsLaterRun(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(testkit.Text("first"), testkit.Text("second"), testkit.Text("third"))
+	r := newRig(t, model, nil)
+	s := r.create(t.TempDir())
+
+	// Run A completes.
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
+		t.Fatalf("first prompt = %d %s", status, code)
+	}
+	testkit.Eventually(t, "run A completes", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "run A idle", func() bool { return !r.session(s.ID).Running })
+	var runA models.RunID
+	for _, ev := range r.storedOf(s.ID) {
+		if start, ok := ev.(core.RunStarted); ok {
+			runA = start.RunID
+		}
+	}
+	if runA == "" {
+		t.Fatal("missing run A id")
+	}
+
+	// Run B starts and stays blocked; delayed abort naming run A must not stop B.
+	secondBlock := make(chan struct{})
+	model.Block = secondBlock
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
+		t.Fatalf("second prompt = %d %s", status, code)
+	}
+	testkit.Eventually(t, "run B started", func() bool {
+		got := r.h.sessions.runOf(s.ID)
+		return got != "" && got != runA
+	})
+	abortA := path(contract.RuntimeRouteAbort, s.ID) + "?" + contract.QueryRunID + "=" + string(runA)
+	if status := r.do(http.MethodPost, abortA, nil, nil); status/100 == 2 {
+		t.Fatalf("stale abort for run A returned %d, want non-2xx", status)
+	}
+	close(secondBlock)
+	testkit.Eventually(t, "run B completes unharmed", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "run B idle", func() bool { return !r.session(s.ID).Running })
+	if stopped, err := r.h.isHumanStopped(t.Context(), s.ID); err != nil || stopped {
+		t.Fatalf("isHumanStopped = %v (err=%v), want false", stopped, err)
+	}
+	if n := r.stopNotices(s.ID); n != 0 {
+		t.Fatalf("stopNotices = %d, want 0", n)
+	}
+
+	// Matching run ID on Run C stops Run C cleanly.
+	thirdBlock := make(chan struct{})
+	model.Block = thirdBlock
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "third"}); status != http.StatusAccepted {
+		t.Fatalf("third prompt = %d %s", status, code)
+	}
+	var runC models.RunID
+	testkit.Eventually(t, "run C started", func() bool {
+		runC = r.h.sessions.runOf(s.ID)
+		return runC != ""
+	})
+	abortC := path(contract.RuntimeRouteAbort, s.ID) + "?" + contract.QueryRunID + "=" + string(runC)
+	if status := r.do(http.MethodPost, abortC, nil, nil); status != http.StatusAccepted {
+		t.Fatalf("matching abort for run C = %d, want 202", status)
+	}
+	close(thirdBlock)
+	testkit.Eventually(t, "run C canceled", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+}

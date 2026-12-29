@@ -30,7 +30,13 @@ func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
 // with no Run left to end, until something they write takes it back.
 func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	id, refused := r.PathValue("id"), false
+	expectedRun := models.RunID(r.URL.Query().Get(contract.QueryRunID))
 	defer h.sessions.beginAbort(id)()
+	// [CONCURRENCY] check expectedRun after beginAbort locks out new reservations so a delayed abort never stops a later Run.
+	if expectedRun != "" && h.sessions.runOf(id) != expectedRun {
+		WriteError(w, host.ErrNoRun)
+		return
+	}
 	// [CONCURRENCY] asked once no Run can be reserved any more, so what the person wrote since the last stop has taken that back.
 	owed := h.sessions.owesStop(id)
 	noted := owed || h.isAdmitted(id)
