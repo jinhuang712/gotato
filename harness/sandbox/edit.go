@@ -102,11 +102,17 @@ func matchLeadingLFInCRLF(content, oldText, newText string, exact int) (oldMatch
 	if exact == 0 || !allExactMatchesSplitCRLF(content, oldText) {
 		return "", "", 0, false
 	}
-	crlfOld := strings.ReplaceAll(oldText, "\n", "\r\n")
-	if crlfCount := strings.Count(content, crlfOld); crlfCount == exact {
-		return crlfOld, normalizeNewCRLF(newText), crlfCount, true
+	// Every exact occurrence sits immediately after '\r', so expanding only the
+	// leading boundary to "\r"+oldText targets the exact same spans without
+	// jumping to a different CRLF block in mixed-ending files.
+	expanded := "\r" + oldText
+	switch {
+	case isPureCRLF(content):
+		newText = normalizeNewCRLF(newText)
+	case strings.HasPrefix(newText, "\n") && !strings.HasPrefix(newText, "\r\n"):
+		newText = "\r" + newText
 	}
-	return "", "", 0, false
+	return expanded, newText, exact, true
 }
 
 // allExactMatchesSplitCRLF reports whether oldText starts with LF and every

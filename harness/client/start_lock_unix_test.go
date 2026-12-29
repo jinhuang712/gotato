@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -67,11 +68,9 @@ func TestAcquireStartLockHonorsPreCanceledContext(t *testing.T) {
 	dir := shortDir(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	release, err := acquireStartLock(ctx, filepath.Join(dir, "run"))
+	lock, err := acquireStartLock(ctx, filepath.Join(dir, "run"))
 	if !errors.Is(err, context.Canceled) {
-		if release != nil {
-			release()
-		}
+		lock.release()
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
@@ -178,5 +177,81 @@ func TestStartCancellationDoesNotDuplicateOrKillAdoptedDaemon(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 	if !New(Config{Socket: adopted}).Healthy(context.Background()) {
 		t.Fatal("canceling launcher killed the Daemon already adopted by another client")
+	}
+}
+
+// TestHelperConnectSubprocess runs Connect in an isolated subprocess and exits
+// immediately via os.Exit, mirroring standalone CLI cancellation behavior.
+func TestHelperConnectSubprocess(t *testing.T) {
+	if os.Getenv("GOTATO_TEST_CONNECT_SUBPROC") == "" {
+		t.Skip("helper subprocess")
+	}
+	timeout, err := time.ParseDuration(os.Getenv("GOTATO_TEST_CONNECT_TIMEOUT"))
+	if err != nil {
+		t.Fatalf("parse timeout: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	_, err = Connect(ctx, ConnectConfig{
+		RunDir:     os.Getenv("GOTATO_TEST_CONNECT_RUNDIR"),
+		Version:    func() string { return helperVersion },
+		Executable: os.Getenv("GOTATO_TEST_CONNECT_EXEC"),
+		LogFile:    os.Getenv("GOTATO_TEST_CONNECT_LOG"),
+	})
+	if err != nil {
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
+
+func TestStartCancellationAcrossProcessesDoesNotDuplicate(t *testing.T) {
+	bin := buildHelper(t)
+	dir := shortDir(t)
+	runDir := filepath.Join(dir, "run")
+	logFile := filepath.Join(dir, "daemon.log")
+
+	slow := filepath.Join(dir, "slow-daemon.sh")
+	script := "#!/bin/sh\nsleep 0.4\nexec \"" + bin + "\" \"$@\"\n"
+	if err := os.WriteFile(slow, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	// Process 1 launches the slow daemon, cancels at 120ms, and calls os.Exit(1),
+	// immediately releasing its flock while the detached daemon continues starting.
+	p1 := exec.Command(os.Args[0], "-test.run=^TestHelperConnectSubprocess$")
+	p1.Env = append(os.Environ(),
+		"GOTATO_TEST_CONNECT_SUBPROC=1",
+		"GOTATO_TEST_CONNECT_TIMEOUT=120ms",
+		"GOTATO_TEST_CONNECT_RUNDIR="+runDir,
+		"GOTATO_TEST_CONNECT_EXEC="+slow,
+		"GOTATO_TEST_CONNECT_LOG="+logFile,
+	)
+	if err := p1.Run(); err == nil {
+		t.Fatal("first subprocess unexpectedly succeeded before daemon ready")
+	}
+
+	// Process 2 (an independent OS process) connects immediately after Process 1
+	// exited; it must wait for the recorded PID instead of spawning a second daemon.
+	p2 := exec.Command(os.Args[0], "-test.run=^TestHelperConnectSubprocess$")
+	p2.Env = append(os.Environ(),
+		"GOTATO_TEST_CONNECT_SUBPROC=1",
+		"GOTATO_TEST_CONNECT_TIMEOUT=5s",
+		"GOTATO_TEST_CONNECT_RUNDIR="+runDir,
+		"GOTATO_TEST_CONNECT_EXEC="+bin,
+		"GOTATO_TEST_CONNECT_LOG="+logFile,
+	)
+	if out, err := p2.CombinedOutput(); err != nil {
+		t.Fatalf("second subprocess failed: %v\n%s", err, out)
+	}
+
+	live := contract.Sockets(runDir)
+	for _, s := range live {
+		stopHelper(t, s)
+	}
+	if len(live) != 1 {
+		t.Fatalf("independent subprocesses spawned %d daemons (%v), want 1", len(live), live)
+	}
+	if !New(Config{Socket: live[0]}).Healthy(context.Background()) {
+		t.Fatalf("single daemon %s is not healthy", live[0])
 	}
 }

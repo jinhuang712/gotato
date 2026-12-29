@@ -32,9 +32,12 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	id, refused := r.PathValue("id"), false
 	expectedRun := models.RunID(r.URL.Query().Get(contract.QueryRunID))
 	defer h.sessions.beginAbort(id)()
-	// [CONCURRENCY] check expectedRun after beginAbort locks out new reservations so a delayed abort never stops a later Run.
-	if expectedRun != "" && h.sessions.runOf(id) != expectedRun {
-		WriteError(w, host.ErrNoRun)
+	if expectedRun != "" {
+		if err := h.abortExpectedRun(r.Context(), id, expectedRun); err != nil {
+			WriteError(w, err)
+			return
+		}
+		WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})
 		return
 	}
 	// [CONCURRENCY] asked once no Run can be reserved any more, so what the person wrote since the last stop has taken that back.
@@ -67,6 +70,26 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})
+}
+
+// abortExpectedRun atomically stops only expectedRun at the Runner via
+// host.AbortRun before recording a human stop, so a queued follow-on Run that
+// replaced expectedRun on the same admission is never stopped or marked stopped.
+func (h *Harness) abortExpectedRun(ctx context.Context, id string, expectedRun models.RunID) error {
+	stopCtx, cancel := detached(ctx)
+	defer cancel()
+	if err := h.runner.AbortSession(stopCtx, id, host.AbortRun(expectedRun)); err != nil {
+		return err
+	}
+	h.waits.abandon(id, "that session was stopped by the user")
+	stop := map[string]string{contract.SessionHumanStopped: metadataTrue}
+	h.sessions.note(id, stop)
+	unstored := h.flushPending(id, stop)
+	h.settle(ctx, id)
+	if unstored != nil {
+		return stopNotStored(unstored)
+	}
+	return nil
 }
 
 // stopFailure tells the Client what failed. A repeated stop can finish storing

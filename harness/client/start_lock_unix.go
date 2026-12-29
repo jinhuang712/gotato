@@ -6,8 +6,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -20,16 +23,23 @@ const (
 	startLockTimeout = 15 * time.Second
 )
 
+// startLock serializes Daemon cold-start attempts across processes sharing
+// runDir and records the starting Daemon's PID so a second process still waits
+// for it even if the launching process exits early.
+type startLock struct {
+	file *os.File
+}
+
 // acquireStartLock serializes Daemon cold-start attempts across processes
 // sharing runDir, honoring ctx cancellation and bounding waits even when
 // redial uses context.WithoutCancel.
 //
 // [CONCURRENCY] the lock file stays in place so concurrent waiters serialize on the same inode.
-func acquireStartLock(ctx context.Context, runDir string) (func(), error) {
+func acquireStartLock(ctx context.Context, runDir string) (*startLock, error) {
 	return acquireStartLockWithin(ctx, runDir, startLockTimeout)
 }
 
-func acquireStartLockWithin(ctx context.Context, runDir string, timeout time.Duration) (func(), error) {
+func acquireStartLockWithin(ctx context.Context, runDir string, timeout time.Duration) (*startLock, error) {
 	if err := os.MkdirAll(runDir, contract.RunDirMode); err != nil {
 		return nil, fmt.Errorf("client: create the run directory %s: %w", runDir, err)
 	}
@@ -48,10 +58,83 @@ func acquireStartLockWithin(ctx context.Context, runDir string, timeout time.Dur
 		}
 		return nil, err
 	}
-	return func() {
-		_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
-		_ = f.Close()
-	}, nil
+	return &startLock{file: f}, nil
+}
+
+func (l *startLock) release() {
+	if l == nil || l.file == nil {
+		return
+	}
+	_ = syscall.Flock(int(l.file.Fd()), syscall.LOCK_UN)
+	_ = l.file.Close()
+	l.file = nil
+}
+
+func (l *startLock) record(pid int, version string) {
+	if l == nil || l.file == nil {
+		return
+	}
+	if err := l.file.Truncate(0); err != nil {
+		return
+	}
+	if _, err := l.file.Seek(0, io.SeekStart); err != nil {
+		return
+	}
+	_, _ = fmt.Fprintf(l.file, "%d\n%s\n", pid, version)
+	_ = l.file.Sync()
+}
+
+func (l *startLock) clear() {
+	if l == nil || l.file == nil {
+		return
+	}
+	_ = l.file.Truncate(0)
+	_ = l.file.Sync()
+}
+
+// pending reports a live Daemon process recorded in the lock file whose launch
+// is still within startTimeout, along with the time remaining to wait for it.
+func (l *startLock) pending(version string) (pid int, remaining time.Duration, ok bool) {
+	if l == nil || l.file == nil {
+		return 0, 0, false
+	}
+	info, err := l.file.Stat()
+	if err != nil || info.Size() == 0 {
+		return 0, 0, false
+	}
+	remaining = startTimeout - time.Since(info.ModTime())
+	if remaining <= 0 {
+		return 0, 0, false
+	}
+	if _, err := l.file.Seek(0, io.SeekStart); err != nil {
+		return 0, 0, false
+	}
+	raw, err := io.ReadAll(io.LimitReader(l.file, 1024))
+	if err != nil {
+		return 0, 0, false
+	}
+	pid, ok = parsePendingStart(string(raw), version)
+	return pid, remaining, ok
+}
+
+func parsePendingStart(raw, version string) (int, bool) {
+	pidLine, verLine, _ := strings.Cut(raw, "\n")
+	pid, err := strconv.Atoi(strings.TrimSpace(pidLine))
+	if err != nil || !processAlive(pid) {
+		return 0, false
+	}
+	if version != "" && strings.TrimSpace(verLine) != version {
+		return 0, false
+	}
+	return pid, true
+}
+
+func processAlive(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
 }
 
 func waitStartLock(ctx context.Context, f *os.File) error {

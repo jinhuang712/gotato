@@ -83,6 +83,19 @@ func TestEditHandlesCRLFWithoutMixingLineEndings(t *testing.T) {
 		t.Fatalf("mixed-ending edit replaced wrong block: %q", got)
 	}
 
+	// Mixed line endings where exact match follows '\r' must expand only that
+	// leading '\r' and edit block 1 rather than jumping to a full-CRLF block 2.
+	writeFile(t, path, "A\r\nx\ny\nB\r\nx\r\ny\r\n")
+	r = call(t, s, contract.ToolEdit, contract.EditArgs{
+		Path:    "win.txt",
+		OldText: "\nx\ny",
+		NewText: "\nX\nY",
+	})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := readFile(t, path); got != "A\r\nX\nY\nB\r\nx\r\ny\r\n" {
+		t.Fatalf("mixed-ending leading-CR edit replaced wrong block: %q", got)
+	}
+
 	// Explicit CRLF-to-LF replacement is applied and not silently turned into a no-op.
 	writeFile(t, path, "a\r\nb\r\n")
 	r = call(t, s, contract.ToolEdit, contract.EditArgs{

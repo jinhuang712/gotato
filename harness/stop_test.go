@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -190,12 +191,40 @@ func TestAPromptRightAfterAStopRunsAndTheNoticeIsKept(t *testing.T) {
 	}
 }
 
+// gateTool blocks each sequential tool invocation on its corresponding gate
+// channel (when non-nil), signaling entered before waiting.
+func gateTool(gates ...<-chan struct{}) (*testkit.FakeTool, *atomic.Int32) {
+	var calls atomic.Int32
+	tool := testkit.NewFakeTool("gate", "block until released")
+	tool.Handler = func(ctx context.Context, _ models.ToolUse) (models.ToolResult, error) {
+		idx := int(calls.Add(1) - 1)
+		if idx < len(gates) && gates[idx] != nil {
+			select {
+			case <-gates[idx]:
+			case <-ctx.Done():
+				return models.ToolResult{}, ctx.Err()
+			}
+		}
+		return models.ToolResult{Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}, nil
+	}
+	return tool, &calls
+}
+
 // A delayed abort carrying an earlier RunID must fail without stopping a later
 // Run or marking the Session as human-stopped, while a matching RunID stops it.
 func TestAbortWithExpectedRunIDNeverStopsLaterRun(t *testing.T) {
 	t.Parallel()
-	model := testkit.NewFakeModel(testkit.Text("first"), testkit.Text("second"), testkit.Text("third"))
-	r := newRig(t, model, nil)
+	secondBlock := make(chan struct{})
+	thirdBlock := make(chan struct{})
+	gate, calls := gateTool(secondBlock, thirdBlock)
+	model := testkit.NewFakeModel(
+		testkit.Text("first"),
+		testkit.ToolCalls(models.ToolCall{ID: "c2", ToolID: "gate"}),
+		testkit.Text("second"),
+		testkit.ToolCalls(models.ToolCall{ID: "c3", ToolID: "gate"}),
+		testkit.Text("third"),
+	)
+	r := newRig(t, model, func(c *testConfig) { c.Tools = []models.Tool{gate} })
 	s := r.create(t.TempDir())
 
 	// Run A completes.
@@ -214,15 +243,13 @@ func TestAbortWithExpectedRunIDNeverStopsLaterRun(t *testing.T) {
 		t.Fatal("missing run A id")
 	}
 
-	// Run B starts and stays blocked; delayed abort naming run A must not stop B.
-	secondBlock := make(chan struct{})
-	model.Block = secondBlock
+	// Run B starts and blocks inside gate; delayed abort naming run A must not stop B.
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d %s", status, code)
 	}
-	testkit.Eventually(t, "run B started", func() bool {
+	testkit.Eventually(t, "run B in gate", func() bool {
 		got := r.h.sessions.runOf(s.ID)
-		return got != "" && got != runA
+		return got != "" && got != runA && calls.Load() == 1
 	})
 	abortA := path(contract.RuntimeRouteAbort, s.ID) + "?" + contract.QueryRunID + "=" + string(runA)
 	if status := r.do(http.MethodPost, abortA, nil, nil); status/100 == 2 {
@@ -239,15 +266,13 @@ func TestAbortWithExpectedRunIDNeverStopsLaterRun(t *testing.T) {
 	}
 
 	// Matching run ID on Run C stops Run C cleanly.
-	thirdBlock := make(chan struct{})
-	model.Block = thirdBlock
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "third"}); status != http.StatusAccepted {
 		t.Fatalf("third prompt = %d %s", status, code)
 	}
 	var runC models.RunID
-	testkit.Eventually(t, "run C started", func() bool {
+	testkit.Eventually(t, "run C in gate", func() bool {
 		runC = r.h.sessions.runOf(s.ID)
-		return runC != ""
+		return runC != "" && calls.Load() == 2
 	})
 	abortC := path(contract.RuntimeRouteAbort, s.ID) + "?" + contract.QueryRunID + "=" + string(runC)
 	if status := r.do(http.MethodPost, abortC, nil, nil); status != http.StatusAccepted {
@@ -255,4 +280,47 @@ func TestAbortWithExpectedRunIDNeverStopsLaterRun(t *testing.T) {
 	}
 	close(thirdBlock)
 	testkit.Eventually(t, "run C canceled", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+}
+
+// A queued follow-on Run reuses the same admission as the Run before it.
+// An abort carrying the earlier Run's ID must fail atomically at the Runner
+// without stopping the follow-on Run or marking the Session as human-stopped.
+func TestAbortExpectedRunNeverStopsQueuedFollowOnRun(t *testing.T) {
+	t.Parallel()
+	g := newGates(refuse(), answer("follow-done"))
+	r := newRig(t, nil, withModel(g.model()))
+	s := r.create(t.TempDir())
+
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
+		t.Fatalf("first prompt = %d %s", status, code)
+	}
+	var runA models.RunID
+	testkit.Eventually(t, "run A in model", func() bool {
+		runA = r.h.sessions.runOf(s.ID)
+		return runA != "" && g.count() == 1
+	})
+	if status, sent := r.send(s.ID, contract.MessageFollowUp, "follow-on"); status != http.StatusAccepted || !sent.Queued {
+		t.Fatalf("queue follow-up = %d sent=%+v, want 202 queued", status, sent)
+	}
+	// Run A fails and the follow-up promotes to follow-on Run B under the same admission.
+	g.open(0)
+	testkit.Eventually(t, "run B active on reused admission", func() bool {
+		got := r.h.sessions.runOf(s.ID)
+		return got != "" && got != runA && g.count() == 2
+	})
+
+	// Delayed abort for Run A must fail atomically at the Runner without touching Run B.
+	abortA := path(contract.RuntimeRouteAbort, s.ID) + "?" + contract.QueryRunID + "=" + string(runA)
+	if status := r.do(http.MethodPost, abortA, nil, nil); status/100 == 2 {
+		t.Fatalf("abort for replaced run A = %d, want non-2xx", status)
+	}
+	g.open(1)
+	testkit.Eventually(t, "follow-on run B completes unharmed", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "session idle", func() bool { return !r.session(s.ID).Running })
+	if stopped, err := r.h.isHumanStopped(t.Context(), s.ID); err != nil || stopped {
+		t.Fatalf("isHumanStopped = %v (err=%v), want false", stopped, err)
+	}
+	if n := r.stopNotices(s.ID); n != 0 {
+		t.Fatalf("stopNotices = %d, want 0", n)
+	}
 }
