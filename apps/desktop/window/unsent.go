@@ -134,6 +134,9 @@ func (a *App) unsentText() string {
 	case len(here) == 1:
 		return cmp.Or(here[0].why, sentence(failedToSend))
 	}
+	if !slices.ContainsFunc(here, func(m unsent) bool { return m.why != deletedDraftWhy }) {
+		return plural(len(here), "draft") + " from deleted conversations were kept."
+	}
 	return severalUnsent(plural(len(here), "message"), sure, unsure, elsewhere)
 }
 

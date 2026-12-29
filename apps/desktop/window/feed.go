@@ -198,7 +198,7 @@ func (a *App) followRunning() {
 	if show := a.cfg.SetRunning; show != nil {
 		ui.Watch(a.anyRunning, func(running, _ bool) { show(running) })
 	}
-	ui.WatchFunc(a.convs.sessions.Get, func(list, _ []contract.SessionInfo) {
+	ui.WatchFunc(a.convs.sessions.Get, func(list, prev []contract.SessionInfo) {
 		for _, s := range list {
 			if s.Running || a.convs.leftRunning(s.ID) {
 				a.convs.followNow(s.ID)
@@ -207,7 +207,7 @@ func (a *App) followRunning() {
 		for id := range a.convs.byID {
 			a.convs.letGo(id)
 		}
-		a.rescueMissingDrafts(list)
+		a.rescueMissingDrafts(list, prev)
 	}, nil)
 }
 

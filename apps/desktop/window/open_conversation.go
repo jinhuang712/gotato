@@ -136,17 +136,23 @@ func (a *App) rescueDeletedDraft(id string) {
 }
 
 // rescueMissingDrafts rescues saved drafts belonging to idle conversations that
-// vanished from a loaded Daemon session list.
-func (a *App) rescueMissingDrafts(list []contract.SessionInfo) {
-	if list == nil || a.drafts == nil {
+// were present in the previous session list and vanished from the new one.
+// Requiring prev prevents false rescues before the initial list loads or for
+// unlisted helper sessions.
+func (a *App) rescueMissingDrafts(list, prev []contract.SessionInfo) {
+	if list == nil || prev == nil || a.drafts == nil {
 		return
+	}
+	was := make(map[string]bool, len(prev))
+	for _, s := range prev {
+		was[s.ID] = true
 	}
 	present := make(map[string]bool, len(list))
 	for _, s := range list {
 		present[s.ID] = true
 	}
 	for _, id := range a.drafts.storedIDs() {
-		if id == a.drafts.active || a.deleting[id] || present[id] {
+		if !was[id] || present[id] || id == a.drafts.active || a.deleting[id] {
 			continue
 		}
 		a.rescueDeletedDraft(id)

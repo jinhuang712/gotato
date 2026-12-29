@@ -554,3 +554,42 @@ func TestDraftStoreCorruptBannerAndTotalImageCap(t *testing.T) {
 		}
 	})
 }
+
+func TestDraftStoreNoFalseRescueForUnlistedOrPreListDrafts(t *testing.T) {
+	dir := t.TempDir()
+	prefsPath := filepath.Join(dir, "window.json")
+	draftsPath := filepath.Join(dir, draftsFile)
+	seed := persistedDrafts{
+		Version: draftsVersion,
+		Drafts: map[string]persistedDraft{
+			"s1":       {Text: "keep s1", UpdatedAt: time.Now()},
+			"helper-1": {Text: "keep helper", UpdatedAt: time.Now()},
+		},
+	}
+	raw, err := json.Marshal(seed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(draftsPath, raw, draftsFileMode); err != nil {
+		t.Fatal(err)
+	}
+	// Start without initial list, simulate convs.add before first list, then refresh list without helper-1.
+	r := newDraftRig(t, prefsPath, nil)
+	r.app.convs.add(contract.SessionInfo{ID: "s-new", Title: "Just created"})
+	settle(r.tt)
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s-new", Title: "Just created"}})
+	settle(r.tt)
+	if len(r.app.unsent.Peek()) != 0 {
+		t.Fatalf("unexpected false rescue into unsent: %+v", r.app.unsent.Peek())
+	}
+	r.app.open("s1")
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "keep s1" {
+		t.Fatalf("s1 draft = %q, want %q", got, "keep s1")
+	}
+	r.app.open("helper-1")
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "keep helper" {
+		t.Fatalf("helper-1 draft = %q, want %q", got, "keep helper")
+	}
+}

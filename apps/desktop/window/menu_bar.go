@@ -113,6 +113,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 			ui.Current().WriteClipboard(conversationMarkdown(ui.Untrack(a.convs.currentPeek().shown).Items))
 		}),
 		a.barItem("Paste as Quoted Context", noShortcut, func() bool {
+			a.draft.epoch.Get()
 			return a.inBody() && a.draft.field != nil && !a.draft.field.Composing()
 		}, a.pasteQuote),
 		a.barItem("Find in Conversation", shortcutFind, a.inConversation, a.find.show),
