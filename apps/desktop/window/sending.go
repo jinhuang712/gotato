@@ -46,8 +46,12 @@ func (a *App) submit(backend Backend, kind, text string) {
 	}
 	handedOver := namedIn(text, a.handing.files.Peek())
 	text, files := said(text), attachments(handedOver)
+	sessionID := ""
+	if cv != nil {
+		sessionID = cv.id
+	}
 	if len(files) > 0 {
-		a.handing.sent[sentKey(text)] = handedOver
+		a.handing.recordSent(sessionID, text, handedOver)
 	}
 	prompt := contract.Prompt{Text: text, Model: a.picker.model(), Effort: a.picker.effort(), Attachments: files}
 	a.convs.sends.begin(a.convs.selected.Peek(), &prompt)
@@ -100,7 +104,7 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 		}
 		a.daemon.post(func() {
 			a.convs.sends.answered(p.RequestID)
-			delete(a.handing.sent, sentKey(p.Text))
+			a.handing.discardSent("", p.Text)
 			a.giveBack(unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)})
 		})
 	})
@@ -198,10 +202,12 @@ func notSent(err error) string { return problemOf(failedToSend, err) }
 // "" when the line over the composer already says what to do. cv is nil when
 // the conversation is deleted.
 func (a *App) refused(cv *conversation, text string, err error) string {
-	delete(a.handing.sent, sentKey(text))
+	sessionID := ""
 	if cv != nil {
+		sessionID = cv.id
 		cv.place.sending = false
 	}
+	a.handing.discardSent(sessionID, text)
 	if a.models.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 		return ""
 	}

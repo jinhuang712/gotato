@@ -79,13 +79,28 @@ func (a *App) streamRow(v *streamView, key string) {
 // bringFound brings the row of a key into view as the find field goes to it.
 func (v *streamView) bringFound(row ui.Element, key string) {
 	ui.Watch(func() int {
-		if found := v.found.Get(); found.key == key {
+		if found := v.found.Get(); found.key == key && (found.item == "" || found.item == key) {
 			return found.move
 		}
 		return 0
 	}, func(move, _ int) {
 		if move > 0 {
 			row.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Center})
+		}
+	})
+}
+
+// bringFoundItem brings a specific item (such as a tool line inside a folded
+// work block) into view as Find jumps to it.
+func (v *streamView) bringFoundItem(el ui.Element, itemID string) {
+	ui.Watch(func() int {
+		if found := v.found.Get(); found.item == itemID && found.key != itemID {
+			return found.move
+		}
+		return 0
+	}, func(move, _ int) {
+		if move > 0 {
+			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Center})
 		}
 	})
 }

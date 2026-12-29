@@ -49,16 +49,21 @@ type handing struct {
 	over *ui.Signal[bool]
 	lit  *ui.Signal[string]
 	// sent are the files of the messages sent from here that do not show in
-	// the conversation yet, by the sentKey of the message's text.
-	sent map[string][]handed
+	// the conversation yet, queued in FIFO order per (session, sentKey).
+	sent map[sentEntryKey][][]handed
 	// regained is the text at the top of the draft that came back unsent, as
 	// far as the draft still starts with it.
 	regained string
 }
 
+type sentEntryKey struct {
+	session string
+	text    string
+}
+
 func newHanding(d *draft, convs *conversations, th *thumbs, o *opener) handing {
 	return handing{
-		draft: d, convs: convs, thumbs: th, opener: o, sent: map[string][]handed{},
+		draft: d, convs: convs, thumbs: th, opener: o, sent: map[sentEntryKey][][]handed{},
 		files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""),
 	}
 }
@@ -104,17 +109,60 @@ func sentKey(text string) string {
 	return strings.TrimSpace(contract.AttachmentMark.ReplaceAllString(text, "[]"))
 }
 
+// recordSent queues handed files for a submitted message scoped to session.
+func (h *handing) recordSent(session, text string, files []handed) {
+	k := sentEntryKey{session: session, text: sentKey(text)}
+	h.sent[k] = append(h.sent[k], files)
+}
+
+// discardSent removes one pending attachment entry for a refused submission.
+func (h *handing) discardSent(session, text string) {
+	k := sentEntryKey{session: session, text: sentKey(text)}
+	if !h.popTail(k) && session != "" {
+		h.popTail(sentEntryKey{session: "", text: k.text})
+	}
+}
+
+func (h *handing) popTail(k sentEntryKey) bool {
+	q := h.sent[k]
+	if len(q) == 0 {
+		return false
+	}
+	if len(q) == 1 {
+		delete(h.sent, k)
+	} else {
+		h.sent[k] = q[:len(q)-1]
+	}
+	return true
+}
+
+func (h *handing) popHead(k sentEntryKey) ([]handed, bool) {
+	q := h.sent[k]
+	if len(q) == 0 {
+		return nil, false
+	}
+	first := q[0]
+	if len(q) == 1 {
+		delete(h.sent, k)
+	} else {
+		h.sent[k] = q[1:]
+	}
+	return first, true
+}
+
 // arrival is how a message comes into the conversation: one with files that
 // was just sent from here fades in, as its files leave the composer, and any
 // other is there. A pasted image, which has a path only once it was sent,
 // keeps the picture it had.
-func (h *handing) arrival(text string, files []handed) s.Attr {
-	key := sentKey(text)
-	before, ok := h.sent[key]
+func (h *handing) arrival(session, text string, files []handed) s.Attr {
+	norm := sentKey(text)
+	before, ok := h.popHead(sentEntryKey{session: session, text: norm})
+	if !ok && session != "" {
+		before, ok = h.popHead(sentEntryKey{session: "", text: norm})
+	}
 	if !ok {
 		return s.Attr{}
 	}
-	delete(h.sent, key)
 	for i, f := range files {
 		if i < len(before) {
 			h.thumbs.rename(before[i].key, f.key)

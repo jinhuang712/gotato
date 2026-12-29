@@ -86,9 +86,10 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 		}
 	})
 	ui.Show(local.Get, func() { v.workingDiff(root, path) }, func() {
+		cache := map[timeline.FileEdit][]diffRow{}
 		at := ui.NewMemo(func() messagesHead { return messagesAt(cv.state()) })
 		edits := ui.NewMemoFunc(func() []timeline.FileEdit { return at.Get().state.FileEdits(path) }, slices.Equal[[]timeline.FileEdit])
-		ui.Dynamic(func() { reviewLines(sessionDiff(edits.Get())) })
+		ui.Dynamic(func() { reviewLines(sessionDiffCached(edits.Get(), cache)) })
 	})
 }
 

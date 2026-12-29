@@ -261,3 +261,9 @@ func (a *App) Close() {
 	a.daemon.finish(ctx)
 	a.stop()
 }
+
+// ShowProblem displays a dismissible problem message in the window banner.
+// Must be called on the UI thread.
+func (a *App) ShowProblem(msg string) {
+	a.problem.Set(msg)
+}

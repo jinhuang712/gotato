@@ -2,7 +2,9 @@ package window
 
 import (
 	"math"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 
@@ -51,6 +53,23 @@ func (d *draft) write(text string) {
 	}
 	// The end is past any text of the field, which the draft may be ahead of.
 	d.field.ReplaceText(0, math.MaxInt, text)
+}
+
+// writePreservingCaret replaces the draft with text while keeping the user's
+// caret/selection shifted intact when text prepends content ahead of the
+// existing draft (e.g. a refused message returning above active typing).
+func (d *draft) writePreservingCaret(text string) {
+	prev := d.Peek()
+	if d.field == nil || prev == "" || !strings.HasSuffix(text, prev) {
+		d.write(text)
+		return
+	}
+	start, end := d.field.TextSelection()
+	added := utf8.RuneCountInString(text) - utf8.RuneCountInString(prev)
+	d.write(text)
+	if added > 0 {
+		d.field.SetTextSelection(start+added, end+added)
+	}
 }
 
 // empty leaves the composer blank once its text is taken for a message. It is no

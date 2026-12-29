@@ -180,7 +180,7 @@ func (a *App) item(v *streamView, it *timeline.Item) {
 // text to show, and its menu opens on the files.
 func (a *App) userBubble(v *streamView, it *timeline.Item) {
 	files := handedOf(it)
-	message := ui.Column().Style(s.Align(s.End), s.MinWidth(0), a.handing.arrival(it.Text, files))
+	message := ui.Column().Style(s.Align(s.End), s.MinWidth(0), a.handing.arrival(v.cv.id, it.Text, files))
 	message.Children(func() {
 		a.handing.sentFiles(files)
 		if len(files) > 0 && onlyMarks(it.Text) {

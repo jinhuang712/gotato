@@ -26,10 +26,11 @@ const (
 	// The composer widths at which the footer makes room for the send
 	// controls. The plan note yields first, then the provider, the send
 	// arrow and finally the effort. The model tooltip always names the plan.
-	hidePlanAt      = 600
-	hideProviderAt  = 480
-	hideSendArrowAt = 372
-	hideEffortAt    = 318
+	hidePlanAt       = 600
+	hideProviderAt   = 480
+	hideSendArrowAt  = 372
+	hideEffortAt     = 318
+	hideEffortIdleAt = 280
 )
 
 // composerView is the dock under the conversation: the composer, the controls
@@ -165,7 +166,13 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 				iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
 			}
 			c.a.picker.modelButton(showProvider)
-			ui.Show(func() bool { return !c.a.convs.running() || size.Get().Width > hideEffortAt }, c.a.picker.effortButton)
+			ui.Show(func() bool {
+				width := size.Get().Width
+				if c.a.convs.running() {
+					return width > hideEffortAt
+				}
+				return width == 0 || width > hideEffortIdleAt
+			}, c.a.picker.effortButton)
 			ui.Show(func() bool {
 				return showProvider() && (!c.a.convs.running() || size.Get().Width >= hidePlanAt)
 			}, c.a.models.planLabel)

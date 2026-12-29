@@ -72,7 +72,7 @@ func (a *App) takeUp(m unsent) bool {
 		a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
 		return false
 	}
-	a.draft.write(a.handing.regain(m, a.draft.Peek()))
+	a.draft.writePreservingCaret(a.handing.regain(m, a.draft.Peek()))
 	return true
 }
 

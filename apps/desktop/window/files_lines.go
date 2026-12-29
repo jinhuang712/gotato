@@ -45,6 +45,12 @@ func editTitle(edit timeline.FileEdit) string {
 
 // sessionDiff are the rows of every edit that the conversation made to a file.
 func sessionDiff(edits []timeline.FileEdit) []diffRow {
+	return sessionDiffCached(edits, nil)
+}
+
+// sessionDiffCached reuses computed per-edit diff rows across updates so a
+// growing edit history does not re-diff every previous edit on the UI thread.
+func sessionDiffCached(edits []timeline.FileEdit, cache map[timeline.FileEdit][]diffRow) []diffRow {
 	if len(edits) == 0 {
 		return []diffRow{{kind: diffNote, text: noRecordedText}}
 	}
@@ -58,9 +64,21 @@ func sessionDiff(edits []timeline.FileEdit) []diffRow {
 		if edit.Kind == timeline.FileEditUnknown {
 			continue
 		}
-		rows = append(rows, editRows(edit)...)
+		rows = append(rows, cachedEditRows(edit, cache)...)
 	}
 	return rows
+}
+
+func cachedEditRows(edit timeline.FileEdit, cache map[timeline.FileEdit][]diffRow) []diffRow {
+	if cache == nil {
+		return editRows(edit)
+	}
+	if er, ok := cache[edit]; ok {
+		return er
+	}
+	er := editRows(edit)
+	cache[edit] = er
+	return er
 }
 
 // editRows are the rows of one edit.

@@ -77,9 +77,9 @@ func runWindow(session string) error {
 		PickFiles:  func(from string) []string { return pickFiles(win, from) },
 		Preview:    preview,
 		PrefsPath:  filepath.Join(local.DirsOf(home).Data, prefsFile),
-		OpenPath:   func(path string) { openPath(home, path) },
+		OpenPath:   func(path string) { openPath(win, app, home, path) },
 		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
-		SaveFile:   func(name string, data []byte) { saveFile(win, home, name, data) },
+		SaveFile:   func(name string, data []byte) { saveFile(win, app, home, name, data) },
 	}
 	daemon, err := client.Connect(context.Background(), conn)
 	if err != nil {
@@ -133,38 +133,54 @@ const exportMode = 0o644
 
 // saveFile asks the person where to save a file with the system's dialog,
 // starting in their Documents folder, and writes data there. It blocks until
-// the dialog closes.
-func saveFile(win *mygo.Window, home, name string, data []byte) {
+// the dialog closes and reports write failures in the window banner.
+func saveFile(win *mygo.Window, app *window.App, home, name string, data []byte) {
 	to, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
 		Parent: win, Title: "Export the conversation", DefaultPath: filepath.Join(home, "Documents", name), CreateDirectories: true,
 	})
 	if err != nil || to == "" {
 		return
 	}
-	// [LIMITATION] a file that cannot be written shows nothing in the window.
-	_ = os.WriteFile(to, data, exportMode)
+	if err := os.WriteFile(to, data, exportMode); err != nil {
+		reportWindowProblem(win, app, "Could not export conversation: "+err.Error())
+	}
 }
 
 // openPath opens a file or a folder in the app the system picks for it. The
 // key file is made, empty, when it is missing, so the person can write the
 // key in it.
-func openPath(home, path string) {
+func openPath(win *mygo.Window, app *window.App, home, path string) {
 	if key := filepath.Join(local.DirsOf(home).Global, keyFile); path == key {
-		// [LIMITATION] a key file that cannot be made is left to open's own failure.
-		_ = os.MkdirAll(filepath.Dir(key), keyDirMode)
+		if err := os.MkdirAll(filepath.Dir(key), keyDirMode); err != nil {
+			reportWindowProblem(win, app, "Could not create key directory: "+err.Error())
+			return
+		}
 		if f, err := os.OpenFile(key, os.O_CREATE|os.O_WRONLY, keyFileMode); err == nil {
 			_ = f.Close()
+		} else {
+			reportWindowProblem(win, app, "Could not create key file: "+err.Error())
+			return
 		}
 	}
-	start("open", path)
+	start(win, app, path, "open", path)
 }
 
-// start runs a command and does not wait for it.
-func start(name string, args ...string) {
+// start runs a command and reports launch or exit failures to the window.
+func start(win *mygo.Window, app *window.App, target, name string, args ...string) {
 	cmd := exec.Command(name, args...)
-	// [LIMITATION] a path the system cannot open shows nothing in the window.
 	if err := cmd.Start(); err != nil {
+		reportWindowProblem(win, app, "Could not open "+filepath.Base(target)+": "+err.Error())
 		return
 	}
-	go func() { _ = cmd.Wait() }()
+	go func() {
+		if err := cmd.Wait(); err != nil {
+			reportWindowProblem(win, app, "Could not open "+filepath.Base(target)+": "+err.Error())
+		}
+	}()
+}
+
+func reportWindowProblem(win *mygo.Window, app *window.App, msg string) {
+	if win != nil && app != nil {
+		win.Update(func() { app.ShowProblem(msg) })
+	}
 }

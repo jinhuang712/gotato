@@ -259,12 +259,20 @@ func (v *streamView) revealHit(hit findHit, moves int) {
 		return
 	}
 	v.list.ScrollTo(at, 0)
-	v.found.Set(foundRow{key: hit.row, move: moves})
+	target := foundRow{key: hit.row, item: hit.item, move: moves}
+	if hit.folded {
+		ui.OnCleanup(ui.Current().After(foldTime, func() { v.found.Set(target) }))
+		return
+	}
+	v.found.Set(target)
 }
 
 // foundRow records the find move. A reply reveals its own match and
-// leaves key empty so the stream does not center the row too.
+// leaves key empty so the stream does not center the row too. When item names
+// a tool line inside a work fold, that tool line scrolls into view instead of
+// centering the entire work block.
 type foundRow struct {
 	key  string
+	item string
 	move int
 }

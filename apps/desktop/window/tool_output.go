@@ -19,9 +19,12 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 		editorBlock(cv, it)
 		return
 	}
-	outputBlock(func() string {
+	outputBlockLive(func() string {
 		cv.state()
 		return cmp.Or(toolOutput(it), noOutput(it.Tool))
+	}, func() bool {
+		cv.state()
+		return it.Tool.State == timeline.ToolRunning
 	})
 	ui.Show(func() bool {
 		cv.state()

@@ -59,8 +59,32 @@ func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 	b.OnClick(func() { s.pickOpen.Set(!s.pickOpen.Peek()) })
 	s.a.popups.popover(b, s.pickOpen, func(panel ui.Element) {
 		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
-		scrolling(placeTall, func() { ui.Dynamic(s.placeRows) }).Style(style.Padding(panelPad))
+		offer := ui.NewMemoFunc(func() placeOffer {
+			picked := s.a.here()
+			spaces, folders := s.offered(picked)
+			return placeOffer{picked: picked, spaces: spaces, folders: folders}
+		}, samePlaceOffer)
+		focusedOnce := false
+		scrolling(placeTall, func() {
+			ui.Dynamic(func() {
+				cur := offer.Get()
+				cur.focus = !focusedOnce
+				focusedOnce = true
+				s.placeRows(cur)
+			})
+		}).Style(style.Padding(panelPad))
 	}, ui.Placement{Side: side, Align: style.Start, Offset: placeGap})
+}
+
+type placeOffer struct {
+	picked  string
+	spaces  []pickRow
+	folders []pickRow
+	focus   bool
+}
+
+func samePlaceOffer(a, b placeOffer) bool {
+	return a.picked == b.picked && slices.Equal(a.spaces, b.spaces) && slices.Equal(a.folders, b.folders)
 }
 
 // inSpace says the place a conversation works in is a named Workspace. A
@@ -98,9 +122,8 @@ func (s *spaceState) offered(picked string) (spaces, folders []pickRow) {
 // two ways to make a choice of one's own, and the way to the place in use,
 // each group under some room. The row of the place in use takes the focus as the
 // panel opens. No place is offered while a Run goes, which keeps its folder.
-func (s *spaceState) placeRows() {
-	picked := s.a.here()
-	spaces, folders := s.offered(picked)
+func (s *spaceState) placeRows(cur placeOffer) {
+	picked, spaces, folders := cur.picked, cur.spaces, cur.folders
 	ui.Show(s.a.convs.running, func() {
 		ui.Text("The folder can change once the task ends.").Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.Padding(gapTight, menuPad))
 	})
@@ -112,7 +135,7 @@ func (s *spaceState) placeRows() {
 		}
 		p.picked = p.dir == picked
 		row := placeRow("place-"+p.dir, p)
-		if i == max(focus, 0) {
+		if cur.focus && i == max(focus, 0) {
 			row.AutoFocus()
 		}
 		row.Disabled(s.a.convs.running).OnClick(func() { s.pickPlace(p.dir) })
