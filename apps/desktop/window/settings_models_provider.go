@@ -114,15 +114,17 @@ func (m *modelsView) foundProviders() []contract.ProviderInfo {
 }
 
 // providerRow builds one provider: its mark, its name and a note, and at its
-// end its menu once connected, else what connects it. Its key field opens
-// under it.
+// end its menu once connected, else what connects it. A note that does not fit
+// beside the name stands under it, and a name longer than the row is cut. Its
+// key field opens under it.
 func (m *modelsView) providerRow(p contract.ProviderInfo) {
 	ui.Column().Key("provider-" + p.ID).Children(func() {
 		ui.Row().Style(s.MinHeight(providerRowHeight), s.Padding(providerPad, rowEnd, providerPad, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 			providerMark(p.ID, p.Name, providerMarkSize)
-			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-				ui.Text(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.NoShrink(true))
-				m.providerNote(p)
+			ui.Row().Style(s.Wrap(true), s.Grow(1), s.MinWidth(0), s.Gap(rowGap), s.GapY(noteGap), s.Align(s.Center)).Children(func() {
+				ui.Text(p.Name).Tooltip(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.MaxWidth(s.Fill))
+				// A note of no words would still take a line under a long name.
+				ui.Show(func() bool { w, _ := m.noteOf(p); return w != "" }, func() { m.providerNote(p) })
 			})
 			ui.Show(func() bool { return m.keyOpen.Get() != p.ID }, func() { m.providerEnd(p) })
 		})
@@ -131,11 +133,18 @@ func (m *modelsView) providerRow(p contract.ProviderInfo) {
 }
 
 // providerNote builds the words beside a provider's name, in red with an
-// icon before them when they say what went wrong.
+// icon before them when they say what went wrong. The tooltip says that in
+// full, since two lines of a narrow row may not.
 func (m *modelsView) providerNote(p contract.ProviderInfo) {
 	words := func() string { w, _ := m.noteOf(p); return w }
 	bad := func() bool { _, b := m.noteOf(p); return b }
-	ui.Row().Style(s.Gap(noteGap), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+	wrong := func() string {
+		if bad() {
+			return words()
+		}
+		return ""
+	}
+	ui.Row().Tooltip(wrong).Style(s.Gap(noteGap), s.Align(s.Center), s.MinWidth(0), s.MaxWidth(s.Fill)).Children(func() {
 		ui.Show(bad, func() {
 			ui.Icon(iconAlert).Style(s.Width(noteIcon), s.Height(noteIcon), s.NoShrink(true), s.TextColor(colors.bad))
 		})

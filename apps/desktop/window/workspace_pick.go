@@ -35,18 +35,18 @@ type pickRow struct {
 const placeTip = "Where this conversation works"
 
 // placeButton builds the button that names where a new conversation works:
-// the icon and the name of the Workspace, or the folder, and the panel that
-// picks another.
+// the icon and the name of the Workspace, or the folder, cut where the room
+// ends, and the panel that picks another.
 func (s *spaceState) placeButton() {
 	b := ui.ButtonBase().Key("workspace").Tooltip(placeTip).
-		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeCaption), style.TextColor(colors.muted),
+		Style(style.Height(controlHeight), style.MaxWidth(style.Fill), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeCaption), style.TextColor(colors.muted),
 			style.When(s.pickOpen, style.Background(colors.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(style.Gap(gapTight)).Children(func() {
 			ui.DynamicOn(func() *ui.SVG { return s.places().icon(s.a.here()) }, func(svg *ui.SVG) {
-				ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize))
+				ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
 			})
-			ui.Text(s.a.folder).Style(style.SingleLine(true))
+			ui.Text(s.a.folder).Style(style.SingleLine(true), style.MinWidth(0))
 		})
 	})
 	s.placePanel(b, ui.SideTop)

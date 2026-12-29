@@ -115,10 +115,11 @@ func freeLetter(name string, used map[ui.Key]bool) (ui.Key, bool) {
 
 // pills builds the row of buttons under the field. Each opens the menu
 // of one way to sort or filter what was found, and says what it is set to; one
-// set otherwise than at first is filled.
+// set otherwise than at first is filled. The buttons that one line has no room
+// for stand on the next.
 func (s *searching) pills() {
 	f := func() searchFilter { return s.filter.Get() }
-	ui.Row().Style(style.Gap(gapTight), style.Padding(gapTight, 0, 0, 0)).Children(func() {
+	ui.Row().Style(style.Wrap(true), style.Gap(gapTight), style.Padding(gapTight, 0, 0, 0)).Children(func() {
 		s.pill(searchPill{key: "sort", name: "Sort by", icon: iconSort, fill: s.sortItems,
 			label: func() string { return sortNames[f().sort] }, set: func() bool { return f().sort != sortRecent }})
 		s.pill(searchPill{key: "time", name: "Updated", icon: iconClock, fill: s.withinItems,
@@ -148,11 +149,18 @@ type searchPill struct {
 
 // The sizes of a button of the row, in points: the room before its icon,
 // which is a little less than after its label, so that the icon looks
-// centered in it, and the size of its chevron.
+// centered in it, the size of its chevron, and how narrow a long label gets
+// before the button moves to the next line. That leaves the four buttons on
+// one line of the full column, whatever they are set to.
 const (
 	pillLead    = padControl - 2
 	pillChevron = iconSize - 4
+	pillLeast   = 200
 )
+
+// pillWidth makes a button as wide as what it holds. One wider than pillLeast
+// gives way to the others of its line down to that, and cuts its label.
+var pillWidth = style.Of(style.Basis(pillLeast), style.Grow(1), style.MinWidth(0), style.MaxWidth(style.MaxContent))
 
 // The names of the choices of each button, as its menu and its label say them.
 var (
@@ -171,10 +179,10 @@ func (s *searching) pill(p searchPill) {
 	open := ui.NewSignal(false)
 	s.a.popups.buttonMenu(open, ui.Placement{Align: style.Start, Offset: menuPlaceGap}, p.fill).Key("search-"+p.key).Label(p.name).
 		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, pillLead), style.Gap(gapTight), style.Radius(radiusControl), style.FontSize(sizeUI),
-			style.TextColor(colors.text2), style.BorderWidth(1), style.BorderColor(colors.line2), ground, style.When(p.set, pillSet)).
+			style.TextColor(colors.text2), style.BorderWidth(1), style.BorderColor(colors.line2), pillWidth, ground, style.When(p.set, pillSet)).
 		Children(func() {
 			ui.Icon(p.icon).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
-			ui.Text(p.label).Style(style.SingleLine(true))
+			ui.Text(p.label).Style(style.SingleLine(true), style.MinWidth(0))
 			ui.Icon(iconChevronDown).Style(style.Width(pillChevron), style.Height(pillChevron), style.TextColor(colors.muted), style.NoShrink(true))
 		})
 }
