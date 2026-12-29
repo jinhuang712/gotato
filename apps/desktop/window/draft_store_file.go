@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -299,10 +300,12 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, flush
 		return persistedDrafts{}, flushOutcome{}, err
 	}
 	drafts := map[string]persistedDraft{}
+	dismissed := map[string]time.Time{}
 	if ok {
 		maps.Copy(drafts, disk.Drafts)
+		maps.Copy(dismissed, disk.Dismissed)
 	}
-	added, dropped := upgradeRescuedFromDisk(drafts, delta.deleted, disk.Rescued, delta.rescuedAdded)
+	added, dropped := upgradeRescuedFromDisk(drafts, delta.deleted, disk.Rescued, dismissed, delta.rescuedAdded)
 	deletedRescued, clearedConflicts := applyDraftDeletes(drafts, delta)
 	displaced, replacedConflicts := applyDraftChanges(drafts, delta.changed)
 	if !deltaHasDiskMutation(delta, deletedRescued) {
@@ -317,10 +320,11 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, flush
 	allRemoved = append(allRemoved, clearedConflicts...)
 	allRemoved = append(allRemoved, replacedConflicts...)
 	rescued := mergeRescuedSlices(disk.Rescued, allAdded, allRemoved)
+	updateDismissedRescues(dismissed, rescued, delta.rescuedRemoved)
 	// Compute promotions before boundPersistedDrafts so aggregate disk image caps
 	// never strip intact in-memory attachments from live rescues.
 	promoted := collectPromotedRescues(delta.rescuedAdded, deletedRescued, rescued)
-	return boundPersistedDrafts(drafts, rescued), flushOutcome{promoted: promoted, dropped: dropped, wrote: true}, nil
+	return boundPersistedDrafts(drafts, rescued, dismissed), flushOutcome{promoted: promoted, dropped: dropped, wrote: true}, nil
 }
 
 func deltaHasDiskMutation(delta draftDelta, deletedRescued []persistedDraft) bool {
@@ -349,8 +353,8 @@ func sortPersistedDrafts(drafts map[string]persistedDraft) []keyedPersisted {
 	return list
 }
 
-func boundPersistedDrafts(drafts map[string]persistedDraft, rescued []persistedDraft) persistedDrafts {
-	out := persistedDrafts{Version: draftsVersion}
+func boundPersistedDrafts(drafts map[string]persistedDraft, rescued []persistedDraft, dismissed map[string]time.Time) persistedDrafts {
+	out := persistedDrafts{Version: draftsVersion, Dismissed: boundDismissed(dismissed)}
 	imgBudget := maxPersistedTotalBytes
 	for _, item := range sortPersistedDrafts(drafts) {
 		if bounded, ok := boundPersistedEntry(item.pd, &imgBudget); ok {

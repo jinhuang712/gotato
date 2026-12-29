@@ -191,16 +191,12 @@ const sessionListCap = 5000
 // reconciling confirmed deletions against disk even when only another build
 // wrote a draft for the deleted session.
 func (a *App) rescueMissingDrafts(list, prev []contract.SessionInfo) {
-	if list == nil || a.drafts == nil || len(list) >= sessionListCap {
+	if list == nil || prev == nil || a.drafts == nil || len(list) >= sessionListCap {
 		return
 	}
 	present := make(map[string]bool, len(list))
 	for _, s := range list {
 		present[s.ID] = true
-	}
-	if prev == nil {
-		a.reconcileUnsentSessions(present)
-		return
 	}
 	vanished := false
 	for _, s := range prev {
@@ -208,27 +204,12 @@ func (a *App) rescueMissingDrafts(list, prev []contract.SessionInfo) {
 			continue
 		}
 		vanished = true
+		a.keepUnsentOf(s.ID)
 		if !a.stageDeletedDraft(s.ID) {
 			a.drafts.markDeletedSession(s.ID)
 		}
 	}
 	if vanished {
-		a.drafts.flush(a.draft, &a.handing)
-	}
-}
-
-func (a *App) reconcileUnsentSessions(present map[string]bool) {
-	all := a.unsent.Peek()
-	changed := false
-	next := slices.Clone(all)
-	for i := range next {
-		if next[i].session != "" && !present[next[i].session] {
-			next[i].session = ""
-			changed = true
-		}
-	}
-	if changed {
-		a.unsent.Set(next)
 		a.drafts.flush(a.draft, &a.handing)
 	}
 }

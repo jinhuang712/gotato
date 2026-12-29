@@ -2,9 +2,11 @@ package window
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -173,14 +175,14 @@ func mergeEqualTimeRescued(existing, incoming persistedDraft) (persistedDraft, b
 	}
 }
 
-func upgradeRescuedFromDisk(drafts, deleted map[string]persistedDraft, diskRescued, added []persistedDraft) ([]persistedDraft, []string) {
+func upgradeRescuedFromDisk(drafts, deleted map[string]persistedDraft, diskRescued []persistedDraft, dismissed map[string]time.Time, added []persistedDraft) ([]persistedDraft, []string) {
 	if len(added) == 0 {
 		return added, nil
 	}
 	out := make([]persistedDraft, 0, len(added))
 	var dropped []string
 	for _, item := range added {
-		items, suppress := upgradeOneRescued(drafts, deleted, diskRescued, item)
+		items, suppress := upgradeOneRescued(drafts, deleted, diskRescued, dismissed, item)
 		if suppress {
 			dropped = append(dropped, item.ID)
 			continue
@@ -190,14 +192,14 @@ func upgradeRescuedFromDisk(drafts, deleted map[string]persistedDraft, diskRescu
 	return out, dropped
 }
 
-func upgradeOneRescued(drafts, deleted map[string]persistedDraft, diskRescued []persistedDraft, item persistedDraft) ([]persistedDraft, bool) {
+func upgradeOneRescued(drafts, deleted map[string]persistedDraft, diskRescued []persistedDraft, dismissed map[string]time.Time, item persistedDraft) ([]persistedDraft, bool) {
 	sid, ok := strings.CutPrefix(item.ID, "deleted:")
 	if !ok {
 		return []persistedDraft{item}, false
 	}
 	onDisk, exists := drafts[sid]
 	if !exists {
-		return resolveMissingDiskDraft(deleted, diskRescued, sid, item)
+		return resolveMissingDiskDraft(deleted, diskRescued, dismissed, sid, item)
 	}
 	if onDisk.UpdatedAt.After(item.UpdatedAt) {
 		item.Text, item.Files, item.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
@@ -214,10 +216,11 @@ func upgradeOneRescued(drafts, deleted map[string]persistedDraft, diskRescued []
 	return []persistedDraft{item, alt}, false
 }
 
-// resolveMissingDiskDraft prevents a delayed deletion notification in another
-// build from resurrecting a rescue that was already processed and dismissed on
-// disk when this build's local draft never diverged from its synced baseline.
-func resolveMissingDiskDraft(deleted map[string]persistedDraft, diskRescued []persistedDraft, sid string, item persistedDraft) ([]persistedDraft, bool) {
+// resolveMissingDiskDraft suppresses a delayed deletion rescue only on positive
+// evidence that the same rescue was already dismissed on disk and this build's
+// local draft never diverged from its synced baseline. Entries omitted by LRU
+// or image caps have no dismissal tombstone and are preserved.
+func resolveMissingDiskDraft(deleted map[string]persistedDraft, diskRescued []persistedDraft, dismissed map[string]time.Time, sid string, item persistedDraft) ([]persistedDraft, bool) {
 	base, hadBase := deleted[sid]
 	if !hadBase || !sameRescuedContent(item, base) {
 		return []persistedDraft{item}, false
@@ -225,7 +228,56 @@ func resolveMissingDiskDraft(deleted map[string]persistedDraft, diskRescued []pe
 	if len(rescuedByID(diskRescued, item.ID)) > 0 {
 		return nil, false
 	}
-	return nil, true
+	if dismissedAt, ok := dismissed[item.ID]; ok && !item.UpdatedAt.After(dismissedAt) {
+		return nil, true
+	}
+	return []persistedDraft{item}, false
+}
+
+func updateDismissedRescues(dismissed map[string]time.Time, rescued, removed []persistedDraft) {
+	active := map[string]bool{}
+	for _, item := range rescued {
+		if strings.HasPrefix(item.ID, "deleted:") {
+			active[item.ID] = true
+			delete(dismissed, item.ID)
+		}
+	}
+	for _, rem := range removed {
+		if !strings.HasPrefix(rem.ID, "deleted:") || active[rem.ID] {
+			continue
+		}
+		if prev, exists := dismissed[rem.ID]; !exists || rem.UpdatedAt.After(prev) {
+			dismissed[rem.ID] = rem.UpdatedAt
+		}
+	}
+}
+
+func boundDismissed(dismissed map[string]time.Time) map[string]time.Time {
+	if len(dismissed) == 0 {
+		return nil
+	}
+	if len(dismissed) <= maxSavedDrafts {
+		return dismissed
+	}
+	type entry struct {
+		id string
+		at time.Time
+	}
+	list := make([]entry, 0, len(dismissed))
+	for id, at := range dismissed {
+		list = append(list, entry{id: id, at: at})
+	}
+	slices.SortFunc(list, func(a, b entry) int {
+		if c := b.at.Compare(a.at); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.id, b.id)
+	})
+	out := make(map[string]time.Time, maxSavedDrafts)
+	for _, e := range list[:maxSavedDrafts] {
+		out[e.id] = e.at
+	}
+	return out
 }
 
 func sameRescuedContent(rescued, draftBase persistedDraft) bool {

@@ -565,3 +565,116 @@ func TestDraftStoreDelayedDeletionAndPaginationGuard(t *testing.T) {
 		r.app.Close()
 	})
 }
+
+func TestDraftStoreEvictionAndBackgroundUnsentRescue(t *testing.T) {
+	t.Run("LRU-evicted and image-only budget-evicted drafts are still rescued on external deletion", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		baseTime := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+
+		// 1. Seed 101 drafts via one window so s-0 is evicted from drafts.json by the 100-draft cap.
+		sessions := make([]contract.SessionInfo, maxSavedDrafts+2)
+		for i := range sessions {
+			sessions[i] = contract.SessionInfo{ID: fmt.Sprintf("s-%d", i), Title: fmt.Sprintf("S%d", i)}
+		}
+		r := newDraftRig(t, prefsPath, sessions)
+		tick := 0
+		r.app.drafts.now = func() time.Time {
+			tick++
+			return baseTime.Add(time.Duration(tick) * time.Second)
+		}
+		for i := range maxSavedDrafts + 1 {
+			id := fmt.Sprintf("s-%d", i)
+			r.app.drafts.bySession[id] = savedDraft{text: "draft-" + id, updated: baseTime.Add(time.Duration(i) * time.Second)}
+		}
+		r.app.open("s-101")
+		r.until("s-101 read", func() bool { return r.app.convs.byID["s-101"].read.Peek() })
+		r.app.FlushDrafts()
+
+		diskBefore, ok, err := readDraftsFile(draftsPath)
+		if err != nil || !ok {
+			t.Fatalf("expected drafts.json written: ok=%v err=%v", ok, err)
+		}
+		if _, exists := diskBefore.Drafts["s-0"]; exists {
+			t.Fatalf("expected oldest draft s-0 to be LRU-evicted from disk")
+		}
+
+		// Externally delete s-0: its in-memory draft must be rescued, never mistaken for a dismissal.
+		r.app.convs.sessions.hear(sessions[1:])
+		settle(r.tt)
+		if !slices.ContainsFunc(r.app.unsent.Peek(), func(m unsent) bool { return m.text == "draft-s-0" }) {
+			t.Fatalf("LRU-evicted draft s-0 was dropped instead of rescued: %+v", r.app.unsent.Peek())
+		}
+		r.app.Close()
+
+		// 2. Image-only draft omitted by 2 MiB budget is still rescued with its image intact on external deletion.
+		dir2 := t.TempDir()
+		prefs2 := filepath.Join(dir2, "window.json")
+		drafts2 := filepath.Join(dir2, draftsFile)
+		seed := newDraftStore(drafts2, func() time.Time { return baseTime })
+		dSeed := newDraft()
+		hSeed := newHanding(dSeed, nil, nil, nil)
+		big := make([]byte, maxPersistedImageBytes)
+		for i := range 4 {
+			id := fmt.Sprintf("cap-%d", i)
+			img := contract.Attachment{Label: "Image #1", Data: big}
+			files := map[string]handed{img.Label: {Attachment: img, key: id}}
+			seed.bySession[id] = savedDraft{text: written("[Image #1] cap", files), files: files, updated: baseTime.Add(time.Duration(i+1) * time.Minute)}
+		}
+		seed.active = "other"
+		seed.flush(dSeed, &hSeed)
+
+		rImg := newDraftRig(t, prefs2, []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}})
+		rImg.app.drafts.now = func() time.Time { return baseTime }
+		rImg.app.open("s1")
+		rImg.until("s1 read", func() bool { return rImg.app.convs.byID["s1"].read.Peek() })
+		rImg.pasteImage(pngOf(t, 4, 4, teal))
+		rImg.app.open("s2")
+		rImg.until("s2 read", func() bool { return rImg.app.convs.byID["s2"].read.Peek() })
+
+		diskImg, _, err := readDraftsFile(drafts2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, exists := diskImg.Drafts["s1"]; exists {
+			t.Fatalf("expected image-only s1 draft over 2 MiB budget to be omitted from disk")
+		}
+		rImg.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(rImg.tt)
+		live := rImg.app.unsent.Peek()
+		if len(live) != 1 || len(live[0].files) != 1 {
+			t.Fatalf("image-only budget-evicted draft was dropped instead of rescued: %+v", live)
+		}
+		rImg.app.Close()
+	})
+
+	t.Run("background deletion of idle session surfaces persisted refused prompt immediately", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.app.open("s1")
+		r.until("s1 read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.app.open("s2")
+		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.app.sent("s1", contract.Prompt{RequestID: "req-1", Text: "refused in s1"}, errRefused)
+		r.app.Close()
+
+		// Restart with s1 and s2 present, never open s1, then delete s1 in background refresh.
+		r2 := newDraftRig(t, prefsPath, sessions)
+		if r2.shows("Restore draft") {
+			t.Fatalf("expected s1 refused prompt to stay scoped to s1 before deletion")
+		}
+		r2.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(r2.tt)
+		if !r2.shows("Restore draft") {
+			t.Fatalf("expected Restore draft banner immediately after idle s1 was deleted externally")
+		}
+		if !slices.ContainsFunc(r2.app.unsent.Peek(), func(m unsent) bool { return m.text == "refused in s1" && m.session == "" }) {
+			t.Fatalf("expected refused prompt session to detach to empty on deletion: %+v", r2.app.unsent.Peek())
+		}
+		r2.app.Close()
+	})
+}

@@ -53,9 +53,10 @@ type persistedDraft struct {
 }
 
 type persistedDrafts struct {
-	Version int                       `json:"version"`
-	Drafts  map[string]persistedDraft `json:"drafts,omitempty"`
-	Rescued []persistedDraft          `json:"rescued,omitempty"`
+	Version   int                       `json:"version"`
+	Drafts    map[string]persistedDraft `json:"drafts,omitempty"`
+	Rescued   []persistedDraft          `json:"rescued,omitempty"`
+	Dismissed map[string]time.Time      `json:"dismissed,omitempty"`
 }
 
 // draftStore isolates unsent drafts per conversation ("" for a new conversation)
