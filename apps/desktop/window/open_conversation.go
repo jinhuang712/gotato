@@ -137,6 +137,7 @@ func (a *App) remove(id string) {
 			a.problem.Set(problemOf("The conversation could not be deleted", err))
 			return
 		}
+		a.drafts.markDeletedSession(id)
 		a.drafts.drop(id, a.draft, &a.handing)
 		if !a.forget(id) {
 			return
@@ -151,12 +152,20 @@ func (a *App) remove(id string) {
 
 // rescueDeletedDraft moves an unsent draft from a background conversation
 // deleted elsewhere into the Restore draft queue and persists it until the
-// person restores or dismisses it.
+// person restores or dismisses it. When no local draft exists, it still marks
+// the session deleted so any peer-only draft on disk is rescued rather than
+// stranded under an inaccessible session ID.
 func (a *App) rescueDeletedDraft(id string) {
+	if !a.stageDeletedDraft(id) {
+		a.drafts.markDeletedSession(id)
+	}
+	a.drafts.flush(a.draft, &a.handing)
+}
+
+func (a *App) stageDeletedDraft(id string) bool {
 	entry, ok := a.drafts.take(id)
 	if !ok || strings.TrimSpace(entry.text) == "" {
-		a.drafts.flush(a.draft, &a.handing)
-		return
+		return false
 	}
 	// [DATA-LOSS] Preserve an unsent draft from a conversation deleted by another Client.
 	a.unsent.Update(func(all []unsent) []unsent {
@@ -169,30 +178,33 @@ func (a *App) rescueDeletedDraft(id string) {
 			updated:  entry.updated,
 		})
 	})
-	a.drafts.flush(a.draft, &a.handing)
+	return true
 }
 
 // rescueMissingDrafts rescues saved drafts belonging to idle conversations that
-// were present in the previous session list and vanished from the new one.
-// Requiring prev prevents false rescues before the initial list loads or for
-// unlisted helper sessions.
+// were present in the previous session list and vanished from the new one,
+// reconciling confirmed deletions against disk even when only another build
+// wrote a draft for the deleted session.
 func (a *App) rescueMissingDrafts(list, prev []contract.SessionInfo) {
 	if list == nil || prev == nil || a.drafts == nil {
 		return
-	}
-	was := make(map[string]bool, len(prev))
-	for _, s := range prev {
-		was[s.ID] = true
 	}
 	present := make(map[string]bool, len(list))
 	for _, s := range list {
 		present[s.ID] = true
 	}
-	for _, id := range a.drafts.storedIDs() {
-		if !was[id] || present[id] || id == a.drafts.active || a.deleting[id] {
+	vanished := false
+	for _, s := range prev {
+		if present[s.ID] || s.ID == a.drafts.active || a.deleting[s.ID] {
 			continue
 		}
-		a.rescueDeletedDraft(id)
+		vanished = true
+		if !a.stageDeletedDraft(s.ID) {
+			a.drafts.markDeletedSession(s.ID)
+		}
+	}
+	if vanished {
+		a.drafts.flush(a.draft, &a.handing)
 	}
 }
 
@@ -204,6 +216,7 @@ func (a *App) deletedElsewhere(id string) {
 	ownDelete := a.deleting[id]
 	if !a.forget(id) {
 		if ownDelete {
+			a.drafts.markDeletedSession(id)
 			a.drafts.drop(id, a.draft, &a.handing)
 			return
 		}
@@ -211,6 +224,7 @@ func (a *App) deletedElsewhere(id string) {
 		return
 	}
 	if ownDelete {
+		a.drafts.markDeletedSession(id)
 		a.drafts.drop(id, a.draft, &a.handing)
 		a.leaveDeleted()
 		return

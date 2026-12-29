@@ -2,11 +2,44 @@ package window
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
+
+func samePersistedDraft(a, b persistedDraft) bool {
+	if a.ID != b.ID || a.Why != b.Why || a.PendingPID != b.PendingPID || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
+		return false
+	}
+	for i := range a.Files {
+		fa, fb := a.Files[i], b.Files[i]
+		if fa.Label != fb.Label || fa.Path != fb.Path || !bytes.Equal(fa.Data, fb.Data) {
+			return false
+		}
+	}
+	return true
+}
+
+func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
+	var out []persistedDraft
+	used := make([]bool, len(against))
+	for _, item := range have {
+		matched := false
+		for i, other := range against {
+			if !used[i] && samePersistedDraft(item, other) {
+				used[i] = true
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			out = append(out, item)
+		}
+	}
+	return out
+}
 
 func mergeRescuedSlices(disk, added, removed []persistedDraft) []persistedDraft {
 	kept := removeRescued(disk, removed)
@@ -178,14 +211,20 @@ func upgradeOneRescued(drafts map[string]persistedDraft, item persistedDraft) []
 // applyDraftDeletes removes local draft deletions only when disk still matches
 // the synced baseline or is older. Newer peer drafts survive normal clears/sends
 // untouched and are rescued into Rescued when the conversation itself was deleted.
-func applyDraftDeletes(drafts map[string]persistedDraft, delta draftDelta) []persistedDraft {
+// It also returns displaced-conflict copies matching cleared/sent baselines so
+// sending a previously displaced draft does not offer it again on restart.
+func applyDraftDeletes(drafts map[string]persistedDraft, delta draftDelta) ([]persistedDraft, []persistedDraft) {
 	var rescued []persistedDraft
+	var cleared []persistedDraft
 	for id, base := range delta.deleted {
 		if entry, ok := applyOneDraftDelete(drafts, id, base, delta); ok {
 			rescued = append(rescued, entry)
 		}
+		if !delta.deletedSessions[id] && !hasRescuedDeletedID(delta.rescuedAdded, id) {
+			cleared = append(cleared, displacedDraft(id, base))
+		}
 	}
-	return append(rescued, rescueUnseenDeletedSessions(drafts, delta)...)
+	return append(rescued, rescueUnseenDeletedSessions(drafts, delta)...), cleared
 }
 
 func applyOneDraftDelete(drafts map[string]persistedDraft, id string, base persistedDraft, delta draftDelta) (persistedDraft, bool) {
@@ -229,14 +268,20 @@ func hasRescuedDeletedID(items []persistedDraft, sid string) bool {
 
 // applyDraftChanges writes local edits onto drafts while moving any unseen
 // concurrent peer draft on the same key into Rescued rather than overwriting it.
-func applyDraftChanges(drafts map[string]persistedDraft, changed map[string]draftChange) []persistedDraft {
+// It also returns displaced-conflict copies matching edited baselines so editing
+// a previously displaced draft supersedes its old conflict copy.
+func applyDraftChanges(drafts map[string]persistedDraft, changed map[string]draftChange) ([]persistedDraft, []persistedDraft) {
 	var displaced []persistedDraft
+	var superseded []persistedDraft
 	for id, ch := range changed {
 		if entry, ok := applyOneDraftChange(drafts, id, ch); ok {
 			displaced = append(displaced, entry)
 		}
+		if ch.hasBase {
+			superseded = append(superseded, displacedDraft(id, ch.base))
+		}
 	}
-	return displaced
+	return displaced, superseded
 }
 
 func applyOneDraftChange(drafts map[string]persistedDraft, id string, ch draftChange) (persistedDraft, bool) {
@@ -281,7 +326,7 @@ func mergeSyncedRescued(local, promoted []persistedDraft) []persistedDraft {
 
 func displacedDraft(id string, pd persistedDraft) persistedDraft {
 	return persistedDraft{
-		ID:        "conflict:" + id,
+		ID:        fmt.Sprintf("conflict:%s:%d", id, pd.UpdatedAt.UnixNano()),
 		Why:       displacedDraftWhy,
 		Text:      pd.Text,
 		Files:     pd.Files,

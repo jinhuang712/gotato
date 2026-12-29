@@ -1,7 +1,6 @@
 package window
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"fmt"
@@ -88,12 +87,12 @@ func (s *draftSync) sync(bySession map[string]savedDraft) {
 	if delta.empty() {
 		return
 	}
-	promoted, err := updateDraftsFile(s.path, delta)
+	res, err := updateDraftsFile(s.path, delta)
 	if err != nil {
 		s.reportSaveError(err)
 		return
 	}
-	s.applyResult(local, promoted)
+	s.applyResult(local, res)
 }
 
 func (s *draftSync) reportSaveError(err error) {
@@ -104,17 +103,19 @@ func (s *draftSync) reportSaveError(err error) {
 	}
 }
 
-func (s *draftSync) applyResult(local persistedDrafts, promoted []persistedDraft) {
+func (s *draftSync) applyResult(local persistedDrafts, res flushOutcome) {
 	s.lastErr = ""
-	s.hadFile = true
+	if res.wrote {
+		s.hadFile = true
+	}
 	s.deletedSessions = nil
 	s.synced = local.Drafts
 	if s.synced == nil {
 		s.synced = map[string]persistedDraft{}
 	}
-	s.syncedRescued = mergeSyncedRescued(local.Rescued, promoted)
-	if len(promoted) > 0 && s.onRescuedSync != nil {
-		s.onRescuedSync(promoted)
+	s.syncedRescued = mergeSyncedRescued(local.Rescued, res.promoted)
+	if len(res.promoted) > 0 && s.onRescuedSync != nil {
+		s.onRescuedSync(res.promoted)
 	}
 }
 
@@ -168,8 +169,11 @@ func (s *draftSync) encodeRescued() []persistedDraft {
 	var out []persistedDraft
 	for _, m := range s.rescued() {
 		why := m.why
-		if why == deletedDraftWhy {
+		switch why {
+		case deletedDraftWhy:
 			why = ""
+		case "":
+			why = sentence(failedToSend)
 		}
 		if pd, ok := boundPersistedEntry(persistedDraft{ID: m.rescueID, Why: why, PendingPID: m.pendingPID, Text: m.text, Files: m.files, UpdatedAt: m.updated}, nil); ok {
 			out = append(out, pd)
@@ -248,94 +252,78 @@ func deletedPersistedDrafts(local, synced map[string]persistedDraft) map[string]
 	return deleted
 }
 
-func samePersistedDraft(a, b persistedDraft) bool {
-	if a.ID != b.ID || a.Why != b.Why || a.PendingPID != b.PendingPID || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
-		return false
-	}
-	for i := range a.Files {
-		fa, fb := a.Files[i], b.Files[i]
-		if fa.Label != fb.Label || fa.Path != fb.Path || !bytes.Equal(fa.Data, fb.Data) {
-			return false
-		}
-	}
-	return true
-}
-
-func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
-	var out []persistedDraft
-	used := make([]bool, len(against))
-	for _, item := range have {
-		matched := false
-		for i, other := range against {
-			if !used[i] && samePersistedDraft(item, other) {
-				used[i] = true
-				matched = true
-				break
-			}
-		}
-		if !matched {
-			out = append(out, item)
-		}
-	}
-	return out
+type flushOutcome struct {
+	promoted []persistedDraft
+	wrote    bool
 }
 
 // updateDraftsFile locks path.lock, merges delta onto the current drafts.json
 // on disk so concurrent Desktop builds cannot clobber each other's drafts,
 // re-applies the LRU and aggregate image bounds, and renames atomically.
-func updateDraftsFile(path string, delta draftDelta) ([]persistedDraft, error) {
+func updateDraftsFile(path string, delta draftDelta) (flushOutcome, error) {
 	target, err := prefsTarget(path)
 	if err != nil {
-		return nil, fmt.Errorf("find drafts file: %w", err)
+		return flushOutcome{}, fmt.Errorf("find drafts file: %w", err)
 	}
 	dir := filepath.Dir(target)
 	if err := os.MkdirAll(dir, prefsDirMode); err != nil {
-		return nil, err
+		return flushOutcome{}, err
 	}
 	lockFile, err := os.OpenFile(target+".lock", os.O_RDWR|os.O_CREATE, prefsLockMode)
 	if err != nil {
-		return nil, err
+		return flushOutcome{}, err
 	}
 	defer func() { _ = lockFile.Close() }()
 	// [CONCURRENCY] Serialize concurrent Desktop builds sharing drafts.json.
 	if err := lockPrefs(lockFile); err != nil {
-		return nil, err
+		return flushOutcome{}, err
 	}
-	merged, promoted, err := loadAndMergeDrafts(target, delta)
-	if err != nil {
-		return nil, err
+	merged, res, err := loadAndMergeDrafts(target, delta)
+	if err != nil || !res.wrote {
+		return res, err
 	}
 	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {
-		return nil, err
+		return flushOutcome{}, err
 	}
 	if err := writeDraftsFile(target, append(data, '\n')); err != nil {
-		return nil, err
+		return flushOutcome{}, err
 	}
-	return promoted, nil
+	return res, nil
 }
 
-func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, []persistedDraft, error) {
+func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, flushOutcome, error) {
 	disk, ok, err := readDraftsFile(target)
 	if err != nil {
-		return persistedDrafts{}, nil, err
+		return persistedDrafts{}, flushOutcome{}, err
 	}
 	drafts := map[string]persistedDraft{}
 	if ok {
 		maps.Copy(drafts, disk.Drafts)
 	}
 	added := upgradeRescuedFromDisk(drafts, delta.rescuedAdded)
-	deletedRescued := applyDraftDeletes(drafts, delta)
-	displaced := applyDraftChanges(drafts, delta.changed)
+	deletedRescued, clearedConflicts := applyDraftDeletes(drafts, delta)
+	displaced, replacedConflicts := applyDraftChanges(drafts, delta.changed)
+	if !deltaHasDiskMutation(delta, deletedRescued) {
+		return persistedDrafts{}, flushOutcome{}, nil
+	}
 	allAdded := make([]persistedDraft, 0, len(added)+len(deletedRescued)+len(displaced))
 	allAdded = append(allAdded, added...)
 	allAdded = append(allAdded, deletedRescued...)
 	allAdded = append(allAdded, displaced...)
-	rescued := mergeRescuedSlices(disk.Rescued, allAdded, delta.rescuedRemoved)
+	allRemoved := make([]persistedDraft, 0, len(delta.rescuedRemoved)+len(clearedConflicts)+len(replacedConflicts))
+	allRemoved = append(allRemoved, delta.rescuedRemoved...)
+	allRemoved = append(allRemoved, clearedConflicts...)
+	allRemoved = append(allRemoved, replacedConflicts...)
+	rescued := mergeRescuedSlices(disk.Rescued, allAdded, allRemoved)
 	// Compute promotions before boundPersistedDrafts so aggregate disk image caps
 	// never strip intact in-memory attachments from live rescues.
 	promoted := collectPromotedRescues(delta.rescuedAdded, deletedRescued, rescued)
-	return boundPersistedDrafts(drafts, rescued), promoted, nil
+	return boundPersistedDrafts(drafts, rescued), flushOutcome{promoted: promoted, wrote: true}, nil
+}
+
+func deltaHasDiskMutation(delta draftDelta, deletedRescued []persistedDraft) bool {
+	return len(delta.changed) > 0 || len(delta.deleted) > 0 || len(delta.rescuedAdded) > 0 || len(delta.rescuedRemoved) > 0 || len(deletedRescued) > 0
 }
 
 type keyedPersisted struct {

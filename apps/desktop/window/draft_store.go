@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"maps"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -273,18 +272,6 @@ func (ds *draftStore) promotePreserve(nextID string, d *draft, h *handing) {
 		d.back.Set(goingBack{})
 	}
 	ds.flush(d, h)
-}
-
-// storedIDs returns sorted non-empty session IDs with saved drafts.
-func (ds *draftStore) storedIDs() []string {
-	ids := make([]string, 0, len(ds.bySession))
-	for id, entry := range ds.bySession {
-		if id != "" && !entry.empty() {
-			ids = append(ids, id)
-		}
-	}
-	slices.Sort(ids)
-	return ids
 }
 
 // take removes and returns a non-active conversation's saved draft without

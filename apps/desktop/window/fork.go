@@ -55,7 +55,7 @@ func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
 			return
 		}
 		a.draft.stayHere()
-		if cur := a.convs.selected.Peek(); cur == id || cur == "" {
+		if cur := a.convs.selected.Peek(); cur == id || (cur == "" && a.making == nil) {
 			a.drafts.promoteReset(info.ID, a.draft, &a.handing)
 		}
 		a.open(info.ID)

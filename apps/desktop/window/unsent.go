@@ -34,10 +34,11 @@ const (
 	unknownArrival    = "It is not known whether "
 	deletedDraftWhy   = "A conversation with an unsent draft was deleted."
 	displacedDraftWhy = "Another window saved a different draft."
+	keptFollowUpWhy   = "A follow-up draft was kept."
 )
 
 func isKeptDraftWhy(why string) bool {
-	return why == deletedDraftWhy || why == displacedDraftWhy
+	return why == deletedDraftWhy || why == displacedDraftWhy || why == keptFollowUpWhy
 }
 
 // giveBack gives a refused message back to the person, with the reason over
@@ -183,10 +184,16 @@ func (a *App) restoreUnsent() {
 		// [DATA-LOSS] Do not switch away or replace the composer while editing an earlier message or composing with an IME.
 		return
 	}
-	back := a.takeUnsentHere()
-	if len(back) > 0 && back[0].session != a.convs.selected.Peek() {
+	here := ui.Untrack(a.unsentHere)
+	if len(here) == 0 {
+		a.draft.focus()
+		return
+	}
+	if here[0].session != a.convs.selected.Peek() {
+		// [DATA-LOSS] Switch first while rescued entries remain persisted on disk so an intermediate flush cannot drop them.
 		a.startNew()
 	}
+	back := a.takeUnsentHere()
 	for _, m := range back {
 		a.takeUp(m)
 	}

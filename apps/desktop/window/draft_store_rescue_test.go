@@ -308,3 +308,165 @@ func TestDraftStorePendingLifecycleAndExternalDeleteIsolation(t *testing.T) {
 		}
 	})
 }
+
+func TestDraftStoreMultiConflictAndPeerBackgroundDelete(t *testing.T) {
+	t.Run("three successive empty-key conflicts keep all three drafts and sending displaced draft clears its conflict copy", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), draftsFile)
+		t0 := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+
+		sA := newDraftStore(path, func() time.Time { return t0 })
+		sB := newDraftStore(path, func() time.Time { return t0.Add(time.Second) })
+		sC := newDraftStore(path, func() time.Time { return t0.Add(2 * time.Second) })
+		dA, dB, dC := newDraft(), newDraft(), newDraft()
+		hA, hB, hC := newHanding(dA, nil, nil, nil), newHanding(dB, nil, nil, nil), newHanding(dC, nil, nil, nil)
+
+		dA.words.Set("draft A")
+		sA.flush(dA, &hA)
+		dB.words.Set("draft B")
+		sB.flush(dB, &hB)
+		dC.words.Set("draft C")
+		sC.flush(dC, &hC)
+
+		reloaded := newDraftStore(path, nil)
+		if got := reloaded.bySession[""].text; got != "draft C" {
+			t.Fatalf("expected newest draft C in active slot, got %q", got)
+		}
+		hasA := slices.ContainsFunc(reloaded.initialRescued, func(m unsent) bool { return m.text == "draft A" })
+		hasB := slices.ContainsFunc(reloaded.initialRescued, func(m unsent) bool { return m.text == "draft B" })
+		if !hasA || !hasB {
+			t.Fatalf("expected both displaced drafts A and B to survive, got %+v", reloaded.initialRescued)
+		}
+
+		// When build A later sends/clears draft A, its displaced conflict copy is cleaned up while B and C remain.
+		sA.drop("", dA, &hA)
+		afterSend := newDraftStore(path, nil)
+		if got := afterSend.bySession[""].text; got != "draft C" {
+			t.Fatalf("sending displaced draft A clobbered newer draft C: %q", got)
+		}
+		if slices.ContainsFunc(afterSend.initialRescued, func(m unsent) bool { return m.text == "draft A" }) {
+			t.Fatalf("sent displaced draft A remained in Rescued: %+v", afterSend.initialRescued)
+		}
+		if !slices.ContainsFunc(afterSend.initialRescued, func(m unsent) bool { return m.text == "draft B" }) {
+			t.Fatalf("clearing A dropped unrelated displaced draft B: %+v", afterSend.initialRescued)
+		}
+	})
+
+	t.Run("background session deletion rescues a peer-only draft written after this window started", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		rB := newDraftRig(t, prefsPath, sessions)
+		rB.app.open("s1")
+		rB.until("s1 read", func() bool { return rB.app.convs.byID["s1"].read.Peek() })
+
+		// Build A saves a draft for s2 after B started (so B has no local s2 draft).
+		storeA := newDraftStore(draftsPath, nil)
+		dA := newDraft()
+		hA := newHanding(dA, nil, nil, nil)
+		storeA.active = "s2"
+		dA.words.Set("peer-only s2 draft")
+		storeA.flush(dA, &hA)
+
+		// s2 vanishes from B's session list: B must rescue A's peer-only draft from disk.
+		rB.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "Alpha"}})
+		settle(rB.tt)
+		if !slices.ContainsFunc(rB.app.unsent.Peek(), func(m unsent) bool { return m.text == "peer-only s2 draft" }) {
+			t.Fatalf("expected peer-only s2 draft to surface in B's unsent queue, got %+v", rB.app.unsent.Peek())
+		}
+		rB.app.Close()
+
+		reloaded := newDraftStore(draftsPath, nil)
+		if !slices.ContainsFunc(reloaded.initialRescued, func(m unsent) bool { return m.text == "peer-only s2 draft" }) {
+			t.Fatalf("peer-only s2 draft not rescued on disk: %+v", reloaded.initialRescued)
+		}
+		if _, stranded := reloaded.bySession["s2"]; stranded {
+			t.Fatalf("deleted s2 draft remained stranded in Drafts")
+		}
+	})
+}
+
+func TestDraftStoreRefusedPromptForkAndCrossSessionRestore(t *testing.T) {
+	t.Run("refused first prompt after NewSession succeeds and switch survives restart", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s2", Title: "Beta"}}
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.daemon.slow = make(chan error, 4)
+		r.say("first-prompt-refused", 0)
+		r.app.open("s2")
+		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+
+		// NewSession succeeds, then Prompt is definitively refused while viewing s2.
+		r.daemon.slow <- nil
+		r.daemon.slow <- errRefused
+		r.until("refused prompt queued", func() bool {
+			return slices.ContainsFunc(r.app.unsent.Peek(), func(m unsent) bool { return m.text == "first-prompt-refused" })
+		})
+		r.app.Close()
+
+		r2 := newDraftRig(t, prefsPath, sessions)
+		if !slices.ContainsFunc(r2.app.unsent.Peek(), func(m unsent) bool { return m.text == "first-prompt-refused" }) {
+			t.Fatalf("refused first prompt after switch lost across restart: %+v", r2.app.unsent.Peek())
+		}
+	})
+
+	t.Run("forking an idle sidebar conversation while NewSession is blocked does not steal pending follow-up", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s2", Title: "Beta"}}
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.daemon.slow = make(chan error, 4)
+		r.say("first-before-fork", 0)
+		r.tt.Type("pending follow-up for new conv")
+
+		// Fork idle sidebar conversation s2 while still on "" with NewSession blocked.
+		r.app.forkWhole("s2")
+		r.until("fork opened", func() bool { return r.app.convs.selected.Peek() != "" })
+		if got := r.app.draft.Peek(); got != "" {
+			t.Fatalf("fork stole pending creation follow-up into composer: %q", got)
+		}
+
+		// Finish NewSession: the new session receives its own follow-up intact.
+		r.daemon.slow <- nil
+		r.until("new session created", func() bool { return r.app.convs.byID["s1"] != nil })
+		r.app.open("s1")
+		r.until("s1 read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		if got := r.app.draft.Peek(); got != "pending follow-up for new conv" {
+			t.Fatalf("expected pending follow-up delivered to s1, got %q", got)
+		}
+		r.app.Close()
+	})
+
+	t.Run("restoring a rescued draft from another conversation switches before dropping rescue on disk", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.app.open("s1")
+		r.until("s1 read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.tt.Type("rescued text")
+		r.app.open("s2")
+		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.tt.Type("s2 stays saved")
+		r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(r.tt)
+
+		// Click Restore draft while on s2: restores to "" and commits both s2 and "" on disk cleanly.
+		r.clickNamed("Restore draft")
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "rescued text" {
+			t.Fatalf("expected rescued text in composer, got %q", got)
+		}
+		saved, ok, err := readDraftsFile(draftsPath)
+		if err != nil || !ok || saved.Drafts[""].Text != "rescued text" || saved.Drafts["s2"].Text != "s2 stays saved" || len(saved.Rescued) != 0 {
+			t.Fatalf("unexpected drafts.json after cross-session restore: %+v (ok=%v err=%v)", saved, ok, err)
+		}
+		r.app.Close()
+	})
+}

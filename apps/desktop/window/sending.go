@@ -188,7 +188,7 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	a.convs.byID[info.ID].line = &making.line
 	if !here {
 		if !making.followUp.empty() && !a.drafts.putStored(info.ID, making.followUp, a.draft, &a.handing) {
-			a.queueFollowUpUnsent(info.ID, making, displacedDraftWhy)
+			a.queueFollowUpUnsent(info.ID, making, keptFollowUpWhy)
 		}
 		return
 	}
@@ -266,7 +266,11 @@ func (a *App) sent(id string, p contract.Prompt, err error) {
 		a.handing.dropSent()
 	case client.NotRun(err):
 		m.why = a.refused(cv, p.RequestID, err)
+		m.persist = true
+		m.rescueID = "pending:" + p.RequestID
+		m.updated = a.now()
 		a.giveBack(m)
+		a.drafts.flush(a.draft, &a.handing)
 	default:
 		m.request = p.RequestID
 		a.keepUnsure(m)
