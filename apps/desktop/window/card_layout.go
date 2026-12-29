@@ -51,15 +51,18 @@ func spotsOf(cards []CardPref, sizes []ui.Size, room float32) []cardSpot {
 	return out
 }
 
-// spots lays the cards out that stand in a place of the given width. Over the
-// composer the small ones stand in one line, under the others. A binding that
-// calls it follows what the cards say.
+// spots lays out the cards at the given width. Composer tags share a row
+// below the full-width cards once a Session opens. A binding that calls
+// spots follows what the cards say.
 func (v *cardsView) spots(place string, cards []CardPref, room float32) []cardSpot {
 	held := slices.DeleteFunc(slices.Clone(cards), func(c CardPref) bool { return c.Place != place || !v.speaks(c.Name) })
 	for i, c := range held {
 		held[i] = v.standing(c)
 	}
 	if place == placeComposer {
+		if v.a.convs.current() == nil {
+			held = slices.DeleteFunc(held, func(c CardPref) bool { return c.Size == cardSmall })
+		}
 		slices.SortStableFunc(held, func(x, y CardPref) int { return cmp.Compare(lineOf(x), lineOf(y)) })
 	}
 	sizes := make([]ui.Size, len(held))

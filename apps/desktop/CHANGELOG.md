@@ -15,7 +15,7 @@ Escape closes Find even after you click back in the composer. Previously it coul
 
 The sidebar keeps time on long runs, drops the last step’s name when the plan is complete and labels background tasks separately. Search distinguishes title-only results from matches in messages and replies.
 
-Context, Cache and Speed stay in place as you switch conversations. A dash means there is no reading yet. A cache hit rate of `0%` means the model wrote to the cache without reading from it.
+A new conversation hides Composer tags until you send the first message. Context, Cache and Speed keep their saved positions as you switch conversations. A dash means there is no reading yet. A cache hit rate of `0%` means the model wrote to the cache without reading from it.
 
 The gotato wordmark below the window controls now ends in a blue dot. The letters are larger. The tops of the t’s and the bottoms of the o’s line up with the top and bottom of the grid. Only the G animates.
 

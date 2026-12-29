@@ -13,8 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// readingCard is a card that always shows, and what it says at each size with
-// nothing measured.
+// readingCard lists what a card shows at each size before its first reading.
 type readingCard struct {
 	name, label string
 	blank       map[string][]string
@@ -304,11 +303,10 @@ func TestAReadingCardMovesWithNothingMeasured(t *testing.T) {
 	is(placeComposer, cardSmall)
 }
 
-// A new conversation shows the three cards before its first message, where the
-// person put them. They are no buttons, since there is no Session to open, and
-// looking at them makes none.
+// Panel cards and full-width Composer cards show before the first message.
+// They have no actions until a Session opens.
 func TestReadingCardsOfANewConversation(t *testing.T) {
-	for _, cards := range [][]CardPref{nil, {{cardContext, placeComposer, cardLarge}, {cardCache, placeSidebar, cardLarge}, {cardSpeed, placeComposer, cardSmall}}} {
+	for _, cards := range [][]CardPref{nil, {{cardContext, placeComposer, cardLarge}, {cardCache, placeSidebar, cardLarge}, {cardSpeed, placeSidebar, cardSmall}}} {
 		w := newRig(t)
 		w.tt.Resize(snapWidth+overviewWidth, snapHeight)
 		w.app.prefs.change(func(p *Prefs) { p.Cards = slices.Clone(cards) })
@@ -352,6 +350,40 @@ func TestReadingCardsOfANewConversation(t *testing.T) {
 		settle(r.tt)
 		r.saysNothingMeasured("in the next new conversation")
 	}
+}
+
+// The tag row waits for a Session, even when a short window turns a card into a tag.
+func TestComposerTagsWaitForASession(t *testing.T) {
+	w := newRig(t)
+	r := &cardRig{t, w.app, w.tt}
+	cards := []CardPref{{cardSpeed, placeComposer, cardSmall}, {cardCache, placeComposer, cardSmall}}
+	w.app.prefs.change(func(p *Prefs) { p.Cards = slices.Clone(cards) })
+	noTags := func(when string) {
+		t.Helper()
+		settle(w.tt)
+		if h := w.app.cards.composerHeight.Peek(); h != 0 {
+			t.Errorf("%s: tag row takes %v points", when, h)
+		}
+		for _, c := range cards {
+			if _, ok := w.tt.AccessNamed(cardOf(c.Name).title + " card"); ok {
+				t.Errorf("%s: %s tag is accessible", when, c.Name)
+			}
+		}
+	}
+	noTags("new conversation")
+	w.tt.Type("a draft")
+	noTags("before sending")
+	w.running()
+	r.says("in a conversation", "Speed card", "Speed", "—")
+	r.says("in a conversation", "Cache card", "Cache", "—")
+	w.app.NewConversation()
+	noTags("another new conversation")
+	if got := w.app.prefs.Peek().Cards; !slices.Equal(got, cards) {
+		t.Errorf("the layout is %+v, want %+v", got, cards)
+	}
+	w.tt.Resize(snapWidth, roomLow-1)
+	w.app.prefs.change(func(p *Prefs) { putCard(p, CardPref{cardSpeed, placeComposer, cardLarge}) })
+	noTags("short window")
 }
 
 // Dashes cost nothing at rest: no timer waits for the end of a cache that was

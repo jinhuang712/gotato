@@ -66,9 +66,8 @@ type cardKind struct {
 	// says otherwise.
 	place, size string
 	// speaks reports whether it has something to say of the open conversation. A
-	// binding that calls it follows what the card reads. nil is a card that always
-	// shows, also in a new conversation with no Session yet, with notKnown in place
-	// of what was not measured.
+	// binding that calls it follows what the card reads. A nil function means
+	// the card can show notKnown until its first reading.
 	speaks func(a *App) bool
 	// body builds what it shows at its size. cv is nil while there is no Session,
 	// which only a card that always shows is asked for.
