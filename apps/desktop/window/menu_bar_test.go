@@ -209,10 +209,10 @@ func TestMenuBarHelpAndExport(t *testing.T) {
 	r.pickBar(bar["New Conversation"])
 	r.pickBar(bar["Settings…"])
 	r.pickBar(bar["Search"])
-	if shows != 3 {
-		t.Fatalf("ShowWindow called %d times, want 3", shows)
-	}
 	r.pickBar(bar["Keyboard Shortcuts"])
+	if shows != 4 {
+		t.Fatalf("ShowWindow called %d times, want 4", shows)
+	}
 	r.pickBar(bar["Keyboard Shortcuts"])
 	if r.app.panes.shown() != paneSettings || r.app.panes.now.Peek().page != pageKeymap || bar["Fork Session"].IsEnabled() {
 		t.Fatal("expected Keymap with session commands disabled")

@@ -154,8 +154,8 @@ func (a *App) ToggleOverview() {
 
 // ToggleSettings shows the Settings view, or goes back to the conversation.
 func (a *App) ToggleSettings() {
-	a.showWindow()
 	if a.panes.now.Peek().kind == paneSettings {
+		a.showWindow()
 		a.panes.close()
 		return
 	}
@@ -165,6 +165,7 @@ func (a *App) ToggleSettings() {
 // openSettings shows a page of Settings, and asks the Daemon anew for what they
 // show.
 func (a *App) openSettings(page settingsPage) {
+	a.showWindow()
 	a.panes.showPage(page)
 	a.reload()
 }
