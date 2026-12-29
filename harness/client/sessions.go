@@ -8,8 +8,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// Sessions returns the Sessions, most recently updated first, following
-// pagination cursors when more than one page exists.
+// Sessions returns up to maxSessionPages pages of Sessions (5,000), most
+// recently updated first. Use SessionsPage to paginate past that bound.
 func (c *Client) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
 	out, err := c.ask[contract.SessionList](ctx, http.MethodGet, contract.RouteSessions, nil)
 	if err != nil || out.Next == "" {

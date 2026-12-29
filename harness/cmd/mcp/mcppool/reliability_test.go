@@ -238,9 +238,27 @@ func TestStdioCloseDoesNotWaitForGrandchildHoldingStderr(t *testing.T) {
 	start := time.Now()
 	_, _ = p.Check(context.Background(), "leaky-child")
 	if err := p.Close(); err != nil {
-		t.Logf("Close returned: %v", err)
+		t.Fatalf("Close returned unexpected error: %v", err)
 	}
 	if elapsed := time.Since(start); elapsed > 2*time.Second {
 		t.Fatalf("Check+Close with grandchild holding stderr took %v, want <2s", elapsed)
+	}
+}
+
+func TestScrubRedactsTrimmedEnvAndCommonTokenPatterns(t *testing.T) {
+	p := newPool(t, t.TempDir())
+	s := p.newServer(contract.MCPServer{
+		Name: "svc",
+		Env: map[string]string{
+			"SPACED_SECRET": "val-with-space ",
+			"PEM":           "-----BEGIN KEY-----\nSECRET-LINE-A\n-----END KEY-----",
+		},
+	})
+	raw := "err val-with-space line=SECRET-LINE-A arg=sk-live1234567890 auth=Bearer tok_987654321"
+	got := s.scrub(raw)
+	for _, leaked := range []string{"val-with-space", "SECRET-LINE-A", "sk-live1234567890", "tok_987654321"} {
+		if strings.Contains(got, leaked) {
+			t.Fatalf("leaked %q in %q", leaked, got)
+		}
 	}
 }

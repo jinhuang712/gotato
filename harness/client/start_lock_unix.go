@@ -38,6 +38,10 @@ func acquireStartLock(ctx context.Context, runDir string) (func(), error) {
 	defer cancel()
 	if err := waitStartLock(lockCtx, f); err != nil {
 		_ = f.Close()
+		if ctx.Err() == nil && errors.Is(lockCtx.Err(), context.DeadlineExceeded) {
+			// Return a distinct error (not context.DeadlineExceeded) so the CLI does not exit 124 as if --timeout fired.
+			return nil, errors.New("client: timed out waiting for daemon start lock")
+		}
 		return nil, err
 	}
 	return func() {

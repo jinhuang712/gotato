@@ -18,21 +18,20 @@ const lookEvery = time.Second
 // [LIVENESS] one frozen peer Daemon must not stall every Session request behind repeated timeouts.
 const silentPeerBackoff = 5 * time.Second
 
-// peers is what the Harness knows of the other Daemons on the same Sessions.
-// A desk has two after an upgrade, or when the window and the headless command
-// run side by side. Each Session runs in one of them, and a request for a
-// Session that runs in another is forwarded there, so a Client talks to one
-// Daemon and sees every Run.
 type silentPeer struct {
 	until   time.Time
 	younger bool
 }
 
+// peers is what the Harness knows of the other Daemons on the same Sessions.
+// A desk has two after an upgrade, or when the window and the headless command
+// run side by side. Each Session runs in one of them, and a request for a
+// Session that runs in another is forwarded there, so a Client talks to one
+// Daemon and sees every Run.
 type peers struct {
 	mu sync.Mutex
 	// inFlight coalesces concurrent look calls so requests share one peer probe.
 	inFlight      chan struct{}
-	inFlightSeq   uint64
 	inFlightFresh bool
 	lookSeq       uint64
 	// silentUntil suppresses repeated probes of an unresponsive peer until its
@@ -232,7 +231,7 @@ func (p *peers) beginLook(mode lookMode, arrived uint64) (before map[string]peer
 	}
 	done = make(chan struct{})
 	p.lookSeq++
-	p.inFlight, p.inFlightSeq, p.inFlightFresh = done, p.lookSeq, mode == lookFreshMode
+	p.inFlight, p.inFlightFresh = done, mode == lookFreshMode
 	if mode == lookCached {
 		silent = maps.Clone(p.silentUntil)
 	}
@@ -319,7 +318,11 @@ func (h *Harness) deskPlace(r *http.Request) place {
 	if h.cfg.Peers == nil || isForwarded(r) || h.isAdmitted(id) {
 		return place{}
 	}
-	h.lookFresh(r.Context())
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		h.look(r.Context())
+	} else {
+		h.lookFresh(r.Context())
+	}
 	if run := h.runElsewhere(id); run.socket != "" {
 		return peerPlace(run.socket)
 	}

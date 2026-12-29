@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -94,8 +95,7 @@ func (t *stderrTail) Write(p []byte) (int, error) {
 }
 
 // summary scrubs raw stderr BEFORE normalizing whitespace or slicing the tail.
-// [SECURITY] scrubbing raw text catches multi-line and long secrets; dropping a
-// truncated leading fragment avoids leaking a secret cut across the buffer head.
+// [SECURITY] scrubbing raw text before cutting catches multi-line and long secrets without leaking fragments.
 func (t *stderrTail) summary(scrub func(string) string) string {
 	if t == nil {
 		return ""
@@ -133,29 +133,79 @@ const (
 
 // newServer is the server of a definition, not started.
 func (p *Pool) newServer(def contract.MCPServer) *server {
+	return &server{
+		pool:    p,
+		def:     def,
+		secrets: collectServerSecrets(def),
+		state:   contract.MCPStateIdle,
+		stderr:  &stderrTail{limit: stderrCaptureBytes},
+	}
+}
+
+// collectServerSecrets builds the longest-first deduplicated list of secret
+// strings to redact from a server's error and stderr output.
+func collectServerSecrets(def contract.MCPServer) []string {
 	var secrets []string
 	for _, value := range def.Headers {
-		if value != "" {
-			secrets = append(secrets, value)
-		}
+		secrets = appendSecretVariants(secrets, value)
 	}
 	for key, value := range def.Env {
 		if shouldScrubEnv(key, value) {
-			secrets = append(secrets, value)
+			secrets = appendSecretVariants(secrets, value)
 		}
 	}
 	slices.SortFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
-	return &server{pool: p, def: def, secrets: secrets, state: contract.MCPStateIdle, stderr: &stderrTail{limit: stderrCaptureBytes}}
+	return slices.Compact(secrets)
+}
+
+// appendSecretVariants adds raw, its trimmed form, and trimmed non-trivial
+// lines of multi-line values (such as PEM keys) so partial echoes are redacted.
+func appendSecretVariants(dst []string, raw string) []string {
+	if raw == "" {
+		return dst
+	}
+	dst = append(dst, raw)
+	if trimmed := strings.TrimSpace(raw); trimmed != "" && trimmed != raw {
+		dst = append(dst, trimmed)
+	}
+	if !strings.Contains(raw, "\n") {
+		return dst
+	}
+	for line := range strings.SplitSeq(raw, "\n") {
+		if piece := strings.TrimSpace(line); len(piece) >= minGeneralSecretLen {
+			dst = append(dst, piece)
+		}
+	}
+	return dst
 }
 
 // shouldScrubEnv reports whether an env value should be redacted from error text.
-// [SECURITY] credential-named keys, token-prefixed values, and long opaque values are always redacted.
+// [SECURITY] credential-named keys, token-prefixed values, and opaque values of 4+ bytes are always redacted.
 func shouldScrubEnv(key, value string) bool {
 	if value == "" {
 		return false
 	}
-	return credentialName(key) || hasCredentialPrefix(value) || len(value) >= minGeneralSecretLen
+	return scrubEnvKey(key) || hasCredentialPrefix(value) || len(strings.TrimSpace(value)) >= minGeneralSecretLen
 }
+
+// scrubEnvKey uses a broader secret-name heuristic than CLI argument warnings
+// so password/cookie env vars are scrubbed without false warnings on flags like --max-tokens.
+func scrubEnvKey(name string) bool {
+	if credentialName(name) {
+		return true
+	}
+	low := strings.ToLower(strings.ReplaceAll(name, "-", "_"))
+	for _, part := range []string{"pass", "pwd", "secret", "token", "auth", "cookie", "private", "cert"} {
+		if strings.Contains(low, part) {
+			return true
+		}
+	}
+	return false
+}
+
+// knownSecretPattern redacts common bearer/provider token formats even if
+// printed from args or inherited parent environment variables.
+var knownSecretPattern = regexp.MustCompile(`(?i)(bearer\s+\S+|(?:sk|pk|ghp|gho|ghu|ghs|glpat|xox[baprs])[-_][A-Za-z0-9._-]{8,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16})`)
 
 // update lets edit change how the server stands, under the Pool's mu, and
 // tells the Clients when the list then shows it otherwise than before.
@@ -183,12 +233,13 @@ func (s *server) updateQuietly(edit func()) (tell func()) {
 	return p.changed
 }
 
-// scrub replaces every value of the entry's env and headers in text.
+// scrub replaces every value of the entry's env and headers and common token
+// formats in text.
 func (s *server) scrub(text string) string {
 	for _, secret := range s.secrets {
 		text = strings.ReplaceAll(text, secret, hidden)
 	}
-	return text
+	return knownSecretPattern.ReplaceAllString(text, hidden)
 }
 
 // named is an error of the server that says why, for one who reads it with no name
@@ -268,7 +319,7 @@ func (s *server) stop() {
 		}
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		if p.closed {
+		if p.closed && !errors.Is(err, exec.ErrWaitDelay) {
 			p.closeErr = errors.Join(p.closeErr, err)
 		}
 	})
