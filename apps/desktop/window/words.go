@@ -45,6 +45,7 @@ const (
 	wordWorking    = "Working"
 	wordCompacting = "Compacting"
 	wordWaiting    = "Waiting for the provider"
+	wordStopping   = "Stopping"
 )
 
 // workWord says what a Run does that says nothing else of itself.

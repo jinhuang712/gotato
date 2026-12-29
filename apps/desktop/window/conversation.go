@@ -67,7 +67,7 @@ type conversation struct {
 	// before a change, and empty while there is none.
 	oldSettings *ui.Signal[models.RunID]
 	// stopAsked is the Run the person asked to stop, which is asked once.
-	stopAsked models.RunID
+	stopAsked *ui.Signal[models.RunID]
 }
 
 // streamPlace is where the person left the stream of a conversation, kept from
@@ -104,8 +104,14 @@ func newConversation(id string, stop context.CancelFunc) *conversation {
 		open: ui.NewSet[string](), held: map[string]bool{},
 		place:   newStreamPlace(),
 		version: ui.NewSignal(models.MessageID("")), oldSettings: ui.NewSignal(models.RunID("")),
-		problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""),
+		problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""), stopAsked: ui.NewSignal(models.RunID("")),
 	}
+}
+
+// stopping reports whether the person already asked to stop the Run in flight.
+func (cv *conversation) stopping() bool {
+	run := cv.run()
+	return run.Running && run.ID != "" && cv.stopAsked.Get() == run.ID
 }
 
 // state is what the conversation's Events folded into so far. A binding

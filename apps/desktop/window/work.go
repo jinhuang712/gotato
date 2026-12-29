@@ -125,7 +125,12 @@ func (a *App) workingLine(cv *conversation, key string, shown *ui.Animated) {
 // working keeps the elapsed time beside the status. It measures the whole
 // Run, including time spent compacting or waiting for the provider.
 func (a *App) working(cv *conversation) {
-	status := func() string { return workWord(cv.run().Activity) }
+	status := func() string {
+		if cv.stopping() {
+			return wordStopping
+		}
+		return workWord(cv.run().Activity)
+	}
 	started := func() time.Time { return cv.run().StartedAt }
 	text := style.Of(style.FontSize(sizeUI), style.TextColor(colors.text2), style.SingleLine(true))
 	ui.Row().Style(style.Height(toolRow), style.Gap(2*workGap)).Children(func() {

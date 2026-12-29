@@ -51,6 +51,17 @@ func (c *conversations) current() *conversation {
 	return c.byID[c.selected.Get()]
 }
 
+// currentPeek returns the open conversation without subscribing to selected.
+func (c *conversations) currentPeek() *conversation {
+	return c.byID[c.selected.Peek()]
+}
+
+// stopping reports whether the open conversation's Run is already stopping.
+func (c *conversations) stopping() bool {
+	cv := c.current()
+	return cv != nil && cv.stopping()
+}
+
 // currentID is the ID of the open conversation, and "" while none is open. It
 // is the key what shows one conversation is made anew by.
 func (c *conversations) currentID() string {

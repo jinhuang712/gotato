@@ -19,6 +19,8 @@ const (
 	queueTrim = 4
 	// queueApart is the room between the text of a message and its end.
 	queueApart = gapLoose + 2
+	// queueMaxRows caps visible queued messages before the queue scrolls.
+	queueMaxRows = 5
 )
 
 // queued is the messages that wait for the Run of the open conversation. A
@@ -40,7 +42,11 @@ func (a *App) queueBlock() {
 				iconIn(iconQueue, colors.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(colors.text2))
 			})
-			ui.For(a.convs.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
+			ui.ScrollView().Style(s.Dynamic(func() s.Attr { return s.MaxHeight(a.room.dockBlockCap(queueMaxRows*queueRow, queueRow)) })).Children(func() {
+				ui.Column().Children(func() {
+					ui.For(a.convs.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
+				})
+			})
 		})
 	})
 }

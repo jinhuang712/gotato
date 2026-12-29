@@ -40,6 +40,7 @@ type fakeDaemon struct {
 	withdrawn   []string
 	back        contract.Withdrawn // what a message taken back holds, when set
 	aborts      int
+	abortErr    error
 	deleted     int
 	// deleteGate, when a test sets it, holds each delete until it is closed.
 	deleteGate chan struct{}
@@ -200,7 +201,7 @@ func (d *fakeDaemon) Abort(context.Context, string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.aborts++
-	return nil
+	return d.abortErr
 }
 
 func (d *fakeDaemon) Compact(context.Context, string) error {

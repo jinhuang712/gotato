@@ -28,7 +28,12 @@ func (c *composerView) runControls(size ui.Reader[ui.Size]) {
 	ui.Show(c.a.convs.running, func() {
 		ui.Row().Style(s.NoShrink(true), s.Gap(gapLoose+2)).Children(func() {
 			ui.Show(typed, func() { c.nextStepButton(size) })
-			round("stop", iconStop, "Stop").OnClick(c.a.abort)
+			round("stop", iconStop, "Stop").Disabled(c.a.convs.stopping).Tooltip(func() string {
+				if c.a.convs.stopping() {
+					return "Stopping…"
+				}
+				return "Stop"
+			}).Style(s.Disabled(s.Opacity(alphaMuted))).OnClick(c.a.abort)
 		})
 	}, func() {
 		round("send", iconArrowUp, "Send").Disabled(empty).Style(s.When(typed, solidLook)).OnClick(func() {

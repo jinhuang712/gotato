@@ -167,6 +167,20 @@ func (r *roomView) freeOverComposer() float32 {
 	return tall - headerHeight - roomReading
 }
 
+// dockComposerReserve keeps the header, composer card, and minimal reading band
+// visible while scrollable dock blocks (banner, queue) share the rest.
+const dockComposerReserve = headerHeight + 170
+
+// dockBlockCap returns the max height for a scrollable block above the composer
+// so long errors or deep queues never push Stop or the composer off-screen.
+func (r *roomView) dockBlockCap(most, least float32) float32 {
+	tall := r.size.Get().Height
+	if tall == 0 {
+		return most
+	}
+	return min(most, max(least, (tall-dockComposerReserve)/2))
+}
+
 // sideShown reports whether the sidebar shows: as the person chose while
 // the window has room for it, and while it is narrow only once they ask
 // for it there.

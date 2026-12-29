@@ -212,22 +212,22 @@ func (a *App) refused(cv *conversation, text string, err error) string {
 // is one request: a further press while that Run is stopping asks the Daemon
 // for nothing, unless the Daemon refused the first.
 func (a *App) abort() {
-	cv := a.convs.current()
+	cv := a.convs.currentPeek()
 	if cv == nil {
 		return
 	}
 	run := ui.Untrack(cv.run)
-	if run.Running && run.ID != "" && cv.stopAsked == run.ID {
+	if run.Running && run.ID != "" && cv.stopAsked.Peek() == run.ID {
 		return
 	}
-	cv.stopAsked = run.ID
+	cv.stopAsked.Set(run.ID)
 	tell(a.daemon, func(daemon Backend, ctx context.Context) error {
 		return daemon.Abort(ctx, cv.id)
 	}, func(err error) {
 		if err != nil {
 			cv.problem.Set(problemOf("The task could not be stopped", err))
 			// The stop did not reach the Run, so the next press asks again.
-			cv.stopAsked = ""
+			cv.stopAsked.Set("")
 		}
 	})
 }

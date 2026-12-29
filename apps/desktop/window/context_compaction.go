@@ -28,7 +28,7 @@ func (p *contextPage) compactionPanel() {
 				textButton("compact-context", "Compact now", iconCompaction, nil).Style(s.Margin(0, -padControl, 0, 0)).OnClick(func() { a.compact(cv) })
 			})
 		})
-		lineBlock(ui.NewMemo(func() bannerLine { return bannerLine{cv.refusedCompaction.Get(), true} }))
+		lineBlock(ui.NewMemo(func() bannerLine { return bannerLine{text: cv.refusedCompaction.Get(), bad: true} }))
 		ui.DynamicOn(p.limits.Get, limitRows)
 		// A compaction and going back both give the Context other contents.
 		ui.DynamicOn(p.contents.Get, func(*timeline.Contents) {

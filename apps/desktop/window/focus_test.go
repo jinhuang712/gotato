@@ -171,12 +171,12 @@ func TestEscapeClosesFindBeforeItStopsTheRun(t *testing.T) {
 	find()
 	r.openModels()
 	escape()
-	if r.app.picker.modelOpen.Peek() || !r.app.find.open.Peek() || cv.stopAsked != "" {
+	if r.app.picker.modelOpen.Peek() || !r.app.find.open.Peek() || cv.stopAsked.Peek() != "" {
 		t.Fatal("Escape on a panel did more than close it")
 	}
 	escape()
-	if r.app.find.open.Peek() || cv.stopAsked != "" {
-		t.Fatalf("Escape left Find open %v, and asked to stop %q", r.app.find.open.Peek(), cv.stopAsked)
+	if r.app.find.open.Peek() || cv.stopAsked.Peek() != "" {
+		t.Fatalf("Escape left Find open %v, and asked to stop %q", r.app.find.open.Peek(), cv.stopAsked.Peek())
 	}
 	r.typingAfter("Escape closed Find")
 
@@ -188,7 +188,7 @@ func TestEscapeClosesFindBeforeItStopsTheRun(t *testing.T) {
 		t.Errorf("with Find open, Interrupt sent %+v", m)
 	}
 	escape()
-	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 || cv.stopAsked != "" {
+	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 || cv.stopAsked.Peek() != "" {
 		t.Fatal("Escape stopped the Run while Find was open")
 	}
 	escape()
