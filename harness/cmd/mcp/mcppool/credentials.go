@@ -260,34 +260,64 @@ func headerArgSecret(val string) string {
 	return ""
 }
 
-// urlCredentialValues returns literal userinfo passwords and secret query
-// parameter values from raw URLs so stderr echoing them is scrubbed.
+// urlCredentialValues returns raw and decoded userinfo credentials and secret
+// query parameter values from raw URLs so echoed URLs in stderr are scrubbed.
 func urlCredentialValues(raw string) []string {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return nil
 	}
 	var values []string
-	if u.User != nil {
-		if pass, ok := u.User.Password(); ok && literalValue(pass) {
-			values = append(values, pass)
-		}
-	}
-	return append(values, queryCredentialValues(u.Query())...)
+	values = append(values, userinfoCredentialValues(u.User)...)
+	return append(values, queryCredentialValues(u.RawQuery)...)
 }
 
-func queryCredentialValues(query url.Values) []string {
+func userinfoCredentialValues(user *url.Userinfo) []string {
+	if user == nil {
+		return nil
+	}
 	var values []string
-	for key, vals := range query {
-		secretKey := scrubEnvKey(key)
-		for _, v := range vals {
-			v = strings.TrimSpace(v)
-			if literalValue(v) && (secretKey || hasCredentialPrefix(v)) {
-				values = append(values, v)
-			}
-		}
+	if name := user.Username(); literalValue(name) {
+		values = append(values, name)
+	}
+	if pass, ok := user.Password(); ok && literalValue(pass) {
+		values = append(values, pass)
+	}
+	if raw := user.String(); literalValue(raw) {
+		values = append(values, raw)
 	}
 	return values
+}
+
+func queryCredentialValues(rawQuery string) []string {
+	var values []string
+	for pair := range strings.SplitSeq(rawQuery, "&") {
+		values = append(values, queryPairSecrets(pair)...)
+	}
+	return values
+}
+
+func queryPairSecrets(pair string) []string {
+	rawKey, rawVal, ok := strings.Cut(pair, "=")
+	if !ok || rawVal == "" {
+		return nil
+	}
+	key := unescapeOrRaw(rawKey)
+	decoded := strings.TrimSpace(unescapeOrRaw(rawVal))
+	if !literalValue(decoded) || (!scrubEnvKey(key) && !hasCredentialPrefix(decoded)) {
+		return nil
+	}
+	if rawVal != decoded {
+		return []string{decoded, rawVal}
+	}
+	return []string{decoded}
+}
+
+func unescapeOrRaw(s string) string {
+	if out, err := url.QueryUnescape(s); err == nil {
+		return out
+	}
+	return s
 }
 
 func hasCredentialPrefix(value string) bool {
