@@ -71,12 +71,42 @@ func replace(content, name string, args contract.EditArgs) (updated string, plac
 	case args.NewText:
 		return "", 0, "This edit changes nothing: old_text and new_text are the same."
 	}
-	places = strings.Count(content, args.OldText)
+	oldMatch, newMatch, places := matchEdit(content, args.OldText, args.NewText)
 	switch {
 	case places == 0:
 		return "", 0, fmt.Sprintf("old_text was not found in %s. It must match the file exactly, with its whitespace and line breaks; read the file again and copy the text.", name)
 	case places > 1 && !args.ReplaceAll:
 		return "", 0, fmt.Sprintf("old_text is found %d times in %s. Add surrounding lines so it is found once, or set replace_all to replace every one.", places, name)
 	}
-	return strings.ReplaceAll(content, args.OldText, args.NewText), places, ""
+	return strings.ReplaceAll(content, oldMatch, newMatch), places, ""
+}
+
+// matchEdit finds exact occurrences of oldText in content, falling back to
+// matching LF oldText against CRLF content while preserving CRLF line endings
+// in newText without rewriting unrelated lines.
+func matchEdit(content, oldText, newText string) (oldMatch, newMatch string, places int) {
+	if n := strings.Count(content, oldText); n > 0 {
+		if isPureCRLF(content) && !strings.Contains(newText, "\r\n") {
+			newText = strings.ReplaceAll(newText, "\n", "\r\n")
+		}
+		return oldText, newText, n
+	}
+	if !strings.Contains(content, "\r\n") || !strings.Contains(oldText, "\n") || strings.Contains(oldText, "\r\n") {
+		return oldText, newText, 0
+	}
+	crlfOld := strings.ReplaceAll(oldText, "\n", "\r\n")
+	n := strings.Count(content, crlfOld)
+	if n == 0 {
+		return oldText, newText, 0
+	}
+	crlfNew := newText
+	if !strings.Contains(crlfNew, "\r\n") {
+		crlfNew = strings.ReplaceAll(crlfNew, "\n", "\r\n")
+	}
+	return crlfOld, crlfNew, n
+}
+
+func isPureCRLF(s string) bool {
+	crlf := strings.Count(s, "\r\n")
+	return crlf > 0 && crlf == strings.Count(s, "\n")
 }

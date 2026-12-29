@@ -131,7 +131,7 @@ func (s *Sandbox) describeNoText(path string, r *bufio.Reader) string {
 	case bytes.IndexByte(head, 0) < 0:
 		return ""
 	}
-	return s.withShell(path+" is a binary file, and read returns text only.", " Inspect it with bash, for example: file "+path)
+	return s.withShell(path+" is a binary file, and read returns text only.", " Inspect it with bash, for example: file "+shellQuote(path))
 }
 
 // result keeps the next page within the range requested by the caller.

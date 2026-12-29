@@ -3,6 +3,7 @@
 package atomicfile
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,14 +18,15 @@ func Write(path string, data []byte, mode os.FileMode) error {
 }
 
 // WriteIf is Write unless ready, which it calls right before the rename, fails.
-// The file then stays as it is, and the error is that of ready.
+// The file then stays as it is, and the error is that of ready. A zero mode
+// creates a new file with 0o666 masked by the process umask.
 func WriteIf(path string, data []byte, mode os.FileMode, ready func() error) error {
 	path, err := Resolve(path)
 	if err != nil {
 		return err
 	}
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".tmp-*")
+	tmp, err := createTemp(dir, mode)
 	if err != nil {
 		return fmt.Errorf("create temp in %s: %w", dir, err)
 	}
@@ -43,10 +45,27 @@ func WriteIf(path string, data []byte, mode os.FileMode, ready func() error) err
 	return nil
 }
 
-// fill writes data to tmp, gives it mode, and closes it once the disk has it.
+// createTemp opens a unique staging file in dir. Non-zero modes stage at 0o600
+// before chmod so secret files are never transiently readable; a zero mode uses
+// 0o666 so the kernel applies the process umask without racing on syscall.Umask.
+func createTemp(dir string, mode os.FileMode) (*os.File, error) {
+	if mode != 0 {
+		return os.CreateTemp(dir, ".tmp-*")
+	}
+	for range 8 {
+		name := filepath.Join(dir, ".tmp-"+rand.Text())
+		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o666)
+		if !errors.Is(err, fs.ErrExist) {
+			return f, err
+		}
+	}
+	return nil, errors.New("could not allocate unique temp file")
+}
+
+// fill writes data to tmp, gives it mode when non-zero, and closes it once the disk has it.
 func fill(tmp *os.File, data []byte, mode os.FileMode) error {
 	_, err := tmp.Write(data)
-	if err == nil {
+	if err == nil && mode != 0 {
 		err = tmp.Chmod(mode)
 	}
 	if err == nil {

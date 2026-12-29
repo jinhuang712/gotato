@@ -19,8 +19,6 @@ const (
 	// maxFileBytes is the largest file a tool holds in memory whole: as much as
 	// a command's saved output, so what a command left can be edited.
 	maxFileBytes = maxSavedOutputBytes
-	// fileMode is the mode of a file a write creates.
-	fileMode = 0o644
 )
 
 var (
@@ -211,7 +209,7 @@ func readWhole(path string) ([]byte, fs.FileInfo, error) {
 // replaceSeen replaces the file at path, which a read found as seen, nil for
 // none, unless it is another by now.
 func replaceSeen(path string, content []byte, seen fs.FileInfo) error {
-	mode := os.FileMode(fileMode)
+	var mode os.FileMode
 	if seen != nil {
 		mode = seen.Mode().Perm()
 		if err := writable(path); err != nil {
@@ -276,7 +274,7 @@ func (s *Sandbox) describeUnreadable(path string, err error) string {
 	case errors.Is(err, fs.ErrNotExist):
 		return s.withShell("File not found: "+path+". Check the path", ", or look for the file with bash (ls, fd, find)") + "."
 	case errors.Is(err, errFolder):
-		return s.withShell(path+" is a directory.", " List it with bash, for example: ls -la "+path)
+		return s.withShell(path+" is a directory.", " List it with bash, for example: ls -la "+shellQuote(path))
 	}
 	return fmt.Sprintf("Cannot read %s: %v.", path, err)
 }

@@ -3,6 +3,7 @@ package sandbox
 import (
 	"bytes"
 	"fmt"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -27,7 +28,7 @@ func (o *output) settle() string {
 	defer o.mu.Unlock()
 	total := lines(o.total, o.breaks, o.last)
 	if o.total <= maxOutputBytes && total <= maxResultLines {
-		return string(o.all)
+		return cleanTerminalText(string(o.all))
 	}
 	saved, err := o.save()
 	complete := err == nil && !o.capped
@@ -51,7 +52,93 @@ func (o *output) settle() string {
 	if !bytes.HasSuffix(first, []byte("\n")) {
 		note = "\n" + note
 	}
-	return string(first) + note + string(last)
+	return cleanTerminalText(string(first)) + note + cleanTerminalText(string(last))
+}
+
+// cleanTerminalText strips ANSI escape sequences, NUL bytes, and carriage-return
+// progress overwrites from text sent to the model while leaving ordinary text
+// untouched.
+func cleanTerminalText(s string) string {
+	if !strings.ContainsAny(s, "\x1b\r\x00") {
+		return s
+	}
+	stripped := stripANSIAndNUL(s)
+	return collapseCarriageReturns(stripped)
+}
+
+func stripANSIAndNUL(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		switch s[i] {
+		case 0:
+			i++
+		case '\x1b':
+			i = skipEscape(s, i)
+		default:
+			b.WriteByte(s[i])
+			i++
+		}
+	}
+	return b.String()
+}
+
+func skipEscape(s string, i int) int {
+	if i+1 >= len(s) {
+		return i + 1
+	}
+	switch s[i+1] {
+	case '[':
+		return skipCSI(s, i+2)
+	case ']':
+		return skipOSC(s, i+2)
+	default:
+		return i + 2
+	}
+}
+
+func skipCSI(s string, i int) int {
+	for i < len(s) {
+		if s[i] >= 0x40 && s[i] <= 0x7e {
+			return i + 1
+		}
+		i++
+	}
+	return i
+}
+
+func skipOSC(s string, i int) int {
+	for i < len(s) {
+		if s[i] == '\x07' {
+			return i + 1
+		}
+		if s[i] == '\x1b' && i+1 < len(s) && s[i+1] == '\\' {
+			return i + 2
+		}
+		i++
+	}
+	return i
+}
+
+func collapseCarriageReturns(s string) string {
+	if !strings.ContainsRune(s, '\r') {
+		return s
+	}
+	var out strings.Builder
+	out.Grow(len(s))
+	for len(s) > 0 {
+		line, rest, hasNL := strings.Cut(s, "\n")
+		line = strings.TrimSuffix(line, "\r")
+		if idx := strings.LastIndexByte(line, '\r'); idx >= 0 {
+			line = line[idx+1:]
+		}
+		out.WriteString(line)
+		if hasNL {
+			out.WriteByte('\n')
+		}
+		s = rest
+	}
+	return out.String()
 }
 
 // kept says how much of the output the file at saved holds, or why there is
