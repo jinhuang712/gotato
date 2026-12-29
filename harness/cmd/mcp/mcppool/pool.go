@@ -36,6 +36,15 @@ import (
 // costs its start: a package download for some, seconds for most.
 const idleGrace = 10 * time.Minute
 
+// failedConnectBackoff skips re-dialing a broken MCP server briefly between
+// Runs unless the user explicitly checks or edits its config.
+// [LIVENESS] one hanging MCP server must not stall every consecutive Run by a full connect timeout.
+const failedConnectBackoff = 15 * time.Second
+
+// defaultToolCallIdle bounds silence during a single MCP tool execution.
+// [LIVENESS] a hung connected MCP tool cannot stall a Run indefinitely.
+const defaultToolCallIdle = 2 * time.Minute
+
 // Config says where MCP server definitions live.
 type Config struct {
 	// Dir is the person's configuration directory, whose contract.MCPFile
@@ -56,8 +65,9 @@ type Pool struct {
 	// of Config.
 	path string
 	// grace is how long a server no Run holds stays started, and connect
-	// bounds one connect and listing.
-	grace, connect time.Duration
+	// bounds one connect and listing. failBackoff caches connect failures
+	// briefly, and callIdle bounds silent MCP tool executions.
+	grace, connect, failBackoff, callIdle time.Duration
 
 	// writing keeps one change or read of the definitions at a time.
 	//
@@ -93,6 +103,7 @@ func New(cfg Config) *Pool {
 	p := &Pool{
 		store: cfg.Store,
 		grace: cmp.Or(cfg.grace, idleGrace), connect: cmp.Or(cfg.connect, mcp.DefaultConnectTimeout),
+		failBackoff: failedConnectBackoff, callIdle: defaultToolCallIdle,
 		defs: map[string]contract.MCPServer{}, live: map[string]*toolSet{},
 		open: map[*server]struct{}{}, ending: map[string]<-chan struct{}{},
 	}

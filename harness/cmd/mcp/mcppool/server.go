@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
@@ -50,23 +51,85 @@ type server struct {
 	description string
 	state       contract.MCPState
 	// errText is why the server failed, without its name, which stands beside it
-	// in the list.
-	errText string
-	known   []contract.MCPTool
+	// in the list. retryAfter suppresses repeated failing dials briefly.
+	errText    string
+	retryAfter time.Time
+	known      []contract.MCPTool
+	stderr     *stderrTail
 }
+
+// stderrTail keeps the trailing bytes written to a stdio server's stderr so
+// connect failures report the child's diagnostic instead of a bare EOF.
+type stderrTail struct {
+	mu    sync.Mutex
+	buf   []byte
+	limit int
+}
+
+func (t *stderrTail) reset() {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	t.buf = t.buf[:0]
+	t.mu.Unlock()
+}
+
+func (t *stderrTail) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(p) >= t.limit {
+		t.buf = append(t.buf[:0], p[len(p)-t.limit:]...)
+		return len(p), nil
+	}
+	t.buf = append(t.buf, p...)
+	if extra := len(t.buf) - t.limit; extra > 0 {
+		t.buf = append(t.buf[:0], t.buf[extra:]...)
+	}
+	return len(p), nil
+}
+
+func (t *stderrTail) summary() string {
+	if t == nil {
+		return ""
+	}
+	t.mu.Lock()
+	raw := string(t.buf)
+	t.mu.Unlock()
+	return strings.Join(strings.Fields(raw), " ")
+}
+
+// minGeneralSecretLen avoids corrupting normal error prose with short
+// non-credential env values such as MODE=o or DEBUG=1.
+const (
+	minGeneralSecretLen = 8
+	stderrTailBytes     = 512
+)
 
 // newServer is the server of a definition, not started.
 func (p *Pool) newServer(def contract.MCPServer) *server {
 	var secrets []string
-	for _, values := range []map[string]string{def.Env, def.Headers} {
-		for _, value := range values {
-			if value != "" {
-				secrets = append(secrets, value)
-			}
+	for _, value := range def.Headers {
+		if value != "" {
+			secrets = append(secrets, value)
+		}
+	}
+	for key, value := range def.Env {
+		if shouldScrubEnv(key, value) {
+			secrets = append(secrets, value)
 		}
 	}
 	slices.SortFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
-	return &server{pool: p, def: def, secrets: secrets, state: contract.MCPStateIdle}
+	return &server{pool: p, def: def, secrets: secrets, state: contract.MCPStateIdle, stderr: &stderrTail{limit: stderrTailBytes}}
+}
+
+// shouldScrubEnv reports whether an env value should be redacted from error text.
+// [SECURITY] credential-named keys, token-prefixed values, and long opaque values are always redacted.
+func shouldScrubEnv(key, value string) bool {
+	if value == "" {
+		return false
+	}
+	return credentialName(key) || hasCredentialPrefix(value) || len(value) >= minGeneralSecretLen
 }
 
 // update lets edit change how the server stands, under the Pool's mu, and
@@ -125,7 +188,7 @@ func (s *server) beginLocked() (*mcp.ToolSet, error) {
 		return nil, s.named("the server was changed or removed; its tools come back at the next Run")
 	}
 	if s.set == nil {
-		set, err := newToolSet(s.def, s.description, p.connect)
+		set, err := newToolSet(s.def, s.description, p.connect, s.stderr)
 		if err != nil {
 			text := s.scrub(err.Error())
 			s.state, s.errText = contract.MCPStateFailed, text
@@ -237,7 +300,7 @@ func (s *server) idleStop(seq uint64) {
 
 // newToolSet builds the adapter's ToolSet of a definition. It connects to
 // nothing: the first listing does.
-func newToolSet(def contract.MCPServer, description string, connectTimeout time.Duration) (*mcp.ToolSet, error) {
+func newToolSet(def contract.MCPServer, description string, connectTimeout time.Duration, stderr *stderrTail) (*mcp.ToolSet, error) {
 	var transport mcp.Transport
 	switch kindOf(def) {
 	case contract.MCPKindHTTP:
@@ -259,10 +322,12 @@ func newToolSet(def contract.MCPServer, description string, connectTimeout time.
 			env = append(env, name+"="+def.Env[name])
 		}
 		transport = mcp.StdioCommand(func() *exec.Cmd {
+			stderr.reset()
 			cmd := exec.Command(def.Command, def.Args...)
 			cmd.Dir = home
 			// Environ names the folder too, as PWD.
 			cmd.Env = append(cmd.Environ(), env...)
+			cmd.Stderr = stderr
 			return cmd
 		})
 	}

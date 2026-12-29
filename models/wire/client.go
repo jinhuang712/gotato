@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -39,9 +40,17 @@ type Client struct {
 	httpClient *http.Client
 	model      models.ModelConfig
 	// writer is who this Client's artifacts are signed by.
-	writer   writer
-	retry    Retry
-	classify Classifier
+	writer     writer
+	retry      Retry
+	classify   Classifier
+	streamIdle time.Duration
+}
+
+func (c *Client) streamIdleTimeout() time.Duration {
+	if c.streamIdle > 0 {
+		return c.streamIdle
+	}
+	return defaultStreamIdleTimeout
 }
 
 var _ models.Model = (*Client)(nil)

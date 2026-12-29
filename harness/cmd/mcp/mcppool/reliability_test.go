@@ -1,0 +1,219 @@
+package mcppool
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func TestFailedConnectBacksOffUntilCheck(t *testing.T) {
+	stop := make(chan struct{})
+	var dials atomic.Int32
+	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		dials.Add(1)
+		<-stop
+	}))
+	defer func() {
+		close(stop)
+		silent.CloseClientConnections()
+		silent.Close()
+	}()
+
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{"silent": map[string]any{"url": silent.URL}})
+	p := newPool(t, dir)
+	p.connect = 120 * time.Millisecond
+	p.failBackoff = 10 * time.Second
+
+	sets, release := admit(p)
+	defer release()
+	ts := named(t, sets, "silent")
+
+	// First attempt fails after connect timeout.
+	if _, err := ts.Tools(context.Background()); err == nil {
+		t.Fatal("first Tools succeeded on silent server")
+	}
+	firstDials := dials.Load()
+
+	// Second attempt hits failure cache immediately without re-dialing.
+	start := time.Now()
+	if _, err := ts.Tools(context.Background()); err == nil {
+		t.Fatal("second Tools succeeded during backoff")
+	}
+	if elapsed := time.Since(start); elapsed > 60*time.Millisecond {
+		t.Fatalf("cached failure took %v, want immediate return", elapsed)
+	}
+	if dials.Load() != firstDials {
+		t.Fatalf("dials increased from %d to %d during backoff", firstDials, dials.Load())
+	}
+
+	// Explicit Check bypasses backoff and attempts to connect again.
+	if _, err := p.Check(context.Background(), "silent"); err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if dials.Load() <= firstDials {
+		t.Fatalf("Check did not bypass failure backoff (dials=%d)", dials.Load())
+	}
+}
+
+func TestCallerCancelDoesNotTriggerFailureBackoff(t *testing.T) {
+	stop := make(chan struct{})
+	var dials atomic.Int32
+	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		dials.Add(1)
+		<-stop
+	}))
+	defer func() {
+		close(stop)
+		silent.CloseClientConnections()
+		silent.Close()
+	}()
+
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{"silent": map[string]any{"url": silent.URL}})
+	p := newPool(t, dir)
+	p.connect = 2 * time.Second
+	p.failBackoff = 10 * time.Second
+
+	sets, release := admit(p)
+	defer release()
+	ts := named(t, sets, "silent")
+
+	canceled, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+	defer cancel()
+	_, _ = ts.Tools(canceled)
+
+	if got := info(t, p, "silent"); got.State == contract.MCPStateFailed {
+		t.Fatalf("caller cancel marked server failed: %+v", got)
+	}
+	if cached := ts.(*toolSet).cachedFailure(); cached != nil {
+		t.Fatalf("caller cancel populated backoff cache: %v", cached)
+	}
+}
+
+func TestScrubPreservesErrorProseWithShortNonSecretEnv(t *testing.T) {
+	p := newPool(t, t.TempDir())
+	s := p.newServer(contract.MCPServer{
+		Name: "svc",
+		Env: map[string]string{
+			"MODE":      "o",
+			"DEBUG":     "1",
+			"API_TOKEN": "abc",
+			"LONG_VAL":  "opaque-secret-value",
+		},
+		Headers: map[string]string{
+			"X-Short": "xy",
+		},
+	})
+	got := s.scrub("failed to connect (exit 1) token=abc long=opaque-secret-value hdr=xy")
+	if !strings.Contains(got, "failed to connect (exit 1)") {
+		t.Fatalf("short non-secret env corrupted error text: %q", got)
+	}
+	if strings.Contains(got, "abc") || strings.Contains(got, "opaque-secret-value") || strings.Contains(got, "xy") {
+		t.Fatalf("secret leaked in scrubbed text: %q", got)
+	}
+}
+
+func TestHungMCPToolCallTimesOutWhileProgressKeepsAlive(t *testing.T) {
+	hangStop := make(chan struct{})
+	defer close(hangStop)
+
+	srv := sdk.NewServer(&sdk.Implementation{Name: "slow", Version: "1"}, nil)
+	srv.AddTool(&sdk.Tool{
+		Name: "hang", Description: "never responds",
+		InputSchema: map[string]any{"type": "object"},
+	}, func(ctx context.Context, _ *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-hangStop:
+			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "late"}}}, nil
+		}
+	})
+	srv.AddTool(&sdk.Tool{
+		Name: "ticker", Description: "emits progress before finishing",
+		InputSchema: map[string]any{"type": "object"},
+	}, func(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+		token := req.Params.GetProgressToken()
+		for i := range 5 {
+			time.Sleep(40 * time.Millisecond)
+			if token != nil {
+				_ = req.Session.NotifyProgress(ctx, &sdk.ProgressNotificationParams{
+					ProgressToken: token, Progress: float64(i + 1), Total: 5,
+				})
+			}
+		}
+		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "progress-ok"}}}, nil
+	})
+	httpSrv := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return srv }, nil))
+	t.Cleanup(func() {
+		httpSrv.CloseClientConnections()
+		httpSrv.Close()
+	})
+
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{"slow": map[string]any{"url": httpSrv.URL}})
+	p := newPool(t, dir)
+	p.callIdle = 120 * time.Millisecond
+	sets, release := admit(p)
+	defer release()
+
+	tools, err := named(t, sets, "slow").Tools(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]models.Tool{}
+	for _, tl := range tools {
+		byName[tl.Spec().ID] = tl
+	}
+
+	// Hung tool must terminate with DeadlineExceeded near callIdle.
+	start := time.Now()
+	_, err = byName["hang"].Execute(context.Background(), models.ToolUse{CallID: "c1", ToolID: "hang", Arguments: []byte(`{}`)}, nil)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("hung tool err = %v, want context.DeadlineExceeded", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("hung tool took %v to time out", elapsed)
+	}
+
+	// Progressing tool runs 200ms (> 120ms callIdle) and completes because progress resets idle timer.
+	res, err := byName["ticker"].Execute(context.Background(), models.ToolUse{CallID: "c2", ToolID: "ticker", Arguments: []byte(`{}`)}, func(string) {})
+	if err != nil || len(res.Content) == 0 || res.Content[0].Text != "progress-ok" {
+		t.Fatalf("ticker res=%+v err=%v, want progress-ok", res, err)
+	}
+}
+
+func TestStdioStderrIncludedAndScrubbedOnFailure(t *testing.T) {
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{
+		"broken": map[string]any{
+			"command": "sh",
+			"args":    []string{"-c", "echo 'missing module xyz secret-token-99' >&2; exit 2"},
+			"env":     map[string]string{"API_TOKEN": "secret-token-99"},
+		},
+	})
+	p := newPool(t, dir)
+	checked, err := p.Check(context.Background(), "broken")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked.State != contract.MCPStateFailed {
+		t.Fatalf("state = %q, want failed", checked.State)
+	}
+	if !strings.Contains(checked.Error, "missing module xyz") {
+		t.Fatalf("error = %q, want child stderr message", checked.Error)
+	}
+	if strings.Contains(checked.Error, "secret-token-99") {
+		t.Fatalf("error leaked secret: %q", checked.Error)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/core"
@@ -44,6 +45,9 @@ func (s *server) learnDescription() {
 // server's tools out of that Run and is kept for the list.
 func (v *toolSet) Tools(ctx context.Context) ([]models.Tool, error) {
 	s := v.server
+	if cached := s.cachedFailure(); cached != nil {
+		return nil, cached
+	}
 	set, err := s.begin()
 	if err != nil {
 		return nil, err
@@ -62,6 +66,17 @@ func (v *toolSet) Tools(ctx context.Context) ([]models.Tool, error) {
 	return out, nil
 }
 
+// cachedFailure returns the last connect error while the server is in failure
+// backoff so repeated Runs do not each stall on a broken server.
+func (s *server) cachedFailure() error {
+	s.pool.mu.Lock()
+	defer s.pool.mu.Unlock()
+	if s.state == contract.MCPStateFailed && s.errText != "" && time.Now().Before(s.retryAfter) {
+		return s.named(s.errText)
+	}
+	return nil
+}
+
 // tokensOf is about how much of a model's context a tool of the server takes:
 // its definition, under its ID with the server's name.
 func (s *server) tokensOf(spec models.ToolSpec) int {
@@ -78,20 +93,34 @@ func (s *server) list(caller context.Context, set *mcp.ToolSet) ([]models.Tool, 
 	defer cancel()
 	tools, err := set.Tools(ctx)
 	if err != nil {
-		// [SECURITY] an error text can quote the command or a header; the values of env and headers never leave.
-		text := s.scrub(err.Error())
-		// [FAILURE-CLASS] a caller that gave up, such as a Run that was stopped, says nothing of the server.
-		if caller.Err() == nil {
-			s.update(func() {
-				if s.set == set {
-					s.state, s.errText = contract.MCPStateFailed, text
-				}
-			})
-		}
-		return nil, s.named(text)
+		return nil, s.recordFailure(set, caller, ctx, err)
 	}
 	s.update(func() { s.keep(set, tools) })
 	return tools, nil
+}
+
+// recordFailure scrubs err with any captured stdio stderr and updates state
+// unless caller itself gave up.
+func (s *server) recordFailure(set *mcp.ToolSet, caller, connectCtx context.Context, err error) error {
+	raw := err.Error()
+	if detail := s.stderr.summary(); detail != "" {
+		raw += ": " + detail
+	}
+	// [SECURITY] an error text can quote the command or a header; the values of env and headers never leave.
+	text := s.scrub(raw)
+	// [FAILURE-CLASS] a caller that gave up, such as a Run that was stopped, says nothing of the server.
+	if caller.Err() == nil {
+		timedOut := connectCtx.Err() != nil
+		s.update(func() {
+			if s.set == set {
+				s.state, s.errText = contract.MCPStateFailed, text
+				if timedOut {
+					s.retryAfter = time.Now().Add(s.pool.failBackoff)
+				}
+			}
+		})
+	}
+	return s.named(text)
 }
 
 // keep takes in the tools set listed, unless the server stopped since. The
@@ -99,7 +128,7 @@ func (s *server) list(caller context.Context, set *mcp.ToolSet) ([]models.Tool, 
 func (s *server) keep(set *mcp.ToolSet, tools []models.Tool) {
 	if s.set == set {
 		s.learnDescription()
-		s.state, s.errText = contract.MCPStateConnected, ""
+		s.state, s.errText, s.retryAfter = contract.MCPStateConnected, "", time.Time{}
 		s.known = make([]contract.MCPTool, 0, len(tools))
 		for _, t := range tools {
 			spec := t.Spec()

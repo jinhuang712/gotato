@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
@@ -114,6 +115,9 @@ func (p *Pool) Check(ctx context.Context, name string) (contract.MCPServerInfo, 
 	}
 	if live != nil {
 		defer release()
+		p.mu.Lock()
+		live.retryAfter = time.Time{}
+		p.mu.Unlock()
 		// [FAILURE-CLASS] a server that fails is answered as failed, with its error, not as a failed request.
 		_, _ = live.Tools(ctx)
 	}

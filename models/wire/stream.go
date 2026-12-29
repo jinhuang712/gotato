@@ -5,10 +5,48 @@ import (
 	"context"
 	"errors"
 	"io"
+	"sync/atomic"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
+
+// defaultStreamIdleTimeout bounds silence between consecutive bytes on an open
+// provider stream, including keepalive comments.
+// [LIVENESS] a stalled provider stream cannot hold a Run open indefinitely after headers arrive.
+const defaultStreamIdleTimeout = 90 * time.Second
+
+// errStreamIdle marks a stream closed by the transport inactivity bound.
+var errStreamIdle = errors.New("stream idle timeout")
+
+// idleReader closes body if a single Read receives no bytes within limit.
+type idleReader struct {
+	body     io.ReadCloser
+	limit    time.Duration
+	timedOut atomic.Bool
+}
+
+func newIdleReader(body io.ReadCloser, limit time.Duration) *idleReader {
+	return &idleReader{body: body, limit: limit}
+}
+
+func (r *idleReader) Read(p []byte) (int, error) {
+	if r.limit <= 0 {
+		return r.body.Read(p)
+	}
+	timer := time.AfterFunc(r.limit, func() {
+		r.timedOut.Store(true)
+		_ = r.body.Close()
+	})
+	n, err := r.body.Read(p)
+	timer.Stop()
+	if err != nil && r.timedOut.Load() {
+		return n, errStreamIdle
+	}
+	return n, err
+}
+
+func (r *idleReader) Close() error { return r.body.Close() }
 
 // stream is the one stream loop of every wire API. It reads the reply of a
 // call and hands each event to the Decoder of the wire. Nothing under it reads
