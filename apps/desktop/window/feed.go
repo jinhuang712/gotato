@@ -207,6 +207,7 @@ func (a *App) followRunning() {
 		for id := range a.convs.byID {
 			a.convs.letGo(id)
 		}
+		a.rescueMissingDrafts(list)
 	}, nil)
 }
 

@@ -236,16 +236,17 @@ func TestACutOffReplyShowsOneConsolidatedCue(t *testing.T) {
 		}
 	})
 
-	t.Run("stopped run with cut-off commentary inside work hides duplicate Interrupted", func(t *testing.T) {
-		ix := streamIndex{rows: []streamRow{
-			{kind: rowWork, work: []*timeline.Item{
-				{ID: "note-1", Kind: timeline.ItemReply, CutOff: true, Text: "checking"},
-				{ID: "tool-1", Kind: timeline.ItemTool},
-			}},
-			{kind: rowItem, item: &timeline.Item{ID: "end-1", Kind: timeline.ItemRunEnd}},
-		}}
-		if !cutOffFollowedByRunEnd(ix, "note-1") {
-			t.Fatal("cut-off commentary inside work before RunEnd should suppress duplicate Interrupted divider")
+	t.Run("stopped run with cut-off commentary and final reply hides duplicate Interrupted", func(t *testing.T) {
+		rows := streamRows([]*timeline.Item{
+			{ID: "u1", Kind: timeline.ItemUser, Text: "Do work"},
+			{ID: "note-1", Kind: timeline.ItemReply, CutOff: true, Text: "checking"},
+			{ID: "tool-1", Kind: timeline.ItemTool},
+			{ID: "final-1", Kind: timeline.ItemReply, CutOff: true, Text: "partial answer"},
+			{ID: "end-1", Kind: timeline.ItemRunEnd},
+		}, timeline.Run{})
+		ix := indexRows(rows)
+		if !cutOffFollowedByRunEnd(ix, "note-1") || !cutOffFollowedByRunEnd(ix, "final-1") {
+			t.Fatalf("expected both commentary inside work and final cut-off reply before RunEnd to suppress Interrupted (rows=%d)", len(rows))
 		}
 	})
 

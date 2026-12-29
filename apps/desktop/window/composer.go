@@ -158,7 +158,9 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 		ui.Show(c.a.draft.goesBack, c.backLine)
 		ui.Column().Key("draft").Children(func() {
 			c.a.handing.handedStrip()
-			ui.Row().Style(s.Align(s.Start)).Children(func() { c.draftField(dock, size) })
+			ui.Row().Style(s.Align(s.Start)).Children(func() {
+				ui.DynamicOn(c.a.draft.epoch.Get, func(epoch int) { c.draftField(dock, size, epoch) })
+			})
 		})
 		c.trackChrome(size)
 		c.composerFooter(size)
@@ -170,6 +172,10 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 // stacked dock notices can size against the fixed composer chrome.
 func (c *composerView) trackChrome(card ui.Reader[ui.Size]) {
 	ui.Watch(func() float32 {
+		c.a.draft.epoch.Get()
+		if c.a.draft.field == nil {
+			return 0
+		}
 		ch, fh := card.Get().Height, c.a.draft.field.Size().Get().Height
 		if ch <= 0 {
 			return 0
@@ -206,12 +212,12 @@ func (c *composerView) composerFooter(size ui.Reader[ui.Size]) {
 }
 
 // draftField keeps the same editor, selection and undo history at both sizes.
-func (c *composerView) draftField(dock, card ui.Reader[ui.Size]) {
-	c.a.draft.field = ui.TextAreaBufferBase(c.a.draft.buf).Lines(1, composerLines).Placeholder(c.composerHint).OnTextKey(c.a.handing.chipKey).
+func (c *composerView) draftField(dock, card ui.Reader[ui.Size], epoch int) {
+	field := ui.TextAreaBase(c.a.draft.words).Lines(1, composerLines).Placeholder(c.composerHint).OnTextKey(c.a.handing.chipKey).
 		OnPaste(c.a.handing.pasteInto(ui.Current().Clipboard())).TextRanges(c.a.handing.draftChips)
-	c.a.draft.syncLoaded()
-	c.a.draft.field.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0)).AutoFocus()
-	c.a.draft.field.OnKey(c.composerKey)
+	field.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0))
+	field.OnKey(c.composerKey)
+	c.a.draft.bindField(field, epoch)
 	expanded := c.draftToggle()
 	c.sizeDraft(dock, card, expanded)
 }

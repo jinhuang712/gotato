@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -250,7 +251,7 @@ func TestDraftStoreOversizedImageLRUCapAndCorruptFallback(t *testing.T) {
 			}
 			d := newDraft()
 			h := newHanding(d, nil, nil, nil)
-			d.buf.Set("typed in memory")
+			d.words.Set("typed in memory")
 			ds.switchTo("s1", d, &h)
 			ds.flush(d, &h)
 			raw, err := os.ReadFile(path)
@@ -333,9 +334,37 @@ func TestDraftStoreUndoAndIMEIsolation(t *testing.T) {
 	if got := r.app.draft.Peek(); got != "alpha more" {
 		t.Fatalf("s1 draft = %q, want %q", got, "alpha more")
 	}
+
+	// Empty-to-empty switch after typing+deleting also resets undo history,
+	// and multi-byte Chinese drafts place the caret at the rune end on switch.
+	r.app.startNew()
+	settle(r.tt)
+	r.tt.Type("temp")
+	r.tt.Advance(2 * time.Second)
+	for range 4 {
+		r.tt.Key(0, ui.KeyBackspace)
+	}
+	settle(r.tt)
+	r.app.open("s2")
+	settle(r.tt)
+	r.app.draft.write("你好世界")
+	settle(r.tt)
+	r.app.startNew()
+	settle(r.tt)
+	r.tt.Key(ui.Cmd, ui.KeyZ)
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "" {
+		t.Fatalf("Cmd+Z after empty-to-empty switch leaked %q", got)
+	}
+	r.app.open("s2")
+	settle(r.tt)
+	r.tt.Type("！")
+	if got := r.app.draft.Peek(); got != "你好世界！" {
+		t.Fatalf("Chinese draft caret after switch gave %q, want %q", got, "你好世界！")
+	}
 }
 
-func TestDraftStoreDeletedElsewhereRewindAndBackgroundRescue(t *testing.T) {
+func TestDraftStoreDeletedElsewhereRewindAndMerge(t *testing.T) {
 	t.Run("rewind pick cleared and existing new draft kept without blank lines", func(t *testing.T) {
 		r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}})
 		r.tt.Type("existing new draft")
@@ -367,6 +396,9 @@ func TestDraftStoreDeletedElsewhereRewindAndBackgroundRescue(t *testing.T) {
 			t.Fatalf("merged draft = %q, want %q", got, want)
 		}
 	})
+}
+
+func TestDraftStoreBackgroundDeleteAndOwnDelete(t *testing.T) {
 
 	t.Run("background deleted draft is rescued via Restore draft banner", func(t *testing.T) {
 		r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}})
@@ -391,6 +423,46 @@ func TestDraftStoreDeletedElsewhereRewindAndBackgroundRescue(t *testing.T) {
 		settle(r.tt)
 		if got := r.app.draft.Peek(); got != "working in s2" {
 			t.Fatalf("s2 draft = %q, want %q", got, "working in s2")
+		}
+	})
+
+	t.Run("idle background deleted conversation rescues draft via session list refresh", func(t *testing.T) {
+		r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}})
+		r.app.open("s1")
+		r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.tt.Type("unsent in idle s1")
+		r.app.open("s2")
+		r.until("s2 is read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.tt.Type("working in s2")
+		// Idle s1 is no longer followed; another Client deletes it and the Daemon refreshes the list.
+		r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(r.tt)
+		if !r.shows(deletedDraftWhy) {
+			t.Fatalf("expected rescue banner after idle session vanished from list, got %q", r.tt.Texts())
+		}
+		r.clickNamed("Restore draft")
+		settle(r.tt)
+		if r.app.convs.selected.Peek() != "" || r.app.draft.Peek() != "unsent in idle s1" {
+			t.Fatalf("restored selected=%q draft=%q", r.app.convs.selected.Peek(), r.app.draft.Peek())
+		}
+	})
+
+	t.Run("pending rename in flight is not mistaken for own delete", func(t *testing.T) {
+		r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}})
+		r.app.open("s1")
+		r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.tt.Type("keep during rename")
+		// Simulate an in-flight non-delete change (e.g. rename) keyed by s1.
+		renameGate := make(chan struct{})
+		r.app.convs.sessions.change(change[[]contract.SessionInfo]{key: "s1", send: func(Backend, context.Context) error {
+			<-renameGate
+			return nil
+		}}, func(error) {})
+		r.app.deletedElsewhere("s1")
+		close(renameGate)
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "keep during rename" {
+			t.Fatalf("draft dropped during pending rename: got %q, want %q", got, "keep during rename")
 		}
 	})
 

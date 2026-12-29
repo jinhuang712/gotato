@@ -210,6 +210,7 @@ func readStdinContext(ctx context.Context, stdin io.Reader, warn func(string), n
 			warn("waiting for piped standard input (press Ctrl+C to cancel, or use -- before the prompt to skip stdin)")
 			noticeC = nil
 		case <-ctx.Done():
+			// [LIVENESS] Abort a stalled stdin read promptly on Ctrl+C or --timeout.
 			return nil, ctx.Err()
 		}
 	}

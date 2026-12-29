@@ -96,9 +96,11 @@ func (a *App) askAgent(text string) {
 // there, unless that is a card of the conversation, which goes with it.
 func (a *App) remove(id string) {
 	asked := a.stands()
+	a.deleting[id] = true
 	a.convs.sessions.change(change[[]contract.SessionInfo]{key: id, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.Delete(ctx, id)
 	}}, func(err error) {
+		delete(a.deleting, id)
 		if err != nil {
 			a.problem.Set(problemOf("The conversation could not be deleted", err))
 			return
@@ -115,31 +117,57 @@ func (a *App) remove(id string) {
 	})
 }
 
+// rescueDeletedDraft moves an unsent draft from a background conversation
+// deleted elsewhere into the Restore draft queue so it is neither dropped
+// silently nor stranded in drafts.json.
+func (a *App) rescueDeletedDraft(id string) {
+	entry, ok := a.drafts.take(id, a.draft, &a.handing)
+	if !ok || strings.TrimSpace(entry.text) == "" {
+		return
+	}
+	// [DATA-LOSS] Preserve an unsent draft from a conversation deleted by another Client.
+	a.unsent.Update(func(all []unsent) []unsent {
+		return append(slices.Clone(all), unsent{
+			text:  said(entry.text),
+			files: attachments(namedIn(entry.text, entry.files)),
+			why:   deletedDraftWhy,
+		})
+	})
+}
+
+// rescueMissingDrafts rescues saved drafts belonging to idle conversations that
+// vanished from a loaded Daemon session list.
+func (a *App) rescueMissingDrafts(list []contract.SessionInfo) {
+	if list == nil || a.drafts == nil {
+		return
+	}
+	present := make(map[string]bool, len(list))
+	for _, s := range list {
+		present[s.ID] = true
+	}
+	for _, id := range a.drafts.storedIDs() {
+		if id == a.drafts.active || a.deleting[id] || present[id] {
+			continue
+		}
+		a.rescueDeletedDraft(id)
+	}
+}
+
 // deletedElsewhere lets go of a conversation that another Client deleted, as
 // remove does, and says so when the person is in it. What they typed there
 // stays in the composer; a background conversation's unsent draft is offered
 // via Restore draft rather than dropped silently.
 func (a *App) deletedElsewhere(id string) {
-	// A change of the person's own that is on its way may be the delete.
-	asked := ui.Untrack(func() bool { return a.convs.sessions.waits(id) })
+	ownDelete := a.deleting[id]
 	if !a.forget(id) {
-		if asked {
+		if ownDelete {
 			a.drafts.drop(id, a.draft, &a.handing)
 			return
 		}
-		if entry, ok := a.drafts.take(id, a.draft, &a.handing); ok && strings.TrimSpace(entry.text) != "" {
-			// [DATA-LOSS] Preserve an unsent draft from a conversation deleted by another Client.
-			a.unsent.Update(func(all []unsent) []unsent {
-				return append(slices.Clone(all), unsent{
-					text:  said(entry.text),
-					files: attachments(namedIn(entry.text, entry.files)),
-					why:   deletedDraftWhy,
-				})
-			})
-		}
+		a.rescueDeletedDraft(id)
 		return
 	}
-	if asked {
+	if ownDelete {
 		a.drafts.drop(id, a.draft, &a.handing)
 		a.leaveDeleted()
 		return

@@ -68,6 +68,7 @@ type draftStore struct {
 	corrupt     bool
 	loadProblem string
 	onError     func(string)
+	lastErr     string
 	hadFile     bool
 	lastWritten []byte
 }
@@ -261,6 +262,18 @@ func (ds *draftStore) promotePreserve(nextID string, d *draft, h *handing) {
 	ds.flush(d, h)
 }
 
+// storedIDs returns sorted non-empty session IDs with saved drafts.
+func (ds *draftStore) storedIDs() []string {
+	ids := make([]string, 0, len(ds.bySession))
+	for id, entry := range ds.bySession {
+		if id != "" && !entry.empty() {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
 // take removes and returns a non-active conversation's saved draft, flushing
 // the updated drafts file so deleted conversations do not leave orphan keys.
 func (ds *draftStore) take(id string, d *draft, h *handing) (savedDraft, bool) {
@@ -332,11 +345,14 @@ func (ds *draftStore) flush(d *draft, h *handing) {
 		return
 	}
 	if err := writeDraftsFile(ds.path, data); err != nil {
-		if ds.onError != nil {
-			ds.onError(problemOf("Unsent drafts could not be saved", err))
+		msg := problemOf("Unsent drafts could not be saved", err)
+		if ds.onError != nil && msg != ds.lastErr {
+			ds.lastErr = msg
+			ds.onError(msg)
 		}
 		return
 	}
+	ds.lastErr = ""
 	ds.hadFile = true
 	ds.lastWritten = data
 }

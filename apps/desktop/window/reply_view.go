@@ -89,9 +89,11 @@ func (a *App) replyMarkdown(v *streamView, it *timeline.Item, look replyLook, cu
 }
 
 // cutOffFollowedByRunEnd reports whether the reply id stands immediately before
-// a Run-end row (such as Stopped or a failure card), which already explains the
-// cut-off without drawing a duplicate Interrupted divider.
+// a Run-end row (or sits inside a work row whose Run ends right after, with at
+// most one final cut-off reply between them), avoiding a duplicate Interrupted
+// divider beside Stopped or a failure card.
 func cutOffFollowedByRunEnd(ix streamIndex, id string) bool {
+	inWork := false
 	at, ok := ix.at[id]
 	if !ok {
 		at = slices.IndexFunc(ix.rows, func(r streamRow) bool {
@@ -100,10 +102,18 @@ func cutOffFollowedByRunEnd(ix streamIndex, id string) bool {
 		if at < 0 {
 			return false
 		}
+		inWork = true
 	}
 	if at+1 >= len(ix.rows) {
 		return false
 	}
 	next := ix.rows[at+1]
-	return next.kind == rowItem && next.item.Kind == timeline.ItemRunEnd
+	if next.kind == rowItem && next.item.Kind == timeline.ItemRunEnd {
+		return true
+	}
+	if inWork && next.kind == rowItem && next.item.CutOff && at+2 < len(ix.rows) {
+		after := ix.rows[at+2]
+		return after.kind == rowItem && after.item.Kind == timeline.ItemRunEnd
+	}
+	return false
 }

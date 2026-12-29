@@ -3,6 +3,7 @@ package window
 import (
 	"math"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 
@@ -10,41 +11,43 @@ import (
 )
 
 // draft is the message the person writes: its text, the field it is typed in
-// and the earlier message it takes the place of. The text is kept in a
-// TextBuffer so swapping conversations resets MyGo's undo history cleanly.
+// and the earlier message it takes the place of. Bumping epoch remounts the
+// text field so switching conversations or sending resets MyGo's undo history
+// and active IME composition cleanly.
 type draft struct {
-	// buf is the text the field and the draft share.
-	buf *ui.TextBuffer
+	// words is the text the field and the draft share. Only the draft writes it.
+	words *ui.Signal[string]
 	// field is the composer's text area, once the view made it.
 	field *ui.TextAreaElement
 	// back is the earlier message the next one takes the place of.
 	back *ui.Signal[goingBack]
-	// loaded counts buffer resets (load/empty) so the view places the caret
-	// after MyGo's TextBuffer Effect syncs, and pendingLoad keeps writes inside
-	// the same reactive Batch from racing ahead of that sync.
-	loaded      *ui.Signal[int]
-	pendingLoad bool
+	// epoch increments on load/empty to mount a fresh TextAreaElement with clean
+	// undo history; pendingEpoch and wantFocus keep same-batch writes and focus
+	// transitions coherent before DynamicOn remounts the field.
+	epoch        *ui.Signal[int]
+	pendingEpoch bool
+	wantFocus    bool
 }
 
 func newDraft() *draft {
 	return &draft{
-		buf:    ui.NewTextBuffer(""),
-		back:   ui.NewSignal(goingBack{}),
-		loaded: ui.NewSignal(0),
+		words: ui.NewSignal(""),
+		back:  ui.NewSignal(goingBack{}),
+		epoch: ui.NewSignal(0),
 	}
 }
 
 // Get is the text, which a binding that calls it follows, and Peek the text as it
 // is now.
-func (d *draft) Get() string {
-	d.buf.Edits()
-	return d.buf.String()
-}
-
-func (d *draft) Peek() string { return d.buf.String() }
+func (d *draft) Get() string  { return d.words.Get() }
+func (d *draft) Peek() string { return d.words.Peek() }
 
 // focus puts the keyboard in the composer.
 func (d *draft) focus() {
+	if d.pendingEpoch {
+		d.wantFocus = true
+		return
+	}
 	if d.field != nil {
 		d.field.Focus()
 	}
@@ -58,8 +61,8 @@ func (d *draft) composing() bool {
 // write puts text in the composer in place of what it holds, with the caret
 // at its end, as one edit that the person can undo.
 func (d *draft) write(text string) {
-	if d.field == nil || d.pendingLoad {
-		d.buf.Set(text)
+	if d.field == nil || d.pendingEpoch {
+		d.words.Set(text)
 		return
 	}
 	// The end is past any text of the field, which the draft may be ahead of.
@@ -71,7 +74,7 @@ func (d *draft) write(text string) {
 // existing draft (e.g. one or more refused messages returning above typing).
 func (d *draft) writePreservingCaret(text string) {
 	prev := d.Peek()
-	if d.field == nil || d.pendingLoad || prev == "" {
+	if d.field == nil || d.pendingEpoch || prev == "" {
 		d.write(text)
 		return
 	}
@@ -117,30 +120,41 @@ func (d *draft) load(text string, back goingBack) {
 
 func (d *draft) resetText(text string) {
 	if d.field != nil {
-		d.pendingLoad = true
+		if !d.pendingEpoch {
+			d.wantFocus = d.field.Focused()
+		}
+		d.pendingEpoch = true
 	}
-	d.buf.Set(text)
+	d.words.Set(text)
 	if d.field != nil {
-		bump(d.loaded)
+		bump(d.epoch)
 	}
 }
 
-// syncLoaded runs after TextAreaBufferBase's Effect syncs a buffer reset,
-// clearing pendingLoad and placing the caret at the end of the loaded draft.
-func (d *draft) syncLoaded() {
-	ui.Watch(d.loaded.Get, func(int, int) {
-		d.pendingLoad = false
-		if d.field != nil {
-			n := d.buf.Len()
-			d.field.SetTextSelection(n, n)
-		}
-	})
+// bindField completes mounting a TextAreaElement for the current epoch,
+// restoring caret-at-end and focus without stealing focus from other panes.
+func (d *draft) bindField(field *ui.TextAreaElement, epoch int) {
+	d.field = field
+	d.pendingEpoch = false
+	if n := utf8.RuneCountInString(d.Peek()); n > 0 {
+		field.SetTextSelection(n, n)
+	}
+	if epoch == 0 {
+		field.AutoFocus()
+	} else if d.wantFocus {
+		field.Focus()
+	}
+	d.wantFocus = false
 }
 
 // insert puts words in place of the selection as one undoable edit. words is
 // given the text on both sides of it.
 func (d *draft) insert(words func(before, after []rune) string) {
 	text := []rune(d.Peek())
+	if d.field == nil || d.pendingEpoch {
+		d.words.Set(words(text, nil))
+		return
+	}
 	start, end := d.field.TextSelection()
 	start, end = min(start, len(text)), min(end, len(text))
 	d.field.ReplaceText(start, end, words(text[:start], text[end:]))

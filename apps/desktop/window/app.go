@@ -118,8 +118,10 @@ type App struct {
 	usage usage
 	// used is the extensions and the sources it used.
 	used ledgerView
-	// forking says the Daemon was asked for a fork and has not answered.
-	forking bool
+	// forking says the Daemon was asked for a fork and has not answered, and
+	// deleting records Sessions with a delete requested by this window in flight.
+	forking  bool
+	deleting map[string]bool
 	// greetings gives the line each new conversation opens with, and started
 	// counts the times the person asked for one.
 	greetings deck
@@ -213,6 +215,7 @@ func New(cfg Config) *App {
 		draft:         newDraft(),
 		workspace:     ui.NewSignal(cfg.Workspace),
 		prefs:         prefs,
+		deleting:      map[string]bool{},
 	}
 	prefs.onError = func(msg string) {
 		if a.windowProblem.Peek() == "" {
