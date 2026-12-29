@@ -224,7 +224,7 @@ Each message is written as queued, whole, before it can be committed, so the Rec
 | `run_ended` | its Run was stopped or past its deadline, so no following Run starts |
 | `draining` | the instance drains, so no following Run starts here |
 | `writer_failed` | the Writer failed, so nothing more can be written |
-| `writer_gone` | its Writer died, and the Instance that took the Session over says so |
+| `writer_gone` | the Instance taking over has no live inbox for the waiting message |
 | `forked` | it waited at the point a clone was made from, and the clone starts without it |
 | `withdrawn` | the caller took it back while it waited; an Interrupt cannot be, since the Run whose model call it cut goes on only while it waits |
 
@@ -262,6 +262,8 @@ The Record keeps the facts; the live Session keeps only what is cheap to rebuild
 ```
 
 The Session takes one Run at a time: a second Prompt gets `busy` at once. `Close` lets the Run in flight finish and drops what is still queued, each with a `message_dropped`. When a Run settles with messages still queued, the Runner starts a following Run with them on the same Instance, unless the Run was stopped, the Instance is draining, or the Writer failed. A Run that failed settles in this sense, and the first message of a following Run keeps the source it was queued under.
+
+A local claim keeps queued messages that a live inbox still holds, even after a reload. Before a following Run starts, its inbox is checked against the Record under the new Claim. If another Instance has already dropped a message or the Session was replaced, the stale inbox cannot send it. The old Instance reports `run_failed` on its own stream and leaves the stored outcome alone.
 
 <a id="runtime-spec-session-see-also"></a>
 ## See also

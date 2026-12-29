@@ -18,6 +18,8 @@ The [Desktop guide](README.md) now explains how to open a conversation from the 
 <a id="desktop-changelog-conversation"></a>
 ### Conversation
 
+If a tool finished successfully but its result was never recorded, its line and the Markdown export now say `result unavailable`. Previously the line could imply that output was available and a file read could display the recovery message as code.
+
 Replies and expanded file reads now share syntax colors in light and dark mode for 37 languages. Code in an unknown or unnamed language keeps the normal text color. Search still marks matches in amber, with enough contrast to read code under the current match.
 
 When the last step finishes, the Progress Composer card now folds to a full-width header. Click anywhere on it to review the plan. New work brings the checklist back. A Composer tag stays compact and a Panel card keeps its sidebar size. The card menus use these same names.

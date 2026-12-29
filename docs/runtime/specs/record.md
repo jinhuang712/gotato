@@ -59,7 +59,7 @@ A Checkpoint stands in for everything before it, so a load starts at the last on
  Record   1 ... [seg 3][seg 4][CP 5: lists 3, 4 + tail] 6 ... 71 (head)
                                     └── Facts from here on ──┘
  rebuild  the Messages, metadata and totals (Runs, usage, last Run end, pending notices,
-          the Run in flight) from the Checkpoint, then each later Fact
+          the Run in flight) and queued message IDs from the Checkpoint, then each later Fact
           the Segments the Checkpoint lists, by number, from their segment_closed Entries
           a Claim: the Instance and its Epoch; busy or released
           a Run that started and never ended: ended as failed, cause `interrupted`
@@ -70,6 +70,8 @@ A Checkpoint stands in for everything before it, so a load starts at the last on
 ```
 
 A load writes nothing. The Instance that takes the Session over writes the answers with the code `interrupted`, so the read-back tools find in the log what the model was shown. These answers and the end of the open Run are written together. A recorded start means the Tool may have run. Recovery never retries it. A Run already ended by an older writer stays as written. Missing answers for such a Run exist in memory alone and may be unavailable after compaction. The Checkpoint names its Segments by number and does not copy them. A Claim is a Fact, and `host.md` covers how it makes one Writer.
+
+`compaction_ended` and `session_rewound` carry an optional `queued` list. Each waiting message keeps its `message_id`, `source` and, when present, original `run_id`. Its text stays in `message_queued`. A commit, withdrawal or other drop removes the ID. If the writer disappears, takeover drops the remaining messages in order with `writer_gone`, without replaying them. A load starting at an older Checkpoint cannot recover queue entries omitted there.
 
 <a id="runtime-spec-record-a-taskspec-in-the"></a>
 ## A TaskSpec in the Record
@@ -95,7 +97,7 @@ A Rewind takes a Session back to before a user Message that started a Run. It re
                    └────────────────────────────────────────────────┘
 ```
 
-A load starts at the new Checkpoint and needs no rule of its own. The originals of a Segment are read from the log by range, and that walks back from the end of the range instead: from each `session_rewound` it goes on at the Entry that one kept. A `session_rewound` in a part left behind is then never met, so a Session can go back into such a part, or on from its end. The end of a part is the last Entry before the next Run or before the Rewind that left it, without the `message_dropped` Entries that Rewind wrote for the waiting notices, so those wait again. Above, going on from the end of "b" keeps 40. The Messages, Segments, loaded Tools, waiting notices and the last Run's end are those of the kept Entry; the metadata, the Runs, the usage, the list of compactions and the next Segment's number go on from now.
+A load starts at the new Checkpoint and needs no rule of its own. The originals of a Segment are read from the log by range, and that walks back from the end of the range instead: from each `session_rewound` it goes on at the Entry that one kept. A `session_rewound` in a part left behind is then never met, so a Session can go back into such a part, or on from its end. The end of a part is the last Entry before the next Run or before the Rewind that left it, without the `message_dropped` Entries that Rewind wrote for the waiting notices, so those wait again. Above, going on from the end of "b" keeps 40. The Messages, Segments, loaded Tools, waiting notices and the last Run's end are those of the kept Entry; the metadata, the Runs, the usage, the list of compactions and the next Segment's number go on from now. Messages waiting at the time of the Rewind keep their place. Going back does not requeue messages already committed or dropped.
 
 <a id="runtime-spec-record-a-fork"></a>
 ## A Fork

@@ -14,6 +14,8 @@ The [Harness guide](README.md) now describes which resources Sessions share and 
 <a id="harness-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
+A tool that ended successfully but lost its result keeps its execution status. The timeline marks the unavailable result and no longer builds a diff from stale content. A later Session update and a tool call that reuse the same ID now keep separate outcomes.
+
 A stop whose write failed used to look successful. The Daemon now reports the storage failure and accepts a repeat on that Daemon after the Run ends. Deleting a parent removes dependent work only after the runtime confirms the delete. The Daemon can reach helpers on allowed peers and skips a scheduled notification if its parent is gone.
 
 A helper's completion report can now reach an idle parent after a short-lived local Daemon exits or the helper moves between pages of a shared Session list. Two local Daemons taking over at the same time now coordinate before delivering a report to an idle parent.
@@ -397,6 +399,8 @@ When a second sign-in fails to start, the first still shows its outcome. A failu
 
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
+
+Eval now waits for a task's first trial or comparison pair before repeating it. Both sides share the budget and use separate estimates. The check includes the next trial, those running and the cost already spent. Trials can still cost more than estimated.
 
 **Breaking change.** Submit a prompt with `gotato "task"`. Replace the former `run` subcommand and session selector with `gotato --resume ID "next"` or `-r ID`. The old command forms and the environment sign-in path are removed. Use `gotato config providers sign-in PROVIDER`. Eval builds the same executable and invokes it directly without probing old binaries.
 

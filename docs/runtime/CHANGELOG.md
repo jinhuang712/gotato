@@ -169,6 +169,7 @@ The [Runtime guide](README.md) now explains which Store to use for conversations
 <a id="runtime-changelog-runs"></a>
 ### Runs
 
+- Fixed: A queued user message could remain on screen indefinitely when compaction preceded the loss of its writer. `core.CompactionEnded` and `core.SessionRewound` now include `Queued` entries of type `core.PendingMessage`. Recovery records one drop for each outstanding message without resending it. A follow-on Run keeps messages that still wait in both its inbox and the Record, including when the warm cache is off. A message already dropped by another writer is never sent from a stale inbox. Older Checkpoints can lack these IDs.
 - Fixed: `record.Document` now carries an open Run ID and pending service notices through JSON and `FromDocument`. A new log counts the imported Run as history and queues the notices under new numbers. Previously the restored Record could appear idle and lose the notices.
 - Added: `Session.Pause`, `Resume` and `PauseState`, also available through `Runner.PauseSession`, `ResumeSession` and `PauseState`, let a caller hold a Run between calls (carrying active keys across automatic follow-on Runs and preserving queued Steers on unretried context overflow) and continue it without adding a Message.
 - Fixed: `core` tracks the journal's open turn in `Session.openSpan` as `turn_started` and `turn_ended` are written (restoring the prior turn on a failed write), so concurrent `writeEvents` calls such as `metadata_changed` cannot be stamped with a staged next turn before `turn_started` is numbered.
