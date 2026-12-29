@@ -266,6 +266,8 @@ The composer names the model after its provider, such as `Anthropic / Sonnet 5.5
 <a id="desktop-changelog-toolkit"></a>
 ### Toolkit
 
+Desktop now uses MyGo [`v1.0.0-beta.18`](https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.18).
+
 The screen frame probe now waits for the numbered reply it sent. Notices in a long conversation could previously end the sample before the reply began.
 
 With MyGo `v1.0.0-beta.9`, the window began building its views once and updating them as data changed. Mouse wheel scrolling became smooth again. In an offscreen scrolling test, the 95th percentile frame time fell from 0.52 ms on `v1.0.0-beta.4` to 0.24 ms on `v1.0.0-beta.9`. An idle window with no conversation running and without the keyboard draws nothing, and with the keyboard a blink of the caret paints the caret alone, where each blink built the whole view. The fade at the conversation's edges no longer works out its size again at every frame. A row of the conversation takes its width from the list, so a reply that streams is laid out and not measured again for its width at each piece. Upgraded to MyGo `v1.0.0-beta.11`, handling Option+period Run interruption on the composer key handler directly, building the desktop binary with `-tags mygo_nowebview` across platforms (`egoist/mygo#3050`), and fitting cut provider names in the composer model selector to their drawn line width (`egoist/mygo#3226`). MyGo `v1.0.0-beta.12` required no window changes.
