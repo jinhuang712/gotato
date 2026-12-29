@@ -28,38 +28,82 @@ const stopAskTimeout = processgroup.StopLimit + askTimeout
 
 // peerLook is what a look found: the Sessions and the count of background tasks
 // that run in the other Daemons, the sockets of those, those nobody listens on,
-// and whether one Daemon is younger.
+// those currently backed off after timing out, and whether one Daemon is younger.
 type peerLook struct {
 	at      map[string]peerRun
 	daemons map[string]bool
 	dead    map[string]bool
+	silent  map[string]time.Time
 	tasks   int
 	younger bool
 }
 
-// askPeers asks each other Daemon what it runs. before is what the last look
-// found.
-func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) peerLook {
-	found := peerLook{at: map[string]peerRun{}, daemons: map[string]bool{}, dead: map[string]bool{}}
-	for _, socket := range h.cfg.Peers() {
-		status, err := statusOf(ctx, socket)
+// peerProbe is the result of probing one peer Daemon socket.
+type peerProbe struct {
+	socket  string
+	status  contract.Status
+	err     error
+	skipped bool
+	until   time.Time
+}
+
+// askPeers asks each other Daemon what it runs in parallel. before is what the
+// last look found, and silent holds backoff deadlines for unresponsive peers.
+func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun, silent map[string]time.Time) peerLook {
+	sockets := h.cfg.Peers()
+	results := h.probePeers(ctx, sockets, silent)
+	return mergePeerProbes(h.cfg.DataDir, h.started, before, results)
+}
+
+func (h *Harness) probePeers(ctx context.Context, sockets []string, silent map[string]time.Time) []peerProbe {
+	now := time.Now()
+	results := make([]peerProbe, len(sockets))
+	var wg sync.WaitGroup
+	for i, socket := range sockets {
+		if until, ok := silent[socket]; ok && now.Before(until) {
+			results[i] = peerProbe{socket: socket, skipped: true, until: until}
+			continue
+		}
+		wg.Go(func() {
+			status, err := statusOf(ctx, socket)
+			results[i] = peerProbe{socket: socket, status: status, err: err}
+		})
+	}
+	wg.Wait()
+	return results
+}
+
+func mergePeerProbes(dataDir string, started time.Time, before map[string]peerRun, results []peerProbe) peerLook {
+	found := peerLook{
+		at:      map[string]peerRun{},
+		daemons: map[string]bool{},
+		dead:    map[string]bool{},
+		silent:  map[string]time.Time{},
+	}
+	now := time.Now()
+	for _, r := range results {
 		switch {
-		case isGone(err):
-			found.dead[socket] = true
-		case err == nil && status.DataDir == h.cfg.DataDir:
-			found.daemons[socket] = true
-			found.younger = found.younger || !status.Draining && status.StartedAt.After(h.started)
-			found.tasks += status.Leases.Tasks
-			for _, session := range status.Running {
+		case r.skipped:
+			found.daemons[r.socket] = true
+			found.silent[r.socket] = r.until
+			maps.Copy(found.at, runsOn(before, r.socket))
+		case isGone(r.err):
+			found.dead[r.socket] = true
+		case r.err == nil && r.status.DataDir == dataDir:
+			found.daemons[r.socket] = true
+			found.younger = found.younger || !r.status.Draining && r.status.StartedAt.After(started)
+			found.tasks += r.status.Leases.Tasks
+			for _, session := range r.status.Running {
 				found.at[session.ID] = peerRun{
-					socket: socket, title: session.Title, pause: session.Pause,
-					byPerson: slices.Contains(status.Paused, session.ID),
+					socket: r.socket, title: session.Title, pause: session.Pause,
+					byPerson: slices.Contains(r.status.Paused, session.ID),
 				}
 			}
-		case err != nil:
-			found.daemons[socket] = true
+		case r.err != nil:
+			found.daemons[r.socket] = true
+			found.silent[r.socket] = now.Add(silentPeerBackoff)
 			// [LIVENESS] a Daemon that is slow once keeps its Sessions, so their streams do not move back and forth.
-			maps.Copy(found.at, runsOn(before, socket))
+			maps.Copy(found.at, runsOn(before, r.socket))
 		}
 	}
 	return found

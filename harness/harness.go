@@ -209,7 +209,7 @@ func (h *Harness) startBackground() {
 		h.settler.background.Go(func() { h.sweepScratch(h.ctx) })
 	}
 	// [DATA-LOSS] while another Daemon runs, a schedule that is overdue waits for a slot there and was not missed.
-	if h.cfg.Peers == nil || len(h.askPeers(h.ctx, nil).daemons) == 0 {
+	if h.cfg.Peers == nil || len(h.askPeers(h.ctx, nil, nil).daemons) == 0 {
 		h.sched.settleMissed()
 	}
 	h.sched.start()

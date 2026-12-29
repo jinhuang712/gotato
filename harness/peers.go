@@ -13,16 +13,23 @@ import (
 // lookEvery is how often the Harness looks at the other Daemons.
 const lookEvery = time.Second
 
+// silentPeerBackoff skips re-probing an unresponsive peer briefly while keeping
+// its last-known Session ownership intact.
+// [LIVENESS] one frozen peer Daemon must not stall every Session request behind repeated timeouts.
+const silentPeerBackoff = 5 * time.Second
+
 // peers is what the Harness knows of the other Daemons on the same Sessions.
 // A desk has two after an upgrade, or when the window and the headless command
 // run side by side. Each Session runs in one of them, and a request for a
 // Session that runs in another is forwarded there, so a Client talks to one
 // Daemon and sees every Run.
 type peers struct {
-	// looking lets one look go at a time.
-	looking sync.Mutex
-
 	mu sync.Mutex
+	// inFlight coalesces concurrent look calls so requests share one peer probe.
+	inFlight chan struct{}
+	// silentUntil suppresses repeated probes of an unresponsive peer until its
+	// backoff elapses.
+	silentUntil map[string]time.Time
 	// at holds the Sessions that run in another Daemon, by ID.
 	at map[string]peerRun
 	// daemons are the sockets of the other Daemons, by the last look, and dead those
@@ -148,13 +155,46 @@ func (h *Harness) look(ctx context.Context) {
 		return
 	}
 	p := &h.peers
-	p.looking.Lock()
-	defer p.looking.Unlock()
+	before, tasksBefore, silent, done, wait := p.beginLook()
+	if done == nil {
+		select {
+		case <-wait:
+		case <-ctx.Done():
+		}
+		return
+	}
+	defer p.finishLook(done)
+	// [LIVENESS] the shared probe uses h.ctx so one caller canceling does not abort the look for waiters.
+	found := h.askPeers(h.ctx, before, silent)
+	h.applyPeerLook(before, tasksBefore, found)
+}
+
+// beginLook claims the single active look slot, or returns wait when another
+// goroutine is already probing peers.
+func (p *peers) beginLook() (before map[string]peerRun, tasksBefore int, silent map[string]time.Time, done, wait chan struct{}) {
 	p.mu.Lock()
-	before, tasksBefore := p.at, p.tasks
+	defer p.mu.Unlock()
+	if p.inFlight != nil {
+		return nil, 0, nil, nil, p.inFlight
+	}
+	done = make(chan struct{})
+	p.inFlight = done
+	return p.at, p.tasks, maps.Clone(p.silentUntil), done, nil
+}
+
+// finishLook releases the active look slot and wakes all coalesced waiters.
+func (p *peers) finishLook(done chan struct{}) {
+	p.mu.Lock()
+	p.inFlight = nil
 	p.mu.Unlock()
-	found := h.askPeers(ctx, before)
+	close(done)
+}
+
+// applyPeerLook commits the result of a peer probe and notifies clients.
+func (h *Harness) applyPeerLook(before map[string]peerRun, tasksBefore int, found peerLook) {
+	p := &h.peers
 	at, tasks := found.at, found.tasks
+	p.updateBackoff(found)
 	were := p.take(found)
 	h.sched.leftToYounger.Store(found.younger)
 	if len(found.daemons) > 0 {
@@ -175,6 +215,19 @@ func (h *Harness) look(ctx context.Context) {
 	if tasks != tasksBefore {
 		h.hub.send(contract.NoticeTasks)
 	}
+}
+
+// updateBackoff records backoff deadlines for unresponsive peers and clears
+// sockets that answered or disappeared.
+func (p *peers) updateBackoff(found peerLook) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(found.silent) == 0 && len(p.silentUntil) == 0 {
+		return
+	}
+	next := make(map[string]time.Time, len(found.silent))
+	maps.Copy(next, found.silent)
+	p.silentUntil = next
 }
 
 // takeOverReports gives the reports that a Daemon of before left, which is not

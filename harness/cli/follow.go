@@ -13,6 +13,10 @@ import (
 // it stopped to end.
 const abortWait = 10 * time.Second
 
+// admitTimeout bounds waiting for the Daemon to admit one Prompt request.
+// [LIVENESS] a stalled Daemon must not strand the CLI past timeout or Control+C during admission.
+const admitTimeout = 30 * time.Second
+
 // conversation is what a run sends: its prompts in order, each on the same
 // model and effort, with what writes their Runs and what to leave unprinted
 // of the Session's past.
@@ -95,8 +99,13 @@ func (f *follower) sendAll(ctx context.Context, conv conversation) error {
 // send sends one prompt and waits for its Run to end, and fails unless it
 // completed. An interrupt while it waits stops the Run.
 func (f *follower) send(ctx context.Context, prompt contract.Prompt) error {
-	// The request is short and local, and an interrupt during it is taken at once below.
-	if err := f.client.Prompt(context.WithoutCancel(ctx), f.session, prompt); err != nil {
+	admitCtx, cancel := context.WithTimeout(ctx, admitTimeout)
+	err := f.client.Prompt(admitCtx, f.session, prompt)
+	cancel()
+	if err != nil {
+		if ctx.Err() != nil {
+			return f.abortUnacknowledged(ctx)
+		}
 		return err
 	}
 	var ticks <-chan time.Time
@@ -117,6 +126,19 @@ func (f *follower) send(ctx context.Context, prompt contract.Prompt) error {
 			return f.interrupt(ctx)
 		}
 	}
+}
+
+// abortUnacknowledged stops the Session if admission raced with Control+C or
+// --timeout, without hanging forever when no Run ever started.
+func (f *follower) abortUnacknowledged(ctx context.Context) error {
+	wait, cancel := afterInterrupt(ctx)
+	defer cancel()
+	// Best-effort abort: the Daemon may have admitted the Run just before cancel.
+	_ = f.client.Abort(wait, f.session)
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return ctx.Err()
+	}
+	return errInterrupted
 }
 
 // interrupt stops the Run of the Session, as Stop does in the window, and

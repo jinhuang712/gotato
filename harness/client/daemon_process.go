@@ -161,6 +161,18 @@ func findOrStart(ctx context.Context, cfg ConnectConfig) (string, error) {
 	if socket, ok := Find(ctx, cfg.RunDir, version); ok {
 		return socket, nil
 	}
+	release, err := acquireStartLock(ctx, cfg.RunDir)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	// [CONCURRENCY] recheck under the cross-process lock so simultaneous cold starts spawn one Daemon.
+	if cfg.Version != nil {
+		version = cfg.Version()
+	}
+	if socket, ok := Find(ctx, cfg.RunDir, version); ok {
+		return socket, nil
+	}
 	executable := cfg.Executable
 	if executable == "" {
 		self, err := os.Executable()
