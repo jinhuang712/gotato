@@ -84,9 +84,9 @@ func runWindow(session string) error {
 	daemon, err := client.Connect(context.Background(), conn)
 	if err != nil {
 		cfg.Problem = "The Daemon did not start: " + err.Error()
-	} else {
-		cfg.Backend = window.NewRemote(daemon)
+		daemon = client.ConnectLazy(conn)
 	}
+	cfg.Backend = window.NewRemote(daemon)
 	app = window.New(cfg)
 	// Run does not return when the system ends the person's session.
 	mygo.App.OnQuit(app.Close)

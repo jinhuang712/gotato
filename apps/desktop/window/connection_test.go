@@ -126,3 +126,42 @@ func TestAConversationComesBackWithItsDaemon(t *testing.T) {
 		t.Errorf("the Daemon is back, and the window shows %q", r.tt.Texts())
 	}
 }
+
+// When the Daemon did not start as the window opened, the window shows the
+// initial failure, falls back to lineFirstStartFailed if dismissed while still
+// down, and recovers automatically once the Daemon answers.
+func TestWindowRecoversWhenInitialDaemonStartFails(t *testing.T) {
+	fake := &fakeDaemon{keySet: true, events: make(chan core.Event, 1), cut: make(chan error), listed: []contract.SessionInfo{{ID: "s1", Title: "Recovered"}}}
+	d := &tellingDaemon{fakeDaemon: fake, asked: make(chan struct{}), refuse: make(chan error), tell: make(chan chan struct{})}
+	r := &rig{t: t, daemon: fake, posts: make(chan func(), 256)}
+	r.app = New(Config{
+		Backend: d,
+		Post:    func(fn func()) { r.posts <- fn },
+		Home:    "/Users/sam",
+		Problem: "The Daemon did not start: exit status 1",
+	})
+	t.Cleanup(r.app.Close)
+	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{})
+	r.app.Start()
+
+	<-d.asked
+	d.refuse <- errGone
+	r.pump("initial start failed link state", func() bool { return r.app.link.Peek() == linkStartFailed })
+	if !r.shows("The Daemon did not start: exit status 1") {
+		t.Fatalf("expected startup problem banner, saw %q", r.tt.Texts())
+	}
+	// Dismissing the initial problem reveals lineFirstStartFailed while still unconnected.
+	r.app.dismissBanner()
+	settle(r.tt)
+	if !r.shows(lineFirstStartFailed) {
+		t.Fatalf("expected %q after dismiss, saw %q", lineFirstStartFailed, r.tt.Texts())
+	}
+	// Also test auto-clearing the startup problem when the Daemon comes up without manual dismiss.
+	r.app.problem.Set(r.app.cfg.Problem)
+	settle(r.tt)
+	d.opens()
+	r.pump("recovered session list", func() bool { return len(r.app.convs.sessions.Peek()) == 1 })
+	if r.app.problem.Peek() != "" || r.shows(lineFirstStartFailed) || r.shows("exit status 1") {
+		t.Fatalf("startup failure banner persisted after recovery: problem=%q texts=%q", r.app.problem.Peek(), r.tt.Texts())
+	}
+}

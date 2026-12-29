@@ -2,6 +2,7 @@ package window
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/client"
@@ -75,6 +76,9 @@ func (a *App) listen(backend Backend) {
 // shows of it. What was read sooner could have changed without a word.
 func (a *App) linked() {
 	a.link.Set(linkUp)
+	if *a.daemon.links == 0 && a.cfg.Problem != "" && a.problem.Peek() == a.cfg.Problem && strings.HasPrefix(a.cfg.Problem, "The Daemon did not start") {
+		a.problem.Set("")
+	}
 	*a.daemon.links++
 	a.reload()
 	a.convs.followCut()

@@ -9,6 +9,10 @@ import (
 // and a new one did not start.
 const lineStartFailed = "The Daemon stopped and a new one did not start. Trying again."
 
+// lineFirstStartFailed is the line over the composer when no Daemon has ever
+// answered since the window opened.
+const lineFirstStartFailed = "The Daemon did not start. Trying again."
+
 // lineReconnecting is the line over the composer while the connection to the
 // Daemon is being made again.
 const lineReconnecting = "Reconnecting. Your draft is kept."
@@ -89,6 +93,9 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 	case a.problem.Get() != "":
 		return bannerLine{text: a.problem.Get(), bad: true, dismissible: true}
 	case a.link.Get() == linkStartFailed:
+		if *a.daemon.links == 0 {
+			return bannerLine{text: lineFirstStartFailed}
+		}
 		return bannerLine{text: lineStartFailed}
 	case a.link.Get() != linkUp:
 		return bannerLine{text: lineReconnecting}

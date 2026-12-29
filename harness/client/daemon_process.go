@@ -197,6 +197,17 @@ func Connect(ctx context.Context, cfg ConnectConfig) (*Client, error) {
 	return newSocketClient(newSocketDialer(socket, redial)), nil
 }
 
+// ConnectLazy returns a Client that finds or starts a Daemon on its first
+// request and reconnects automatically on later calls. Unlike Connect, an
+// initial startup failure does not permanently disable the Client: callers get
+// ErrStart with the same bounded backoff (0.5 s to 4 s) until a Daemon answers.
+func ConnectLazy(cfg ConnectConfig) *Client {
+	redial := func(ctx context.Context) (string, error) { return findOrStart(ctx, cfg) }
+	dialer := newSocketDialer("", redial)
+	dialer.at.ends = true
+	return newSocketClient(dialer)
+}
+
 // findOrStart returns the socket of a Daemon it finds, or of one it starts.
 func findOrStart(ctx context.Context, cfg ConnectConfig) (string, error) {
 	if err := ctx.Err(); err != nil {

@@ -5,6 +5,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -254,6 +255,28 @@ func TestStartPutsTheDaemonIntoTheHomeFolder(t *testing.T) {
 	if !sameFolder(t, status.DataDir, home) {
 		t.Errorf("the Daemon works in %s, want %s", status.DataDir, home)
 	}
+}
+
+func TestConnectLazyRecoversAfterInitialStartFailure(t *testing.T) {
+	dir := shortDir(t)
+	runDir := filepath.Join(dir, "run")
+	c := ConnectLazy(ConnectConfig{
+		RunDir:     runDir,
+		Version:    func() string { return helperVersion },
+		Executable: filepath.Join(dir, "missing-daemon"),
+		LogFile:    filepath.Join(dir, "daemon.log"),
+	})
+	if _, err := c.Status(t.Context()); !errors.Is(err, ErrStart) {
+		t.Fatalf("first Status err = %v, want ErrStart", err)
+	}
+
+	// Once a Daemon starts answering in runDir, the same Client recovers automatically.
+	sock := contract.SocketPath(runDir, 4242)
+	daemonAt(t, sock, helperVersion)
+	testkit.Eventually(t, "ConnectLazy recovers once Daemon appears", func() bool {
+		status, err := c.Status(t.Context())
+		return err == nil && status.Version == helperVersion
+	})
 }
 
 // sameFolder reports whether two paths lead to one folder.
