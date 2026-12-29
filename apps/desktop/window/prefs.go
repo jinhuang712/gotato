@@ -149,6 +149,9 @@ type preferences struct {
 	keys map[shortcutID]binding
 	// loadProblem describes a corrupt or unreadable prefs file discovered on startup.
 	loadProblem string
+	// corrupt marks an unreadable startup file so updates stay in memory without
+	// repeatedly failing to write or overwriting the user's file.
+	corrupt bool
 	// onError surfaces write failures without overwriting unreadable files.
 	onError func(string)
 }
@@ -156,13 +159,14 @@ type preferences struct {
 // newPreferences reads the Prefs of the file at path.
 func newPreferences(path string) *preferences {
 	p, err := readPrefs(path)
-	loadProblem := ""
+	loadProblem, corrupt := "", false
 	if err != nil {
 		// [FAILURE-CLASS] The window still opens with defaults while preserving the unreadable file.
 		p = defaultPrefs()
+		corrupt = true
 		loadProblem = problemOf("Window settings could not be read; using defaults without changing the file", err)
 	}
-	return &preferences{Signal: ui.NewSignalFunc(p, nil), path: path, keys: p.activeKeys(), loadProblem: loadProblem}
+	return &preferences{Signal: ui.NewSignalFunc(p, nil), path: path, keys: p.activeKeys(), loadProblem: loadProblem, corrupt: corrupt}
 }
 
 // change makes an edit of the Prefs, in the window at once and in the file. The
@@ -173,7 +177,7 @@ func (ps *preferences) change(edit func(p *Prefs)) {
 	p := ps.Peek().clone()
 	edit(&p)
 	ps.Set(p)
-	if ps.path == "" {
+	if ps.path == "" || ps.corrupt {
 		return
 	}
 	// [LIMITATION] A preference that could not be kept still applies until the window closes.

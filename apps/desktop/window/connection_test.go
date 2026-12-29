@@ -2,6 +2,7 @@ package window
 
 import (
 	"context"
+	"os"
 	"sync/atomic"
 	"testing"
 
@@ -135,10 +136,10 @@ func TestWindowRecoversWhenInitialDaemonStartFails(t *testing.T) {
 	d := &tellingDaemon{fakeDaemon: fake, asked: make(chan struct{}), refuse: make(chan error), tell: make(chan chan struct{})}
 	r := &rig{t: t, daemon: fake, posts: make(chan func(), 256)}
 	r.app = New(Config{
-		Backend: d,
-		Post:    func(fn func()) { r.posts <- fn },
-		Home:    "/Users/sam",
-		Problem: "The Daemon did not start: exit status 1",
+		Backend:      d,
+		Post:         func(fn func()) { r.posts <- fn },
+		Home:         "/Users/sam",
+		StartProblem: "The Daemon did not start: exit status 1",
 	})
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{})
@@ -157,11 +158,45 @@ func TestWindowRecoversWhenInitialDaemonStartFails(t *testing.T) {
 		t.Fatalf("expected %q after dismiss, saw %q", lineFirstStartFailed, r.tt.Texts())
 	}
 	// Also test auto-clearing the startup problem when the Daemon comes up without manual dismiss.
-	r.app.problem.Set(r.app.cfg.Problem)
+	r.app.startProblem.Set(r.app.cfg.StartProblem)
 	settle(r.tt)
 	d.opens()
 	r.pump("recovered session list", func() bool { return len(r.app.convs.sessions.Peek()) == 1 })
-	if r.app.problem.Peek() != "" || r.shows(lineFirstStartFailed) || r.shows("exit status 1") {
-		t.Fatalf("startup failure banner persisted after recovery: problem=%q texts=%q", r.app.problem.Peek(), r.tt.Texts())
+	if r.app.startProblem.Peek() != "" || r.shows(lineFirstStartFailed) || r.shows("exit status 1") {
+		t.Fatalf("startup failure banner persisted after recovery: startProblem=%q texts=%q", r.app.startProblem.Peek(), r.tt.Texts())
+	}
+}
+
+// When both Daemon startup fails and window.json is corrupt, recovering the
+// Daemon clears only the startup failure and still surfaces the corrupt prefs warning.
+func TestCorruptPrefsSurvivesInitialDaemonStartFailure(t *testing.T) {
+	prefsPath := t.TempDir() + "/window.json"
+	if err := os.WriteFile(prefsPath, []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeDaemon{keySet: true, events: make(chan core.Event, 1), cut: make(chan error), listed: []contract.SessionInfo{{ID: "s1", Title: "Recovered"}}}
+	d := &tellingDaemon{fakeDaemon: fake, asked: make(chan struct{}), refuse: make(chan error), tell: make(chan chan struct{})}
+	r := &rig{t: t, daemon: fake, posts: make(chan func(), 256)}
+	r.app = New(Config{
+		Backend:      d,
+		Post:         func(fn func()) { r.posts <- fn },
+		Home:         "/Users/sam",
+		PrefsPath:    prefsPath,
+		StartProblem: "The Daemon did not start: exit status 1",
+	})
+	t.Cleanup(r.app.Close)
+	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{})
+	r.app.Start()
+
+	<-d.asked
+	d.refuse <- errGone
+	r.pump("initial start failed", func() bool { return r.app.link.Peek() == linkStartFailed })
+	if !r.shows("The Daemon did not start: exit status 1") {
+		t.Fatalf("expected startup problem banner first, saw %q", r.tt.Texts())
+	}
+	d.opens()
+	r.pump("recovered session list", func() bool { return len(r.app.convs.sessions.Peek()) == 1 })
+	if !r.shows("Window settings could not be read") {
+		t.Fatalf("corrupt prefs warning was lost after Daemon recovery: %q", r.tt.Texts())
 	}
 }

@@ -30,20 +30,20 @@ func (s *spaceState) workIn(cv *conversation, dir string) {
 // first message may make meanwhile. A new conversation the person began since has
 // a place of its own.
 func (s *spaceState) workLater() func(dir string) {
-	cv, started := s.a.convs.current(), s.a.started.Peek()
+	cv, started := s.a.convs.currentPeek(), s.a.started.Peek()
 	return func(dir string) {
 		switch {
 		case cv != nil:
 			s.workIn(cv, dir)
 		case s.a.started.Peek() == started:
-			s.workIn(s.a.convs.current(), dir)
+			s.workIn(s.a.convs.currentPeek(), dir)
 		}
 	}
 }
 
 // move makes a conversation work in dir from its next message on.
 func (s *spaceState) move(cv *conversation, dir string) {
-	if dir == s.a.workspaceOf(cv) {
+	if dir == ui.Untrack(func() string { return s.a.workspaceOf(cv) }) {
 		return
 	}
 	cv.problem.Set("")
@@ -71,7 +71,7 @@ func notMoved(err error) string {
 // pickFolder lets the person choose the folder the conversation works in
 // with the system's dialog.
 func (s *spaceState) pickFolder() {
-	s.askFolder(s.a.workspaceOf(s.a.convs.current()), s.workLater())
+	s.askFolder(ui.Untrack(func() string { return s.a.workspaceOf(s.a.convs.currentPeek()) }), s.workLater())
 }
 
 // movedLine builds the quiet line over a message of the person that says where

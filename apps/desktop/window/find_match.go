@@ -222,6 +222,11 @@ func (f *finder) follow(v *streamView, hits *ui.Memo[[]findHit]) {
 		f.target.Set(findTarget{})
 		f.goTo(at)
 	})
+	ui.Watch(f.open.Get, func(open, _ bool) {
+		if !open {
+			v.found.Set(foundRow{})
+		}
+	})
 	ui.Watch(f.moves.Get, func(moves, _ int) {
 		if moves == f.shown {
 			return
@@ -232,13 +237,13 @@ func (f *finder) follow(v *streamView, hits *ui.Memo[[]findHit]) {
 			v.found.Set(foundRow{move: moves})
 			return
 		}
-		v.revealHit(hit, moves)
+		f.revealHit(v, hit, moves)
 	})
 }
 
 // revealHit brings a match into view: it opens the fold that holds it and
 // scrolls to its row.
-func (v *streamView) revealHit(hit findHit, moves int) {
+func (f *finder) revealHit(v *streamView, hit findHit, moves int) {
 	if hit.folded {
 		v.cv.open.Add(hit.row)
 	}
@@ -255,16 +260,25 @@ func (v *streamView) revealHit(hit findHit, moves int) {
 		if hit.folded {
 			wait = foldTime
 		}
-		ui.OnCleanup(ui.Current().After(wait, func() { v.found.Set(foundRow{move: moves}) }))
+		f.revealAfter(v, wait, foundRow{move: moves})
 		return
 	}
 	v.list.ScrollTo(at, 0)
 	target := foundRow{key: hit.row, item: hit.item, move: moves}
 	if hit.folded {
-		ui.OnCleanup(ui.Current().After(foldTime, func() { v.found.Set(target) }))
+		f.revealAfter(v, foldTime, target)
 		return
 	}
 	v.found.Set(target)
+}
+
+// revealAfter sets v.found to target after wait if Find is still open at target.move.
+func (f *finder) revealAfter(v *streamView, wait time.Duration, target foundRow) {
+	ui.OnCleanup(ui.Current().After(wait, func() {
+		if f.open.Peek() && f.moves.Peek() == target.move {
+			v.found.Set(target)
+		}
+	}))
 }
 
 // foundRow records the find move. A reply reveals its own match and

@@ -42,7 +42,7 @@ func cardPad(card CardPref) s.Attr {
 func (v *cardsView) cardInside(card CardPref) {
 	ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), cardPad(card), cardFades).Children(func() {
 		kind := cardOf(card.Name)
-		if cv := v.a.convs.current(); cv != nil || kind.always() {
+		if cv := v.a.convs.currentPeek(); cv != nil || kind.always() {
 			kind.body(v.a, cv, card)
 			cardControls(card)
 		}

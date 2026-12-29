@@ -1,12 +1,16 @@
 package window
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func TestHandingSentScopedBySessionAndFIFO(t *testing.T) {
@@ -17,23 +21,33 @@ func TestHandingSentScopedBySessionAndFIFO(t *testing.T) {
 		att := contract.Attachment{Path: path, Label: "Image 1"}
 		return []handed{{Attachment: att, key: key}}
 	}
-	a, b, c := mk("/tmp/a.png", "k-a"), mk("/tmp/b.png", "k-b"), mk("/tmp/c.png", "k-c")
+	a, b, c, d := mk("/tmp/a.png", "k-a"), mk("/tmp/b.png", "k-b"), mk("/tmp/c.png", "k-c"), mk("/tmp/d.png", "k-d")
 
-	h.recordSent("s1", "check [Image 1]", a)
-	h.recordSent("s1", "check [Image 1]", b)
-	h.recordSent("s2", "check [Image 1]", c)
+	h.recordSent("req-a", "s1", "check [Image 1]", a)
+	h.recordSent("req-b", "s1", "check [Image 1]", b)
+	h.recordSent("req-c", "s2", "check [Image 1]", c)
+	h.recordSent("req-d", "", "check [Image 1]", d)
 
-	// Refusal in s2 must not drop s1's entries.
-	h.discardSent("s2", "check [Image 1]")
-	if len(h.sent) != 1 || len(h.sent[sentEntryKey{session: "s1", text: sentKey("check [Image 1]")}]) != 2 {
-		t.Fatalf("unexpected sent map after s2 discard: %+v", h.sent)
+	// Another session must never steal an unmade session's pending entry.
+	if _, ok := h.popSent("s3", "check [Image 1]"); ok {
+		t.Fatal("s3 consumed unmade session entry")
 	}
-
-	// FIFO pop in s1 yields a then b, then map becomes empty.
-	first, ok1 := h.popHead(sentEntryKey{session: "s1", text: sentKey("check [Image 1]")})
-	second, ok2 := h.popHead(sentEntryKey{session: "s1", text: sentKey("check [Image 1]")})
-	if !ok1 || !ok2 || first[0].key != "k-a" || second[0].key != "k-b" || len(h.sent) != 0 {
-		t.Fatalf("FIFO pop mismatch: first=%v second=%v left=%d", first, second, len(h.sent))
+	// Refusing req-a removes only req-a, preserving req-b in s1.
+	h.discardSentByRequest("req-a")
+	gotB, okB := h.popSent("s1", "check [Image 1]")
+	if !okB || gotB[0].key != "k-b" {
+		t.Fatalf("expected req-b after discarding req-a, got %v (ok=%v)", gotB, okB)
+	}
+	// Assigning the unmade request binds it to s-new cleanly.
+	h.assignSession([]string{"req-d"}, "s-new")
+	gotD, okD := h.popSent("s-new", "check [Image 1]")
+	if !okD || gotD[0].key != "k-d" {
+		t.Fatalf("expected req-d bound to s-new, got %v (ok=%v)", gotD, okD)
+	}
+	// Discarding withdrawn/dropped text removes the s2 entry.
+	h.discardSentText("s2", "check [Image 1]")
+	if len(h.sent) != 0 {
+		t.Fatalf("expected empty sent queue after discardSentText, left=%+v", h.sent)
 	}
 }
 
@@ -64,7 +78,7 @@ func TestRefusedMessagePreservesMidDraftCaret(t *testing.T) {
 	r.app.draft.field.SetTextSelection(5, 5)
 	settle(r.tt)
 
-	// Simulate a refused message returning above the active draft.
+	// First refused message returns above active typing.
 	r.app.giveBack(unsent{session: r.app.convs.selected.Peek(), text: "earlier", why: "failed"})
 	settle(r.tt)
 
@@ -75,31 +89,28 @@ func TestRefusedMessagePreservesMidDraftCaret(t *testing.T) {
 	start, end := r.app.draft.field.TextSelection()
 	wantPos := len("earlier\n\n") + 5
 	if start != wantPos || end != wantPos {
-		t.Fatalf("caret = (%d,%d), want (%d,%d)", start, end, wantPos, wantPos)
+		t.Fatalf("caret after 1st refusal = (%d,%d), want (%d,%d)", start, end, wantPos, wantPos)
+	}
+
+	// Second refused message inserts between regained and active typing; caret stays at "hello| world".
+	r.app.giveBack(unsent{session: r.app.convs.selected.Peek(), text: "second", why: "failed again"})
+	settle(r.tt)
+
+	want2 := "earlier\n\nsecond\n\nhello world"
+	if got := r.app.draft.Peek(); got != want2 {
+		t.Fatalf("draft after 2nd refusal = %q, want %q", got, want2)
+	}
+	start, end = r.app.draft.field.TextSelection()
+	wantPos2 := len("earlier\n\nsecond\n\n") + 5
+	if start != wantPos2 || end != wantPos2 {
+		t.Fatalf("caret after 2nd refusal = (%d,%d), want (%d,%d)", start, end, wantPos2, wantPos2)
 	}
 }
 
-func TestPlacePickerOfferEqualAcrossUnrelatedSessionUpdates(t *testing.T) {
-	a := placeOffer{
-		picked:  "/work/a",
-		spaces:  []pickRow{{dir: "/work/a", label: "A"}},
-		folders: []pickRow{{dir: "/work/b", label: "b"}},
-	}
-	b := placeOffer{
-		picked:  "/work/a",
-		spaces:  []pickRow{{dir: "/work/a", label: "A"}},
-		folders: []pickRow{{dir: "/work/b", label: "b"}},
-	}
-	if !samePlaceOffer(a, b) {
-		t.Fatal("identical placeOffer snapshots compared unequal")
-	}
-	// Changing focus flag does not trigger memo invalidation.
-	b.focus = true
-	if !samePlaceOffer(a, b) {
-		t.Fatal("focus flag caused placeOffer inequality")
-	}
-	// Verify PlacePicker opens and survives a background session update without losing focus.
+func TestPlacePickerOfferEqualAcrossUnrelatedSessionAndWorkspaceUpdates(t *testing.T) {
 	r := newRig(t)
+	ws := contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{{ID: "w1", Name: "Alpha", Dir: "/work/a"}}}
+	r.app.spaces.list.hear(ws)
 	r.app.convs.sessions.hear([]contract.SessionInfo{
 		{ID: "s1", Workspace: "/work/a", Title: "One"},
 		{ID: "s2", Workspace: "/work/b", Title: "Two"},
@@ -107,16 +118,115 @@ func TestPlacePickerOfferEqualAcrossUnrelatedSessionUpdates(t *testing.T) {
 	settle(r.tt)
 	r.app.spaces.pickOpen.Set(true)
 	settle(r.tt)
-	r.tt.Key(0, ui.KeyDown)
-	settle(r.tt)
-	wasFocused := r.tt.Focused("b") || r.tt.Focused("No folder")
+
+	// Move focus onto the "No folder" row and verify focus is held.
+	for range 4 {
+		if r.tt.Focused("No folder") {
+			break
+		}
+		r.tt.Key(0, ui.KeyDown)
+		settle(r.tt)
+	}
+	if !r.tt.Focused("No folder") {
+		t.Fatal("failed to focus No folder row in PlacePicker")
+	}
+
+	// Unrelated session title update and identical workspace list reload must not rebuild or reset focus.
 	r.app.convs.sessions.hear([]contract.SessionInfo{
 		{ID: "s1", Workspace: "/work/a", Title: "Updated Title"},
 		{ID: "s2", Workspace: "/work/b", Title: "Two"},
 	})
+	r.app.spaces.list.hear(ws)
 	settle(r.tt)
-	stillFocused := r.tt.Focused("b") || r.tt.Focused("No folder")
-	if wasFocused && !stillFocused {
-		t.Fatal("background session update reset PlacePicker focus")
+	if !r.tt.Focused("No folder") {
+		t.Fatal("background session or workspace update reset PlacePicker focus")
+	}
+}
+
+func TestFindRevealsToolLineAndMidRunNoticeAndClearsOnClose(t *testing.T) {
+	k := newTalk(t)
+	k.asks("Run a long batch.")
+	k.works(36)
+	k.feed(core.NoticeCommitted{
+		Header: k.head(),
+		Message: models.Message{
+			ID:     "n-mid",
+			Role:   models.RoleNotice,
+			Notice: &models.NoticeInfo{Kind: core.NoticeReplyCutOff},
+			Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: "Mid-run notice checkpoint"}},
+		},
+	})
+	k.works(4)
+	k.says("Finished.", 0)
+
+	// Find jumps to the 40th tool call deep inside the folded work block.
+	k.tt.Key(ui.Cmd, ui.KeyF)
+	k.tt.Type("call-40")
+	k.rest()
+	if !k.seen("call-40") {
+		t.Fatalf("Find did not reveal deep tool call call-40")
+	}
+
+	// Replace query with a mid-run notice inside the same folded work block.
+	k.tt.Key(ui.Cmd, ui.KeyA)
+	k.tt.Type("Mid-run notice checkpoint")
+	k.rest()
+	if !k.seen("Mid-run notice checkpoint") {
+		t.Fatalf("Find did not reveal mid-run notice inside work block")
+	}
+
+	// Closing Find clears foundRow so refolding/reopening never jumps back.
+	k.tt.Key(0, ui.KeyEscape)
+	k.rest()
+	cv := k.app.convs.currentPeek()
+	if cv.view.found.Peek() != (foundRow{}) {
+		t.Fatalf("foundRow not cleared when Find closed: %+v", cv.view.found.Peek())
+	}
+}
+
+func TestLiveToolOutputFollowsBottomPausesOnScrollUpAndResumes(t *testing.T) {
+	lines := ui.NewSignal("")
+	live := ui.NewSignal(true)
+	appendLines := func(from, count int) {
+		var b strings.Builder
+		b.WriteString(lines.Peek())
+		for i := from; i < from+count; i++ {
+			fmt.Fprintf(&b, "output-line-%02d\n", i)
+		}
+		lines.Set(b.String())
+	}
+	appendLines(1, 30)
+
+	var place *ui.ScrollState
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			place = outputBlockLive(lines.Get, live.Get)
+		})
+	}, 400, 320)
+	settle(tt)
+
+	// Appending while live auto-follows the newest output at the bottom.
+	appendLines(31, 15)
+	settle(tt)
+	if place.MaxY() <= 0 || place.MaxY()-place.Y() > 8 {
+		t.Fatalf("live tool output did not follow bottom: y=%v maxY=%v", place.Y(), place.MaxY())
+	}
+
+	// Scrolling up pauses auto-follow when more output arrives.
+	place.ScrollTo(0, 0)
+	settle(tt)
+	appendLines(46, 15)
+	settle(tt)
+	if place.Y() > 8 {
+		t.Fatalf("auto-follow jumped away after user scrolled up: y=%v maxY=%v", place.Y(), place.MaxY())
+	}
+
+	// Scrolling back to bottom resumes auto-follow on subsequent output.
+	place.ScrollTo(0, place.MaxY())
+	settle(tt)
+	appendLines(61, 15)
+	settle(tt)
+	if place.MaxY()-place.Y() > 8 {
+		t.Fatalf("auto-follow did not resume at bottom: y=%v maxY=%v", place.Y(), place.MaxY())
 	}
 }

@@ -140,6 +140,7 @@ func (a *App) forget(id string) (open bool) {
 	}
 	a.unpin(id)
 	a.keepUnsentOf(id)
+	a.handing.discardSession(id)
 	return a.convs.selected.Peek() == id
 }
 

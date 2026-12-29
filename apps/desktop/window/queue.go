@@ -42,7 +42,7 @@ func (a *App) queueBlock() {
 				iconIn(iconQueue, colors.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(colors.text2))
 			})
-			ui.ScrollView().Style(s.Dynamic(func() s.Attr { return s.MaxHeight(a.room.dockBlockCap(queueMaxRows*queueRow, queueRow)) })).Children(func() {
+			ui.ScrollView().Style(s.MaxHeight(queueMaxRows * queueRow)).Children(func() {
 				ui.Column().Children(func() {
 					ui.For(a.convs.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
 				})
@@ -130,6 +130,7 @@ func (a *App) withdraw(id models.MessageID, then func(session string, back contr
 	}, func(back contract.Withdrawn, err error) {
 		switch {
 		case err == nil:
+			a.handing.discardSentText(cv.id, back.Text)
 			then(cv.id, back)
 		case client.IsCode(err, string(models.CodeInvalidState)):
 			// The Agent took the message first, and the conversation shows it.

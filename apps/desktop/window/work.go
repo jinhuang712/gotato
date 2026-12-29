@@ -73,7 +73,9 @@ func (a *App) workFold(v *streamView, key string, row func() streamRow) {
 // among the lines with no bar of its own.
 func (a *App) workItem(v *streamView, it *timeline.Item) {
 	if !isText(it) {
-		a.item(v, it)
+		wrap := ui.Column()
+		v.bringFoundItem(wrap, it.ID)
+		wrap.Children(func() { a.item(v, it) })
 		return
 	}
 	ui.Column().Style(style.Padding(gapTight, 0)).Children(func() { a.reply(v, it) })

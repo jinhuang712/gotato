@@ -40,10 +40,12 @@ type composerView struct {
 	a *App
 	// sendOpen says whether the menu of ways to send shows.
 	sendOpen *ui.Signal[bool]
+	// cardChrome tracks the composer card height excluding the draft field.
+	cardChrome *ui.Signal[float32]
 }
 
 func newComposerView(a *App) composerView {
-	return composerView{a: a, sendOpen: ui.NewSignal(false)}
+	return composerView{a: a, sendOpen: ui.NewSignal(false), cardChrome: ui.NewSignal(float32(0))}
 }
 
 // dock builds what stays under the conversation, in the reading column: the
@@ -157,29 +159,48 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 			c.a.handing.handedStrip()
 			ui.Row().Style(s.Align(s.Start)).Children(func() { c.draftField(dock, size) })
 		})
-		showProvider := func() bool {
-			width := size.Get().Width
-			return width == 0 || width > hideProviderAt
-		}
-		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
-			if c.a.cfg.PickFiles != nil {
-				iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
-			}
-			c.a.picker.modelButton(showProvider)
-			ui.Show(func() bool {
-				width := size.Get().Width
-				if c.a.convs.running() {
-					return width > hideEffortAt
-				}
-				return width == 0 || width > hideEffortIdleAt
-			}, c.a.picker.effortButton)
-			ui.Show(func() bool {
-				return showProvider() && (!c.a.convs.running() || size.Get().Width >= hidePlanAt)
-			}, c.a.models.planLabel)
-			ui.Spacer()
-			c.runControls(size)
-		})
+		c.trackChrome(size)
+		c.composerFooter(size)
 		c.a.handing.dropHint()
+	})
+}
+
+// trackChrome records the composer card height excluding the draft field so
+// stacked dock notices can size against the fixed composer chrome.
+func (c *composerView) trackChrome(card ui.Reader[ui.Size]) {
+	ui.Watch(func() float32 {
+		ch, fh := card.Get().Height, c.a.draft.field.Size().Get().Height
+		if ch <= 0 {
+			return 0
+		}
+		return max(0, ch-fh)
+	}, func(chrome, _ float32) { c.cardChrome.Set(chrome) })
+}
+
+// composerFooter builds the bottom control strip of the composer card.
+func (c *composerView) composerFooter(size ui.Reader[ui.Size]) {
+	showProvider := func() bool {
+		width := size.Get().Width
+		return width == 0 || width > hideProviderAt
+	}
+	showEffort := func() bool {
+		width := size.Get().Width
+		if c.a.convs.running() {
+			return width > hideEffortAt
+		}
+		return width == 0 || width > hideEffortIdleAt
+	}
+	ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
+		if c.a.cfg.PickFiles != nil {
+			iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
+		}
+		c.a.picker.modelButton(showProvider)
+		ui.Show(showEffort, c.a.picker.effortButton)
+		ui.Show(func() bool {
+			return showProvider() && (!c.a.convs.running() || size.Get().Width >= hidePlanAt)
+		}, c.a.models.planLabel)
+		ui.Spacer()
+		c.runControls(size)
 	})
 }
 

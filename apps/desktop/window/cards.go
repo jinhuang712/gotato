@@ -21,10 +21,15 @@ type cardsView struct {
 	// squeezed are the cards over the composer that stand as one line for want
 	// of room, and none until followRoom reads the room.
 	squeezed ui.Reader[[]string]
+	// composerHeight tracks the laid-out height of the composer card slot.
+	composerHeight *ui.Signal[float32]
 }
 
 func newCardsView(a *App) cardsView {
-	return cardsView{a: a, onRow: ui.NewSignal(""), sized: ui.NewSignal(""), squeezed: ui.NewSignalFunc[[]string](nil, nil)}
+	return cardsView{
+		a: a, onRow: ui.NewSignal(""), sized: ui.NewSignal(""),
+		squeezed: ui.NewSignalFunc[[]string](nil, nil), composerHeight: ui.NewSignal(float32(0)),
+	}
 }
 
 // setCard keeps where the person put a card and the size they gave it. A
@@ -54,6 +59,7 @@ func (v *cardsView) cardsIn(place string) {
 	var moved func()
 	if place == placeComposer {
 		moved = v.a.composerMoved
+		ui.Watch(func() float32 { return size.Get().Height }, func(h, _ float32) { v.composerHeight.Set(h) })
 	}
 	v.growsTo(field, func() float32 { return heightOf(spots.Get()) }, moved)
 	field.Children(func() {
@@ -135,7 +141,7 @@ func (v *cardsView) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 		}), s.Dynamic(v.cardMoves(name)))
 	v.a.lift.cells[name] = cell
 	card := ui.NewMemo(func() CardPref { return spot.Get().card })
-	if v.a.convs.current() == nil {
+	if v.a.convs.currentPeek() == nil {
 		cell.IgnoreInput(true).Children(func() { v.cardShown(ui.Box(), card) })
 		return
 	}
@@ -171,7 +177,7 @@ func lastSpot(name string, spots ui.Reader[[]cardSpot]) ui.Reader[cardSpot] {
 // room for a dragged one, and while it is dragged its spot, filled faintly,
 // fades in where it is.
 func (v *cardsView) cardMoves(name string) func() s.Attr {
-	match := cardMatch{v.a.convs.currentID(), name}
+	match := cardMatch{ui.Untrack(v.a.convs.currentID), name}
 	flies := ui.Animate(&ui.Transition{Animation: sizeMotion, Position: true, Size: true, Match: match})
 	yields := ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Match: match})
 	stays := s.Of(ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Opacity: true}), s.Background(colors.fill), s.BorderColor(s.Transparent))
@@ -211,13 +217,14 @@ func (v *cardsView) openCard(name string) {
 // are off while it stands as one line for want of room, and the way to the
 // other place.
 func (v *cardsView) cardMenu(m *letterMenu, card CardPref) {
-	if steps := v.a.convs.plan().steps; card.Name == cardProgress && len(steps) > 0 {
+	if steps := ui.Untrack(v.a.convs.plan).steps; card.Name == cardProgress && len(steps) > 0 {
 		c := ui.Current()
 		m.Item("Copy checklist", ui.KeyC).Icon(iconChecklist).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
 		m.Separator()
 	}
+	smallOnly := ui.Untrack(func() bool { return v.smallOnly(card) })
 	for _, size := range cardSizes[card.Place] {
-		m.Item(cardSizeLabel(card.Place, size), sizeKeys[size]).Radio(card.Size == size).Disabled(v.smallOnly(card)).OnClick(func() {
+		m.Item(cardSizeLabel(card.Place, size), sizeKeys[size]).Radio(card.Size == size).Disabled(smallOnly).OnClick(func() {
 			v.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
 		})
 	}

@@ -66,23 +66,26 @@ func maskEnds(list ui.Element, height, reach, over, under float32) {
 // what text reads, can be selected, scrolls once it is taller than toolBodyMax,
 // and follows the bottom edge while live reports true and the reader has not
 // scrolled up.
-func outputBlockLive(text func() string, live func() bool) {
+func outputBlockLive(text func() string, live func() bool) *ui.ScrollState {
 	view := ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusBlock), s.Background(colors.fill))
+	var place *ui.ScrollState
 	if live != nil {
-		place := ui.NewScrollState()
+		type scrollPos struct{ y, maxY float32 }
+		place = ui.NewScrollState()
 		view.TrackScroll(place)
 		following := true
 		const endSlack = 8
-		ui.Watch(func() float32 { return place.Y() }, func(y, _ float32) {
-			following = place.MaxY()-y <= endSlack
-		})
-		ui.Watch(func() float32 { return place.MaxY() }, func(maxY, before float32) {
-			if maxY > before && following && ui.Untrack(live) {
-				place.ScrollTo(0, maxY)
+		ui.Watch(func() scrollPos { return scrollPos{place.Y(), place.MaxY()} }, func(now, prev scrollPos) {
+			if now.y != prev.y {
+				following = now.maxY-now.y <= endSlack || (prev.maxY > 0 && prev.maxY-now.y <= endSlack)
+			}
+			if now.maxY > prev.maxY && following && ui.Untrack(live) {
+				place.ScrollTo(0, now.maxY)
 			}
 		})
 	}
 	view.Children(func() {
 		ui.Text(text).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.LineHeight(lineHeight), s.TextColor(colors.text2), s.Padding(gapLoose+2, toolPad))
 	})
+	return place
 }

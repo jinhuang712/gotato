@@ -42,7 +42,7 @@ func (a *App) promptBack(backend Backend, cv *conversation, p contract.Prompt, b
 	a.daemon.post(func() {
 		if client.NotRun(err) && a.convs.selected.Peek() == cv.id && !ui.Untrack(a.draft.goesBack) && a.draft.Peek() == back.kept && !a.draft.composing() {
 			a.convs.sends.answered(p.RequestID)
-			cv.problem.Set(a.refused(cv, p.Text, err))
+			cv.problem.Set(a.refused(cv, p.RequestID, err))
 			a.draft.pickAgain(back, a.handing.adopt(p.Text, p.Attachments))
 			return
 		}

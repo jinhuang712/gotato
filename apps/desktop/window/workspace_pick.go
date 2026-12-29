@@ -62,7 +62,11 @@ func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 		offer := ui.NewMemoFunc(func() placeOffer {
 			picked := s.a.here()
 			spaces, folders := s.offered(picked)
-			return placeOffer{picked: picked, spaces: spaces, folders: folders}
+			visitID := ""
+			if w, ok := s.places().byDir(picked); ok {
+				visitID = w.ID
+			}
+			return placeOffer{picked: picked, visitWorkspaceID: visitID, spaces: spaces, folders: folders}
 		}, samePlaceOffer)
 		focusedOnce := false
 		scrolling(placeTall, func() {
@@ -77,14 +81,15 @@ func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 }
 
 type placeOffer struct {
-	picked  string
-	spaces  []pickRow
-	folders []pickRow
-	focus   bool
+	picked           string
+	visitWorkspaceID string
+	spaces           []pickRow
+	folders          []pickRow
+	focus            bool
 }
 
 func samePlaceOffer(a, b placeOffer) bool {
-	return a.picked == b.picked && slices.Equal(a.spaces, b.spaces) && slices.Equal(a.folders, b.folders)
+	return a.picked == b.picked && a.visitWorkspaceID == b.visitWorkspaceID && slices.Equal(a.spaces, b.spaces) && slices.Equal(a.folders, b.folders)
 }
 
 // inSpace says the place a conversation works in is a named Workspace. A
@@ -142,7 +147,7 @@ func (s *spaceState) placeRows(cur placeOffer) {
 	}
 	panelRoom()
 	s.placeActions()
-	s.placeVisit(picked)
+	s.placeVisit(cur)
 }
 
 // placeActions builds the two ways to choose a place of one's own: a folder,
@@ -162,20 +167,21 @@ func (s *spaceState) placeActions() {
 
 // placeVisit builds the way to the place in use: the view of a Workspace, or
 // a folder in Finder. No folder has none.
-func (s *spaceState) placeVisit(dir string) {
+func (s *spaceState) placeVisit(cur placeOffer) {
 	row := pickRow{label: revealLabel, icon: iconLaunch}
 	// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
 	visit := s.a.opener.reveal
-	if w, ok := s.places().byDir(dir); ok {
-		row, visit = pickRow{label: "Open Workspace", icon: iconWorkspace}, func(string) { s.open(w.ID) }
+	if cur.visitWorkspaceID != "" {
+		id := cur.visitWorkspaceID
+		row, visit = pickRow{label: "Open Workspace", icon: iconWorkspace}, func(string) { s.open(id) }
 	}
-	if dir == "" || visit == nil {
+	if cur.picked == "" || visit == nil {
 		return
 	}
 	panelRoom()
 	placeRow("visit", row).OnClick(func() {
 		s.pickOpen.Set(false)
-		visit(dir)
+		visit(cur.picked)
 	})
 }
 

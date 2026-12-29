@@ -24,15 +24,15 @@ func (startless) Sessions(context.Context) ([]contract.SessionInfo, error) { ret
 
 func (startless) Notices(context.Context, func(), func(contract.Notice)) error { return errGone }
 
-// When the Daemon is gone and a new one does not start, the line over the
-// composer says so in place of "Reconnecting".
+// When no Daemon has ever answered and a new one does not start, the line over
+// the composer says so in place of "Reconnecting".
 func TestAFailedStartSaysSo(t *testing.T) {
 	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 1)}, posts: make(chan func(), 256)}
 	r.app = New(Config{Backend: startless{r.daemon}, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTester(r.app.View, rigWidth, rigHeight)
 	r.app.Start()
-	r.pump("the line of a failed start", func() bool { return r.shows(lineStartFailed) })
+	r.pump("the line of a failed start", func() bool { return r.shows(lineFirstStartFailed) })
 	if r.shows("Reconnecting") {
 		t.Fatalf("the window shows both lines: %q", r.tt.Texts())
 	}

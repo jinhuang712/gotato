@@ -28,10 +28,12 @@ type modelsView struct {
 	held   *ui.Signal[map[string]*mirror[contract.ProviderModels]]
 	unread *ui.Signal[string]
 	// keyOpen is the provider whose key field shows, keyDraft what is
-	// typed in it, and keySaving whether a save is in flight.
+	// typed in it, keySaving whether a save is in flight, and keyGen the
+	// generation token guarding asynchronous save completion.
 	keyOpen   *ui.Signal[string]
 	keyDraft  *ui.Signal[string]
 	keySaving *ui.Signal[bool]
+	keyGen    uint64
 	// providerSearch looks through the catalog's providers, and modelSearch
 	// through the models.
 	providerSearch, modelSearch listSearch
@@ -108,6 +110,8 @@ func (m *modelsView) leave() {
 		models.leave()
 	}
 	m.held.Set(map[string]*mirror[contract.ProviderModels]{})
+	m.keyGen++
+	m.keySaving.Set(false)
 	m.keyOpen.Set("")
 	m.keyDraft.Set("")
 	m.providerSearch.close()

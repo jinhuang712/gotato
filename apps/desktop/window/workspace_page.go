@@ -68,8 +68,8 @@ func (s *spaceState) open(id string) *spacePage {
 // another Workspace.
 func (s *spaceState) openNew() *spacePage {
 	p := s.newPage("")
-	dir := s.a.here()
-	if _, named := s.places().byDir(dir); dir != "" && dir != s.a.cfg.Home && !named {
+	dir := ui.Untrack(s.a.here)
+	if _, named := ui.Untrack(s.places).byDir(dir); dir != "" && dir != s.a.cfg.Home && !named {
 		p.folders.Set([]string{dir})
 	}
 	s.a.panes.showSpace(p)
@@ -94,7 +94,7 @@ func (s *spaceState) skillsOf(id string) func() daemonCall[[]contract.SkillInfo]
 // loadSkills asks again for the skills of the Workspace that p shows, once the
 // list has it.
 func (s *spaceState) loadSkills(p *spacePage) {
-	if _, ok := s.byID(p.id); ok {
+	if ui.Untrack(func() bool { _, ok := s.byID(p.id); return ok }) {
 		p.skills.reload()
 	}
 }

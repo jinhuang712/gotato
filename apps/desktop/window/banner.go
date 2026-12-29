@@ -17,11 +17,8 @@ const lineFirstStartFailed = "The Daemon did not start. Trying again."
 // Daemon is being made again.
 const lineReconnecting = "Reconnecting. Your draft is kept."
 
-// The vertical bounds of a banner over the composer, in points.
-const (
-	bannerMaxHeight = 110
-	bannerMinHeight = 40
-)
+// The vertical bound of a banner over the composer, in points.
+const bannerMaxHeight = 110
 
 // bannerLine is the one line over the composer that says what is wrong, and
 // whether it is a problem of the last message, shown in red, or a state of
@@ -36,8 +33,7 @@ type bannerLine struct {
 // blocks nothing.
 func (a *App) banner() {
 	line := ui.NewMemo(func() bannerLine { return a.bannerText(a.convs.current()) })
-	maxH := func() float32 { return a.room.dockBlockCap(bannerMaxHeight, bannerMinHeight) }
-	lineBlockWith(line, maxH, a.dismissBanner)
+	lineBlockWith(line, a.dismissBanner)
 }
 
 // dismissBanner clears the active dismissible error banner.
@@ -46,16 +42,20 @@ func (a *App) dismissBanner() {
 		cv.problem.Set("")
 		return
 	}
+	if a.startProblem.Peek() != "" {
+		a.startProblem.Set("")
+		return
+	}
 	a.problem.Set("")
 }
 
 // lineBlock builds a bannerLine as a block with its icon, while it has a text.
 func lineBlock(line *ui.Memo[bannerLine]) {
-	lineBlockWith(line, func() float32 { return bannerMaxHeight }, nil)
+	lineBlockWith(line, nil)
 }
 
 // lineBlockWith builds a height-bounded bannerLine with an optional dismiss button.
-func lineBlockWith(line *ui.Memo[bannerLine], maxHeight func() float32, dismiss func()) {
+func lineBlockWith(line *ui.Memo[bannerLine], dismiss func()) {
 	ui.Show(func() bool { return line.Get().text != "" }, func() {
 		hasDismiss := func() bool { return dismiss != nil && line.Get().dismissible }
 		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Center), s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(colors.text2), s.Background(colors.fill),
@@ -63,7 +63,7 @@ func lineBlockWith(line *ui.Memo[bannerLine], maxHeight func() float32, dismiss 
 			s.When(func() bool { return line.Get().bad }, s.TextColor(colors.bad), s.Background(colors.badSoft))).
 			Children(func() {
 				ui.Show(func() bool { return line.Get().bad }, lineIcon(iconAlert), lineIcon(iconReconnect))
-				ui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr { return s.MaxHeight(maxHeight()) })).Children(func() {
+				ui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.MaxHeight(bannerMaxHeight)).Children(func() {
 					ui.Text(func() string { return line.Get().text }).Selectable().Style(s.FontSize(sizeCaption))
 				})
 				if dismiss != nil {
@@ -90,6 +90,8 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 	switch {
 	case cv != nil && cv.problem.Get() != "":
 		return bannerLine{text: cv.problem.Get(), bad: true, dismissible: true}
+	case a.startProblem.Get() != "":
+		return bannerLine{text: a.startProblem.Get(), bad: true, dismissible: true}
 	case a.problem.Get() != "":
 		return bannerLine{text: a.problem.Get(), bad: true, dismissible: true}
 	case a.link.Get() == linkStartFailed:

@@ -224,10 +224,48 @@ func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 
 // openKey opens the key field of a provider, empty.
 func (m *modelsView) openKey(id string) {
+	m.keyGen++
 	m.keySaving.Set(false)
 	m.keyDraft.Set("")
 	m.keyOpen.Set(id)
 	m.form.asks()
+}
+
+// closeKey closes the open key field and discards any unsaved key draft.
+func (m *modelsView) closeKey() {
+	m.keyGen++
+	m.keySaving.Set(false)
+	m.keyDraft.Set("")
+	m.keyOpen.Set("")
+}
+
+// saveKey submits the trimmed key draft for provider id, keeping the draft on
+// failure and ignoring stale completions after cancel or provider switch.
+func (m *modelsView) saveKey(id string) {
+	if m.keySaving.Peek() {
+		return
+	}
+	value := strings.TrimSpace(m.keyDraft.Peek())
+	if value == "" {
+		m.closeKey()
+		return
+	}
+	m.keyGen++
+	gen := m.keyGen
+	m.keySaving.Set(true)
+	done := m.told("The key could not be saved", id, func() {
+		if m.keyGen == gen && m.keyOpen.Peek() == id && strings.TrimSpace(m.keyDraft.Peek()) == value {
+			m.closeKey()
+		}
+	})
+	m.a.catalog.change(change[contract.Catalog]{
+		send: func(daemon Backend, ctx context.Context) error { return daemon.SetKey(ctx, id, value) },
+	}, func(err error) {
+		if m.keyGen == gen {
+			m.keySaving.Set(false)
+		}
+		done(err)
+	})
 }
 
 // keyField builds the masked field a provider's key is typed into, under its
@@ -235,39 +273,17 @@ func (m *modelsView) openKey(id string) {
 // keeps the masked draft until the Daemon accepts it so a failed save does not
 // force re-pasting; success or cancel clears the draft immediately.
 func (m *modelsView) keyField(p contract.ProviderInfo) {
-	closeKey := func() {
-		m.keySaving.Set(false)
-		m.keyDraft.Set("")
-		m.keyOpen.Set("")
-	}
-	save := func() {
-		if m.keySaving.Peek() {
-			return
-		}
-		value := strings.TrimSpace(m.keyDraft.Peek())
-		if value == "" {
-			closeKey()
-			return
-		}
-		m.keySaving.Set(true)
-		done := m.told("The key could not be saved", p.ID, closeKey)
-		m.a.catalog.change(change[contract.Catalog]{
-			send: func(daemon Backend, ctx context.Context) error { return daemon.SetKey(ctx, p.ID, value) },
-		}, func(err error) {
-			m.keySaving.Set(false)
-			done(err)
-		})
-	}
+	save := func() { m.saveKey(p.ID) }
 	verb := "Add"
 	if p.Connected {
 		verb = "Save"
 	}
 	ui.Row().Key("key").Style(s.Padding(0, rowEnd, gapLoose, rowStart+providerMarkSize+rowGap), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
-		key := field("key-field", m.keyDraft, "Paste the "+p.Name+" key").Password(true)
+		key := field("key-field", m.keyDraft, "Paste the "+p.Name+" key").Password(true).ReadOnly(m.keySaving.Get)
 		key.OnSubmit(save)
 		key.AutoFocus().Style(s.Grow(1)).Label("Key")
 		solid(textButton("key-save", verb, nil, nil)).Disabled(m.keySaving.Get).Style(s.NoShrink(true), s.Disabled(s.Opacity(alphaMuted))).OnClick(save)
-		textButton("key-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(closeKey)
+		textButton("key-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(m.closeKey)
 	})
 }
 

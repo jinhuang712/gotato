@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -42,6 +43,60 @@ func TestDeepQueueAndLongBannerKeepStopInViewAtHighZoom(t *testing.T) {
 	}
 }
 
+func TestStackedDockBlocksKeepStopInViewAt200Zoom(t *testing.T) {
+	sources := make([]core.MessageSource, 12)
+	for i := range sources {
+		sources[i] = core.MessageSourceFollowUp
+	}
+	k := newQueue(t, sources...)
+	k.feed(core.MessageDropped{Header: k.head(), MessageID: "q1", Source: core.MessageSourceFollowUp, Why: "run_ended"})
+	cv := k.app.convs.currentPeek()
+	cv.problem.Set("Provider failed: " + strings.Repeat("stacked error detail ", 120))
+	k.pasteImage(pngOf(t, 32, 32, teal))
+	k.app.room.zoomTo(2)
+	minW, minH := k.app.MinSize()
+	k.tt.Resize(float32(minW), float32(minH))
+	k.rest()
+
+	stop := findIn(t, k.tt, "Stop")
+	if stop.Y < 0 || stop.Y+stop.H > float32(minH) {
+		t.Fatalf("stacked dock blocks + attachment at 200%% zoom pushed Stop off-screen: %+v (window %dx%d)", stop, minW, minH)
+	}
+}
+
+func TestNarrowIdleComposerHidesEffortButton(t *testing.T) {
+	r := newRig(t)
+	r.app.room.zoomTo(2)
+	r.tt.Resize(minWidth, minHeight)
+	settle(r.tt)
+
+	// At 200% zoom and 640px wide, logical width is 320pt with dock padding leaving
+	// composer width <= hideEffortIdleAt (280pt), so effort hides cleanly.
+	if r.shows("Medium") || r.shows("High") || r.shows("Low") {
+		t.Fatalf("expected effort selector hidden in narrow idle composer, saw %q", r.tt.Texts())
+	}
+	send := findIn(t, r.tt, "Send")
+	if send.X+send.W > float32(minWidth) {
+		t.Fatalf("Send button overflowed narrow window: %+v", send)
+	}
+}
+
+func TestShowProblemSurfacesDismissibleBanner(t *testing.T) {
+	r := newRig(t)
+	r.app.ShowProblem("Could not open env: permission denied")
+	settle(r.tt)
+	if !r.shows("Could not open env: permission denied") {
+		t.Fatalf("expected ShowProblem banner, saw %q", r.tt.Texts())
+	}
+	if err := r.tt.Click("Dismiss"); err != nil {
+		t.Fatalf("click Dismiss: %v", err)
+	}
+	settle(r.tt)
+	if r.app.problem.Peek() != "" {
+		t.Fatalf("problem banner still set after Dismiss: %q", r.app.problem.Peek())
+	}
+}
+
 func TestStopButtonShowsReactiveStoppingFeedback(t *testing.T) {
 	k := newQueue(t)
 	k.rest()
@@ -75,5 +130,40 @@ func TestStopButtonShowsReactiveStoppingFeedback(t *testing.T) {
 	k.until("abort failure clears stopAsked", func() bool { return cv.stopAsked.Peek() == models.RunID("") && cv.problem.Peek() != "" })
 	if k.shows("Stopping") {
 		t.Fatal("Stopping stayed visible after abort failed")
+	}
+}
+
+type blockingAbortDaemon struct {
+	*fakeDaemon
+	gate chan error
+}
+
+func (b *blockingAbortDaemon) Abort(ctx context.Context, id string) error {
+	select {
+	case err := <-b.gate:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestStaleAbortFailureDoesNotClearNextRunStopAsked(t *testing.T) {
+	k := newQueue(t)
+	gate := make(chan error, 1)
+	k.app.daemon.backend = &blockingAbortDaemon{fakeDaemon: k.daemon, gate: gate}
+	k.rest()
+
+	cv := k.app.convs.currentPeek()
+	k.clickNamed("Stop")
+	k.rest()
+	if cv.stopAsked.Peek() == "" {
+		t.Fatal("expected stopAsked set for run 1")
+	}
+	// Simulate a second Run already having stopAsked recorded before run 1's Abort fails.
+	cv.stopAsked.Set("run-2")
+	gate <- fmt.Errorf("stale abort error")
+	k.until("stale abort error surfaced", func() bool { return cv.problem.Peek() != "" })
+	if got := cv.stopAsked.Peek(); got != "run-2" {
+		t.Fatalf("stale abort error overwrote stopAsked: got %q, want run-2", got)
 	}
 }

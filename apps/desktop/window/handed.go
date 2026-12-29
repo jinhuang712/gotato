@@ -49,21 +49,25 @@ type handing struct {
 	over *ui.Signal[bool]
 	lit  *ui.Signal[string]
 	// sent are the files of the messages sent from here that do not show in
-	// the conversation yet, queued in FIFO order per (session, sentKey).
-	sent map[sentEntryKey][][]handed
+	// the conversation yet, kept in FIFO order with request and session scope.
+	sent []sentEntry
 	// regained is the text at the top of the draft that came back unsent, as
 	// far as the draft still starts with it.
 	regained string
 }
 
-type sentEntryKey struct {
+const maxSentEntries = 64
+
+type sentEntry struct {
+	request string
 	session string
 	text    string
+	files   []handed
 }
 
 func newHanding(d *draft, convs *conversations, th *thumbs, o *opener) handing {
 	return handing{
-		draft: d, convs: convs, thumbs: th, opener: o, sent: map[sentEntryKey][][]handed{},
+		draft: d, convs: convs, thumbs: th, opener: o,
 		files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""),
 	}
 }
@@ -109,45 +113,60 @@ func sentKey(text string) string {
 	return strings.TrimSpace(contract.AttachmentMark.ReplaceAllString(text, "[]"))
 }
 
-// recordSent queues handed files for a submitted message scoped to session.
-func (h *handing) recordSent(session, text string, files []handed) {
-	k := sentEntryKey{session: session, text: sentKey(text)}
-	h.sent[k] = append(h.sent[k], files)
-}
-
-// discardSent removes one pending attachment entry for a refused submission.
-func (h *handing) discardSent(session, text string) {
-	k := sentEntryKey{session: session, text: sentKey(text)}
-	if !h.popTail(k) && session != "" {
-		h.popTail(sentEntryKey{session: "", text: k.text})
+// recordSent queues handed files for a submitted message scoped to request and session.
+func (h *handing) recordSent(request, session, text string, files []handed) {
+	h.sent = append(h.sent, sentEntry{request: request, session: session, text: sentKey(text), files: files})
+	if len(h.sent) > maxSentEntries {
+		h.sent = h.sent[len(h.sent)-maxSentEntries:]
 	}
 }
 
-func (h *handing) popTail(k sentEntryKey) bool {
-	q := h.sent[k]
-	if len(q) == 0 {
-		return false
+// assignSession binds pending new-conversation attachment entries to the created session.
+func (h *handing) assignSession(requests []string, session string) {
+	if session == "" || len(requests) == 0 {
+		return
 	}
-	if len(q) == 1 {
-		delete(h.sent, k)
-	} else {
-		h.sent[k] = q[:len(q)-1]
+	for i := range h.sent {
+		if h.sent[i].session == "" && slices.Contains(requests, h.sent[i].request) {
+			h.sent[i].session = session
+		}
 	}
-	return true
 }
 
-func (h *handing) popHead(k sentEntryKey) ([]handed, bool) {
-	q := h.sent[k]
-	if len(q) == 0 {
+// discardSentByRequest removes the pending attachment entry for a refused request.
+func (h *handing) discardSentByRequest(request string) {
+	if request == "" {
+		return
+	}
+	h.sent = slices.DeleteFunc(h.sent, func(e sentEntry) bool { return e.request == request })
+}
+
+// discardSentText removes the oldest pending attachment entry matching session and text.
+func (h *handing) discardSentText(session, text string) {
+	norm := sentKey(text)
+	at := slices.IndexFunc(h.sent, func(e sentEntry) bool { return e.session == session && e.text == norm })
+	if at >= 0 {
+		h.sent = slices.Delete(h.sent, at, at+1)
+	}
+}
+
+// discardSession drops any pending attachment entries belonging to a deleted session.
+func (h *handing) discardSession(session string) {
+	if session == "" {
+		return
+	}
+	h.sent = slices.DeleteFunc(h.sent, func(e sentEntry) bool { return e.session == session })
+}
+
+func (h *handing) popSent(session, text string) ([]handed, bool) {
+	norm := sentKey(text)
+	at := slices.IndexFunc(h.sent, func(e sentEntry) bool { return e.session == session && e.text == norm })
+	if at < 0 {
 		return nil, false
 	}
-	first := q[0]
-	if len(q) == 1 {
-		delete(h.sent, k)
-	} else {
-		h.sent[k] = q[1:]
-	}
-	return first, true
+	files := h.sent[at].files
+	h.sent = slices.Delete(h.sent, at, at+1)
+	return files, true
 }
 
 // arrival is how a message comes into the conversation: one with files that
@@ -155,11 +174,7 @@ func (h *handing) popHead(k sentEntryKey) ([]handed, bool) {
 // other is there. A pasted image, which has a path only once it was sent,
 // keeps the picture it had.
 func (h *handing) arrival(session, text string, files []handed) s.Attr {
-	norm := sentKey(text)
-	before, ok := h.popHead(sentEntryKey{session: session, text: norm})
-	if !ok && session != "" {
-		before, ok = h.popHead(sentEntryKey{session: "", text: norm})
-	}
+	before, ok := h.popSent(session, text)
 	if !ok {
 		return s.Attr{}
 	}

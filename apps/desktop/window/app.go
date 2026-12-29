@@ -41,6 +41,9 @@ type Config struct {
 	// Problem is what went wrong before the window opened, such as a Daemon
 	// that did not start. The window shows it over the composer.
 	Problem string
+	// StartProblem is why the initial Daemon connection failed when launching
+	// with a lazy backend. It clears automatically once the Daemon answers.
+	StartProblem string
 	// PrefsPath is the file the person's Prefs are kept in. Empty keeps them
 	// in memory only.
 	PrefsPath string
@@ -75,8 +78,9 @@ type App struct {
 	// the window follows of each.
 	convs *conversations
 	// problem is what the last call that belongs to no conversation could not
-	// do.
-	problem *ui.Signal[string]
+	// do, and startProblem holds a recoverable Daemon startup failure.
+	problem      *ui.Signal[string]
+	startProblem *ui.Signal[string]
 	// unsent are the messages the Daemon refused while the person was
 	// elsewhere, and those that may not have arrived, in the order they were sent.
 	unsent *ui.Signal[[]unsent]
@@ -192,16 +196,17 @@ func New(cfg Config) *App {
 		cfg.Problem = prefs.loadProblem
 	}
 	a := &App{
-		cfg:       cfg,
-		daemon:    d,
-		stop:      stop,
-		problem:   ui.NewSignal(cfg.Problem),
-		unsent:    ui.NewSignalFunc[[]unsent](nil, nil),
-		link:      ui.NewSignal(linkUp),
-		started:   ui.NewSignal(0),
-		draft:     newDraft(),
-		workspace: ui.NewSignal(cfg.Workspace),
-		prefs:     prefs,
+		cfg:          cfg,
+		daemon:       d,
+		stop:         stop,
+		problem:      ui.NewSignal(cfg.Problem),
+		startProblem: ui.NewSignal(cfg.StartProblem),
+		unsent:       ui.NewSignalFunc[[]unsent](nil, nil),
+		link:         ui.NewSignal(linkUp),
+		started:      ui.NewSignal(0),
+		draft:        newDraft(),
+		workspace:    ui.NewSignal(cfg.Workspace),
+		prefs:        prefs,
 	}
 	prefs.onError = func(msg string) {
 		if a.problem.Peek() == "" {
@@ -235,6 +240,7 @@ func (a *App) initViews() {
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
 	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
+	a.convs.onDropped = a.handing.discardSentText
 	a.picker = newModelPicker(a.convs, a.catalog, a.popups)
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs(a.daemon.ctx, a.cfg.Preview, a.daemon.post)

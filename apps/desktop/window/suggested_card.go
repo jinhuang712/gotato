@@ -42,7 +42,6 @@ var underRule = s.Of(s.FontSize(sizeUI), s.LineHeight(underRuleLeading))
 // grows upward with a longer rule.
 func (r *suggestedRules) ruleCard() {
 	a := r.a
-	r.followSuggestion()
 	now := ui.NewMemoFunc(r.suggestionNow, nil)
 	ui.Show(func() bool { return now.Get().ID != "" }, func() {
 		block().Key("suggested-rule").Style(s.Padding(gapLoose*2, gapLoose+2, gapLoose+2, gapLoose*2)).Children(func() {

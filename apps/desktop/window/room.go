@@ -167,18 +167,25 @@ func (r *roomView) freeOverComposer() float32 {
 	return tall - headerHeight - roomReading
 }
 
-// dockComposerReserve keeps the header, composer card, and minimal reading band
-// visible while scrollable dock blocks (banner, queue) share the rest.
-const dockComposerReserve = headerHeight + 170
+const (
+	// dockOuterGap reserves the header, dock bottom padding, and column gaps.
+	dockOuterGap = headerHeight + dockFoot + 2*gapLoose
+	// composerMinChrome is the fallback non-field composer height before first layout.
+	composerMinChrome = composerPadTop + composerPadFoot + gapLoose + sendSize
+)
 
-// dockBlockCap returns the max height for a scrollable block above the composer
-// so long errors or deep queues never push Stop or the composer off-screen.
-func (r *roomView) dockBlockCap(most, least float32) float32 {
+// dockNoticesCap returns the max height for the combined notice and queue stack
+// above the composer so long errors, dropped lines, and deep queues never push
+// Stop or the composer off-screen.
+func (r *roomView) dockNoticesCap(chrome, cardsH, folderH float32) float32 {
 	tall := r.size.Get().Height
 	if tall == 0 {
-		return most
+		return math.MaxFloat32
 	}
-	return min(most, max(least, (tall-dockComposerReserve)/2))
+	if chrome <= 0 {
+		chrome = composerMinChrome
+	}
+	return max(0, tall-dockOuterGap-folderH-cardsH-chrome-composerRow)
 }
 
 // sideShown reports whether the sidebar shows: as the person chose while

@@ -2,9 +2,7 @@ package window
 
 import (
 	"math"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 
@@ -56,20 +54,41 @@ func (d *draft) write(text string) {
 }
 
 // writePreservingCaret replaces the draft with text while keeping the user's
-// caret/selection shifted intact when text prepends content ahead of the
-// existing draft (e.g. a refused message returning above active typing).
+// caret/selection shifted intact when text inserts content into or ahead of the
+// existing draft (e.g. one or more refused messages returning above typing).
 func (d *draft) writePreservingCaret(text string) {
 	prev := d.Peek()
-	if d.field == nil || prev == "" || !strings.HasSuffix(text, prev) {
+	if d.field == nil || prev == "" {
+		d.write(text)
+		return
+	}
+	prevRunes, nextRunes := []rune(prev), []rune(text)
+	inserted := len(nextRunes) - len(prevRunes)
+	if inserted <= 0 {
+		d.write(text)
+		return
+	}
+	suffix := 0
+	for suffix < len(prevRunes) && prevRunes[len(prevRunes)-1-suffix] == nextRunes[len(nextRunes)-1-suffix] {
+		suffix++
+	}
+	prefix := 0
+	for prefix < len(prevRunes)-suffix && prevRunes[prefix] == nextRunes[prefix] {
+		prefix++
+	}
+	if prefix+suffix != len(prevRunes) {
 		d.write(text)
 		return
 	}
 	start, end := d.field.TextSelection()
-	added := utf8.RuneCountInString(text) - utf8.RuneCountInString(prev)
 	d.write(text)
-	if added > 0 {
-		d.field.SetTextSelection(start+added, end+added)
+	if start >= prefix {
+		start += inserted
 	}
+	if end >= prefix {
+		end += inserted
+	}
+	d.field.SetTextSelection(start, end)
 }
 
 // empty leaves the composer blank once its text is taken for a message. It is no

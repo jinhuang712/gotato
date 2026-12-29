@@ -50,11 +50,11 @@ func (a *App) submit(backend Backend, kind, text string) {
 	if cv != nil {
 		sessionID = cv.id
 	}
-	if len(files) > 0 {
-		a.handing.recordSent(sessionID, text, handedOver)
-	}
-	prompt := contract.Prompt{Text: text, Model: a.picker.model(), Effort: a.picker.effort(), Attachments: files}
+	prompt := contract.Prompt{Text: text, Model: ui.Untrack(a.picker.model), Effort: ui.Untrack(a.picker.effort), Attachments: files}
 	a.convs.sends.begin(a.convs.selected.Peek(), &prompt)
+	if len(files) > 0 {
+		a.handing.recordSent(prompt.RequestID, sessionID, text, handedOver)
+	}
 	if back := a.draft.back.Peek(); cv != nil && back.key != "" {
 		a.draft.stayHere()
 		cv.place.sending = true
@@ -88,6 +88,8 @@ type unmade struct {
 	// in the line may read them.
 	id  string
 	err error
+	// requests tracks submissions sent before the new Session ID was assigned.
+	requests []string
 }
 
 // promptNew sends a message to the new conversation the person is in, which its
@@ -97,6 +99,7 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 		a.create(backend)
 	}
 	making := a.making
+	making.requests = append(making.requests, p.RequestID)
 	a.daemon.inOrder(&making.line, func() {
 		if making.err == nil {
 			a.prompt(backend, making.id, kind, p)
@@ -104,7 +107,7 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 		}
 		a.daemon.post(func() {
 			a.convs.sends.answered(p.RequestID)
-			a.handing.discardSent("", p.Text)
+			a.handing.discardSentByRequest(p.RequestID)
 			a.giveBack(unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)})
 		})
 	})
@@ -132,6 +135,7 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	if making.err != nil {
 		return
 	}
+	a.handing.assignSession(making.requests, info.ID)
 	a.convs.add(info)
 	a.convs.followNow(info.ID)
 	a.convs.byID[info.ID].line = &making.line
@@ -184,7 +188,7 @@ func (a *App) sent(id string, p contract.Prompt, err error) {
 	case err == nil || arrived:
 		a.handing.dropSent()
 	case client.NotRun(err):
-		m.why = a.refused(cv, p.Text, err)
+		m.why = a.refused(cv, p.RequestID, err)
 		a.giveBack(m)
 	default:
 		m.request = p.RequestID
@@ -201,13 +205,11 @@ func notSent(err error) string { return problemOf(failedToSend, err) }
 // refused takes note that the Daemon refused a message, and returns why, or
 // "" when the line over the composer already says what to do. cv is nil when
 // the conversation is deleted.
-func (a *App) refused(cv *conversation, text string, err error) string {
-	sessionID := ""
+func (a *App) refused(cv *conversation, requestID string, err error) string {
 	if cv != nil {
-		sessionID = cv.id
 		cv.place.sending = false
 	}
-	a.handing.discardSent(sessionID, text)
+	a.handing.discardSentByRequest(requestID)
 	if a.models.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 		return ""
 	}
@@ -226,14 +228,17 @@ func (a *App) abort() {
 	if run.Running && run.ID != "" && cv.stopAsked.Peek() == run.ID {
 		return
 	}
-	cv.stopAsked.Set(run.ID)
+	runID := run.ID
+	cv.stopAsked.Set(runID)
 	tell(a.daemon, func(daemon Backend, ctx context.Context) error {
 		return daemon.Abort(ctx, cv.id)
 	}, func(err error) {
 		if err != nil {
 			cv.problem.Set(problemOf("The task could not be stopped", err))
 			// The stop did not reach the Run, so the next press asks again.
-			cv.stopAsked.Set("")
+			if cv.stopAsked.Peek() == runID {
+				cv.stopAsked.Set("")
+			}
 		}
 	})
 }

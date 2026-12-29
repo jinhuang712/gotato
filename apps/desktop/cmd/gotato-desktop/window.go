@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -83,7 +84,7 @@ func runWindow(session string) error {
 	}
 	daemon, err := client.Connect(context.Background(), conn)
 	if err != nil {
-		cfg.Problem = "The Daemon did not start: " + err.Error()
+		cfg.StartProblem = "The Daemon did not start: " + err.Error()
 		daemon = client.ConnectLazy(conn)
 	}
 	cfg.Backend = window.NewRemote(daemon)
@@ -151,15 +152,17 @@ func saveFile(win *mygo.Window, app *window.App, home, name string, data []byte)
 // key in it.
 func openPath(win *mygo.Window, app *window.App, home, path string) {
 	if key := filepath.Join(local.DirsOf(home).Global, keyFile); path == key {
-		if err := os.MkdirAll(filepath.Dir(key), keyDirMode); err != nil {
-			reportWindowProblem(win, app, "Could not create key directory: "+err.Error())
-			return
-		}
-		if f, err := os.OpenFile(key, os.O_CREATE|os.O_WRONLY, keyFileMode); err == nil {
-			_ = f.Close()
-		} else {
-			reportWindowProblem(win, app, "Could not create key file: "+err.Error())
-			return
+		if _, err := os.Stat(key); errors.Is(err, os.ErrNotExist) {
+			if err := os.MkdirAll(filepath.Dir(key), keyDirMode); err != nil {
+				reportWindowProblem(win, app, "Could not create key directory: "+err.Error())
+				return
+			}
+			if f, err := os.OpenFile(key, os.O_CREATE|os.O_WRONLY, keyFileMode); err == nil {
+				_ = f.Close()
+			} else {
+				reportWindowProblem(win, app, "Could not create key file: "+err.Error())
+				return
+			}
 		}
 	}
 	start(win, app, path, "open", path)
