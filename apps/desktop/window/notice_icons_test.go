@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -232,6 +233,19 @@ func TestACutOffReplyShowsOneConsolidatedCue(t *testing.T) {
 				t.Fatalf("%q does not follow what comes before it: %q", want, texts)
 			}
 			at = next
+		}
+	})
+
+	t.Run("stopped run with cut-off commentary inside work hides duplicate Interrupted", func(t *testing.T) {
+		ix := streamIndex{rows: []streamRow{
+			{kind: rowWork, work: []*timeline.Item{
+				{ID: "note-1", Kind: timeline.ItemReply, CutOff: true, Text: "checking"},
+				{ID: "tool-1", Kind: timeline.ItemTool},
+			}},
+			{kind: rowItem, item: &timeline.Item{ID: "end-1", Kind: timeline.ItemRunEnd}},
+		}}
+		if !cutOffFollowedByRunEnd(ix, "note-1") {
+			t.Fatal("cut-off commentary inside work before RunEnd should suppress duplicate Interrupted divider")
 		}
 	})
 

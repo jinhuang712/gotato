@@ -16,7 +16,7 @@ import (
 func (a *App) MenuBar() []*mygo.MenuItem {
 	help := &mygo.MenuItem{Label: "Help", Submenu: []*mygo.MenuItem{
 		a.barItem("Keyboard Shortcuts", shortcutShortcuts, nil, func() { a.openSettings(pageKeymap) }),
-		a.barItem("Open Daemon Logs", noShortcut, func() bool {
+		a.bgBarItem("Open Daemon Logs", noShortcut, func() bool {
 			return a.status.Get().DataDir != "" && a.opener.open != nil
 		}, func() { a.opener.open(dataPath(a.status.Peek().DataDir, contract.DataLogsDir)) }),
 	}}
@@ -44,8 +44,21 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 	}
 }
 
-// barItem keeps native enablement and dispatch on the same predicate.
+// barItem keeps native enablement and dispatch on the same predicate, and
+// reveals a hidden macOS window before running interactive UI commands.
 func (a *App) barItem(label string, action shortcutID, enabled func() bool, run func()) *mygo.MenuItem {
+	return a.menuItem(label, action, enabled, func() {
+		a.showWindow()
+		run()
+	})
+}
+
+// bgBarItem creates a menu item that runs without forcing a hidden window open.
+func (a *App) bgBarItem(label string, action shortcutID, enabled func() bool, run func()) *mygo.MenuItem {
+	return a.menuItem(label, action, enabled, run)
+}
+
+func (a *App) menuItem(label string, action shortcutID, enabled func() bool, run func()) *mygo.MenuItem {
 	c := ui.Current()
 	key := a.prefs.keys[action].name
 	// The default Zoom In also accepts + in the native menu.
@@ -83,7 +96,7 @@ func (a *App) sessionMenu() *mygo.MenuItem {
 		a.barItem("Rename Title", noShortcut, a.inConversation, func() { a.rename.start(renameTarget{id: a.convs.selected.Peek(), inHeader: true}) }),
 		a.barItem("Fork Session", noShortcut, idle.Get, func() { a.forkWhole(a.convs.selected.Peek()) }),
 		mygo.Separator(),
-		a.barItem("Stop Run", shortcutStop, func() bool { return a.inBody() && a.convs.running() }, a.abort),
+		a.bgBarItem("Stop Run", shortcutStop, func() bool { return a.inBody() && a.convs.running() }, a.abort),
 		a.barItem("Compact Context Now", noShortcut, idle.Get, func() { a.compact(a.convs.currentPeek()) }),
 	}}
 }

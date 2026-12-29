@@ -51,9 +51,6 @@ type Config struct {
 	// PrefsPath is the file the person's Prefs are kept in. Empty keeps them
 	// in memory only.
 	PrefsPath string
-	// DraftsPath overrides where unsent per-conversation drafts are persisted.
-	// When empty and PrefsPath is set, drafts.json sits beside PrefsPath.
-	DraftsPath string
 	// OpenPath opens a file or a folder in the app the system picks for it,
 	// and Reveal shows it in Finder. Nil hides the actions that call them.
 	OpenPath func(path string)
@@ -249,7 +246,15 @@ func (a *App) initViews() {
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
 	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
-	a.drafts = newDraftStore(draftsPathOf(a.cfg), a.now)
+	a.drafts = newDraftStore(draftsPathOf(a.cfg.PrefsPath), a.now)
+	a.drafts.onError = func(msg string) {
+		if a.windowProblem.Peek() == "" {
+			a.windowProblem.Set(msg)
+		}
+	}
+	if a.drafts.loadProblem != "" && a.windowProblem.Peek() == "" {
+		a.windowProblem.Set(a.drafts.loadProblem)
+	}
 	a.drafts.loadInitial(a.draft, &a.handing)
 	a.convs.onQueued = a.handing.bindMessage
 	a.convs.onDropped = a.handing.discardSentByMessage

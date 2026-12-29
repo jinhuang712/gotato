@@ -95,7 +95,7 @@ func cutOffFollowedByRunEnd(ix streamIndex, id string) bool {
 	at, ok := ix.at[id]
 	if !ok {
 		at = slices.IndexFunc(ix.rows, func(r streamRow) bool {
-			return r.kind == rowWork && len(r.work) > 0 && r.work[len(r.work)-1].ID == id
+			return r.kind == rowWork && slices.ContainsFunc(r.work, func(w *timeline.Item) bool { return w.ID == id })
 		})
 		if at < 0 {
 			return false

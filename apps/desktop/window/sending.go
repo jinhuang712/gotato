@@ -140,7 +140,11 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	a.convs.add(info)
 	a.convs.followNow(info.ID)
 	a.convs.byID[info.ID].line = &making.line
-	if !here || a.convs.selected.Peek() != "" {
+	if !here {
+		return
+	}
+	if a.convs.selected.Peek() != "" {
+		a.drafts.moveStored("", info.ID, a.draft, &a.handing)
 		return
 	}
 	a.drafts.promote(info.ID, a.draft, &a.handing)

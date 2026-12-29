@@ -39,6 +39,24 @@ func stampFrames() {
 	}
 }
 
+func bringWindowFront(win *mygo.Window) {
+	if win == nil {
+		return
+	}
+	if win.IsMinimized() {
+		win.Restore()
+	}
+	win.Show()
+	mygo.App.Show()
+}
+
+func ensureWindowVisible(win *mygo.Window) {
+	if win == nil || (win.IsVisible() && !win.IsMinimized()) {
+		return
+	}
+	bringWindowFront(win)
+}
+
 // runWindow opens a window or hands the launch to the existing one. Only
 // a window takes the lock. The Daemon and the CLI run independently.
 func runWindow(session string) error {
@@ -49,17 +67,12 @@ func runWindow(session string) error {
 	stampFrames()
 	var win *mygo.Window
 	var app *window.App
-	showWindow := func() {
-		mygo.App.Show()
-		if win != nil {
-			win.Restore()
-			win.Show()
-		}
-	}
+	bringFront := func() { bringWindowFront(win) }
+	ensureWindow := func() { ensureWindowVisible(win) }
 	// [CONCURRENCY] queue window creation before MyGo can queue a second launch.
 	mygo.App.WhenReady(func() {
 		win = newWindow(app)
-		installWindowLifecycle(win, app.FlushDrafts, showWindow)
+		installWindowLifecycle(win, app.FlushDrafts, bringFront)
 		app.Start()
 		if session != "" {
 			win.Update(func() { app.OpenSession(session) })
@@ -68,14 +81,14 @@ func runWindow(session string) error {
 			if id := requestedSession(args); id != "" {
 				win.Update(func() { app.OpenSession(id) })
 			}
-			showWindow()
+			bringFront()
 		})
 	})
 	conn := cli.ConnectConfig(home, "")
 	if !firstWindow(conn) {
 		return nil
 	}
-	cfg := desktopConfig(home, conn, &win, &app, showWindow)
+	cfg := desktopConfig(home, conn, &win, &app, ensureWindow)
 	app = window.New(cfg)
 	// Run does not return when the system ends the person's session.
 	mygo.App.OnQuit(app.Close)

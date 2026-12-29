@@ -2,6 +2,7 @@ package window
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -116,12 +117,31 @@ func (a *App) remove(id string) {
 
 // deletedElsewhere lets go of a conversation that another Client deleted, as
 // remove does, and says so when the person is in it. What they typed there
-// stays in the composer.
+// stays in the composer; a background conversation's unsent draft is offered
+// via Restore draft rather than dropped silently.
 func (a *App) deletedElsewhere(id string) {
 	// A change of the person's own that is on its way may be the delete.
 	asked := ui.Untrack(func() bool { return a.convs.sessions.waits(id) })
 	if !a.forget(id) {
+		if asked {
+			a.drafts.drop(id, a.draft, &a.handing)
+			return
+		}
+		if entry, ok := a.drafts.take(id, a.draft, &a.handing); ok && strings.TrimSpace(entry.text) != "" {
+			// [DATA-LOSS] Preserve an unsent draft from a conversation deleted by another Client.
+			a.unsent.Update(func(all []unsent) []unsent {
+				return append(slices.Clone(all), unsent{
+					text:  said(entry.text),
+					files: attachments(namedIn(entry.text, entry.files)),
+					why:   deletedDraftWhy,
+				})
+			})
+		}
+		return
+	}
+	if asked {
 		a.drafts.drop(id, a.draft, &a.handing)
+		a.leaveDeleted()
 		return
 	}
 	if a.draft.back.Peek().edits {
@@ -129,13 +149,13 @@ func (a *App) deletedElsewhere(id string) {
 		changed := a.draft.Peek()
 		a.draft.stayHere()
 		a.draft.write(over(changed, a.draft.Peek()))
+	} else {
+		a.draft.stayHere()
 	}
 	// [DATA-LOSS] Preserve what the person was typing in the deleted conversation onto the new conversation composer.
 	a.drafts.promotePreserve("", a.draft, &a.handing)
 	a.leaveDeleted()
-	if !asked {
-		a.problem.Set(lineDeleted)
-	}
+	a.problem.Set(lineDeleted)
 }
 
 // lineDeleted is the line over the composer once the conversation that was open

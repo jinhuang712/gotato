@@ -24,7 +24,10 @@ type unsent struct {
 func (m *unsent) unsure() bool { return m.request != "" }
 
 // unknownArrival begins what is said of a message that has no answer.
-const unknownArrival = "It is not known whether "
+const (
+	unknownArrival  = "It is not known whether "
+	deletedDraftWhy = "A conversation with an unsent draft was deleted."
+)
 
 // giveBack gives a refused message back to the person, with the reason over
 // the composer that takes it up.
@@ -124,6 +127,8 @@ func (a *App) unsentText() string {
 	sure := slices.ContainsFunc(here, func(m unsent) bool { return !m.unsure() })
 	unsure := slices.ContainsFunc(here, func(m unsent) bool { return m.unsure() })
 	switch {
+	case len(here) == 1 && here[0].why == deletedDraftWhy:
+		return deletedDraftWhy
 	case len(here) == 1 && elsewhere && sure:
 		return "The first message of a new conversation was not sent."
 	case len(here) == 1:
@@ -158,6 +163,7 @@ func (a *App) givenBack() {
 // order they were sent, over what the person is typing.
 func (a *App) restoreUnsent() {
 	if a.draft.back.Peek().edits || a.draft.composing() {
+		// [DATA-LOSS] Do not switch away or replace the composer while editing an earlier message or composing with an IME.
 		return
 	}
 	back := a.dismissUnsent()

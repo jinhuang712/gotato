@@ -206,12 +206,16 @@ func TestMenuBarHelpAndExport(t *testing.T) {
 	}
 	shows := 0
 	r.app.cfg.ShowWindow = func() { shows++ }
-	r.pickBar(bar["New Conversation"])
-	r.pickBar(bar["Settings…"])
-	r.pickBar(bar["Search"])
-	r.pickBar(bar["Keyboard Shortcuts"])
-	if shows != 4 {
-		t.Fatalf("ShowWindow called %d times, want 4", shows)
+	r.pickBar(bar["Open Daemon Logs"])
+	if shows != 0 {
+		t.Fatalf("background action Open Daemon Logs called ShowWindow %d times", shows)
+	}
+	for _, name := range []string{"Find in Conversation", "Zoom In", "Actual Size", "New Conversation", "Settings…", "Search", "Keyboard Shortcuts"} {
+		before := shows
+		r.pickBar(bar[name])
+		if shows == before {
+			t.Fatalf("interactive menu item %q did not call ShowWindow", name)
+		}
 	}
 	r.pickBar(bar["Keyboard Shortcuts"])
 	if r.app.panes.shown() != paneSettings || r.app.panes.now.Peek().page != pageKeymap || bar["Fork Session"].IsEnabled() {

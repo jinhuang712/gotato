@@ -250,7 +250,7 @@ func TestDraftStoreOversizedImageLRUCapAndCorruptFallback(t *testing.T) {
 			}
 			d := newDraft()
 			h := newHanding(d, nil, nil, nil)
-			d.words.Set("typed in memory")
+			d.buf.Set("typed in memory")
 			ds.switchTo("s1", d, &h)
 			ds.flush(d, &h)
 			raw, err := os.ReadFile(path)
@@ -289,4 +289,196 @@ func TestDraftStoreMidEditPersistsUnderlyingDraft(t *testing.T) {
 	if got := saved.Drafts["s1"].Text; got != "keep this draft" {
 		t.Fatalf("persisted mid-edit draft = %q, want %q", got, "keep this draft")
 	}
+}
+
+func TestDraftStoreUndoAndIMEIsolation(t *testing.T) {
+	sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+	r := newDraftRig(t, "", sessions)
+
+	r.app.open("s1")
+	r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+	r.tt.Type("alpha")
+	r.tt.Advance(2 * time.Second)
+	r.tt.Type(" more")
+
+	// Switching to s2 resets undo history so Cmd+Z never leaks s1's text into s2.
+	r.app.open("s2")
+	r.until("s2 is read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+	r.tt.Key(ui.Cmd, ui.KeyZ)
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "" {
+		t.Fatalf("Cmd+Z in empty s2 leaked s1 text %q", got)
+	}
+
+	// Typing in s2 then Cmd+Z undoes only s2, never resurrecting s1.
+	r.tt.Type("beta")
+	r.tt.Advance(2 * time.Second)
+	r.tt.Type(" two")
+	r.tt.Key(ui.Cmd, ui.KeyZ)
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "beta" {
+		t.Fatalf("Cmd+Z in s2 = %q, want %q", got, "beta")
+	}
+
+	// Active IME composition in s2 is cleared when switching back to s1.
+	r.tt.Compose("ni", 2)
+	if !r.app.draft.composing() {
+		t.Fatal("expected composing state in s2")
+	}
+	r.app.open("s1")
+	settle(r.tt)
+	if r.app.draft.composing() {
+		t.Fatal("IME composition leaked across conversation switch")
+	}
+	if got := r.app.draft.Peek(); got != "alpha more" {
+		t.Fatalf("s1 draft = %q, want %q", got, "alpha more")
+	}
+}
+
+func TestDraftStoreDeletedElsewhereRewindAndBackgroundRescue(t *testing.T) {
+	t.Run("rewind pick cleared and existing new draft kept without blank lines", func(t *testing.T) {
+		r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}})
+		r.tt.Type("existing new draft")
+		r.app.open("s1")
+		r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.app.draft.rewindTo(&timeline.Item{ID: "m1", Message: "m1"})
+		settle(r.tt)
+
+		r.app.deletedElsewhere("s1")
+		settle(r.tt)
+		if got := r.app.draft.back.Peek(); got != (goingBack{}) {
+			t.Fatalf("stale rewind pick survived deletion: %+v", got)
+		}
+		if got := r.app.draft.Peek(); got != "existing new draft" {
+			t.Fatalf("merged empty composer + new draft = %q, want %q", got, "existing new draft")
+		}
+	})
+
+	t.Run("open deleted draft merges over existing new-conversation draft", func(t *testing.T) {
+		r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}})
+		r.tt.Type("in new")
+		r.app.open("s1")
+		r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.tt.Type("in s1")
+
+		r.app.deletedElsewhere("s1")
+		settle(r.tt)
+		if got, want := r.app.draft.Peek(), "in s1\n\nin new"; got != want {
+			t.Fatalf("merged draft = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("background deleted draft is rescued via Restore draft banner", func(t *testing.T) {
+		r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}})
+		r.app.open("s1")
+		r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.tt.Type("unsent in s1")
+		r.app.open("s2")
+		r.until("s2 is read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.tt.Type("working in s2")
+
+		r.app.deletedElsewhere("s1")
+		settle(r.tt)
+		if !r.shows("A conversation with an unsent draft was deleted.") {
+			t.Fatalf("expected rescue banner for background-deleted draft, got %q", r.tt.Texts())
+		}
+		r.clickNamed("Restore draft")
+		settle(r.tt)
+		if r.app.convs.selected.Peek() != "" || r.app.draft.Peek() != "unsent in s1" {
+			t.Fatalf("restored selected=%q draft=%q", r.app.convs.selected.Peek(), r.app.draft.Peek())
+		}
+		r.app.open("s2")
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "working in s2" {
+			t.Fatalf("s2 draft = %q, want %q", got, "working in s2")
+		}
+	})
+
+	t.Run("own delete discards draft even if stream ends before HTTP reply", func(t *testing.T) {
+		r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}})
+		r.daemon.deleteGate = make(chan struct{})
+		r.app.open("s1")
+		r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.tt.Type("discard me")
+		r.app.remove("s1")
+		// Stream LossSession arrives before Delete HTTP responds.
+		r.app.deletedElsewhere("s1")
+		close(r.daemon.deleteGate)
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "" {
+			t.Fatalf("own delete leaked draft %q into new conversation", got)
+		}
+	})
+}
+
+func TestDraftStoreFollowUpMovedWhenMadeElsewhere(t *testing.T) {
+	r := slowRig(t)
+	r.say("first", 0)
+	r.tt.Type("follow-up for first")
+	r.app.open("s2")
+	r.tt.Type("draft for s2")
+	r.made()
+	settle(r.tt)
+	if r.app.convs.selected.Peek() != "s2" || r.app.draft.Peek() != "draft for s2" {
+		t.Fatalf("s2 state disrupted: selected=%q draft=%q", r.app.convs.selected.Peek(), r.app.draft.Peek())
+	}
+	r.app.startNew()
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "" {
+		t.Fatalf("new conversation kept stale follow-up %q", got)
+	}
+	r.app.open("s1")
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "follow-up for first" {
+		t.Fatalf("s1 missed follow-up draft: got %q, want %q", got, "follow-up for first")
+	}
+}
+
+func TestDraftStoreCorruptBannerAndTotalImageCap(t *testing.T) {
+	t.Run("corrupt drafts.json surfaces windowProblem banner", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		if err := os.WriteFile(draftsPath, []byte("{corrupt"), draftsFileMode); err != nil {
+			t.Fatal(err)
+		}
+		r := newDraftRig(t, prefsPath, nil)
+		if !r.shows("Unsent drafts could not be read") {
+			t.Fatalf("expected corrupt drafts banner, got %q", r.tt.Texts())
+		}
+	})
+
+	t.Run("total pasted image budget caps aggregate bytes across conversations", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, draftsFile)
+		base := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+		ds := newDraftStore(path, func() time.Time { return base })
+		chunk := make([]byte, maxPersistedImageBytes) // 512 KiB each; 4 fit in 2 MiB, 5th exceeds total budget
+		for i := range 5 {
+			id := fmt.Sprintf("s%d", i)
+			img := contract.Attachment{Label: "Image #1", Data: chunk}
+			files := map[string]handed{img.Label: {Attachment: img, key: id}}
+			ds.bySession[id] = savedDraft{
+				text:    written("[Image #1] note "+id, files),
+				files:   files,
+				updated: base.Add(time.Duration(i) * time.Second),
+			}
+		}
+		d := newDraft()
+		h := newHanding(d, nil, nil, nil)
+		ds.active = "other"
+		ds.flush(d, &h)
+
+		reloaded := newDraftStore(path, nil)
+		if len(reloaded.bySession["s4"].files) != 1 || len(reloaded.bySession["s1"].files) != 1 {
+			t.Fatal("most-recent 4 images within 2 MiB cap should persist")
+		}
+		oldest := reloaded.bySession["s0"]
+		if len(oldest.files) != 0 {
+			t.Fatalf("5th image exceeded 2 MiB total cap and should be dropped, got %d files", len(oldest.files))
+		}
+		if got := said(oldest.text); got != " note s0" {
+			t.Fatalf("5th draft text = %q, want dropped mark stripped", got)
+		}
+	})
 }

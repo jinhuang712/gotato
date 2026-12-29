@@ -3,7 +3,6 @@ package window
 import (
 	"math"
 	"time"
-	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 
@@ -11,25 +10,38 @@ import (
 )
 
 // draft is the message the person writes: its text, the field it is typed in
-// and the earlier message it takes the place of. The text may be ahead of the
-// field while a key is handled.
+// and the earlier message it takes the place of. The text is kept in a
+// TextBuffer so swapping conversations resets MyGo's undo history cleanly.
 type draft struct {
-	// words is the text the field and the draft share. Only the draft writes it.
-	words *ui.Signal[string]
+	// buf is the text the field and the draft share.
+	buf *ui.TextBuffer
 	// field is the composer's text area, once the view made it.
 	field *ui.TextAreaElement
 	// back is the earlier message the next one takes the place of.
 	back *ui.Signal[goingBack]
+	// loaded counts buffer resets (load/empty) so the view places the caret
+	// after MyGo's TextBuffer Effect syncs, and pendingLoad keeps writes inside
+	// the same reactive Batch from racing ahead of that sync.
+	loaded      *ui.Signal[int]
+	pendingLoad bool
 }
 
 func newDraft() *draft {
-	return &draft{words: ui.NewSignal(""), back: ui.NewSignal(goingBack{})}
+	return &draft{
+		buf:    ui.NewTextBuffer(""),
+		back:   ui.NewSignal(goingBack{}),
+		loaded: ui.NewSignal(0),
+	}
 }
 
 // Get is the text, which a binding that calls it follows, and Peek the text as it
 // is now.
-func (d *draft) Get() string  { return d.words.Get() }
-func (d *draft) Peek() string { return d.words.Peek() }
+func (d *draft) Get() string {
+	d.buf.Edits()
+	return d.buf.String()
+}
+
+func (d *draft) Peek() string { return d.buf.String() }
 
 // focus puts the keyboard in the composer.
 func (d *draft) focus() {
@@ -46,8 +58,8 @@ func (d *draft) composing() bool {
 // write puts text in the composer in place of what it holds, with the caret
 // at its end, as one edit that the person can undo.
 func (d *draft) write(text string) {
-	if d.field == nil {
-		d.words.Set(text)
+	if d.field == nil || d.pendingLoad {
+		d.buf.Set(text)
 		return
 	}
 	// The end is past any text of the field, which the draft may be ahead of.
@@ -59,7 +71,7 @@ func (d *draft) write(text string) {
 // existing draft (e.g. one or more refused messages returning above typing).
 func (d *draft) writePreservingCaret(text string) {
 	prev := d.Peek()
-	if d.field == nil || prev == "" {
+	if d.field == nil || d.pendingLoad || prev == "" {
 		d.write(text)
 		return
 	}
@@ -94,17 +106,35 @@ func (d *draft) writePreservingCaret(text string) {
 
 // empty leaves the composer blank once its text is taken for a message. It is no
 // edit of the person's, so nothing brings a message back that was sent.
-func (d *draft) empty() { d.words.Set("") }
+func (d *draft) empty() { d.resetText("") }
 
-// load switches the composer to another conversation's draft without pushing
-// onto the previous conversation's undo stack.
+// load switches the composer to another conversation's draft and clears the
+// previous conversation's undo history and active IME composition.
 func (d *draft) load(text string, back goingBack) {
 	d.back.Set(back)
-	d.words.Set(text)
+	d.resetText(text)
+}
+
+func (d *draft) resetText(text string) {
 	if d.field != nil {
-		n := utf8.RuneCountInString(text)
-		d.field.SetTextSelection(n, n)
+		d.pendingLoad = true
 	}
+	d.buf.Set(text)
+	if d.field != nil {
+		bump(d.loaded)
+	}
+}
+
+// syncLoaded runs after TextAreaBufferBase's Effect syncs a buffer reset,
+// clearing pendingLoad and placing the caret at the end of the loaded draft.
+func (d *draft) syncLoaded() {
+	ui.Watch(d.loaded.Get, func(int, int) {
+		d.pendingLoad = false
+		if d.field != nil {
+			n := d.buf.Len()
+			d.field.SetTextSelection(n, n)
+		}
+	})
 }
 
 // insert puts words in place of the selection as one undoable edit. words is
