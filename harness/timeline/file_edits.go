@@ -42,10 +42,12 @@ func (s *State) FileEdits(path string) []FileEdit {
 		if c == nil {
 			continue
 		}
-		if c.State == ToolOK {
+		switch {
+		case c.State == ToolOK && !c.Interrupted:
 			h.record(c, path)
-		} else if c.ToolID == contract.ToolBash && c.State != ToolBlocked {
-			// [DATA-LOSS] an interrupted command can leave changes without reporting them.
+		// [DATA-LOSS] a call that was cut, or lost its result, can leave changes without reporting them.
+		case c.ToolID == contract.ToolBash && c.State != ToolBlocked,
+			c.Interrupted && (c.ToolID == contract.ToolWrite || c.ToolID == contract.ToolEdit):
 			h.before = nil
 		}
 	}

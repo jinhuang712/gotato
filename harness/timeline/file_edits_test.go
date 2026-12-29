@@ -100,3 +100,33 @@ func TestFileEditsRequireBothSidesOfRewrite(t *testing.T) {
 	applyAll(s, q.toolRun(timedOut.ID, contract.ToolBash, models.ToolResultStatusFailed, "Timed out", map[string]string{contract.MetaChanged: `[{"path":"/w/f"}]`}))
 	check(write("after-timeout", "eight"), file, unknown)
 }
+
+// A change whose result was lost names no file, so the next write of a file is
+// not compared with the text before it. A read changes nothing.
+func TestALostChangeLeavesTheNextWriteUnknown(t *testing.T) {
+	const path = "/w/f"
+	for tool, want := range map[string]timeline.FileEdit{
+		contract.ToolWrite: {Kind: timeline.FileEditUnknown},
+		contract.ToolEdit:  {Kind: timeline.FileEditUnknown},
+		contract.ToolBash:  {Kind: timeline.FileEditUnknown},
+		contract.ToolRead:  {Kind: timeline.FileEditRewrite, Before: "one", After: "two"},
+	} {
+		for _, ended := range []bool{true, false} {
+			q := newSeq()
+			first := call(t, "first", contract.ToolWrite, contract.WriteArgs{Path: "f", Content: "one"})
+			lost := call(t, "lost", tool, map[string]string{"path": "f"})
+			last := call(t, "last", contract.ToolWrite, contract.WriteArgs{Path: "f", Content: "two"})
+			s := fold([]core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("r", "", "", first, lost, last)}})
+			applyAll(s, q.toolRun("first", contract.ToolWrite, models.ToolResultStatusOK, "", map[string]string{contract.MetaPath: path, contract.MetaCreated: "true"}))
+			ran := q.toolRun("lost", tool, models.ToolResultStatusOK, "", nil)[:2]
+			if !ended {
+				ran = ran[:1]
+			}
+			applyAll(s, append(ran, lostResult(q, "lost")))
+			applyAll(s, q.toolRun("last", contract.ToolWrite, models.ToolResultStatusOK, "", map[string]string{contract.MetaPath: path}))
+			if got := s.FileEdits(path); len(got) != 2 || got[1] != want {
+				t.Errorf("after a lost %s, ended %v: %+v, want %+v last", tool, ended, got, want)
+			}
+		}
+	}
+}

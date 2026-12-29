@@ -71,7 +71,7 @@ func quoteMarkdown(text string) string {
 }
 
 // toolMarkdown is the one line of a tool call: its verb, its target in a
-// code span, and how it ended when it did not go well.
+// code span, and how it ended when it did not go well or lost its result.
 func toolMarkdown(t *timeline.ToolCall) string {
 	line := toolVerb(t)
 	if t.Summary != "" {
@@ -83,9 +83,14 @@ func toolMarkdown(t *timeline.ToolCall) string {
 	return line
 }
 
-// endWord says how a tool call that did not go well ended.
+// endWord says how a tool call that did not go well ended, or that the result
+// of one that did was lost.
 func endWord(t *timeline.ToolCall) string {
 	switch t.State {
+	case timeline.ToolOK:
+		if t.Interrupted {
+			return "result unavailable"
+		}
 	case timeline.ToolFailed:
 		if t.Interrupted {
 			return "interrupted"

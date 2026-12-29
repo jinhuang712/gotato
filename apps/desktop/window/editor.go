@@ -33,7 +33,7 @@ type editorView struct {
 // editorViewOf is what editorBlock shows of a call t that returned out. The
 // lines of a file read are numbered from the first line read, others from 1.
 func editorViewOf(t *timeline.ToolCall, out string) editorView {
-	view := editorView{header: fullTarget(t), lines: []string{"No output"}}
+	view := editorView{header: fullTarget(t), lines: []string{noOutput(t)}}
 	if out == "" {
 		return view
 	}

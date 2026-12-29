@@ -3,9 +3,12 @@ package window
 import (
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -94,5 +97,64 @@ func TestAFailedRunShowsWhatTheProviderAnswered(t *testing.T) {
 	r.until("the failed Run shows", func() bool { return r.shows("The model could not answer.") })
 	if !r.shows(answer) {
 		t.Errorf("the window does not show the provider's answer %q: %q", answer, r.tt.Texts())
+	}
+}
+
+// lostReadEvents are the Events of a Session whose Daemon was killed after a
+// read ended, and its output was spilled, and before its result was stored.
+func lostReadEvents(t *testing.T) []core.Event {
+	t.Helper()
+	var number uint64
+	head := func() core.Header {
+		number++
+		h := core.NewHeader("s1", "run-1", 1)
+		h.Number, h.Time = number, fixedNow
+		return h
+	}
+	read := call(t, "c1", contract.ToolRead, map[string]string{"path": "chat.go", "tool_call_recap": "Read the chat view"})
+	lost := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusFailed, Code: contract.CauseInterrupted, Executed: true}
+	return []core.Event{
+		core.RunStarted{Header: head()},
+		core.MessageCommitted{Header: head(), Message: models.UserMessage("read it"), Source: "prompt"},
+		core.ReplyEnded{Header: head(), Message: models.Message{ID: "m1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{read}}},
+		core.ToolStarted{Header: head(), MessageID: "m1", CallID: "c1", ToolID: contract.ToolRead},
+		core.ToolProgress{Header: head(), CallID: "c1", Text: "partial output"},
+		core.ToolEnded{Header: head(), CallID: "c1", ToolID: contract.ToolRead, Status: models.ToolResultStatusOK, Executed: true, ElapsedMS: 12_000},
+		core.ToolResultSpilled{Header: head(), CallID: "c1", ToolID: contract.ToolRead, Bytes: 90_000},
+		core.ToolResultCommitted{Header: head(), CallID: "c1", Status: lost.Status, Message: models.Message{ID: "t1", Role: models.RoleToolResult,
+			Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: record.StoppedToolResult}}, ToolResult: &lost}},
+		core.RunEnded{Header: head(), Status: core.RunStatusFailed, Cause: contract.CauseInterrupted},
+	}
+}
+
+// A call that ended ok and lost its result says that the result is not there,
+// at every detail level, and not that the call failed or was interrupted. The
+// words that stand in for the result are not shown as the file it read.
+func TestALostResultShowsAsUnavailable(t *testing.T) {
+	for _, level := range []string{detailBrief, detailDefault, detailVerbose} {
+		a, cv := conversationOf(lostReadEvents(t), nil)
+		setDetail(a, level)
+		tt := detailTester(t, a, ui.TesterOptions{})
+		if level != detailVerbose {
+			if err := tt.Click("Read the chat view"); err != nil {
+				t.Fatal(err)
+			}
+			settle(tt)
+		}
+		texts := tt.Texts()
+		for _, want := range []string{"result unavailable", "Result unavailable"} {
+			if !slices.Contains(texts, want) {
+				t.Errorf("%s: the window does not show %q: %q", level, want, texts)
+			}
+		}
+		for _, wrong := range []string{"failed", "interrupted", "No output", "partial output", record.StoppedToolResult} {
+			if slices.Contains(texts, wrong) {
+				t.Errorf("%s: the window shows %q: %q", level, wrong, texts)
+			}
+		}
+		tool := cv.live.Peek().Items()[1].Tool
+		if failed(tool) || callUse(tool) != (mcpUse{calls: 1, ended: 1, took: 12 * time.Second}) {
+			t.Errorf("%s: the call is %+v, want one that went well in 12 seconds", level, tool)
+		}
 	}
 }

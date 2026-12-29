@@ -37,6 +37,8 @@ func newToolBook() toolBook {
 // report waits for the tool to accept it.
 func (s *State) toolCalled(c models.ToolCall, at time.Time, next *Item) {
 	if c.ToolID == contract.ToolUpdateSession {
+		// [DATA-LOSS] a reused ID must not apply the report to an earlier tool call.
+		delete(s.tools.items, c.ID)
 		s.tools.reports[c.ID] = c.Arguments
 		return
 	}
@@ -52,6 +54,8 @@ func (s *State) toolCalled(c models.ToolCall, at time.Time, next *Item) {
 	}
 	s.insertBefore(item, "tool:"+string(c.ID), next)
 	s.rules.byModel(item)
+	// [DATA-LOSS] a reused ID must not confirm an earlier report.
+	delete(s.tools.reports, c.ID)
 	s.tools.items[c.ID] = item
 	s.tools.unended[c.ID] = true
 }
@@ -72,7 +76,8 @@ func (s *State) toolResultCommitted(e core.ToolResultCommitted) {
 		return
 	}
 	item.takeResult(e)
-	if e.Status == models.ToolResultStatusOK {
+	// [CONTRACT] a successful write can change a file even when its result is lost.
+	if e.Status == models.ToolResultStatusOK || item.Tool.Interrupted && item.Tool.State == ToolOK {
 		s.files.note(item.Tool)
 	}
 }
@@ -85,10 +90,15 @@ func (item *Item) takeResult(e core.ToolResultCommitted) {
 	}
 	item.Text, item.Tool.Whole = ResultText(e.Message)
 	item.Tool.Metadata = maps.Clone(result.Metadata)
+	lost := result.Code == contract.CauseInterrupted && result.Executed
+	// [DATA-LOSS] keep the recorded success and never show the recovery message as tool output.
+	if lost && item.Tool.State == ToolOK {
+		item.Text, item.Tool.Interrupted = "", true
+	}
 	if item.Tool.State == ToolPending || item.Tool.State == ToolRunning || item.Tool.endedByRun {
 		item.Tool.State = stateOf(e.Status)
 		item.Tool.endedByRun = false
-		item.Tool.Interrupted = result.Code == contract.CauseInterrupted && result.Executed
+		item.Tool.Interrupted = lost
 	}
 }
 

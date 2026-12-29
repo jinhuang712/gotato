@@ -21,7 +21,7 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 	}
 	outputBlock(func() string {
 		cv.state()
-		return cmp.Or(toolOutput(it), "No output")
+		return cmp.Or(toolOutput(it), noOutput(it.Tool))
 	})
 	ui.Show(func() bool {
 		cv.state()
@@ -34,12 +34,21 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 	})
 }
 
+// noOutput stands in the block of a tool call that has nothing to show.
+func noOutput(t *timeline.ToolCall) string {
+	if t.Interrupted {
+		return "Result unavailable"
+	}
+	return "No output"
+}
+
 // toolOutput is what a tool call wrote or returned, as its block shows it:
 // its live output while it runs, and its result after. Of a result that is too
 // long to keep it is the start.
 func toolOutput(it *timeline.Item) string {
 	text := it.Text
-	if it.Tool.State == timeline.ToolRunning || text == "" {
+	// [DATA-LOSS] live progress may be incomplete when recovery reports a lost result.
+	if it.Tool.State == timeline.ToolRunning || text == "" && !it.Tool.Interrupted {
 		text = it.Tool.Output
 	}
 	return strings.TrimRight(text, "\n")

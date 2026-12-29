@@ -143,8 +143,9 @@ type ToolCall struct {
 	// Whole is how many bytes the result has in full when the Item's Text holds
 	// its start alone, and 0 when it holds all of it.
 	Whole int
-	// Interrupted is set on a call that was running when the Instance that
-	// ran it stopped: whether it took effect is unknown.
+	// Interrupted is set on a call whose result was lost when the Instance that
+	// ran it stopped. One in state ToolOK had ended, and its result alone is
+	// not there; of any other, whether it took effect is unknown.
 	Interrupted bool
 	// endedByRun is set while the State is the end of the call's Run and
 	// not a result of its own.

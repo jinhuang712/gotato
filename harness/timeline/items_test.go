@@ -2,6 +2,7 @@ package timeline_test
 
 import (
 	"bytes"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -345,5 +346,115 @@ func TestASettledCallIsMarkedInterrupted(t *testing.T) {
 	}
 	if waiting.State != timeline.ToolFailed || waiting.Interrupted {
 		t.Errorf("the call that never started is %s, interrupted %v", waiting.State, waiting.Interrupted)
+	}
+}
+
+// lostResult is the result that stands in for the one of a call that ran in an
+// Instance that stopped.
+func lostResult(q *seq, id models.ToolCallID) core.Event {
+	message := resultMsg("repair-"+models.MessageID(id), id, models.ToolResultStatusFailed, "No result was recorded for this tool call.", nil)
+	message.ToolResult.Code = contract.CauseInterrupted
+	return core.ToolResultCommitted{Header: q.stored(), CallID: id, Status: models.ToolResultStatusFailed, Message: message}
+}
+
+// A call whose end was recorded keeps that end when its result is lost, even
+// once its output was spilled. Only a call that ended ok is marked, since the
+// mark on a failed one says that its end is unknown.
+func TestARecordedEndOutlivesALostResult(t *testing.T) {
+	for _, c := range []struct {
+		ended models.ToolResultStatus
+		want  timeline.ToolState
+		text  string
+	}{
+		{models.ToolResultStatusOK, timeline.ToolOK, ""},
+		{models.ToolResultStatusFailed, timeline.ToolFailed, "No result was recorded for this tool call."},
+		{models.ToolResultStatusCanceled, timeline.ToolCanceled, "No result was recorded for this tool call."},
+	} {
+		q := newSeq()
+		page := call(t, "c1", contract.ToolWebFetch, contract.WebFetchArgs{URL: "https://go.dev/doc"})
+		tool := call(t, "c2", contract.MCPToolID("docs", "find"), map[string]string{})
+		events := []core.Event{core.RunStarted{Header: q.stored()}, core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", page, tool)}}
+		for _, made := range []models.ToolCall{page, tool} {
+			events = append(events, q.toolRun(made.ID, made.ToolID, c.ended, "", nil)[:2]...)
+			events = append(events, core.ToolResultSpilled{Header: q.stored(), CallID: made.ID, ToolID: made.ToolID, Bytes: 90_000})
+		}
+		events = append(events, lostResult(q, "c1"), lostResult(q, "c2"),
+			core.RunEnded{Header: q.stored(), Status: core.RunStatusFailed, Cause: contract.CauseInterrupted})
+		s := fold(events)
+		ok := c.ended == models.ToolResultStatusOK
+		for _, item := range s.Items()[:2] {
+			if got := item.Tool; got.State != c.want || got.Interrupted != ok || got.Elapsed != 250*time.Millisecond || got.Whole != 0 || item.Text != c.text {
+				t.Errorf("a call that ended %s is %s after %v, interrupted %v, %d bytes, text %q", c.ended, got.State, got.Elapsed, got.Interrupted, got.Whole, item.Text)
+			}
+		}
+		if l := s.Ledger(); (len(l.Sources) == 1) != ok || (len(l.MCPServers) == 1) != ok {
+			t.Errorf("calls that ended %s left the sources %v and the servers %v", c.ended, l.Sources, l.MCPServers)
+		}
+	}
+}
+
+// A provider may use an ID again: a lost result is that of the last call with
+// its ID, and marks neither the call before it nor the one after.
+func TestALostResultMarksOneCallOfAnID(t *testing.T) {
+	q := newSeq()
+	s := timeline.New()
+	for i, lost := range []bool{false, true, false} {
+		read := call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "f"})
+		s.Apply(core.ReplyEnded{Header: q.stored(), Message: replyMsg(models.MessageID(rune('a'+i)), "", "", read)})
+		events := q.toolRun("c1", contract.ToolRead, models.ToolResultStatusOK, "body", nil)
+		if lost {
+			events = append(events[:2], lostResult(q, "c1"))
+		}
+		applyAll(s, events)
+	}
+	for i, want := range []string{"body", "", "body"} {
+		if item := s.Items()[i]; item.Tool.State != timeline.ToolOK || item.Tool.Interrupted != (want == "") || item.Text != want {
+			t.Errorf("call %d is %s, interrupted %v, text %q", i, item.Tool.State, item.Tool.Interrupted, item.Text)
+		}
+	}
+}
+
+// A report that uses the ID of an earlier call again leaves that call as it
+// ended, while the report runs and after, and is itself taken.
+func TestAReportWithAUsedIDLeavesTheEarlierCall(t *testing.T) {
+	for _, lost := range []bool{false, true} {
+		for _, status := range []models.ToolResultStatus{models.ToolResultStatusOK, models.ToolResultStatusFailed} {
+			q := newSeq()
+			s := fold([]core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "make"}))}})
+			events := q.toolRun("c1", contract.ToolBash, models.ToolResultStatusFailed, "boom", nil)
+			if lost {
+				events = append(q.toolRun("c1", contract.ToolBash, models.ToolResultStatusOK, "", nil)[:2], lostResult(q, "c1"))
+			}
+			applyAll(s, events)
+			item := s.Items()[0]
+			text, before := item.Text, *item.Tool
+			if want := map[bool]timeline.ToolState{false: timeline.ToolFailed, true: timeline.ToolOK}[lost]; before.State != want || before.Interrupted != lost {
+				t.Fatalf("the call is %s, interrupted %v before the report", before.State, before.Interrupted)
+			}
+			s.Apply(core.ReplyEnded{Header: q.stored(), Message: replyMsg("a2", "", "", call(t, "c1", contract.ToolUpdateSession, contract.SessionUpdate{Title: "Build"}))})
+			for _, e := range q.toolRun("c1", contract.ToolUpdateSession, status, "", nil) {
+				s.Apply(e)
+				if item.Text != text || !reflect.DeepEqual(*item.Tool, before) {
+					t.Errorf("lost %v, report %s: %s left the call %+v, want %+v", lost, status, e.Kind(), *item.Tool, before)
+				}
+			}
+			if ok := status == models.ToolResultStatusOK; (s.Semantic().Title == "Build") != ok {
+				t.Errorf("a report that ended %s left the title %q", status, s.Semantic().Title)
+			}
+		}
+	}
+}
+
+// A report that never got its result does not take that of a later call with
+// its ID.
+func TestAnUnansweredReportLeavesTheLaterCall(t *testing.T) {
+	q := newSeq()
+	s := fold([]core.Event{
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", call(t, "c1", contract.ToolUpdateSession, contract.SessionUpdate{Title: "Build"}))},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a2", "", "", call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "f"}))},
+	})
+	applyAll(s, q.toolRun("c1", contract.ToolRead, models.ToolResultStatusOK, "body", map[string]string{contract.MetaPath: "/w/f"}))
+	if item := s.Items()[0]; item.Text != "body" || item.Tool.State != timeline.ToolOK || len(s.Ledger().Read) != 1 || s.Semantic().Title != "" {
+		t.Errorf("the call is %s with text %q, the files read %v and the title %q", item.Tool.State, item.Text, s.Ledger().Read, s.Semantic().Title)
 	}
 }
