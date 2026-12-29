@@ -177,7 +177,7 @@ func sessionMessageOperation() operation {
 			m.IO["withdraw_argv"] = []string{"session", "withdraw", "ID", "MESSAGE_ID"}
 		},
 		run: func(ctx context.Context, in *input) error {
-			text, err := in.prompt(in.stdin)
+			text, err := in.promptExplicit(ctx, in.stdin)
 			if err != nil {
 				return err
 			}

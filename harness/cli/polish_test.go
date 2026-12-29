@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -164,5 +166,29 @@ func TestPipedStdinCombinesWithPromptWordsAndIgnoresCharDevice(t *testing.T) {
 	got, err = (typed{words: []string{"only", "words"}}).prompt(devNull)
 	if err != nil || got != "only words" {
 		t.Fatalf("char device + words = %q (%v), want only words", got, err)
+	}
+}
+
+func TestPipedStdinRespectsTimeoutAndCancel(t *testing.T) {
+	pr, pw := io.Pipe()
+	t.Cleanup(func() { _ = pw.Close(); _ = pr.Close() })
+
+	var out, errBuf bytes.Buffer
+	code := (Command{}).Execute([]string{"--dry-run", "--timeout", "80ms", "hello"}, pr, &out, &errBuf)
+	if code != exitTimeout {
+		t.Fatalf("open pipe with --timeout returned exit %d, want %d (err=%q)", code, exitTimeout, errBuf.String())
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := (typed{words: []string{"hello"}}).promptCombined(ctx, pr, nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled ctx returned %v, want context.Canceled", err)
+	}
+
+	// Operational subcommands like `session message` never block on an open pipe when text is given.
+	got, err := (typed{words: []string{"stop", "now"}}).promptExplicit(context.Background(), pr)
+	if err != nil || got != "stop now" {
+		t.Fatalf("promptExplicit with open pipe = %q (%v), want %q", got, err, "stop now")
 	}
 }

@@ -104,7 +104,7 @@ func (cmd Command) manual(topic string) manual {
 func (m *manual) prompt(cmd Command) {
 	m.Usage = runUsage
 	m.Arguments = []argument{{Name: "PROMPT", Type: "text", Count: "*"}}
-	m.Notes = "Put flags before text. Use -- for literal commands or options. With no prompt, read stdin. Resume idle sessions by ID. Steer active sessions with session message."
+	m.Notes = "Put flags before text. Use -- for literal commands or options (and to skip piped stdin). With no prompt, read stdin; piped stdin is appended to prompt words. Resume idle sessions by ID. Steer active sessions with session message."
 	m.Options = describeFlags(new(options).flags())
 	if cmd.OpenDesktop == nil {
 		m.Options = slices.DeleteFunc(m.Options, func(item switchHelp) bool { return item.Name == "--desktop" })
@@ -127,7 +127,7 @@ func (m *manual) prompt(cmd Command) {
 	}
 	m.IO = map[string]any{
 		"effect": map[string]string{"default": "submit", "--dry-run": "preview"},
-		"stdin":  "text when omitted or -, JSON string array for --prompts -",
+		"stdin":  "text when omitted or -, appended to prompt words when piped (skipped after --), JSON string array for --prompts -",
 		"stdout": map[string]any{"default": "text", "selectors": []map[string]any{{"flag": "--format", "values": outputFormats}, {"flag": "--json", "equivalent": "--format jsonl"}},
 			"json":  map[string]any{"type": "object", "fields": []string{"session_id", "temporary", "status", "answer", "runs"}, "answer_type": "string"},
 			"jsonl": "one event per line", "text": "one answer per successful run", "override": map[string]string{"--dry-run": "json plan"}},

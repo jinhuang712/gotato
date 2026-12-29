@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -9,7 +10,10 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 )
+
+const pipedStdinNoticeDelay = 2 * time.Second
 
 // typed is the text that the person wrote after the flags.
 type typed struct {
@@ -49,18 +53,24 @@ func readTyped(f *flag.FlagSet, args []string) (typed, error) {
 	return typed{words: f.Args()}, nil
 }
 
-// promptsOf reads prompt words, one plain file or an ordered JSON batch. The
-// first prompt ends with the marks of the files attached to it.
-func promptsOf(o *options, stdin io.Reader) (prompts []string, err error) {
+// promptsOf reads prompt words, one plain file or an ordered JSON batch.
+func promptsOf(o *options, stdin io.Reader) ([]string, error) {
+	return promptsOfContext(context.Background(), o, stdin, nil)
+}
+
+// promptsOfContext reads prompt words, one plain file or an ordered JSON batch
+// while respecting context cancellation and timeouts on stdin reads. The first
+// prompt ends with the marks of the files attached to it.
+func promptsOfContext(ctx context.Context, o *options, stdin io.Reader, warn func(string)) (prompts []string, err error) {
 	switch {
 	case o.promptsFile != "":
-		prompts, err = promptBatch(o.promptsFile, stdin)
+		prompts, err = promptBatch(ctx, o.promptsFile, stdin)
 	case o.promptFile != "":
 		prompts = make([]string, 1)
-		prompts[0], err = promptIn(o.promptFile, stdin)
+		prompts[0], err = promptIn(ctx, o.promptFile, stdin)
 	default:
 		prompts = make([]string, 1)
-		prompts[0], err = o.prompt(stdin)
+		prompts[0], err = o.promptCombined(ctx, stdin, warn)
 	}
 	if err != nil || len(o.attachments) == 0 {
 		return prompts, err
@@ -73,12 +83,29 @@ func promptsOf(o *options, stdin io.Reader) (prompts []string, err error) {
 	return prompts, nil
 }
 
-// prompt is the text, standard input when there is no word or bare "-", or
-// both joined when words are given alongside piped standard input.
+// prompt returns the prompt text, reading stdin when no words or bare "-" are
+// given, or combining non-TTY piped stdin with prompt words.
 func (t typed) prompt(stdin io.Reader) (string, error) {
+	return t.promptCombined(context.Background(), stdin, nil)
+}
+
+// promptExplicit returns the prompt words or reads stdin only when omitted or
+// bare "-", so operational subcommands like `session message` never block on an
+// inherited open pipe when message text is already given.
+func (t typed) promptExplicit(ctx context.Context, stdin io.Reader) (string, error) {
 	prompt := strings.TrimSpace(strings.Join(t.words, " "))
 	if len(t.words) == 0 || !t.literal && prompt == "-" {
-		return promptIn("-", stdin)
+		return promptIn(ctx, "-", stdin)
+	}
+	return prompt, checkPrompt(prompt)
+}
+
+// promptCombined returns the text, standard input when there is no word or bare
+// "-", or both joined when words are given alongside piped standard input.
+func (t typed) promptCombined(ctx context.Context, stdin io.Reader, warn func(string)) (string, error) {
+	prompt := strings.TrimSpace(strings.Join(t.words, " "))
+	if len(t.words) == 0 || !t.literal && prompt == "-" {
+		return promptIn(ctx, "-", stdin)
 	}
 	if err := checkPrompt(prompt); err != nil {
 		return "", err
@@ -86,7 +113,7 @@ func (t typed) prompt(stdin io.Reader) (string, error) {
 	if t.literal {
 		return prompt, nil
 	}
-	piped, err := readPipedPrompt(stdin)
+	piped, err := readPipedPrompt(ctx, stdin, warn)
 	if err != nil {
 		return "", err
 	}
@@ -96,7 +123,7 @@ func (t typed) prompt(stdin io.Reader) (string, error) {
 	return prompt, nil
 }
 
-func readPipedPrompt(stdin io.Reader) (string, error) {
+func readPipedPrompt(ctx context.Context, stdin io.Reader, warn func(string)) (string, error) {
 	if stdin == nil {
 		return "", nil
 	}
@@ -105,7 +132,7 @@ func readPipedPrompt(stdin io.Reader) (string, error) {
 			return "", nil
 		}
 	}
-	raw, err := promptBytes("-", stdin)
+	raw, err := readStdinContext(ctx, stdin, warn, pipedStdinNoticeDelay)
 	if err != nil {
 		return "", err
 	}
@@ -120,8 +147,8 @@ func checkPrompt(prompt string) error {
 }
 
 // promptIn is the one prompt that a file holds.
-func promptIn(path string, stdin io.Reader) (string, error) {
-	raw, err := promptBytes(path, stdin)
+func promptIn(ctx context.Context, path string, stdin io.Reader) (string, error) {
+	raw, err := promptBytes(ctx, path, stdin)
 	if err != nil {
 		return "", err
 	}
@@ -129,8 +156,8 @@ func promptIn(path string, stdin io.Reader) (string, error) {
 	return prompt, checkPrompt(prompt)
 }
 
-func promptBatch(path string, stdin io.Reader) ([]string, error) {
-	data, err := promptBytes(path, stdin)
+func promptBatch(ctx context.Context, path string, stdin io.Reader) ([]string, error) {
+	data, err := promptBytes(ctx, path, stdin)
 	if err != nil {
 		return nil, err
 	}
@@ -145,13 +172,45 @@ func promptBatch(path string, stdin io.Reader) ([]string, error) {
 }
 
 // promptBytes reads the file at path, or standard input when path is "-".
-func promptBytes(path string, stdin io.Reader) ([]byte, error) {
+func promptBytes(ctx context.Context, path string, stdin io.Reader) ([]byte, error) {
 	if path == "-" {
-		data, err := io.ReadAll(stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read the prompt from standard input: %w", err)
-		}
-		return data, nil
+		return readStdinContext(ctx, stdin, nil, 0)
 	}
 	return os.ReadFile(path)
+}
+
+func readStdinContext(ctx context.Context, stdin io.Reader, warn func(string), noticeDelay time.Duration) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	type readResult struct {
+		data []byte
+		err  error
+	}
+	done := make(chan readResult, 1)
+	go func() {
+		data, err := io.ReadAll(stdin)
+		done <- readResult{data: data, err: err}
+	}()
+	var noticeC <-chan time.Time
+	var timer *time.Timer
+	if noticeDelay > 0 && warn != nil {
+		timer = time.NewTimer(noticeDelay)
+		defer timer.Stop()
+		noticeC = timer.C
+	}
+	for {
+		select {
+		case res := <-done:
+			if res.err != nil {
+				return nil, fmt.Errorf("read the prompt from standard input: %w", res.err)
+			}
+			return res.data, nil
+		case <-noticeC:
+			warn("waiting for piped standard input (press Ctrl+C to cancel, or use -- before the prompt to skip stdin)")
+			noticeC = nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }

@@ -51,18 +51,18 @@ func (inv invocation) run(ctx context.Context, args []string) error {
 	if o.desktop && inv.OpenDesktop == nil {
 		return usagef("--desktop needs the gotato command bundled with Desktop")
 	}
-	if o.prompts, err = promptsOf(&o, inv.stdin); err != nil {
-		return err
-	}
-	if o.dryRun {
-		return o.preview(inv.out)
-	}
 	ctx, sigCtx, release := withTemporarySignals(ctx, &o)
 	defer release()
 	if o.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, o.timeout)
 		defer cancel()
+	}
+	if o.prompts, err = promptsOfContext(ctx, &o, inv.stdin, inv.warn); err != nil {
+		return mapSignalError(sigCtx, err)
+	}
+	if o.dryRun {
+		return o.preview(inv.out)
 	}
 	return mapSignalError(sigCtx, inv.follow(ctx, &o))
 }
