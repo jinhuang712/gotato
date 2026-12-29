@@ -45,6 +45,31 @@ func contrast(a, b s.Color) float64 {
 	return (max(x, y) + 0.05) / (min(x, y) + 0.05)
 }
 
+// Pressing a tinted card or a menu row gives it its brightest background.
+func TestDarkTextContrast(t *testing.T) {
+	l := darkColors
+	grounds := map[string]s.Color{
+		"sidebar":  l.chrome,
+		"selected": l.fill2.Over(l.chrome),
+		"composer": l.raised,
+		"menu":     l.fill2.Over(l.raised),
+		"running":  l.fill2.Over(l.runningSoft.Over(l.chrome)),
+		"done":     l.fill2.Over(l.okSoft.Over(l.chrome)),
+		"failed":   l.fill2.Over(l.badSoft.Over(l.chrome)),
+	}
+	for name, ground := range grounds {
+		muted := contrast(l.muted.Over(ground), ground)
+		secondary := contrast(l.text2.Over(ground), ground)
+		if muted < readable || secondary <= muted || secondary >= contrast(l.text, ground) {
+			t.Errorf("%s: muted contrast %.2f, secondary %.2f", name, muted, secondary)
+		}
+	}
+	header := l.fill2.Over(l.chrome)
+	if got := contrast(darkTheme.Resolve(nearInk).Over(header), header); got < readable {
+		t.Errorf("parent folder contrast %.2f", got)
+	}
+}
+
 // The colors of the three states are readable as small text on every ground
 // they are drawn on, in both appearances.
 func TestTheColorsOfStatesAreReadable(t *testing.T) {

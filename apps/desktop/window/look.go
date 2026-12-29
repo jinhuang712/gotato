@@ -50,9 +50,12 @@ const (
 
 // The shares of the text color that make every gray.
 const (
-	// alphaSecond and alphaMuted are secondary and muted text.
-	alphaSecond = 0.64
-	alphaMuted  = 0.42
+	// In Dark, labels need more contrast on raised panels and tinted rows.
+	// Keep the usual opacities for dimming controls in either appearance.
+	alphaSecond     = 0.64
+	alphaMuted      = 0.42
+	alphaSecondDark = 0.82
+	alphaMutedDark  = 0.64
 	// alphaFill and alphaFillStrong fill a block, and a row that is hovered
 	// or selected, or the person's message.
 	alphaFill       = 0.045
@@ -116,7 +119,7 @@ type look struct {
 // lightLook is the light appearance.
 func lightLook() *look {
 	ink := s.Hex("#1a1a1b")
-	l := inked(ink, ink)
+	l := inked(ink, ink, alphaSecond, alphaMuted)
 	l.canvas, l.chrome, l.raised = s.Hex("#ffffff"), s.Hex("#ffffff"), s.Hex("#ffffff")
 	l.solid, l.onSolid = s.Hex("#1a1a1b"), s.Hex("#ffffff")
 	l.glint = s.Hex("#ffffff").Alpha(0)
@@ -142,7 +145,7 @@ func lightLook() *look {
 
 // darkLook is the dark appearance.
 func darkLook() *look {
-	l := inked(s.Hex("#ededed"), s.Hex("#ffffff"))
+	l := inked(s.Hex("#ededed"), s.Hex("#ffffff"), alphaSecondDark, alphaMutedDark)
 	l.canvas, l.chrome, l.raised = s.Hex("#1e1e1f"), s.Hex("#1e1e1f"), s.Hex("#2a2a2c")
 	l.solid, l.onSolid = s.Hex("#f2f2f2"), s.Hex("#111111")
 	l.glint = s.Hex("#ffffff").Alpha(alphaGlint)
@@ -197,11 +200,11 @@ const (
 
 // inked derives the grays from the text color and from the ink that fills
 // and separates.
-func inked(text, ink s.Color) *look {
+func inked(text, ink s.Color, second, muted float32) *look {
 	return &look{
 		text:  text,
-		text2: text.Alpha(alphaSecond),
-		muted: text.Alpha(alphaMuted),
+		text2: text.Alpha(second),
+		muted: text.Alpha(muted),
 		fill:  ink.Alpha(alphaFill),
 		fill2: ink.Alpha(alphaFillStrong),
 		line:  ink.Alpha(alphaLine),

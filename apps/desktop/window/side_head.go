@@ -11,17 +11,22 @@ import (
 // and over the first one, the size of the small plus and of the chevron of a
 // folded group, and how faint and how wide the name of a parent folder is.
 const (
-	headHeight   = 26
-	headTopUsual = 10
-	headTopFirst = 4
-	plusSize     = 22
-	chevronSize  = 11
-	nearAlpha    = 0.7
-	nearWidth    = 80
+	headHeight     = 26
+	headTopUsual   = 10
+	headTopFirst   = 4
+	plusSize       = 22
+	chevronSize    = 11
+	nearAlphaLight = 0.7
+	nearAlphaDark  = 0.9
+	nearWidth      = 80
 )
 
-// iconPlus is the small plus that starts a conversation in a group's folder.
-var iconPlus = icon(`<path d="M8 3.75v8.5M3.75 8h8.5"/>`)
+var (
+	// iconPlus is the small plus that starts a conversation in a group's folder.
+	iconPlus = icon(`<path d="M8 3.75v8.5M3.75 8h8.5"/>`)
+	// nearInk distinguishes the parent when two folders share a name.
+	nearInk = style.LightDark(lightColors.muted.Alpha(nearAlphaLight), darkColors.muted.Alpha(nearAlphaDark))
+)
 
 // sideHead builds the header of a group. A kind of group is made here and
 // nowhere else: a group of a new kind adds its case, and its header.
@@ -66,7 +71,7 @@ func (b *sidebar) folderLine(it sideItem) {
 		ui.DynamicOn(func() *ui.SVG { return a.spaces.places().icon(it.path) }, headMark)
 		headName(it.name)
 		if it.near != "" {
-			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted.Alpha(nearAlpha)), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))
+			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(nearInk), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))
 		}
 		if !it.folded {
 			return

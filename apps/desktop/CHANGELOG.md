@@ -7,6 +7,8 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
+In Dark, conversation titles, previews, timestamps and composer hints have more contrast. Text sizes and zoom stay the same.
+
 In narrow windows, Search filters wrap and the workspace button fits the composer. Model names and switches stay together, with the context window, cost and compaction setting below when needed. Appearance keeps every choice in view. Long provider names leave room for connection errors and actions.
 
 The sidebar, queued messages, cards and Settings now align labels with their headings and nearby controls. The plan note moves into the model tooltip sooner to leave room for the model name.
