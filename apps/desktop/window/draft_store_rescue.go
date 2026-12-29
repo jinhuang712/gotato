@@ -11,38 +11,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-func samePersistedDraft(a, b persistedDraft) bool {
-	if a.ID != b.ID || a.Session != b.Session || a.Why != b.Why || a.PendingPID != b.PendingPID || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
-		return false
-	}
-	for i := range a.Files {
-		fa, fb := a.Files[i], b.Files[i]
-		if fa.Label != fb.Label || fa.Path != fb.Path || !bytes.Equal(fa.Data, fb.Data) {
-			return false
-		}
-	}
-	return true
-}
-
-func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
-	var out []persistedDraft
-	used := make([]bool, len(against))
-	for _, item := range have {
-		matched := false
-		for i, other := range against {
-			if !used[i] && samePersistedDraft(item, other) {
-				used[i] = true
-				matched = true
-				break
-			}
-		}
-		if !matched {
-			out = append(out, item)
-		}
-	}
-	return out
-}
-
 func mergeRescuedSlices(disk, added, removed []persistedDraft) []persistedDraft {
 	kept := removeRescued(disk, removed)
 	for _, item := range added {
@@ -175,14 +143,14 @@ func mergeEqualTimeRescued(existing, incoming persistedDraft) (persistedDraft, b
 	}
 }
 
-func upgradeRescuedFromDisk(drafts, deleted map[string]persistedDraft, diskRescued []persistedDraft, dismissed map[string]time.Time, added []persistedDraft) ([]persistedDraft, []string) {
+func upgradeRescuedFromDisk(drafts, deleted map[string]persistedDraft, dismissed map[string]time.Time, added []persistedDraft) ([]persistedDraft, []string) {
 	if len(added) == 0 {
 		return added, nil
 	}
 	out := make([]persistedDraft, 0, len(added))
 	var dropped []string
 	for _, item := range added {
-		items, suppress := upgradeOneRescued(drafts, deleted, diskRescued, dismissed, item)
+		items, suppress := upgradeOneRescued(drafts, deleted, dismissed, item)
 		if suppress {
 			dropped = append(dropped, item.ID)
 			continue
@@ -192,14 +160,20 @@ func upgradeRescuedFromDisk(drafts, deleted map[string]persistedDraft, diskRescu
 	return out, dropped
 }
 
-func upgradeOneRescued(drafts, deleted map[string]persistedDraft, diskRescued []persistedDraft, dismissed map[string]time.Time, item persistedDraft) ([]persistedDraft, bool) {
+func upgradeOneRescued(drafts, deleted map[string]persistedDraft, dismissed map[string]time.Time, item persistedDraft) ([]persistedDraft, bool) {
+	if strings.HasPrefix(item.ID, "pending:") && item.PendingPID == 0 {
+		if dismissedAt, ok := dismissed[item.ID]; ok && !item.UpdatedAt.After(dismissedAt) {
+			return nil, true
+		}
+		return []persistedDraft{item}, false
+	}
 	sid, ok := strings.CutPrefix(item.ID, "deleted:")
 	if !ok {
 		return []persistedDraft{item}, false
 	}
 	onDisk, exists := drafts[sid]
 	if !exists {
-		return resolveMissingDiskDraft(deleted, diskRescued, dismissed, sid, item)
+		return resolveMissingDiskDraft(deleted, dismissed, sid, item)
 	}
 	if onDisk.UpdatedAt.After(item.UpdatedAt) {
 		item.Text, item.Files, item.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
@@ -218,15 +192,12 @@ func upgradeOneRescued(drafts, deleted map[string]persistedDraft, diskRescued []
 
 // resolveMissingDiskDraft suppresses a delayed deletion rescue only on positive
 // evidence that the same rescue was already dismissed on disk and this build's
-// local draft never diverged from its synced baseline. Entries omitted by LRU
-// or image caps have no dismissal tombstone and are preserved.
-func resolveMissingDiskDraft(deleted map[string]persistedDraft, diskRescued []persistedDraft, dismissed map[string]time.Time, sid string, item persistedDraft) ([]persistedDraft, bool) {
+// local draft never diverged from its synced baseline. Non-dismissed rescues
+// always flow into mergeOneRescued so newer live revisions beat older disk copies.
+func resolveMissingDiskDraft(deleted map[string]persistedDraft, dismissed map[string]time.Time, sid string, item persistedDraft) ([]persistedDraft, bool) {
 	base, hadBase := deleted[sid]
 	if !hadBase || !sameRescuedContent(item, base) {
 		return []persistedDraft{item}, false
-	}
-	if len(rescuedByID(diskRescued, item.ID)) > 0 {
-		return nil, false
 	}
 	if dismissedAt, ok := dismissed[item.ID]; ok && !item.UpdatedAt.After(dismissedAt) {
 		return nil, true
@@ -234,16 +205,20 @@ func resolveMissingDiskDraft(deleted map[string]persistedDraft, diskRescued []pe
 	return []persistedDraft{item}, false
 }
 
+func isTombstonedRescueID(id string) bool {
+	return strings.HasPrefix(id, "deleted:") || strings.HasPrefix(id, "pending:")
+}
+
 func updateDismissedRescues(dismissed map[string]time.Time, rescued, removed []persistedDraft) {
 	active := map[string]bool{}
 	for _, item := range rescued {
-		if strings.HasPrefix(item.ID, "deleted:") {
+		if isTombstonedRescueID(item.ID) {
 			active[item.ID] = true
 			delete(dismissed, item.ID)
 		}
 	}
 	for _, rem := range removed {
-		if !strings.HasPrefix(rem.ID, "deleted:") || active[rem.ID] {
+		if !isTombstonedRescueID(rem.ID) || active[rem.ID] {
 			continue
 		}
 		if prev, exists := dismissed[rem.ID]; !exists || rem.UpdatedAt.After(prev) {

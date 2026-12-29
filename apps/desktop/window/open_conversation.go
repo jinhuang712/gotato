@@ -214,6 +214,31 @@ func (a *App) rescueMissingDrafts(list, prev []contract.SessionInfo) {
 	}
 }
 
+// reconcileUnsentSessions detaches persisted refused prompts whose session no
+// longer exists in a confirmed full Daemon listing (below the 5,000 cap). It
+// runs only on Backend.Sessions responses, never on optimistic convs.add lists.
+func (a *App) reconcileUnsentSessions(list []contract.SessionInfo) {
+	if list == nil || a.drafts == nil || len(list) >= sessionListCap {
+		return
+	}
+	present := make(map[string]bool, len(list))
+	for _, s := range list {
+		present[s.ID] = true
+	}
+	next := slices.Clone(a.unsent.Peek())
+	changed := false
+	for i := range next {
+		if next[i].session != "" && !present[next[i].session] {
+			next[i].session = ""
+			changed = true
+		}
+	}
+	if changed {
+		a.unsent.Set(next)
+		a.drafts.flush(a.draft, &a.handing)
+	}
+}
+
 // deletedElsewhere lets go of a conversation that another Client deleted, as
 // remove does, and says so when the person is in it. What they typed there
 // stays in the composer; a background conversation's unsent draft is offered

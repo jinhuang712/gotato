@@ -305,7 +305,7 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, flush
 		maps.Copy(drafts, disk.Drafts)
 		maps.Copy(dismissed, disk.Dismissed)
 	}
-	added, dropped := upgradeRescuedFromDisk(drafts, delta.deleted, disk.Rescued, dismissed, delta.rescuedAdded)
+	added, dropped := upgradeRescuedFromDisk(drafts, delta.deleted, dismissed, delta.rescuedAdded)
 	deletedRescued, clearedConflicts := applyDraftDeletes(drafts, delta)
 	displaced, replacedConflicts := applyDraftChanges(drafts, delta.changed)
 	if !deltaHasDiskMutation(delta, deletedRescued) {

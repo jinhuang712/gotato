@@ -271,6 +271,7 @@ func (a *App) initViews() {
 	}
 	a.convs.onQueued = a.handing.bindMessage
 	a.convs.onDropped = a.handing.discardSentByMessage
+	a.convs.onListed = a.reconcileUnsentSessions
 	a.picker = newModelPicker(a.convs, a.catalog, a.popups)
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs(a.daemon.ctx, a.cfg.Preview, a.daemon.post)

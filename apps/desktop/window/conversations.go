@@ -30,24 +30,31 @@ type conversations struct {
 	// deleted is called for a conversation that is followed and that the Daemon
 	// has no more.
 	deleted func(id string)
-	// onQueued links a queued request to its MessageID, and onDropped clears a
-	// dropped queued message's pending attachment entry.
+	// onQueued links a queued request to its MessageID, onDropped clears a
+	// dropped queued message's pending attachment entry, and onListed fires
+	// only after a full Sessions() response from the Daemon (never convs.add).
 	onQueued  func(request string, message models.MessageID)
 	onDropped func(message models.MessageID)
+	onListed  func(list []contract.SessionInfo)
 }
 
 // newConversations returns the conversations before the Daemon listed any.
 func newConversations(d *daemon, sends *submissions, deleted func(id string)) *conversations {
-	return &conversations{
-		daemon:  d,
-		deleted: deleted,
-		// [LIMITATION] a list that could not be read stays as it was, and is asked for again with the next notice.
-		sessions: newMirror(d, always(Backend.Sessions), func(error) {}),
+	c := &conversations{
+		daemon:   d,
+		deleted:  deleted,
 		selected: ui.NewSignal(""),
 		byID:     map[string]*conversation{},
 		followed: ui.NewSignal(0),
 		sends:    sends,
 	}
+	// [LIMITATION] a list that could not be read stays as it was, and is asked for again with the next notice.
+	c.sessions = newMirror(d, always(Backend.Sessions), func(err error) {
+		if err == nil && c.onListed != nil {
+			c.onListed(c.sessions.Peek())
+		}
+	})
+	return c
 }
 
 // current returns the open conversation, or nil for a new one with no Session

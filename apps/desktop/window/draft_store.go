@@ -1,6 +1,7 @@
 package window
 
 import (
+	"bytes"
 	"cmp"
 	"maps"
 	"path/filepath"
@@ -332,4 +333,36 @@ func (ds *draftStore) watch(d *draft, h *handing) {
 func (ds *draftStore) flush(d *draft, h *handing) {
 	ds.recordActive(d, h)
 	ds.sync(ds.bySession)
+}
+
+func samePersistedDraft(a, b persistedDraft) bool {
+	if a.ID != b.ID || a.Session != b.Session || a.Why != b.Why || a.PendingPID != b.PendingPID || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
+		return false
+	}
+	for i := range a.Files {
+		fa, fb := a.Files[i], b.Files[i]
+		if fa.Label != fb.Label || fa.Path != fb.Path || !bytes.Equal(fa.Data, fb.Data) {
+			return false
+		}
+	}
+	return true
+}
+
+func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
+	var out []persistedDraft
+	used := make([]bool, len(against))
+	for _, item := range have {
+		matched := false
+		for i, other := range against {
+			if !used[i] && samePersistedDraft(item, other) {
+				used[i] = true
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			out = append(out, item)
+		}
+	}
+	return out
 }

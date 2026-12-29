@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -676,5 +679,117 @@ func TestDraftStoreEvictionAndBackgroundUnsentRescue(t *testing.T) {
 			t.Fatalf("expected refused prompt session to detach to empty on deletion: %+v", r2.app.unsent.Peek())
 		}
 		r2.app.Close()
+	})
+}
+
+func TestDraftStoreRevisionMergeOfflineDeleteAndPendingDismissal(t *testing.T) {
+	t.Run("older disk rescue never overwrites newer evicted live draft", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		t0 := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+		t1 := t0.Add(time.Minute)
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		// Build B saves newer draft s1 (t1), then 100 newer drafts evict s1 from drafts.json while B stays open.
+		rB := newDraftRig(t, prefsPath, sessions)
+		rB.app.drafts.now = func() time.Time { return t1 }
+		rB.app.open("s1")
+		rB.until("s1 read", func() bool { return rB.app.convs.byID["s1"].read.Peek() })
+		rB.tt.Type("newer live draft in B")
+		rB.app.open("s2")
+		rB.until("s2 read", func() bool { return rB.app.convs.byID["s2"].read.Peek() })
+
+		// Peer A rescues an older copy (t0) and evicts s1 from disk Drafts.
+		if _, err := updateDraftsFile(draftsPath, draftDelta{
+			deleted:      map[string]persistedDraft{"s1": {Text: "newer live draft in B", UpdatedAt: t1}},
+			rescuedAdded: []persistedDraft{{ID: "deleted:s1", Text: "older rescue from A", UpdatedAt: t0}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		// Build B hears s1 deleted: its newer t1 draft must upgrade disk, never be downgraded to A's t0 copy.
+		rB.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(rB.tt)
+		if !slices.ContainsFunc(rB.app.unsent.Peek(), func(m unsent) bool { return m.text == "newer live draft in B" }) {
+			t.Fatalf("older disk rescue overwrote newer live draft in B: %+v", rB.app.unsent.Peek())
+		}
+		rB.app.Close()
+		reloaded := newDraftStore(draftsPath, nil)
+		if !slices.ContainsFunc(reloaded.initialRescued, func(m unsent) bool { return m.text == "newer live draft in B" }) {
+			t.Fatalf("older disk rescue survived over newer B draft on disk: %+v", reloaded.initialRescued)
+		}
+	})
+
+	t.Run("offline deletion surfaces persisted refused prompt on full list while convs.add does not detach it", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.app.open("s1")
+		r.until("s1 read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.app.open("s2")
+		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.app.sent("s1", contract.Prompt{RequestID: "req-offline", Text: "refused before offline delete"}, errRefused)
+		r.app.Close()
+
+		// Restart before Backend.Sessions runs: optimistic convs.add must NOT detach s1's refused prompt.
+		posts := make(chan func(), 64)
+		d2 := &fakeDaemon{keySet: true, events: make(chan core.Event, 64), cut: make(chan error), listed: []contract.SessionInfo{{ID: "s2", Title: "Beta"}}}
+		a2 := New(Config{Backend: d2, Post: func(fn func()) { posts <- fn }, Home: "/Users/sam", PrefsPath: prefsPath})
+		dealInOrder(a2)
+		t.Cleanup(a2.Close)
+		r2 := &rig{t: t, app: a2, daemon: d2, posts: posts}
+		r2.tt = ui.NewTesterWith(a2.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
+		a2.convs.add(contract.SessionInfo{ID: "s-new", Title: "New"})
+		settle(r2.tt)
+		if !slices.ContainsFunc(a2.unsent.Peek(), func(m unsent) bool { return m.text == "refused before offline delete" && m.session == "s1" }) {
+			t.Fatalf("optimistic convs.add prematurely detached s1 refused prompt: %+v", a2.unsent.Peek())
+		}
+
+		// Once Start() fetches the full Backend.Sessions listing lacking s1, the refused prompt detaches and shows Restore draft.
+		a2.Start()
+		r2.until("offline-deleted refused prompt surfaced", func() bool {
+			return r2.shows("Restore draft") && slices.ContainsFunc(a2.unsent.Peek(), func(m unsent) bool { return m.text == "refused before offline delete" && m.session == "" })
+		})
+		a2.Close()
+	})
+
+	t.Run("delayed deletion does not resurrect a refused pending prompt dismissed by another build", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		rSeed := newDraftRig(t, prefsPath, sessions)
+		rSeed.app.open("s1")
+		rSeed.until("s1 read", func() bool { return rSeed.app.convs.byID["s1"].read.Peek() })
+		rSeed.app.open("s2")
+		rSeed.until("s2 read", func() bool { return rSeed.app.convs.byID["s2"].read.Peek() })
+		rSeed.app.sent("s1", contract.Prompt{RequestID: "req-dup", Text: "refused shared"}, errRefused)
+		rSeed.app.Close()
+
+		// Both builds load the persisted refused prompt scoped to s1.
+		rA := newDraftRig(t, prefsPath, sessions)
+		rB := newDraftRig(t, prefsPath, sessions)
+		rA.app.open("s1")
+		rA.until("A s1 read", func() bool { return rA.app.convs.byID["s1"].read.Peek() })
+		rA.clickNamed("Dismiss")
+		settle(rA.tt)
+
+		// Build B hears s1 deleted later: detaching s1 -> "" must NOT resurrect the dismissed pending prompt.
+		rB.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(rB.tt)
+		if len(rB.app.unsent.Peek()) != 0 {
+			t.Fatalf("delayed deletion resurrected dismissed pending prompt in B: %+v", rB.app.unsent.Peek())
+		}
+		rA.app.Close()
+		rB.app.Close()
+
+		reloaded := newDraftStore(draftsPath, nil)
+		if len(reloaded.initialRescued) != 0 {
+			t.Fatalf("delayed deletion resurrected dismissed pending prompt on disk: %+v", reloaded.initialRescued)
+		}
 	})
 }
