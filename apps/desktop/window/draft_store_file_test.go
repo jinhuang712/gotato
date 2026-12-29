@@ -162,7 +162,9 @@ func TestDraftStoreStaleRescuePromotesNewerDiskAndRescuedRevisions(t *testing.T)
 			t.Fatalf("stale rescue erased newer on-disk draft: %+v", reloaded.initialRescued)
 		}
 	})
+}
 
+func TestDraftStoreLiveRescueSyncAndConflictPreservation(t *testing.T) {
 	t.Run("live Restore draft before restart returns promoted newer revision and clears disk", func(t *testing.T) {
 		dir := t.TempDir()
 		prefsPath := filepath.Join(dir, "window.json")
@@ -283,4 +285,104 @@ func TestDraftStoreDetachedCreationFailureIsolatesPendingConversation(t *testing
 	if n := r.daemon.count(func() int { return len(r.daemon.prompts) }); n != 1 || r.daemon.prompts[0].Text != "first-b" {
 		t.Fatalf("unexpected prompts sent to B: %+v", r.daemon.prompts)
 	}
+}
+
+func TestDraftStoreRescueSyncGuardsAttachmentsPendingAndDismissals(t *testing.T) {
+	t.Run("aggregate image disk cap does not strip intact live rescue image before restart", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		// Fill disk with 4x 512 KiB images (full 2 MiB budget) in other sessions.
+		seed := newDraftStore(filepath.Join(dir, draftsFile), func() time.Time { return time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC) })
+		dSeed := newDraft()
+		hSeed := newHanding(dSeed, nil, nil, nil)
+		big := make([]byte, maxPersistedImageBytes)
+		for i := range 4 {
+			id := fmt.Sprintf("full-%d", i)
+			img := contract.Attachment{Label: "Image #1", Data: big}
+			files := map[string]handed{img.Label: {Attachment: img, key: id}}
+			seed.bySession[id] = savedDraft{text: written("[Image #1] full", files), files: files, updated: time.Date(2026, 12, 29, 12, i, 0, 0, time.UTC)}
+		}
+		seed.active = "other"
+		seed.flush(dSeed, &hSeed)
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.app.open("s1")
+		r.until("s1 read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.pasteImage(pngOf(t, 4, 4, teal))
+		r.tt.Type("keep live image")
+		r.app.open("s2")
+		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(r.tt)
+
+		r.clickNamed("Restore draft")
+		settle(r.tt)
+		if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
+			t.Fatalf("live rescued image stripped before restart: tiles=%q draft=%q", got, said(r.app.draft.Peek()))
+		}
+	})
+
+	t.Run("unrelated rescue does not expose detached pending creation in live unsent banner", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.daemon.slow = make(chan error, 8)
+		r.app.open("s1")
+		r.until("s1 read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.tt.Type("deleted s1 draft")
+		r.app.startNew()
+		settle(r.tt)
+
+		// Detach pending creation A with a follow-up.
+		r.say("first-a", 0)
+		r.tt.Type("pending creation follow-up")
+		r.app.startNew()
+		settle(r.tt)
+
+		// Trigger an unrelated rescue for s1; pending creation A must stay out of a.unsent.
+		r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(r.tt)
+		for _, m := range r.app.unsent.Peek() {
+			if m.text == "pending creation follow-up" {
+				t.Fatalf("pending creation follow-up leaked into live unsent banner: %+v", r.app.unsent.Peek())
+			}
+		}
+		close(r.daemon.slow)
+	})
+
+	t.Run("dismissed rescue in build A does not reappear when build B saves an unrelated draft", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		draftsPath := filepath.Join(dir, draftsFile)
+		seed := newDraftStore(draftsPath, nil)
+		seed.rescued = func() []unsent {
+			return []unsent{{text: "shared rescue", why: deletedDraftWhy, persist: true, rescueID: "deleted:s9"}}
+		}
+		dSeed := newDraft()
+		hSeed := newHanding(dSeed, nil, nil, nil)
+		seed.flush(dSeed, &hSeed)
+
+		// Both builds load the shared rescue.
+		rA := newDraftRig(t, prefsPath, []contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		rB := newDraftRig(t, prefsPath, []contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+
+		// Build A dismisses the rescue.
+		rA.clickNamed("Dismiss")
+		settle(rA.tt)
+
+		// Build B saves an unrelated draft in s2; dismissed rescue must stay deleted on disk.
+		rB.app.open("s2")
+		rB.until("s2 read", func() bool { return rB.app.convs.byID["s2"].read.Peek() })
+		rB.tt.Type("unrelated edit in B")
+		rB.app.FlushDrafts()
+
+		reloaded := newDraftStore(draftsPath, nil)
+		if len(reloaded.initialRescued) != 0 {
+			t.Fatalf("dismissed rescue reappeared on disk after unrelated save in B: %+v", reloaded.initialRescued)
+		}
+	})
 }

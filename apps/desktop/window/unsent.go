@@ -230,13 +230,19 @@ func rescuedIDSet(items []persistedDraft) map[string]bool {
 }
 
 func replaceRescuedUnsent(all []unsent, ids map[string]bool, updated []persistedDraft) []unsent {
+	matched := map[string]bool{}
 	next := make([]unsent, 0, len(all)+len(updated))
 	for _, m := range all {
-		if !m.persist || !ids[m.rescueID] {
-			next = append(next, m)
+		if m.persist && ids[m.rescueID] {
+			matched[m.rescueID] = true
+			continue
 		}
+		next = append(next, m)
 	}
 	for _, pd := range updated {
+		if !matched[pd.ID] {
+			continue
+		}
 		if m, ok := unsentFromPersisted(pd); ok {
 			next = append(next, m)
 		}

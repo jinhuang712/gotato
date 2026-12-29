@@ -347,12 +347,12 @@ func (ds *draftStore) flush(d *draft, h *handing) {
 	if delta.empty() {
 		return
 	}
-	merged, err := updateDraftsFile(ds.path, delta)
+	promoted, err := updateDraftsFile(ds.path, delta)
 	if err != nil {
 		ds.reportSaveError(err)
 		return
 	}
-	ds.applyFlushResult(local, merged)
+	ds.applyFlushResult(local, promoted)
 }
 
 func (ds *draftStore) reportSaveError(err error) {
@@ -363,16 +363,32 @@ func (ds *draftStore) reportSaveError(err error) {
 	}
 }
 
-func (ds *draftStore) applyFlushResult(local, merged persistedDrafts) {
+func (ds *draftStore) applyFlushResult(local persistedDrafts, promoted []persistedDraft) {
 	ds.lastErr = ""
 	ds.hadFile = true
 	ds.synced = local.Drafts
 	if ds.synced == nil {
 		ds.synced = map[string]persistedDraft{}
 	}
-	updatedRescued := filterRescuedForLocal(merged.Rescued, local.Rescued)
-	ds.syncedRescued = updatedRescued
-	if ds.onRescuedSync != nil && !slices.EqualFunc(local.Rescued, updatedRescued, samePersistedDraft) {
-		ds.onRescuedSync(updatedRescued)
+	ds.syncedRescued = mergeSyncedRescued(local.Rescued, promoted)
+	if len(promoted) > 0 && ds.onRescuedSync != nil {
+		ds.onRescuedSync(promoted)
 	}
+}
+
+// mergeSyncedRescued keeps the local synchronization baseline intact (so
+// rescues dismissed by another build are never re-added) while updating only
+// IDs explicitly promoted during this flush.
+func mergeSyncedRescued(local, promoted []persistedDraft) []persistedDraft {
+	if len(promoted) == 0 {
+		return local
+	}
+	ids := rescuedIDSet(promoted)
+	out := make([]persistedDraft, 0, len(local)+len(promoted))
+	for _, item := range local {
+		if !ids[item.ID] {
+			out = append(out, item)
+		}
+	}
+	return append(out, promoted...)
 }

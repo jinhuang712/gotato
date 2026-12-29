@@ -221,42 +221,42 @@ func mergeOneRescued(kept []persistedDraft, item persistedDraft) []persistedDraf
 // updateDraftsFile locks path.lock, merges delta onto the current drafts.json
 // on disk so concurrent Desktop builds cannot clobber each other's drafts,
 // re-applies the LRU and aggregate image bounds, and renames atomically.
-func updateDraftsFile(path string, delta draftDelta) (persistedDrafts, error) {
+func updateDraftsFile(path string, delta draftDelta) ([]persistedDraft, error) {
 	target, err := prefsTarget(path)
 	if err != nil {
-		return persistedDrafts{}, fmt.Errorf("find drafts file: %w", err)
+		return nil, fmt.Errorf("find drafts file: %w", err)
 	}
 	dir := filepath.Dir(target)
 	if err := os.MkdirAll(dir, prefsDirMode); err != nil {
-		return persistedDrafts{}, err
+		return nil, err
 	}
 	lockFile, err := os.OpenFile(target+".lock", os.O_RDWR|os.O_CREATE, prefsLockMode)
 	if err != nil {
-		return persistedDrafts{}, err
+		return nil, err
 	}
 	defer func() { _ = lockFile.Close() }()
 	// [CONCURRENCY] Serialize concurrent Desktop builds sharing drafts.json.
 	if err := lockPrefs(lockFile); err != nil {
-		return persistedDrafts{}, err
+		return nil, err
 	}
-	merged, err := loadAndMergeDrafts(target, delta)
+	merged, promoted, err := loadAndMergeDrafts(target, delta)
 	if err != nil {
-		return persistedDrafts{}, err
+		return nil, err
 	}
 	data, err := json.MarshalIndent(merged, "", "  ")
 	if err != nil {
-		return persistedDrafts{}, err
+		return nil, err
 	}
 	if err := writeDraftsFile(target, append(data, '\n')); err != nil {
-		return persistedDrafts{}, err
+		return nil, err
 	}
-	return merged, nil
+	return promoted, nil
 }
 
-func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, error) {
+func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, []persistedDraft, error) {
 	disk, ok, err := readDraftsFile(target)
 	if err != nil {
-		return persistedDrafts{}, err
+		return persistedDrafts{}, nil, err
 	}
 	drafts := map[string]persistedDraft{}
 	if ok {
@@ -268,7 +268,10 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, error
 	}
 	maps.Copy(drafts, delta.changed)
 	rescued := mergeRescuedSlices(disk.Rescued, added, delta.rescuedRemoved)
-	return boundPersistedDrafts(drafts, rescued), nil
+	// Compute promotions before boundPersistedDrafts so aggregate disk image caps
+	// never strip intact in-memory attachments from live rescues.
+	promoted := collectPromotedRescues(delta.rescuedAdded, rescued)
+	return boundPersistedDrafts(drafts, rescued), promoted, nil
 }
 
 func upgradeRescuedFromDisk(drafts map[string]persistedDraft, added []persistedDraft) []persistedDraft {
@@ -305,22 +308,30 @@ func upgradeOneRescued(drafts map[string]persistedDraft, item persistedDraft) []
 	return []persistedDraft{item}
 }
 
-func filterRescuedForLocal(merged, local []persistedDraft) []persistedDraft {
-	if len(local) == 0 {
-		return nil
-	}
-	owned := map[string]bool{}
-	for _, item := range local {
-		if item.ID != "" {
-			owned[item.ID] = true
+// collectPromotedRescues returns un-bounded merged entries only for "deleted:"
+// rescues added in this flush whose merged result differs from the local copy
+// (newer revision promoted from disk or equal-timestamp conflict retained).
+func collectPromotedRescues(localAdded, mergedRescued []persistedDraft) []persistedDraft {
+	seen := map[string]bool{}
+	var promoted []persistedDraft
+	for _, item := range localAdded {
+		if !strings.HasPrefix(item.ID, "deleted:") || seen[item.ID] {
+			continue
+		}
+		seen[item.ID] = true
+		localSet := rescuedByID(localAdded, item.ID)
+		mergedSet := rescuedByID(mergedRescued, item.ID)
+		if len(localSet) != len(mergedSet) || len(diffPersistedSlice(localSet, mergedSet)) > 0 {
+			promoted = append(promoted, mergedSet...)
 		}
 	}
-	if len(owned) == 0 {
-		return local
-	}
+	return promoted
+}
+
+func rescuedByID(items []persistedDraft, id string) []persistedDraft {
 	var out []persistedDraft
-	for _, item := range merged {
-		if owned[item.ID] {
+	for _, item := range items {
+		if item.ID == id {
 			out = append(out, item)
 		}
 	}
@@ -381,17 +392,13 @@ func boundPersistedEntry(pd persistedDraft, imgBudget *int) (persistedDraft, boo
 			}
 			kept = append(kept, contract.Attachment{Label: f.Label, Data: slices.Clone(f.Data)})
 		default:
-			text = stripAttachmentMark(text, f.Label)
+			text = strings.ReplaceAll(text, (contract.Attachment{Label: f.Label}).Mark(), "")
 		}
 	}
 	if len(kept) == 0 && strings.TrimSpace(text) == "" {
 		return persistedDraft{}, false
 	}
 	return persistedDraft{ID: pd.ID, Why: pd.Why, Text: text, Files: kept, UpdatedAt: pd.UpdatedAt}, true
-}
-
-func stripAttachmentMark(text, label string) string {
-	return strings.ReplaceAll(text, (contract.Attachment{Label: label}).Mark(), "")
 }
 
 func writeDraftsFile(target string, data []byte) error {
