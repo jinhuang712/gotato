@@ -98,16 +98,29 @@ Empty conversation starter with rotating prompt line, centered floating Composer
 
 Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.
 
-**Proof**: 2026-12-13, offscreen in apps/desktop/window: its features verified offscreen (see their proofs); what a lit screen shows is the macOS v0.1.0 release's first run
+On 2026-12-29 the maintainer asked for a short gap between a question and its answer and a larger one before the next question. The [conversation prototype](prototype/screens/s2-conversation.html) uses A within each exchange and C between exchanges.
 
-**Files** (2):
+| [Message spacing](prototype/explorations/conversation-gaps.html) | After the question | Before the next question | Verdict |
+| --- | --- | --- | --- |
+| A | 26 pt | 44 pt | Keep the question close to its answer. |
+| B | 34 pt | 50 pt | Adds space on both sides of the reply. |
+| C | 38 pt | 58 pt | Keep the larger break before a new question. |
 
+**Proof**: 2026-12-13, offscreen in apps/desktop/window: its features verified offscreen (see their proofs); what a lit screen shows is the macOS v0.1.0 release's first run. On 2026-12-29, TestExchangesStandApart checked the spacing after a reply, a stopped Run and the final exchange. Light and dark offscreen snapshots showed the same gaps with the message bar visible.
+
+**Files** (3):
+
+- [conversation-gaps.html](<prototype/explorations/conversation-gaps.html>) (exploration)
 - [grid-motion.html](<prototype/explorations/grid-motion.html>) (prototype)
 - [s2-conversation.html](<prototype/screens/s2-conversation.html>) (prototype)
 
 **Delivered by** (1):
 
 - ✅ Conversation and tool calls
+
+**Shaped by** (1):
+
+- Keep each question close to its answer
 
 **Draws** (6):
 

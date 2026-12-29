@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -245,6 +246,35 @@ func TestTheJumpShowsOnceSomethingIsOutOfView(t *testing.T) {
 		k.rest()
 		if got := k.shows("Jump to latest"); got != want {
 			t.Errorf("the jump shows: %t, want %t, with %v of the conversation below the view", got, want, k.app.convs.byID["s1"].place.scroll.MaxY()-k.app.convs.byID["s1"].place.scroll.Y())
+		}
+	}
+}
+
+// A new question leaves extra room after both a reply and a stop notice.
+func TestExchangesStandApart(t *testing.T) {
+	c := newChat(t)
+	c.say("First question", "First answer")
+	run := c.ask("Second question")
+	c.r.feed(core.RunEnded{Header: c.head(run), Status: core.RunStatusCanceled})
+	c.say("Third question", "Third answer")
+	cv := c.r.app.convs.byID["s1"]
+	cv.place.top.Set("") // Measure every exchange at its natural height.
+	settle(c.r.tt)
+
+	v := cv.view
+	if got := v.gapOver(1); got != 0 {
+		t.Errorf("extra space between the first question and its answer = %v, want 0", got)
+	}
+	keys := v.index.Peek().messages
+	want := []float32{32, 50, 0}
+	if len(keys) != len(want) {
+		t.Fatalf("got exchanges %q, want %d", keys, len(want))
+	}
+	for i, key := range keys {
+		made := v.made[key]
+		gap := made.whole.LayoutBounds().H - made.rows.LayoutBounds().H
+		if math.Abs(float64(gap-want[i])) > 0.01 {
+			t.Errorf("gap below %q = %v, want %v", key, gap, want[i])
 		}
 	}
 }

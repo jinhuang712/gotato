@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>S2 Conversation shell · Gotato Desktop prototype</title>
 <link rel="stylesheet" href="../assets/proto.css">
+<style>
+  .stream .column { gap: 0; }
+  .stream .user { margin-bottom: 26px; }
+  .stream .thinking { margin-bottom: 18px; }
+  .stream .reply + .user { margin-top: 58px; }
+</style>
 </head>
 <body>
 
@@ -13,6 +19,7 @@
   <a href="../screens/s1-empty-session.html" aria-label="Previous page: S1 Empty session">Previous</a>
   <a href="../screens/s3-active-run.html" aria-label="Next page: S3 Active Run and queues">Next</a>
   <span class="name">S2 Conversation shell</span>
+  <a href="../explorations/conversation-gaps.html#gap=chosen">Message spacing</a>
   <span class="muted">wireframe, CP2</span>
   <span class="spacer"></span>
   <span class="switch" role="group" aria-label="Window size"><button type="button" data-size-set="1280x800">1280</button><button type="button" data-size-set="960x720">960</button><button type="button" data-size-set="900x720" data-default>900</button><button type="button" data-size-set="780x720">780</button></span>

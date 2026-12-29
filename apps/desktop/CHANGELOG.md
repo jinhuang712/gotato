@@ -30,6 +30,8 @@ The [Desktop guide](README.md) now explains how to open a conversation from the 
 <a id="desktop-changelog-conversation"></a>
 ### Conversation
 
+Each question stays close to its answer. More space before the next question makes it easier to see where a new exchange starts, even while the time and Copy button are visible.
+
 Stacked notices, error banners, and queued messages now scroll within bounded heights so Stop stays reachable at up to 200% zoom while keeping composer cards above the queue. Stop shows `Stopping` immediately without sending duplicate aborts. Refused messages preserve the caret across multiple returns, pasted-image thumbnails bind by queued message ID across out-of-order commits, withdrawals, and drops, Find scrolls directly to matched tool calls and mid-run notices inside folded work blocks, live tool output follows the bottom until you scroll up, and the Files diff view caches per-edit diffs.
 
 If a tool finished successfully but its result was never recorded, its line and the Markdown export now say `result unavailable`. Previously the line could imply that output was available and a file read could display the recovery message as code.

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Conversation gaps · Gotato Desktop</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--canvas:#fff;--ink:26 26 27;--tint:26 26 27;
+ --text:rgb(var(--ink));--text2:rgb(var(--ink)/.64);--muted:rgb(var(--ink)/.42);
+ --fill:rgb(var(--tint)/.045);--bubble:rgb(var(--tint)/.08);--line:rgb(var(--tint)/.07);
+ font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:var(--canvas);color:var(--text);-webkit-font-smoothing:antialiased}
+:root.dark{color-scheme:dark;--canvas:#1e1e1f;--ink:237 237 237;--tint:255 255 255}
+body,p{margin:0}
+body{min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--text2);outline-offset:1px}
+svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+
+/* The page around the transcript. */
+.tools{position:sticky;top:0;z-index:1;background:var(--canvas);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.set{display:flex;flex-wrap:wrap;gap:2px}
+.set button{height:28px;padding:0 10px;border-radius:8px;color:var(--text2);white-space:nowrap}
+.set button:hover{background:var(--fill);color:var(--text)}
+.set button[aria-pressed=true]{background:var(--bubble);color:var(--text);font-weight:500}
+#sizes{flex-basis:100%;color:var(--text2);font-variant-numeric:tabular-nums}
+
+/* The transcript, with the sizes of window/stream.go and messagebar.go. */
+.pane{flex:1;display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:708px;margin:0 auto;padding:20px 24px}
+.narrow .pane{max-width:360px;box-shadow:-1px 0 var(--line),1px 0 var(--line)}
+.message{display:flex;flex-direction:column;font-size:15px;line-height:1.66;overflow-wrap:anywhere}
+.user{align-items:flex-end}
+.user p{background:var(--bubble);border-radius:18px;padding:8px 14px;max-width:min(510px,100%)}
+.bar{height:24px;margin-top:2px;display:flex;gap:2px;align-items:center;color:var(--muted);font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;opacity:0}
+.message:hover .bar,.bar:focus-within,.bars .bar{opacity:1}
+.bar time{padding:0 6px}
+.bar button{width:24px;height:24px;border-radius:8px;display:grid;place-items:center}
+.bar button:hover{background:var(--fill);color:var(--text2)}
+.worked{height:22px;display:flex;align-items:center;gap:6px;color:var(--muted)}
+.rule{height:1px;margin-top:4px;background:var(--line)}
+.notice{width:fit-content;max-width:100%;margin:auto;display:flex;align-items:center;gap:6px;padding:4px 14px;border-radius:14px;background:var(--fill);color:var(--text2);font-size:12px}
+.within{height:var(--within)}.between{height:var(--between)}
+.edge{height:calc(18px + var(--between))}.fixed{height:18px}
+.empty{place-self:center;font-size:22px;font-weight:600;letter-spacing:-.45px;text-align:center}
+</style>
+</head>
+<body>
+<div class="tools">
+  <div class="set" role="group" aria-label="Spacing" data-set="gap">
+    <button value="chosen">Chosen</button><button value="current">Previous</button><button value="a">A · Small</button><button value="b">B · Medium</button><button value="c">C · Large</button>
+  </div>
+  <div class="set" role="group" aria-label="Theme" data-set="theme"><button value="light">Light</button><button value="dark">Dark</button></div>
+  <div class="set" role="group" aria-label="Width" data-set="width"><button value="wide">660 pt</button><button value="narrow">Narrow</button></div>
+  <div class="set" role="group" aria-label="Message bars" data-set="bars"><button value="hover">Bars on hover</button><button value="shown">Bars shown</button></div>
+  <div class="set" role="group" aria-label="State" data-set="state"><button value="chat">Messages</button><button value="empty">Empty</button></div>
+  <div id="sizes" role="status"></div>
+</div>
+<main class="pane">
+  <div id="chat" lang="zh-CN"></div>
+  <div id="empty" class="empty" hidden>What needs doing?</div>
+</main>
+<script>
+const copy = '<button aria-label="Copy" title="Copy"><svg width="15" height="15" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M3.5 10.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1"/></svg></button>'
+const gap = kind => `<div class="${kind}"></div>`
+const user = (text, at) => `<div class="message user"><p>${text}</p><div class="bar"><time>${at}</time>${copy}</div></div>`
+const reply = (text, at) => `<div class="message"><p>${text}</p><div class="bar">${copy}<time>${at}</time></div></div>`
+const worked = took => `<div class="worked">Worked for ${took}<svg width="11" height="11" viewBox="0 0 16 16"><path d="m6.5 4.5 3.5 3.5-3.5 3.5"/></svg></div><div class="rule"></div>`
+const notice = text => `<div class="notice"><svg width="12" height="12" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 7.3v3.5M8 5.2h.01"/></svg>${text}</div>`
+
+document.getElementById('chat').innerHTML = [
+  user('仓库在哪里？', '14:02'), gap('within'), reply('工作区在 ~/dev/gotato。', '14:02'), gap('between'),
+  user('帮我读一下这个仓库', '14:03'), gap('within'), worked('5s'), gap('fixed'),
+  reply('这是一个用 Go 写的本地 Agent。核心负责运行和工具调用，桌面端显示对话、改动和用量，两边通过本地服务连接。', '14:03'), gap('between'),
+  user('桌面端的代码在哪？', '14:05'), gap('within'), reply('在 apps/desktop/window。', '14:05'), notice('后台任务已完成'), gap('edge'),
+  user('好，先看对话部分', '14:20'), gap('within'), reply('对话的间距写在 stream.go 和 exchange.go 里。', '14:20'),
+].join('')
+
+const gaps = {chosen: [0, 32], current: [0, 0], a: [0, 18], b: [8, 24], c: [12, 32]}
+const state = {gap: 'chosen', theme: matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light', width: 'wide', bars: 'hover', state: 'chat'}
+for (const [key, value] of new URLSearchParams(location.hash.slice(1)))
+  if (document.querySelector(`[data-set="${CSS.escape(key)}"] [value="${CSS.escape(value)}"]`)) state[key] = value
+
+function show() {
+  const root = document.documentElement, [within, between] = gaps[state.gap], empty = state.state === 'empty'
+  root.classList.toggle('dark', state.theme === 'dark')
+  root.classList.toggle('narrow', state.width === 'narrow')
+  root.classList.toggle('bars', state.bars === 'shown')
+  root.style.setProperty('--within', within + 'px')
+  root.style.setProperty('--between', between + 'px')
+  document.getElementById('chat').hidden = empty
+  document.getElementById('empty').hidden = !empty
+  document.getElementById('sizes').textContent = empty ? 'No messages, so every option looks the same.'
+    : `Prompt to answer ${26 + within} pt · Answer to next prompt ${26 + between} pt · Notice to next prompt ${18 + between} pt · Work to answer 18 pt`
+  for (const b of document.querySelectorAll('.set button')) b.setAttribute('aria-pressed', state[b.parentNode.dataset.set] === b.value)
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button')
+  if (!b) return
+  if (b.closest('.bar')) return navigator.clipboard?.writeText(b.closest('.message').querySelector('p').textContent)
+  state[b.parentNode.dataset.set] = b.value
+  history.replaceState(null, '', '#' + new URLSearchParams(state))
+  show()
+})
+show()
+</script>
+</body>
+</html>

@@ -5,25 +5,25 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// gapOver is the room over the row at, within its exchange: none over its first
-// row, so that every message stands at the same place at the top of the view,
-// and none under a row whose bar parts the two.
+// gapOver leaves the first row flush with the top of its exchange so each
+// question lands at the same height when scrolled into view.
 func (v *streamView) gapOver(at int) float32 {
 	ix := v.index.Get()
-	if at <= 0 || at >= len(ix.rows) || ix.exchanges[ix.in[at]].from == at || ix.rows[at-1].hasBar() {
+	if at <= 0 || at >= len(ix.rows) || ix.exchanges[ix.in[at]].from == at {
 		return 0
 	}
-	return streamGap
+	return ix.rows[at-1].gapAfter()
 }
 
-// gapUnder is the room under the exchange of a key, which parts it from the next.
+// gapUnder adds room before the next question, never after the last exchange.
 func (v *streamView) gapUnder(key string) float32 {
 	ix := v.index.Get()
 	i, ok := ix.exchangeOf(key)
-	if !ok || i == len(ix.exchanges)-1 || ix.rows[ix.exchanges[i].to-1].hasBar() {
+	if !ok || i == len(ix.exchanges)-1 {
 		return 0
 	}
-	return streamGap
+	last := ix.rows[ix.exchanges[i].to-1]
+	return last.gapAfter() + exchangeGap
 }
 
 // madeExchange is what an exchange that is made is drawn in: the whole of it, and

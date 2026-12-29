@@ -26,9 +26,12 @@ const (
 // or the keyboard in the bar. The bar keeps its room, so nothing moves.
 var barLook = s.Of(s.Height(barHeight), s.Margin(barGap, 0, 0, 0), s.Gap(barGap), onItsRow)
 
-// hasBar says a bar stands under the row, whose room parts it from the next.
-func (r streamRow) hasBar() bool {
-	return r.asks() || r.answers()
+// gapAfter leaves space between rows unless the message bar already does.
+func (r streamRow) gapAfter() float32 {
+	if r.asks() || r.answers() {
+		return 0
+	}
+	return streamGap
 }
 
 // userMessage builds a message to the Agent, under where the conversation works

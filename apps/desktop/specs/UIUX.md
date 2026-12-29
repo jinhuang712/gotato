@@ -147,6 +147,8 @@ Feature group: *Sessions and Workspaces*.
 
 Feature group: *Conversation*.
 
+**[Message spacing](../prototype/explorations/conversation-gaps.html).** The message bar reserves 26 pt even while hidden. The work or reply starts just below it. Leave another 32 pt before the next question, giving 58 pt after a reply or 50 pt after a notice with the usual 18 pt gap. Add no extra space at the end of the conversation.
+
 **Find in conversation.** Command+F leaves room above the stream for the field. Escape closes Find before canceling an edit or stopping the Run, even after focus returns to the composer. Mark the words a person sees in replies in the same soft amber as in messages and tool lines, with a darker mark for the current match. Enter and Shift+Enter reveal the next or previous word, opening folded work when necessary. Global search can also find a hidden link destination. If the reply has no visible match, show the result at its row.
 
 **Long drafts.** Grow through eight visible rows. Count soft wraps and wait for the input method to commit. On the ninth row, open the composer to about 60% of the pane below the header, leaving the reply in view. Return to compact at four rows or fewer. The arrows at the top right override either size until another click, a clear or a send. Keep the same text field, selection, undo history and attachments. Leave room for the controls and scroll the text inside the field when space runs out.

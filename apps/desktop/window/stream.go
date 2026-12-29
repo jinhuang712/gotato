@@ -16,6 +16,8 @@ const (
 	// streamGap the room between two rows.
 	streamPad = 20
 	streamGap = 18
+	// exchangeGap is the extra space before the next question.
+	exchangeGap = 32
 	// bubblePadY and bubblePadX are the room inside the person's message.
 	bubblePadY = 8
 	bubblePadX = 14

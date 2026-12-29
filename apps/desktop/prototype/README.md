@@ -44,7 +44,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | Page | Title | Shows | Checkpoint | Kind |
 |---|---|---|---|---|
 | [screens/s1-empty-session.html](screens/s1-empty-session.html) | S1 Empty session | The window before the first message | `CP5` | wireframe |
-| [screens/s2-conversation.html](screens/s2-conversation.html) | S2 Conversation shell | Messages, Markdown, selection and the composer | `CP5, CP7` | wireframe |
+| [screens/s2-conversation.html](screens/s2-conversation.html) | S2 Conversation shell | Messages, Markdown, selection and the composer. [Message spacing](explorations/conversation-gaps.html) | `CP5, CP7` | wireframe |
 | [screens/s3-active-run.html](screens/s3-active-run.html) | S3 Active Run and queues | The conversation while a Run is in flight | `CP8` | wireframe |
 | [screens/s4-workbench.html](screens/s4-workbench.html) | S4 Workbench with Overview | [Sidebar mark](explorations/sidebar-brand.html) and [spacing](explorations/sidebar-mark-spacing.html), conversation and the Overview pane. [MCP card sizes and status icons](explorations/mcp-cards.html) · [Expanded card layouts](explorations/expanded-cards.html) | `CP9, CP10` | wireframe |
 | [screens/s4-progress.html](screens/s4-progress.html) | Progress | Current work and earlier plans. [Layouts](explorations/progress.html), [history studies](explorations/progress.html#inline), [composer entry](explorations/progress.html?from=composer#combined) and [completion](explorations/progress-completion.html#fold) | `CP8` | wireframe |
