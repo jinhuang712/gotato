@@ -84,14 +84,14 @@ func (a *App) settings(page settingsPage) {
 // save errors) inside Settings while Settings covers the dock banner.
 func (a *App) settingsProblem() {
 	line := ui.NewMemo(func() bannerLine {
-		if msg := a.problem.Get(); msg != "" {
+		if msg := a.windowProblem.Get(); msg != "" {
 			return bannerLine{text: msg, bad: true, dismissible: true}
 		}
 		return bannerLine{}
 	})
 	ui.Show(func() bool { return line.Get().text != "" }, func() {
 		ui.Box().Style(s.Margin(0, 0, gapLoose, 0)).Children(func() {
-			lineBlockWith(line, func() float32 { return bannerMaxHeight }, func() { a.problem.Set("") })
+			lineBlockWith(line, func() float32 { return bannerMaxHeight }, func() { a.windowProblem.Set("") })
 		})
 	})
 }

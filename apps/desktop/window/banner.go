@@ -17,8 +17,11 @@ const lineFirstStartFailed = "The Daemon did not start. Trying again."
 // Daemon is being made again.
 const lineReconnecting = "Reconnecting. Your draft is kept."
 
-// The vertical bound of a banner over the composer, in points.
-const bannerMaxHeight = 110
+// The vertical bounds of a banner over the composer, in points.
+const (
+	bannerMaxHeight     = 110
+	bannerMinTextHeight = 20
+)
 
 // bannerLine is the one line over the composer that says what is wrong, and
 // whether it is a problem of the last message, shown in red, or a state of
@@ -35,7 +38,7 @@ func (a *App) banner() {
 	line := ui.NewMemo(func() bannerLine { return a.bannerText(a.convs.current()) })
 	maxH := func() float32 {
 		// Fit inside the notices viewport so the centered Dismiss button stays visible.
-		return min(bannerMaxHeight, max(20, a.dockNoticesCap()-2*gapTight))
+		return min(bannerMaxHeight, max(bannerMinTextHeight, a.dockNoticesCap()-2*gapTight))
 	}
 	lineBlockWith(line, maxH, a.dismissBanner)
 }
@@ -50,7 +53,11 @@ func (a *App) dismissBanner() {
 		a.startProblem.Set("")
 		return
 	}
-	a.problem.Set("")
+	if a.problem.Peek() != "" {
+		a.problem.Set("")
+		return
+	}
+	a.windowProblem.Set("")
 }
 
 // lineBlock builds a bannerLine as a block with its icon, while it has a text.
@@ -98,6 +105,8 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 		return bannerLine{text: a.startProblem.Get(), bad: true, dismissible: true}
 	case a.problem.Get() != "":
 		return bannerLine{text: a.problem.Get(), bad: true, dismissible: true}
+	case a.windowProblem.Get() != "":
+		return bannerLine{text: a.windowProblem.Get(), bad: true, dismissible: true}
 	case a.link.Get() == linkStartFailed:
 		if *a.daemon.links == 0 {
 			return bannerLine{text: lineFirstStartFailed}

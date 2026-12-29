@@ -18,17 +18,17 @@ func TestCorruptPrefsSurfacesBannerWithoutOverwritingFile(t *testing.T) {
 	a := New(Config{PrefsPath: path})
 	defer a.Close()
 
-	if !strings.Contains(a.problem.Peek(), "Window settings could not be read") {
-		t.Fatalf("expected startup problem banner for corrupt prefs, got %q", a.problem.Peek())
+	if !strings.Contains(a.windowProblem.Peek(), "Window settings could not be read") {
+		t.Fatalf("expected startup problem banner for corrupt prefs, got %q", a.windowProblem.Peek())
 	}
 	// Changing a preference applies in memory, never overwrites the corrupt file,
 	// and does not repeatedly nag once the startup warning is dismissed.
-	a.problem.Set("")
+	a.windowProblem.Set("")
 	a.prefs.change(func(p *Prefs) { p.Theme = themeDark })
 	if a.prefs.Peek().Theme != themeDark {
 		t.Fatal("in-memory theme update was not applied")
 	}
-	if got := a.problem.Peek(); got != "" {
+	if got := a.windowProblem.Peek(); got != "" {
 		t.Fatalf("corrupt prefs nagged on subsequent update: %q", got)
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != broken {
@@ -45,8 +45,8 @@ func TestHealthyPrefsWriteFailureSurfacesBanner(t *testing.T) {
 	a := New(Config{PrefsPath: path})
 	defer a.Close()
 
-	if a.problem.Peek() != "" {
-		t.Fatalf("unexpected startup problem: %q", a.problem.Peek())
+	if a.windowProblem.Peek() != "" {
+		t.Fatalf("unexpected startup problem: %q", a.windowProblem.Peek())
 	}
 	// Replace healthy prefs file with a directory so subsequent saves fail.
 	if err := os.Remove(path); err != nil {
@@ -56,8 +56,8 @@ func TestHealthyPrefsWriteFailureSurfacesBanner(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.prefs.change(func(p *Prefs) { p.Theme = themeDark })
-	if !strings.Contains(a.problem.Peek(), "Window settings could not be saved") {
-		t.Fatalf("expected save failure banner, got %q", a.problem.Peek())
+	if !strings.Contains(a.windowProblem.Peek(), "Window settings could not be saved") {
+		t.Fatalf("expected save failure banner, got %q", a.windowProblem.Peek())
 	}
 }
 

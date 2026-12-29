@@ -117,8 +117,8 @@ func TestShowProblemVisibleInSettings(t *testing.T) {
 		t.Fatalf("click Dismiss in Settings: %v", err)
 	}
 	settle(r.tt)
-	if r.app.problem.Peek() != "" {
-		t.Fatalf("problem stayed set after Dismiss in Settings: %q", r.app.problem.Peek())
+	if r.app.windowProblem.Peek() != "" {
+		t.Fatalf("problem stayed set after Dismiss in Settings: %q", r.app.windowProblem.Peek())
 	}
 }
 
@@ -150,8 +150,8 @@ func TestShowProblemSurfacesDismissibleBanner(t *testing.T) {
 		t.Fatalf("click Dismiss: %v", err)
 	}
 	settle(r.tt)
-	if r.app.problem.Peek() != "" {
-		t.Fatalf("problem banner still set after Dismiss: %q", r.app.problem.Peek())
+	if r.app.windowProblem.Peek() != "" {
+		t.Fatalf("problem banner still set after Dismiss: %q", r.app.windowProblem.Peek())
 	}
 }
 

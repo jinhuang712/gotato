@@ -79,9 +79,12 @@ type App struct {
 	// the window follows of each.
 	convs *conversations
 	// problem is what the last call that belongs to no conversation could not
-	// do, and startProblem holds a recoverable Daemon startup failure.
-	problem      *ui.Signal[string]
-	startProblem *ui.Signal[string]
+	// do, startProblem holds a recoverable Daemon startup failure, and
+	// windowProblem holds window-level file or preferences errors that show in
+	// both the conversation dock and Settings until dismissed.
+	problem       *ui.Signal[string]
+	startProblem  *ui.Signal[string]
+	windowProblem *ui.Signal[string]
 	// unsent are the messages the Daemon refused while the person was
 	// elsewhere, and those that may not have arrived, in the order they were sent.
 	unsent *ui.Signal[[]unsent]
@@ -193,25 +196,23 @@ func New(cfg Config) *App {
 	ctx, stop := context.WithCancel(context.Background())
 	d := newDaemon(ctx, cfg.Backend, cfg.Post)
 	prefs := newPreferences(cfg.PrefsPath)
-	if cfg.Problem == "" && prefs.loadProblem != "" {
-		cfg.Problem = prefs.loadProblem
-	}
 	a := &App{
-		cfg:          cfg,
-		daemon:       d,
-		stop:         stop,
-		problem:      ui.NewSignal(cfg.Problem),
-		startProblem: ui.NewSignal(cfg.StartProblem),
-		unsent:       ui.NewSignalFunc[[]unsent](nil, nil),
-		link:         ui.NewSignal(linkUp),
-		started:      ui.NewSignal(0),
-		draft:        newDraft(),
-		workspace:    ui.NewSignal(cfg.Workspace),
-		prefs:        prefs,
+		cfg:           cfg,
+		daemon:        d,
+		stop:          stop,
+		problem:       ui.NewSignal(cfg.Problem),
+		startProblem:  ui.NewSignal(cfg.StartProblem),
+		windowProblem: ui.NewSignal(prefs.loadProblem),
+		unsent:        ui.NewSignalFunc[[]unsent](nil, nil),
+		link:          ui.NewSignal(linkUp),
+		started:       ui.NewSignal(0),
+		draft:         newDraft(),
+		workspace:     ui.NewSignal(cfg.Workspace),
+		prefs:         prefs,
 	}
 	prefs.onError = func(msg string) {
-		if a.problem.Peek() == "" {
-			a.problem.Set(msg)
+		if a.windowProblem.Peek() == "" {
+			a.windowProblem.Set(msg)
 		}
 	}
 	a.convs = newConversations(d, newSubmissions(a.unsent), a.deletedElsewhere)
@@ -270,17 +271,8 @@ func (a *App) Close() {
 	a.stop()
 }
 
-// ShowProblem displays a dismissible problem message in the window banner.
-// Must be called on the UI thread.
+// ShowProblem displays a dismissible window-level problem message (such as a
+// file open/save failure) in the banner and Settings. Must be called on the UI thread.
 func (a *App) ShowProblem(msg string) {
-	a.problem.Set(msg)
-}
-
-// clearProblem clears a.problem only when it is not hidden beneath an active
-// Daemon startProblem banner, so startup warnings such as corrupt preferences
-// are never erased before the person can see them.
-func (a *App) clearProblem() {
-	if a.startProblem.Peek() == "" {
-		a.problem.Set("")
-	}
+	a.windowProblem.Set(msg)
 }

@@ -194,11 +194,19 @@ func TestCorruptPrefsSurvivesInitialDaemonStartFailure(t *testing.T) {
 	if !r.shows("The Daemon did not start: exit status 1") {
 		t.Fatalf("expected startup problem banner first, saw %q", r.tt.Texts())
 	}
-	// Starting a new conversation while startProblem covers a.problem must not erase the unseen corrupt prefs warning.
+	// Failed send (giveBack writes a.problem), a subsequent send (clears a.problem),
+	// and starting a new conversation while startProblem covers it must neither
+	// leave a stale "not sent" error nor erase the corrupt prefs warning.
+	r.app.giveBack(unsent{text: "retry me", why: "The message was not sent: daemon down."})
+	settle(r.tt)
+	r.app.submit(d, contract.MessageFollowUp, "hello again")
 	r.app.startNew()
 	settle(r.tt)
 	d.opens()
-	r.pump("recovered session list", func() bool { return len(r.app.convs.sessions.Peek()) == 1 })
+	r.pump("daemon linked and recovered", func() bool { return r.app.startProblem.Peek() == "" && len(r.app.convs.sessions.Peek()) >= 1 })
+	if r.shows("The message was not sent") {
+		t.Fatalf("stale send error survived a subsequent send: %q", r.tt.Texts())
+	}
 	if !r.shows("Window settings could not be read") {
 		t.Fatalf("corrupt prefs warning was lost after Daemon recovery: %q", r.tt.Texts())
 	}
