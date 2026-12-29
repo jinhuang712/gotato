@@ -19,7 +19,7 @@ The sidebar keeps time on long runs, drops the last step’s name when the plan 
 
 A new conversation hides Composer tags until you send the first message. Context, Cache and Speed keep their saved positions as you switch conversations. A dash means there is no reading yet. A cache hit rate of `0%` means the model wrote to the cache without reading from it.
 
-The gotato wordmark below the window controls now ends in a blue dot. The letters are larger. The tops of the t’s and the bottoms of the o’s line up with the top and bottom of the grid. Only the G animates.
+The gotato wordmark below the window controls now ends in a blue dot. The letters are larger. The tops of the t’s and the bottoms of the o’s line up with the top and bottom of the grid. Only the G animates. The pair sits 6 pt higher, leaving more space above New conversation without shortening the list.
 
 The [card gallery](https://project.huangjin.online/gotato/#cards) shows all ten card names. Choose one to pause the slideshow and see it in the side panel or above the composer.
 

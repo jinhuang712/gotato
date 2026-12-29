@@ -12,6 +12,8 @@ const (
 	// brandDrop pads the bottom of the brand row, so that the brand stands
 	// nearer the title bar than the actions.
 	brandDrop = 8
+	// brandLift moves the mark up without moving the actions below it.
+	brandLift = 6
 	// The wordmark's box has the 7:2 shape of its view box, in whole points,
 	// so that rounding to pixels never scales the letters.
 	wordmarkWidth  = 70
@@ -64,7 +66,10 @@ func twinStrength(phase float64, cell int) float32 {
 func (b *sidebar) brand() {
 	// In a centered row each one-sided margin moves the image half as far.
 	const gridLift = 2 // points
-	ui.Row().Style(style.Height(controlHeight), style.Padding(0, rowPad, brandDrop, rowPad), style.Gap(gapLoose), style.NoShrink(true)).Children(func() {
+	// Lay out the mark at its new position to avoid blurring it at fractional
+	// zoom. Let presses through to the title bar where the two overlap.
+	ui.Row().IgnoreInput(true).Style(style.Height(controlHeight), style.Margin(-brandLift, 0, brandLift, 0),
+		style.Padding(0, rowPad, brandDrop, rowPad), style.Gap(gapLoose), style.NoShrink(true)).Children(func() {
 		ui.DynamicOn(b.a.anyRunning, func(running bool) {
 			draw := drawIdleMark
 			if running {

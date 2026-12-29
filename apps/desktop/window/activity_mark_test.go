@@ -21,6 +21,9 @@ const (
 	// side, in points.
 	logoLabel = "Gotato"
 	logoSide  = 15
+	// brandTop is the top of the wordmark, which stands in the foot of the
+	// strip that drags the window.
+	brandTop = headerHeight - 6
 	// markStep is long enough for the logo to reach another of its frames.
 	markStep = 125 * time.Millisecond
 )
@@ -146,7 +149,7 @@ func TestBrandStandsOnOneBaseline(t *testing.T) {
 			// ink is the box of what is drawn between two columns, in pixels.
 			ink := func(x0, x1 float32) image.Rectangle {
 				var box image.Rectangle
-				for y := int(headerHeight * scale); y < int((headerHeight+controlHeight)*scale); y++ {
+				for y := int((brandTop - 1) * scale); y < int((headerHeight+controlHeight)*scale); y++ {
 					for x := int(x0 * scale); x < int(x1*scale); x++ {
 						if img.RGBAAt(x, y) != ground {
 							box = box.Union(image.Rect(x, y, x+1, y+1))
@@ -182,7 +185,7 @@ func TestBrandStandsOnOneBaseline(t *testing.T) {
 }
 
 // The logo has the column of the action icons and the wordmark that of their
-// labels, on one line that is nearer the title bar than the actions.
+// labels, on one line that reaches into the title bar without moving them.
 func TestBrandLinesUpWithTheActions(t *testing.T) {
 	s := newMarkScene(t)
 	const labelX = sidePad + rowPad + iconSize + gapLoose
@@ -190,7 +193,7 @@ func TestBrandLinesUpWithTheActions(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		s.tt.SetDark(dark)
 		settle(s.tt)
-		word := s.inkIn(labelX-gapLoose/2, headerHeight, labelX+2*wordmarkWidth, headerHeight+controlHeight)
+		word := s.inkIn(labelX-gapLoose/2, brandTop-1, labelX+2*wordmarkWidth, headerHeight+controlHeight)
 		label := s.inkIn(labelX-gapLoose/2, next.Y, labelX+wordmarkWidth, next.Y+next.H)
 		if off := word.X - label.X; off < -1 || off > 1 || word.X < labelX || word.X+word.W > labelX+wordmarkWidth {
 			t.Errorf("dark %v: the wordmark at %v should start with the label at %v", dark, word, label)
@@ -199,8 +202,26 @@ func TestBrandLinesUpWithTheActions(t *testing.T) {
 			t.Errorf("dark %v: the g in %v should extend below %v and stop above %v", dark, word, logo, next)
 		}
 	}
-	if above, below := logo.Y-headerHeight, next.Y-logo.Y-logo.H; below-above < brandDrop {
-		t.Errorf("the logo has %v pt over it and %v pt under it, want at least %v pt more under it", above, below, brandDrop)
+	if logo.Y != brandTop+0.5 {
+		t.Errorf("the logo is at %v, want its top at %v", logo, brandTop+0.5)
+	}
+	const middle = headerHeight + controlHeight + sideRowGap + rowHeight/2
+	if off := next.Y + next.H/2 - middle; off < -0.1 || off > 0.1 {
+		t.Errorf("New conversation at %v moved, want its middle at %v", next, middle)
+	}
+}
+
+// The part of the brand in the title bar still drags the window.
+func TestBrandLetsTheTitleBarDrag(t *testing.T) {
+	s := newMarkScene(t)
+	logo := boxOf(t, s.tt, logoLabel)
+	for i, x := range []float32{logo.X + logo.W/2, logo.X + logo.W + gapLoose + wordmarkWidth/2} {
+		at := ui.Point{X: x, Y: headerHeight - 1}
+		s.tt.PressButton(at, 0, 1)
+		s.tt.ReleaseButton(at, 0)
+		if n := s.tt.WindowDrags(); n != i+1 || !s.tt.DragRegionAt(at) {
+			t.Errorf("%d drags after a press at %v, want %d in a drag region", n, at, i+1)
+		}
 	}
 }
 
@@ -250,8 +271,8 @@ func TestActivityMarksFollowEveryRun(t *testing.T) {
 	if center < iconCenter-0.5 || center > iconCenter+0.5 || home.W != logoSide || home.H != logoSide {
 		t.Errorf("the logo at %v should be a %v pt square in the column of the action icons", home, logoSide)
 	}
-	if next := boxOf(s.t, s.tt, "New conversation"); home.Y < headerHeight || home.Y+home.H > next.Y {
-		t.Errorf("the logo at %v is not between the drag strip and New conversation at %v", home, next)
+	if next := boxOf(s.t, s.tt, "New conversation"); home.Y < brandTop || home.Y+home.H > next.Y {
+		t.Errorf("the logo at %v is not between the top of the brand and New conversation at %v", home, next)
 	}
 	s.holdsStill("no Run yet")
 	for _, step := range []struct {

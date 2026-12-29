@@ -752,9 +752,17 @@ The maintainer chose the G and the gotato wordmark below the window controls on 
 | B, 4 pt | Use the same gap between the top rows and between list items. Keep the extra 2 pt below each conversation. |
 | C, 6 pt | Leaves less room for conversations in a short window. |
 
+On 2026-12-29 the maintainer chose A in the [mark placement comparison](prototype/explorations/sidebar-mark-spacing.html).
+
+| Spacing | Verdict |
+| --- | --- |
+| A, lift the mark 6 pt | Chosen. Balance the gaps above and below the mark without moving the actions or shortening the list. |
+| B, lower the actions and list 8 pt | Leaves less room for conversations. |
+| C, lift the mark 4 pt and lower the rows 8 pt | Widest gap above New conversation, with the same loss of list space as B. |
+
 **Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own.
 
-**Files** (17):
+**Files** (18):
 
 - [background.html](<prototype/explorations/background.html>) (exploration)
 - [cache.html](<prototype/explorations/cache.html>) (exploration)
@@ -766,6 +774,7 @@ The maintainer chose the G and the gotato wordmark below the window controls on 
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [sidebar-brand.html](<prototype/explorations/sidebar-brand.html>) (exploration)
+- [sidebar-mark-spacing.html](<prototype/explorations/sidebar-mark-spacing.html>) (exploration)
 - [s4-background.html](<prototype/screens/s4-background.html>) (prototype)
 - [s4-cache.html](<prototype/screens/s4-cache.html>) (prototype)
 - [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)

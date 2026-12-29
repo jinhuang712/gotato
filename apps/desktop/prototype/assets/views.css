@@ -7,6 +7,8 @@
 .side .brand { --logo: url("../../../../site/assets/gotato-logo-still.svg"); width: 25px; height: 28px; margin-left: 13px; background: var(--logo) 1px 1px / 120px auto no-repeat; }
 [data-theme="dark"] .side .brand { --logo: url("../../../../site/assets/gotato-logo-dark-still.svg"); }
 .side .brand.wordmark { flex: none; width: 93px; margin-left: 18px; padding-bottom: 8px; display: flex; align-items: center; gap: 8px; background: none; }
+.win .side:has(> .brand.wordmark) { background: var(--canvas); border-right: 1px solid var(--border); }
+.win .side .brand.wordmark { transform: translateY(-6px); }
 .side .wordmark::before, .side .wordmark::after { content: ""; height: 20px; background: var(--logo) no-repeat; background-size: 88.8px auto; }
 .side .wordmark::before { width: 15px; background-position: -.8px -2.2px; }
 .side .wordmark::after { width: 70px; background-position: -19px -2.2px; }
