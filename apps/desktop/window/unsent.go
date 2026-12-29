@@ -18,6 +18,8 @@ type unsent struct {
 	session, text, why string
 	files              []contract.Attachment
 	request            string
+	persist            bool
+	rescueID           string
 }
 
 // unsure reports whether the message may have arrived.
@@ -185,16 +187,18 @@ func (a *App) restoreUnsent() {
 func (a *App) rescuedUnsent() []unsent {
 	var out []unsent
 	for _, m := range a.unsent.Peek() {
-		if m.why == deletedDraftWhy {
+		if m.persist {
 			out = append(out, m)
 		}
 	}
 	for _, mk := range a.pendingMaking {
 		if !mk.followUp.empty() {
 			out = append(out, unsent{
-				text:  said(mk.followUp.text),
-				files: attachments(namedIn(mk.followUp.text, mk.followUp.files)),
-				why:   deletedDraftWhy,
+				text:     said(mk.followUp.text),
+				files:    attachments(namedIn(mk.followUp.text, mk.followUp.files)),
+				why:      deletedDraftWhy,
+				persist:  true,
+				rescueID: mk.followUpID,
 			})
 		}
 	}

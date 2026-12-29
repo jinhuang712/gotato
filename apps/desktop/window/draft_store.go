@@ -43,6 +43,8 @@ func (s savedDraft) empty() bool {
 }
 
 type persistedDraft struct {
+	ID        string                `json:"id,omitempty"`
+	Why       string                `json:"why,omitempty"`
 	Text      string                `json:"text"`
 	Files     []contract.Attachment `json:"files,omitempty"`
 	UpdatedAt time.Time             `json:"updated_at"`

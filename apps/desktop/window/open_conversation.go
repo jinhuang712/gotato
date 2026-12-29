@@ -2,6 +2,8 @@ package window
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"slices"
 	"strings"
 
@@ -91,7 +93,9 @@ func (a *App) detachMakingFollowUp() {
 		if cur.empty() {
 			return
 		}
+		a.nextRescue++
 		a.making.followUp = cur
+		a.making.followUpID = fmt.Sprintf("pending:%d-%d", os.Getpid(), a.nextRescue)
 		a.pendingMaking = append(a.pendingMaking, a.making)
 		a.drafts.drop("", a.draft, &a.handing)
 		return
@@ -100,7 +104,9 @@ func (a *App) detachMakingFollowUp() {
 	if !ok || taken.empty() {
 		return
 	}
+	a.nextRescue++
 	a.making.followUp = taken
+	a.making.followUpID = fmt.Sprintf("pending:%d-%d", os.Getpid(), a.nextRescue)
 	a.pendingMaking = append(a.pendingMaking, a.making)
 	a.drafts.flush(a.draft, &a.handing)
 }
@@ -156,9 +162,11 @@ func (a *App) rescueDeletedDraft(id string) {
 	// [DATA-LOSS] Preserve an unsent draft from a conversation deleted by another Client.
 	a.unsent.Update(func(all []unsent) []unsent {
 		return append(slices.Clone(all), unsent{
-			text:  said(entry.text),
-			files: attachments(namedIn(entry.text, entry.files)),
-			why:   deletedDraftWhy,
+			text:     said(entry.text),
+			files:    attachments(namedIn(entry.text, entry.files)),
+			why:      deletedDraftWhy,
+			persist:  true,
+			rescueID: "deleted:" + id,
 		})
 	})
 	a.drafts.flush(a.draft, &a.handing)

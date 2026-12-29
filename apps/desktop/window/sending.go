@@ -94,7 +94,8 @@ type unmade struct {
 	requests []string
 	// followUp holds a draft typed in "" after sending before the person started
 	// another new conversation while NewSession was still in flight.
-	followUp savedDraft
+	followUp   savedDraft
+	followUpID string
 }
 
 // promptNew sends a message to the new conversation the person is in, which its
@@ -141,9 +142,11 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	if making.err != nil {
 		if !making.followUp.empty() {
 			a.giveBack(unsent{
-				text:  said(making.followUp.text),
-				files: attachments(namedIn(making.followUp.text, making.followUp.files)),
-				why:   notSent(making.err),
+				text:     said(making.followUp.text),
+				files:    attachments(namedIn(making.followUp.text, making.followUp.files)),
+				why:      notSent(making.err),
+				persist:  true,
+				rescueID: making.followUpID,
 			})
 			a.drafts.flush(a.draft, &a.handing)
 		}

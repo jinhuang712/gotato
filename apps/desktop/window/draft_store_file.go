@@ -42,7 +42,13 @@ func unsentFromPersisted(pd persistedDraft) (unsent, bool) {
 	if strings.TrimSpace(pd.Text) == "" && len(files) == 0 {
 		return unsent{}, false
 	}
-	return unsent{text: pd.Text, files: files, why: deletedDraftWhy}, true
+	return unsent{
+		text:     pd.Text,
+		files:    files,
+		why:      cmp.Or(pd.Why, deletedDraftWhy),
+		persist:  true,
+		rescueID: pd.ID,
+	}, true
 }
 
 func fromPersistedDraft(pd persistedDraft) savedDraft {
@@ -80,7 +86,11 @@ func (ds *draftStore) encodeRescued() []persistedDraft {
 	}
 	var out []persistedDraft
 	for _, m := range ds.rescued() {
-		if pd, ok := boundPersistedEntry(persistedDraft{Text: m.text, Files: m.files}, nil); ok {
+		why := m.why
+		if why == deletedDraftWhy {
+			why = ""
+		}
+		if pd, ok := boundPersistedEntry(persistedDraft{ID: m.rescueID, Why: why, Text: m.text, Files: m.files}, nil); ok {
 			out = append(out, pd)
 		}
 	}
@@ -149,7 +159,7 @@ func deletedPersistedDrafts(local, synced map[string]persistedDraft) map[string]
 }
 
 func samePersistedDraft(a, b persistedDraft) bool {
-	if a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
+	if a.ID != b.ID || a.Why != b.Why || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
 		return false
 	}
 	for i := range a.Files {
@@ -183,9 +193,13 @@ func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
 func mergeRescuedSlices(disk, added, removed []persistedDraft) []persistedDraft {
 	kept := diffPersistedSlice(disk, removed)
 	for _, item := range added {
-		if !slices.ContainsFunc(kept, func(other persistedDraft) bool { return samePersistedDraft(item, other) }) {
-			kept = append(kept, item)
+		if item.ID != "" {
+			if at := slices.IndexFunc(kept, func(other persistedDraft) bool { return other.ID == item.ID }); at >= 0 {
+				kept[at] = item
+				continue
+			}
 		}
+		kept = append(kept, item)
 	}
 	return kept
 }
@@ -299,7 +313,7 @@ func boundPersistedEntry(pd persistedDraft, imgBudget *int) (persistedDraft, boo
 	if len(kept) == 0 && strings.TrimSpace(text) == "" {
 		return persistedDraft{}, false
 	}
-	return persistedDraft{Text: text, Files: kept, UpdatedAt: pd.UpdatedAt}, true
+	return persistedDraft{ID: pd.ID, Why: pd.Why, Text: text, Files: kept, UpdatedAt: pd.UpdatedAt}, true
 }
 
 func stripAttachmentMark(text, label string) string {

@@ -809,3 +809,70 @@ func TestDraftStorePendingFollowUpSurvivesQuitWhileCreating(t *testing.T) {
 		t.Fatalf("restored follow-up = %q, want %q", got, "pending follow-up across quit")
 	}
 }
+
+func TestDraftStoreFailedCreationAndIdenticalPendingFollowUpsSurviveQuit(t *testing.T) {
+	t.Run("failed creation while in another session keeps follow-up durable across restart", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s2", Title: "Beta"}}
+
+		r1 := newDraftRig(t, prefsPath, sessions)
+		r1.daemon.slow = make(chan error, 4)
+		r1.say("first", 0)
+		r1.tt.Type("follow-up on failed create")
+		r1.app.startNew()
+		settle(r1.tt)
+		r1.app.open("s2")
+		r1.until("s2 is read", func() bool { return r1.app.convs.byID["s2"].read.Peek() })
+		r1.daemon.slow <- errRefused
+		r1.until("refusal queued", func() bool { return len(r1.app.unsent.Peek()) >= 2 })
+		r1.app.Close()
+		close(r1.daemon.slow)
+
+		r2 := newDraftRig(t, prefsPath, sessions)
+		r2.clickNamed("Restore draft")
+		settle(r2.tt)
+		if got := r2.app.draft.Peek(); got != "follow-up on failed create" {
+			t.Fatalf("restored failed-creation follow-up = %q, want %q", got, "follow-up on failed create")
+		}
+	})
+
+	t.Run("completing one of two identical pending creations keeps the second backup", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+
+		r1 := newDraftRig(t, prefsPath, nil)
+		r1.daemon.slow = make(chan error, 8)
+		r1.say("first-a", 0)
+		r1.tt.Type("identical follow-up")
+		r1.app.startNew()
+		settle(r1.tt)
+
+		r1.say("first-b", 0)
+		r1.tt.Type("identical follow-up")
+		r1.app.startNew()
+		settle(r1.tt)
+
+		// Let only the first creation + its first prompt finish; keep the second creation blocked.
+		r1.daemon.slow <- nil
+		r1.daemon.slow <- nil
+		r1.until("s1 created", func() bool { return r1.app.convs.byID["s1"] != nil })
+		r1.app.Close()
+		close(r1.daemon.slow)
+
+		r2 := newDraftRig(t, prefsPath, []contract.SessionInfo{{ID: "s1", Title: "First"}})
+		if !r2.shows(deletedDraftWhy) {
+			t.Fatalf("second identical pending follow-up disappeared after first completed: %q", r2.tt.Texts())
+		}
+		r2.clickNamed("Restore draft")
+		settle(r2.tt)
+		if got := r2.app.draft.Peek(); got != "identical follow-up" {
+			t.Fatalf("restored second follow-up = %q, want %q", got, "identical follow-up")
+		}
+		r2.app.open("s1")
+		settle(r2.tt)
+		if got := r2.app.draft.Peek(); got != "identical follow-up" {
+			t.Fatalf("first session s1 lost its follow-up: got %q, want %q", got, "identical follow-up")
+		}
+	})
+}

@@ -132,6 +132,7 @@ type App struct {
 	// follow-up drafts must stay persisted until NewSession answers.
 	making        *unmade
 	pendingMaking []*unmade
+	nextRescue    int
 	// draft is the message the person writes, drafts isolates and persists
 	// drafts per conversation, and workspace the directory a new conversation works in.
 	draft     *draft
