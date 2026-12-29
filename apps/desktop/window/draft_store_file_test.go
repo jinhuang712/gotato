@@ -374,15 +374,85 @@ func TestDraftStoreRescueSyncGuardsAttachmentsPendingAndDismissals(t *testing.T)
 		rA.clickNamed("Dismiss")
 		settle(rA.tt)
 
-		// Build B saves an unrelated draft in s2; dismissed rescue must stay deleted on disk.
+		// Build B saves an unrelated draft in s2 twice; dismissed rescue must stay deleted on disk.
 		rB.app.open("s2")
 		rB.until("s2 read", func() bool { return rB.app.convs.byID["s2"].read.Peek() })
 		rB.tt.Type("unrelated edit in B")
 		rB.app.FlushDrafts()
+		rB.tt.Type(" second flush")
+		rB.app.FlushDrafts()
 
 		reloaded := newDraftStore(draftsPath, nil)
 		if len(reloaded.initialRescued) != 0 {
-			t.Fatalf("dismissed rescue reappeared on disk after unrelated save in B: %+v", reloaded.initialRescued)
+			t.Fatalf("dismissed rescue reappeared on disk after unrelated saves in B: %+v", reloaded.initialRescued)
+		}
+	})
+}
+
+func TestDraftStoreCappedDismissalAndLivePeerPendingIsolation(t *testing.T) {
+	t.Run("dismissing a size-capped rescue removes its stripped disk copy", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+		sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+		// Fill 2 MiB budget in other sessions so s1's rescued image is stripped on disk.
+		seed := newDraftStore(filepath.Join(dir, draftsFile), func() time.Time { return time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC) })
+		dSeed := newDraft()
+		hSeed := newHanding(dSeed, nil, nil, nil)
+		big := make([]byte, maxPersistedImageBytes)
+		for i := range 4 {
+			id := fmt.Sprintf("cap-%d", i)
+			img := contract.Attachment{Label: "Image #1", Data: big}
+			files := map[string]handed{img.Label: {Attachment: img, key: id}}
+			seed.bySession[id] = savedDraft{text: written("[Image #1] cap", files), files: files, updated: time.Date(2026, 12, 29, 12, i, 0, 0, time.UTC)}
+		}
+		seed.active = "other"
+		seed.flush(dSeed, &hSeed)
+
+		r := newDraftRig(t, prefsPath, sessions)
+		r.app.open("s1")
+		r.until("s1 read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+		r.pasteImage(pngOf(t, 4, 4, teal))
+		r.tt.Type("captioned image rescue")
+		r.app.open("s2")
+		r.until("s2 read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+		r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(r.tt)
+
+		r.clickNamed("Dismiss")
+		settle(r.tt)
+		r.app.Close()
+
+		reloaded := newDraftStore(filepath.Join(dir, draftsFile), nil)
+		if len(reloaded.initialRescued) != 0 {
+			t.Fatalf("capped rescue reappeared after dismissal: %+v", reloaded.initialRescued)
+		}
+	})
+
+	t.Run("second build opening while first build has live pending creation does not expose it prematurely", func(t *testing.T) {
+		dir := t.TempDir()
+		prefsPath := filepath.Join(dir, "window.json")
+
+		rA := newDraftRig(t, prefsPath, nil)
+		rA.daemon.slow = make(chan error, 4)
+		rA.say("first-a", 0)
+		rA.tt.Type("live pending in A")
+		rA.app.startNew()
+		settle(rA.tt)
+
+		// Build B opens while A is still alive and blocked on NewSession.
+		rB := newDraftRig(t, prefsPath, nil)
+		if rB.shows(deletedDraftWhy) || len(rB.app.unsent.Peek()) != 0 {
+			t.Fatalf("build B prematurely exposed A's live pending follow-up: %+v", rB.app.unsent.Peek())
+		}
+		rB.app.Close()
+		rA.app.Close()
+		close(rA.daemon.slow)
+
+		// After A closes (abandoning the blocked creation), a fresh launch recovers it.
+		rC := newDraftRig(t, prefsPath, nil)
+		if !rC.shows(deletedDraftWhy) {
+			t.Fatalf("abandoned follow-up not recovered after A closed: %q", rC.tt.Texts())
 		}
 	})
 }

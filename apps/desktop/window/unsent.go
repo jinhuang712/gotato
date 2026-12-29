@@ -2,6 +2,7 @@ package window
 
 import (
 	"cmp"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ type unsent struct {
 	request            string
 	persist            bool
 	rescueID           string
+	pendingPID         int
 	updated            time.Time
 }
 
@@ -195,13 +197,18 @@ func (a *App) rescuedUnsent() []unsent {
 	}
 	for _, mk := range a.pendingMaking {
 		if !mk.followUp.empty() {
+			pid := os.Getpid()
+			if mk.abandoned {
+				pid = 0
+			}
 			out = append(out, unsent{
-				text:     said(mk.followUp.text),
-				files:    attachments(namedIn(mk.followUp.text, mk.followUp.files)),
-				why:      deletedDraftWhy,
-				persist:  true,
-				rescueID: mk.followUpID,
-				updated:  mk.followUp.updated,
+				text:       said(mk.followUp.text),
+				files:      attachments(namedIn(mk.followUp.text, mk.followUp.files)),
+				why:        deletedDraftWhy,
+				persist:    true,
+				rescueID:   mk.followUpID,
+				pendingPID: pid,
+				updated:    mk.followUp.updated,
 			})
 		}
 	}

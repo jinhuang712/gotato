@@ -94,8 +94,10 @@ type unmade struct {
 	requests []string
 	// followUp holds a draft typed in "" after sending before the person started
 	// another new conversation while NewSession was still in flight.
-	// detached is true once letGoOpen left this creation for another new conversation.
+	// detached is true once letGoOpen left this creation for another new conversation,
+	// and abandoned marks an in-flight creation still pending when the window closes.
 	detached   bool
+	abandoned  bool
 	followUp   savedDraft
 	followUpID string
 }

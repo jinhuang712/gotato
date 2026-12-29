@@ -32,41 +32,6 @@ func readDraftsFile(path string) (persistedDrafts, bool, error) {
 	return saved, true, nil
 }
 
-func unsentFromPersisted(pd persistedDraft) (unsent, bool) {
-	var files []contract.Attachment
-	for _, f := range pd.Files {
-		if f.Valid() {
-			files = append(files, f)
-		}
-	}
-	if strings.TrimSpace(pd.Text) == "" && len(files) == 0 {
-		return unsent{}, false
-	}
-	return unsent{
-		text:     pd.Text,
-		files:    files,
-		why:      cmp.Or(pd.Why, deletedDraftWhy),
-		persist:  true,
-		rescueID: pd.ID,
-		updated:  pd.UpdatedAt,
-	}, true
-}
-
-func fromPersistedDraft(pd persistedDraft) savedDraft {
-	files := map[string]handed{}
-	for _, f := range pd.Files {
-		if !f.Valid() {
-			continue
-		}
-		files[f.Label] = handed{Attachment: f, key: keyOf(f)}
-	}
-	text := written(pd.Text, files)
-	if len(files) == 0 {
-		files = nil
-	}
-	return savedDraft{text: text, files: files, updated: pd.UpdatedAt}
-}
-
 func (ds *draftStore) encodePersisted() persistedDrafts {
 	out := persistedDrafts{Version: draftsVersion}
 	for id, entry := range ds.bySession {
@@ -91,7 +56,7 @@ func (ds *draftStore) encodeRescued() []persistedDraft {
 		if why == deletedDraftWhy {
 			why = ""
 		}
-		if pd, ok := boundPersistedEntry(persistedDraft{ID: m.rescueID, Why: why, Text: m.text, Files: m.files, UpdatedAt: m.updated}, nil); ok {
+		if pd, ok := boundPersistedEntry(persistedDraft{ID: m.rescueID, Why: why, PendingPID: m.pendingPID, Text: m.text, Files: m.files, UpdatedAt: m.updated}, nil); ok {
 			out = append(out, pd)
 		}
 	}
@@ -160,7 +125,7 @@ func deletedPersistedDrafts(local, synced map[string]persistedDraft) map[string]
 }
 
 func samePersistedDraft(a, b persistedDraft) bool {
-	if a.ID != b.ID || a.Why != b.Why || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
+	if a.ID != b.ID || a.Why != b.Why || a.PendingPID != b.PendingPID || a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
 		return false
 	}
 	for i := range a.Files {
@@ -192,11 +157,38 @@ func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
 }
 
 func mergeRescuedSlices(disk, added, removed []persistedDraft) []persistedDraft {
-	kept := diffPersistedSlice(disk, removed)
+	kept := removeRescued(disk, removed)
 	for _, item := range added {
 		kept = mergeOneRescued(kept, item)
 	}
 	return kept
+}
+
+func removeRescued(disk, removed []persistedDraft) []persistedDraft {
+	if len(removed) == 0 {
+		return disk
+	}
+	var out []persistedDraft
+	used := make([]bool, len(removed))
+	for _, item := range disk {
+		if !matchedRemoved(item, removed, used) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func matchedRemoved(diskItem persistedDraft, removed []persistedDraft, used []bool) bool {
+	for i, rem := range removed {
+		if used[i] {
+			continue
+		}
+		if samePersistedDraft(diskItem, rem) || (rem.ID != "" && diskItem.ID == rem.ID && !diskItem.UpdatedAt.After(rem.UpdatedAt)) {
+			used[i] = true
+			return true
+		}
+	}
+	return false
 }
 
 func mergeOneRescued(kept []persistedDraft, item persistedDraft) []persistedDraft {
@@ -398,7 +390,7 @@ func boundPersistedEntry(pd persistedDraft, imgBudget *int) (persistedDraft, boo
 	if len(kept) == 0 && strings.TrimSpace(text) == "" {
 		return persistedDraft{}, false
 	}
-	return persistedDraft{ID: pd.ID, Why: pd.Why, Text: text, Files: kept, UpdatedAt: pd.UpdatedAt}, true
+	return persistedDraft{ID: pd.ID, Why: pd.Why, PendingPID: pd.PendingPID, Text: text, Files: kept, UpdatedAt: pd.UpdatedAt}, true
 }
 
 func writeDraftsFile(target string, data []byte) error {

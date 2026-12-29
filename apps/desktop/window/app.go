@@ -289,6 +289,9 @@ func (a *App) initViews() {
 // take what else they did last, and ends every call to it. The Runs go on there.
 // It is called once the window handles no more input.
 func (a *App) Close() {
+	for _, mk := range a.pendingMaking {
+		mk.abandoned = true
+	}
 	a.FlushDrafts()
 	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
 	ctx, cancel := context.WithTimeout(a.daemon.ctx, closeWait)

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -43,11 +44,12 @@ func (s savedDraft) empty() bool {
 }
 
 type persistedDraft struct {
-	ID        string                `json:"id,omitempty"`
-	Why       string                `json:"why,omitempty"`
-	Text      string                `json:"text"`
-	Files     []contract.Attachment `json:"files,omitempty"`
-	UpdatedAt time.Time             `json:"updated_at"`
+	ID         string                `json:"id,omitempty"`
+	Why        string                `json:"why,omitempty"`
+	PendingPID int                   `json:"pending_pid,omitempty"`
+	Text       string                `json:"text"`
+	Files      []contract.Attachment `json:"files,omitempty"`
+	UpdatedAt  time.Time             `json:"updated_at"`
 }
 
 type persistedDrafts struct {
@@ -113,11 +115,49 @@ func (ds *draftStore) hydratePersisted(saved persistedDrafts) {
 		}
 	}
 	for _, pd := range saved.Rescued {
+		if pd.PendingPID > 0 && processAlive(pd.PendingPID) {
+			continue
+		}
 		if m, ok := unsentFromPersisted(pd); ok {
 			ds.initialRescued = append(ds.initialRescued, m)
 			ds.syncedRescued = append(ds.syncedRescued, pd)
 		}
 	}
+}
+
+func unsentFromPersisted(pd persistedDraft) (unsent, bool) {
+	var files []contract.Attachment
+	for _, f := range pd.Files {
+		if f.Valid() {
+			files = append(files, f)
+		}
+	}
+	if strings.TrimSpace(pd.Text) == "" && len(files) == 0 {
+		return unsent{}, false
+	}
+	return unsent{
+		text:     pd.Text,
+		files:    files,
+		why:      cmp.Or(pd.Why, deletedDraftWhy),
+		persist:  true,
+		rescueID: pd.ID,
+		updated:  pd.UpdatedAt,
+	}, true
+}
+
+func fromPersistedDraft(pd persistedDraft) savedDraft {
+	files := map[string]handed{}
+	for _, f := range pd.Files {
+		if !f.Valid() {
+			continue
+		}
+		files[f.Label] = handed{Attachment: f, key: keyOf(f)}
+	}
+	text := written(pd.Text, files)
+	if len(files) == 0 {
+		files = nil
+	}
+	return savedDraft{text: text, files: files, updated: pd.UpdatedAt}
 }
 
 // loadInitial restores any persisted draft for a new conversation on startup.
