@@ -62,8 +62,9 @@ const (
 // connection (the dial and the TLS handshake, each), and header bounds the
 // wait for the response headers after the request is sent. A model behind a
 // proxy that sends headers only with its first token may need more. A zero
-// duration sets no bound. The stream that follows the headers is bounded by
-// the caller's context.
+// duration sets no bound. After headers arrive, the stream is bounded by the
+// caller's context and the client's stream idle timeout (default 5 minutes;
+// see WithStreamIdleTimeout).
 //
 // [LIMITATION] the client speaks HTTP/1.1, because a Transport with a dialer of its own does not try HTTP/2 unless told to.
 func NewHTTPClient(connect, header time.Duration) *http.Client {

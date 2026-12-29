@@ -58,12 +58,13 @@ type server struct {
 	stderr     *stderrTail
 }
 
-// stderrTail keeps the trailing bytes written to a stdio server's stderr so
-// connect failures report the child's diagnostic instead of a bare EOF.
+// stderrTail keeps trailing raw bytes written to a stdio server's stderr so
+// connect failures report the child's diagnostic without leaking secrets.
 type stderrTail struct {
-	mu    sync.Mutex
-	buf   []byte
-	limit int
+	mu        sync.Mutex
+	buf       []byte
+	limit     int
+	truncated bool
 }
 
 func (t *stderrTail) reset() {
@@ -72,6 +73,7 @@ func (t *stderrTail) reset() {
 	}
 	t.mu.Lock()
 	t.buf = t.buf[:0]
+	t.truncated = false
 	t.mu.Unlock()
 }
 
@@ -80,30 +82,53 @@ func (t *stderrTail) Write(p []byte) (int, error) {
 	defer t.mu.Unlock()
 	if len(p) >= t.limit {
 		t.buf = append(t.buf[:0], p[len(p)-t.limit:]...)
+		t.truncated = true
 		return len(p), nil
 	}
 	t.buf = append(t.buf, p...)
 	if extra := len(t.buf) - t.limit; extra > 0 {
 		t.buf = append(t.buf[:0], t.buf[extra:]...)
+		t.truncated = true
 	}
 	return len(p), nil
 }
 
-func (t *stderrTail) summary() string {
+// summary scrubs raw stderr BEFORE normalizing whitespace or slicing the tail.
+// [SECURITY] scrubbing raw text catches multi-line and long secrets; dropping a
+// truncated leading fragment avoids leaking a secret cut across the buffer head.
+func (t *stderrTail) summary(scrub func(string) string) string {
 	if t == nil {
 		return ""
 	}
 	t.mu.Lock()
-	raw := string(t.buf)
+	raw, truncated := string(t.buf), t.truncated
 	t.mu.Unlock()
-	return strings.Join(strings.Fields(raw), " ")
+	if raw == "" {
+		return ""
+	}
+	cleaned := scrub(raw)
+	if truncated {
+		_, after, hasNL := strings.Cut(cleaned, "\n")
+		if !hasNL {
+			return ""
+		}
+		cleaned = after
+	}
+	flat := strings.Join(strings.Fields(cleaned), " ")
+	if len(flat) > stderrSummaryBytes {
+		flat = flat[len(flat)-stderrSummaryBytes:]
+	}
+	return flat
 }
 
-// minGeneralSecretLen avoids corrupting normal error prose with short
-// non-credential env values such as MODE=o or DEBUG=1.
+// minGeneralSecretLen avoids corrupting normal error prose with 1-3 char
+// non-credential env values such as MODE=o or DEBUG=1 while still redacting
+// short secrets and all credential-named keys.
 const (
-	minGeneralSecretLen = 8
-	stderrTailBytes     = 512
+	minGeneralSecretLen = 4
+	stderrCaptureBytes  = 16 << 10
+	stderrSummaryBytes  = 512
+	stdioWaitDelay      = 100 * time.Millisecond
 )
 
 // newServer is the server of a definition, not started.
@@ -120,7 +145,7 @@ func (p *Pool) newServer(def contract.MCPServer) *server {
 		}
 	}
 	slices.SortFunc(secrets, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
-	return &server{pool: p, def: def, secrets: secrets, state: contract.MCPStateIdle, stderr: &stderrTail{limit: stderrTailBytes}}
+	return &server{pool: p, def: def, secrets: secrets, state: contract.MCPStateIdle, stderr: &stderrTail{limit: stderrCaptureBytes}}
 }
 
 // shouldScrubEnv reports whether an env value should be redacted from error text.
@@ -328,6 +353,8 @@ func newToolSet(def contract.MCPServer, description string, connectTimeout time.
 			// Environ names the folder too, as PWD.
 			cmd.Env = append(cmd.Environ(), env...)
 			cmd.Stderr = stderr
+			// [LIVENESS] a grandchild holding stderr open must not stall Close past stdioWaitDelay.
+			cmd.WaitDelay = stdioWaitDelay
 			return cmd
 		})
 	}

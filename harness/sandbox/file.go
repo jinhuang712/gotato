@@ -209,9 +209,7 @@ func readWhole(path string) ([]byte, fs.FileInfo, error) {
 // replaceSeen replaces the file at path, which a read found as seen, nil for
 // none, unless it is another by now.
 func replaceSeen(path string, content []byte, seen fs.FileInfo) error {
-	var mode os.FileMode
 	if seen != nil {
-		mode = seen.Mode().Perm()
 		if err := writable(path); err != nil {
 			return err
 		}
@@ -219,8 +217,12 @@ func replaceSeen(path string, content []byte, seen fs.FileInfo) error {
 	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 		return fmt.Errorf("create the directory: %w", err)
 	}
+	ready := func() error { return stillThere(path, seen) }
 	// [LIMITATION] no system replaces a file only if it is still the same, so a change that falls between this look and the rename is lost.
-	return atomicfile.WriteIf(path, content, mode, func() error { return stillThere(path, seen) })
+	if seen == nil {
+		return atomicfile.WriteNewIf(path, content, ready)
+	}
+	return atomicfile.WriteIf(path, content, seen.Mode().Perm(), ready)
 }
 
 // writable refuses a file that may not be written to. A rename asks for no more

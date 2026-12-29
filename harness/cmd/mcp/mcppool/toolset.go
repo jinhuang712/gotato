@@ -102,12 +102,11 @@ func (s *server) list(caller context.Context, set *mcp.ToolSet) ([]models.Tool, 
 // recordFailure scrubs err with any captured stdio stderr and updates state
 // unless caller itself gave up.
 func (s *server) recordFailure(set *mcp.ToolSet, caller, connectCtx context.Context, err error) error {
-	raw := err.Error()
-	if detail := s.stderr.summary(); detail != "" {
-		raw += ": " + detail
-	}
 	// [SECURITY] an error text can quote the command or a header; the values of env and headers never leave.
-	text := s.scrub(raw)
+	text := s.scrub(err.Error())
+	if detail := s.stderr.summary(s.scrub); detail != "" {
+		text += ": " + detail
+	}
 	// [FAILURE-CLASS] a caller that gave up, such as a Run that was stopped, says nothing of the server.
 	if caller.Err() == nil {
 		timedOut := connectCtx.Err() != nil

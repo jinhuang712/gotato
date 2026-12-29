@@ -106,6 +106,12 @@ func (f *follower) send(ctx context.Context, prompt contract.Prompt) error {
 		if ctx.Err() != nil {
 			return f.abortUnacknowledged(ctx)
 		}
+		if errors.Is(admitCtx.Err(), context.DeadlineExceeded) {
+			f.bestEffortAbort(ctx)
+			// Return a distinct error (not context.DeadlineExceeded) so a stalled
+			// admission is not mistaken for the user's --timeout.
+			return errors.New("the Daemon did not admit the prompt in time")
+		}
 		return err
 	}
 	var ticks <-chan time.Time
@@ -131,14 +137,17 @@ func (f *follower) send(ctx context.Context, prompt contract.Prompt) error {
 // abortUnacknowledged stops the Session if admission raced with Control+C or
 // --timeout, without hanging forever when no Run ever started.
 func (f *follower) abortUnacknowledged(ctx context.Context) error {
-	wait, cancel := afterInterrupt(ctx)
-	defer cancel()
-	// Best-effort abort: the Daemon may have admitted the Run just before cancel.
-	_ = f.client.Abort(wait, f.session)
+	f.bestEffortAbort(ctx)
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return ctx.Err()
 	}
 	return errInterrupted
+}
+
+func (f *follower) bestEffortAbort(ctx context.Context) {
+	wait, cancel := afterInterrupt(ctx)
+	defer cancel()
+	_ = f.client.Abort(wait, f.session)
 }
 
 // interrupt stops the Run of the Session, as Stop does in the window, and

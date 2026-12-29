@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"os/signal"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -58,19 +57,38 @@ func (inv invocation) run(ctx context.Context, args []string) error {
 	if o.dryRun {
 		return o.preview(inv.out)
 	}
-	if o.temporary {
-		if extra := temporaryStopSignals(); len(extra) > 0 {
-			var stop context.CancelFunc
-			ctx, stop = signal.NotifyContext(ctx, extra...)
-			defer stop()
-		}
-	}
+	ctx, sigCtx, release := withTemporarySignals(ctx, &o)
+	defer release()
 	if o.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, o.timeout)
 		defer cancel()
 	}
-	return inv.follow(ctx, &o)
+	return mapSignalError(sigCtx, inv.follow(ctx, &o))
+}
+
+func withTemporarySignals(parent context.Context, o *options) (ctx, sigCtx context.Context, release func()) {
+	if !o.temporary {
+		return parent, nil, func() {}
+	}
+	extra := temporaryStopSignals()
+	if len(extra) == 0 {
+		return parent, nil, func() {}
+	}
+	ctx, stop := signal.NotifyContext(parent, extra...)
+	// Release handler after first signal so a second SIGTERM exits immediately.
+	context.AfterFunc(ctx, stop)
+	return ctx, ctx, stop
+}
+
+func mapSignalError(sigCtx context.Context, err error) error {
+	if sigCtx == nil || sigCtx.Err() == nil || err == nil || errors.Is(err, errInterrupted) {
+		return err
+	}
+	if errors.Is(err, context.Canceled) {
+		return errInterrupted
+	}
+	return errors.Join(errInterrupted, err)
 }
 
 func (o *options) preview(out io.Writer) error {
@@ -97,38 +115,37 @@ func (inv invocation) follow(ctx context.Context, o *options) (err error) {
 	defer func() { err = errors.Join(err, closeHarness()) }()
 	catalog := inv.sayProblems(ctx, c, o.workspace)
 	if catalog != nil && !catalog.KeySet {
-		return noKeyError()
+		_, finish := o.outputFor(inv.out, "", inv.warn)
+		return finish(noKeyError())
 	}
 	session, after, err := sessionFor(ctx, c, o)
 	if err != nil {
 		return err
 	}
 	render, finish := o.outputFor(inv.out, session, inv.warn)
-	if o.title != "" && !o.fork {
-		if err := c.Rename(ctx, session, o.title); err != nil {
-			return finish(err)
-		}
-	}
-	if o.desktop {
-		if err := inv.OpenDesktop(session); err != nil {
-			return finish(err)
-		}
+	if err := inv.prepareSession(ctx, c, session, o); err != nil {
+		return finish(err)
 	}
 	err = follow(ctx, c, session, conversation{
 		prompts: o.prompts, attachments: o.attachments, model: o.model, effort: o.effort,
 		render: render, after: after, mark: inv.progressFor(o),
 	})
-	return finish(wrapTimeout(ctx, o.timeout, err))
+	if errors.Is(err, errInterrupted) && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		err = context.DeadlineExceeded
+	}
+	return finish(err)
 }
 
-func wrapTimeout(ctx context.Context, limit time.Duration, err error) error {
-	if errors.Is(err, errInterrupted) && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("timed out after %s (%w)", limit, context.DeadlineExceeded)
+func (inv invocation) prepareSession(ctx context.Context, c *client.Client, session string, o *options) error {
+	if o.title != "" && !o.fork {
+		if err := c.Rename(ctx, session, o.title); err != nil {
+			return err
+		}
 	}
-	if limit > 0 && errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf("timed out after %s (%w)", limit, context.DeadlineExceeded)
+	if o.desktop {
+		return inv.OpenDesktop(session)
 	}
-	return err
+	return nil
 }
 
 func noKeyError() error {

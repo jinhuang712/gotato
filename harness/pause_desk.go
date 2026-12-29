@@ -150,7 +150,7 @@ type peerResume struct {
 // failure does not keep the rest from going on.
 func (h *Harness) resumeDesk(ctx context.Context, root string) error {
 	defer h.pauses.desk.Lock(root)()
-	h.look(ctx)
+	h.lookFresh(ctx)
 	rootSocket := h.runElsewhere(root).socket
 	var here error
 	var peers peerResume
@@ -222,7 +222,7 @@ func (h *Harness) leaveDesk(root string) {
 // peersAtWork looks now, and lists the sockets of the other Daemons that run a
 // Session, sorted. One that runs none has nothing to pause or resume.
 func (h *Harness) peersAtWork(ctx context.Context) []string {
-	h.look(ctx)
+	h.lookFresh(ctx)
 	h.peers.mu.Lock()
 	defer h.peers.mu.Unlock()
 	var sockets []string
@@ -235,7 +235,7 @@ func (h *Harness) peersAtWork(ctx context.Context) []string {
 
 // peersChanged tells the Clients of what other Daemons paused or resumed.
 func (h *Harness) peersChanged(ctx context.Context) {
-	h.look(ctx)
+	h.lookFresh(ctx)
 	h.hub.send(contract.NoticeSessions)
 }
 

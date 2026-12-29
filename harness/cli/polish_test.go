@@ -2,11 +2,15 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"os"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/harness"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 func TestDaemonHelpAndMistypedCommandsNeverSubmitPrompts(t *testing.T) {
@@ -93,21 +97,45 @@ func TestNoKeyPrecheckAvoidsOrphanSessionAndGuidesSetup(t *testing.T) {
 	if diag.Code != "no_api_key" || !strings.Contains(diag.Error, "gotato config providers") {
 		t.Fatalf("diagnostic = %+v, want no_api_key with setup guidance", diag)
 	}
+
+	// --format json still writes a structured failure receipt to stdout.
+	out.Reset()
+	notes.Reset()
+	code = (Command{}).Execute([]string{"--temporary", "--format", "json", "hello"}, strings.NewReader(""), &out, &notes)
+	if code != exitFailure {
+		t.Fatalf("--format json code=%d err=%q, want exitFailure", code, notes.String())
+	}
+	var rc receipt
+	if err := json.Unmarshal(out.Bytes(), &rc); err != nil || rc.Status != "failed" || !strings.Contains(rc.Error, "gotato config providers") {
+		t.Fatalf("json receipt = %q (err=%v), want failed receipt", out.String(), err)
+	}
+}
+
+type brokenMCPProvider struct{}
+
+func (brokenMCPProvider) Name() string                                             { return "mcp" }
+func (brokenMCPProvider) Pin() (harness.ToolPin, bool)                             { return nil, false }
+func (brokenMCPProvider) Close() error                                             { return nil }
+func (brokenMCPProvider) Servers() []contract.MCPServerInfo                        { return nil }
+func (brokenMCPProvider) Processes(context.Context) map[string]contract.MCPProcess { return nil }
+func (brokenMCPProvider) Mount(mux *http.ServeMux, _ func()) {
+	mux.HandleFunc("GET "+contract.RouteMCPServers, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(contract.MCPServerList{
+			Problems: []contract.Problem{{Path: "/tmp/mcp.json", Why: "invalid character 'x'"}},
+		})
+	})
 }
 
 func TestBrokenMCPFileWarnsOnTemporaryRun(t *testing.T) {
 	fakeProvider(t, pong)
-	cfgDir := filepath.Join(os.Getenv("HOME"), ".config", "gotato")
-	if err := os.MkdirAll(cfgDir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cfgDir, "mcp.json"), []byte(`{not valid json`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	// Note: standalone Command has no MCP ToolProvider unless wired; verify sayProblems tolerates nil and does not break run.
+	cmd := Command{NewToolProvider: func(string) harness.ToolProvider { return brokenMCPProvider{} }}
 	var out, notes bytes.Buffer
-	code := (Command{}).Execute([]string{"--temporary", "ping"}, strings.NewReader(""), &out, &notes)
+	code := cmd.Execute([]string{"--temporary", "ping"}, strings.NewReader(""), &out, &notes)
 	if code != 0 || strings.TrimSpace(out.String()) != "pong" {
 		t.Fatalf("code=%d out=%q err=%q", code, out.String(), notes.String())
+	}
+	if !strings.Contains(notes.String(), "mcp.json") || !strings.Contains(notes.String(), "invalid character") {
+		t.Fatalf("stderr = %q, want mcp.json warning", notes.String())
 	}
 }

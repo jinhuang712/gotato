@@ -26,33 +26,28 @@ func (c *Client) post(ctx context.Context, body []byte, header http.Header) (io.
 	reply := replyBody{Reader: bufio.NewReader(guarded), Closer: guarded}
 	status := response.StatusCode
 	if status >= 200 && status < 300 {
-		if body, err, done := openReplyStream(ctx, reply, guarded); done {
-			return body, err
+		if !reply.startsWithJSONObject() {
+			if ctx.Err() == nil && guarded.timedOut.Load() {
+				_ = response.Body.Close()
+				return nil, Failure{Message: streamInterruptedMessage, Err: errStreamIdle}
+			}
+			return reply, nil
 		}
 		// A 2xx whose body is a JSON object, not a stream of events, is a
 		// provider's error told with a success status.
 		status = 0
 	}
-	defer func() { _ = guarded.Close() }()
-	if status >= 300 && status < 400 {
-		return nil, Failure{Status: status, Message: redirectMessage, Header: response.Header, Err: errors.New("redirected to " + response.Header.Get("Location"))}
-	}
-	refusal := readErrorBody(reply)
-	refusal.Status, refusal.Header = status, response.Header
-	return nil, refusal
+	defer func() { _ = response.Body.Close() }()
+	return nil, refusalFrom(status, response.Header, reply)
 }
 
-// openReplyStream inspects the start of a 2xx response to distinguish an SSE
-// stream from an inline JSON error body while honoring the stream idle bound.
-func openReplyStream(ctx context.Context, reply replyBody, guarded *idleReader) (io.ReadCloser, error, bool) {
-	if reply.startsWithJSONObject() {
-		return nil, nil, false
+func refusalFrom(status int, header http.Header, reply replyBody) Failure {
+	if status >= 300 && status < 400 {
+		return Failure{Status: status, Message: redirectMessage, Header: header, Err: errors.New("redirected to " + header.Get("Location"))}
 	}
-	if ctx.Err() == nil && guarded.timedOut.Load() {
-		_ = guarded.Close()
-		return nil, Failure{Message: streamInterruptedMessage, Err: errStreamIdle}, true
-	}
-	return reply, nil, true
+	refusal := readErrorBody(reply)
+	refusal.Status, refusal.Header = status, header
+	return refusal
 }
 
 // replyBody is the body of a response, whose first bytes can be looked at.

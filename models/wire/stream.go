@@ -12,9 +12,9 @@ import (
 )
 
 // defaultStreamIdleTimeout bounds silence between consecutive bytes on an open
-// provider stream, including keepalive comments.
+// provider stream, including keepalive comments. Override with WithStreamIdleTimeout.
 // [LIVENESS] a stalled provider stream cannot hold a Run open indefinitely after headers arrive.
-const defaultStreamIdleTimeout = 90 * time.Second
+const defaultStreamIdleTimeout = 5 * time.Minute
 
 // errStreamIdle marks a stream closed by the transport inactivity bound.
 var errStreamIdle = errors.New("stream idle timeout")

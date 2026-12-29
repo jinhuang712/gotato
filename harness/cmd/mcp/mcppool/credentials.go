@@ -138,11 +138,17 @@ func credentialName(name string) bool {
 	name = strings.ToLower(strings.ReplaceAll(name, "-", "_"))
 	switch name {
 	case "key", "apikey", "api_key", "token", "access_token", "auth", "auth_token", "secret",
-		"api_secret", "client_secret", "password", "passwd", "pwd", "bearer", "credential", "pat", "private_key":
+		"api_secret", "client_secret", "password", "passwd", "passphrase", "pwd", "bearer",
+		"credential", "pat", "private_key", "cookie", "session_token":
 		return true
 	}
-	for _, suffix := range []string{"_api_key", "_token", "_secret", "_password"} {
+	for _, suffix := range []string{"_api_key", "_token", "_secret", "_password", "_passwd", "_pass", "_pwd", "_passphrase", "_auth", "_credential", "_private_key", "_cookie", "_cert"} {
 		if strings.HasSuffix(name, suffix) {
+			return true
+		}
+	}
+	for _, part := range []string{"password", "passwd", "passphrase", "secret", "token", "private_key"} {
+		if strings.Contains(name, part) {
 			return true
 		}
 	}

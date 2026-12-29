@@ -5,6 +5,7 @@ package cli
 import (
 	"io"
 	"os"
+	"os/signal"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -12,7 +13,11 @@ import (
 
 // temporaryStopSignals are the extra termination signals trapped for --temporary
 // runs so in-process harnesses clean up child processes and temp sockets.
+// Inherited ignored SIGHUP (e.g. under nohup) is preserved.
 func temporaryStopSignals() []os.Signal {
+	if signal.Ignored(syscall.SIGHUP) {
+		return []os.Signal{syscall.SIGTERM}
+	}
 	return []os.Signal{syscall.SIGTERM, syscall.SIGHUP}
 }
 

@@ -43,7 +43,7 @@ const failedConnectBackoff = 15 * time.Second
 
 // defaultToolCallIdle bounds silence during a single MCP tool execution.
 // [LIVENESS] a hung connected MCP tool cannot stall a Run indefinitely.
-const defaultToolCallIdle = 2 * time.Minute
+const defaultToolCallIdle = 5 * time.Minute
 
 // Config says where MCP server definitions live.
 type Config struct {
@@ -53,6 +53,10 @@ type Config struct {
 	Dir string
 	// Store keeps the definitions elsewhere, such as in a database.
 	Store Store
+	// CallIdleTimeout bounds silence during a single MCP tool execution
+	// (reset by progress notifications). Zero uses the 5-minute default;
+	// negative disables the bound.
+	CallIdleTimeout time.Duration
 	// grace replaces idleGrace in a test, and connect the adapter's bound of
 	// one connect and listing.
 	grace, connect time.Duration
@@ -100,10 +104,16 @@ type Pool struct {
 
 // New returns a Pool over cfg. It reads nothing until it is asked.
 func New(cfg Config) *Pool {
+	callIdle := defaultToolCallIdle
+	if cfg.CallIdleTimeout < 0 {
+		callIdle = 0
+	} else if cfg.CallIdleTimeout > 0 {
+		callIdle = cfg.CallIdleTimeout
+	}
 	p := &Pool{
 		store: cfg.Store,
 		grace: cmp.Or(cfg.grace, idleGrace), connect: cmp.Or(cfg.connect, mcp.DefaultConnectTimeout),
-		failBackoff: failedConnectBackoff, callIdle: defaultToolCallIdle,
+		failBackoff: failedConnectBackoff, callIdle: callIdle,
 		defs: map[string]contract.MCPServer{}, live: map[string]*toolSet{},
 		open: map[*server]struct{}{}, ending: map[string]<-chan struct{}{},
 	}

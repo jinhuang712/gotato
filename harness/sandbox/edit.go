@@ -83,10 +83,12 @@ func replace(content, name string, args contract.EditArgs) (updated string, plac
 
 // matchEdit finds exact occurrences of oldText in content, falling back to
 // matching LF oldText against CRLF content while preserving CRLF line endings
-// in newText without rewriting unrelated lines.
+// in newText without rewriting unrelated lines or doubling CR before leading LF.
 func matchEdit(content, oldText, newText string) (oldMatch, newMatch string, places int) {
 	if n := strings.Count(content, oldText); n > 0 {
-		if isPureCRLF(content) && !strings.Contains(newText, "\r\n") {
+		// Only expand LF in newText when oldText is a single-line match; a
+		// multi-line exact match may start after '\r' or intentionally change EOLs.
+		if !strings.Contains(oldText, "\n") && isPureCRLF(content) && !strings.Contains(newText, "\r\n") {
 			newText = strings.ReplaceAll(newText, "\n", "\r\n")
 		}
 		return oldText, newText, n

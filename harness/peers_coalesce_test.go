@@ -14,7 +14,8 @@ import (
 )
 
 // One frozen peer must not serialize concurrent looks or stall subsequent
-// requests behind repeated timeouts, while healthy peers still report in parallel.
+// requests behind repeated timeouts, while healthy peers still report in parallel,
+// and lookFresh bypasses backoff while younger-Daemon ownership is preserved.
 func TestFrozenPeerCoalescesAndBacksOff(t *testing.T) {
 	t.Parallel()
 	run, err := os.MkdirTemp("/tmp", "gpf")
@@ -31,23 +32,26 @@ func TestFrozenPeerCoalescesAndBacksOff(t *testing.T) {
 		<-req.Context().Done()
 	}))
 
+	// Gate Peers() until the test starts its concurrent wave so the 1s
+	// lookAround ticker cannot race with setup and pre-populate backoff.
+	var enabled atomic.Bool
 	r := newRig(t, nil, func(c *testConfig) {
-		c.Peers = func() []string { return []string{frozenSock, healthySock} }
+		c.Peers = func() []string {
+			if !enabled.Load() {
+				return nil
+			}
+			return []string{frozenSock, healthySock}
+		}
 	})
 	serveOn(t, healthySock, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(contract.Status{
-			DataDir: r.h.cfg.DataDir,
-			Running: []contract.RunningSession{{ID: "s-healthy", Title: "Healthy"}},
+			DataDir:   r.h.cfg.DataDir,
+			StartedAt: r.h.started.Add(time.Minute),
+			Running:   []contract.RunningSession{{ID: "s-healthy", Title: "Healthy"}},
 		})
 	}))
 
-	// Wait out any background look in flight, clear backoff, and reset counter so
-	// the 6 concurrent looks race on a fresh probe.
-	r.h.look(t.Context())
-	r.h.peers.mu.Lock()
-	r.h.peers.silentUntil = nil
-	r.h.peers.mu.Unlock()
-	frozenHits.Store(0)
+	enabled.Store(true)
 	start := time.Now()
 	var wg sync.WaitGroup
 	for range 6 {
@@ -65,7 +69,7 @@ func TestFrozenPeerCoalescesAndBacksOff(t *testing.T) {
 		t.Fatalf("healthy peer run = %+v, want socket %s", got, healthySock)
 	}
 
-	// Follow-up look while frozen peer is backed off must return immediately without re-probing it.
+	// Follow-up look while frozen peer is backed off returns immediately without re-probing it.
 	fastStart := time.Now()
 	r.h.look(t.Context())
 	if fast := time.Since(fastStart); fast >= askTimeout/2 {
@@ -73,5 +77,55 @@ func TestFrozenPeerCoalescesAndBacksOff(t *testing.T) {
 	}
 	if hits := frozenHits.Load(); hits != 1 {
 		t.Fatalf("frozen peer probed %d times during backoff, want 1", hits)
+	}
+
+	// lookFresh bypasses silent-peer backoff so control paths always re-probe.
+	r.h.lookFresh(t.Context())
+	if hits := frozenHits.Load(); hits < 2 {
+		t.Fatalf("lookFresh did not bypass backoff (hits=%d, want >=2)", hits)
+	}
+}
+
+func TestYoungerPeerOwnershipPreservedDuringBackoff(t *testing.T) {
+	t.Parallel()
+	run, err := os.MkdirTemp("/tmp", "gpy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(run) })
+	youngerSock := filepath.Join(run, "younger.sock")
+
+	var freeze atomic.Bool
+	var dataDir atomic.Value
+	r := newRig(t, nil, func(c *testConfig) {
+		c.Peers = func() []string { return []string{youngerSock} }
+	})
+	dataDir.Store(r.h.cfg.DataDir)
+	serveOn(t, youngerSock, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if freeze.Load() {
+			<-req.Context().Done()
+			return
+		}
+		_ = json.NewEncoder(w).Encode(contract.Status{
+			DataDir:   dataDir.Load().(string),
+			StartedAt: r.h.started.Add(time.Minute),
+		})
+	}))
+
+	// First look observes younger peer.
+	r.h.lookFresh(t.Context())
+	if !r.h.sched.leftToYounger.Load() {
+		t.Fatal("expected younger peer to hold schedule ownership")
+	}
+
+	// Peer freezes: both failing probe and backed-off look must retain leftToYounger.
+	freeze.Store(true)
+	r.h.lookFresh(t.Context())
+	if !r.h.sched.leftToYounger.Load() {
+		t.Fatal("leftToYounger cleared when younger peer timed out")
+	}
+	r.h.look(t.Context())
+	if !r.h.sched.leftToYounger.Load() {
+		t.Fatal("leftToYounger cleared during younger peer backoff")
 	}
 }

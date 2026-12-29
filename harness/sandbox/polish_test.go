@@ -37,6 +37,30 @@ func TestEditHandlesCRLFWithoutMixingLineEndings(t *testing.T) {
 		t.Fatalf("after single-line expansion = %q", got)
 	}
 
+	// Leading-LF exact match inside CRLF must not double '\r'.
+	writeFile(t, path, "x\r\nfoo\r\nz\r\n")
+	r = call(t, s, contract.ToolEdit, contract.EditArgs{
+		Path:    "win.txt",
+		OldText: "\nfoo",
+		NewText: "\nbar",
+	})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := readFile(t, path); got != "x\r\nbar\r\nz\r\n" {
+		t.Fatalf("leading-LF edit corrupted CRLF: %q", got)
+	}
+
+	// Explicit CRLF-to-LF replacement is applied and not silently turned into a no-op.
+	writeFile(t, path, "a\r\nb\r\n")
+	r = call(t, s, contract.ToolEdit, contract.EditArgs{
+		Path:    "win.txt",
+		OldText: "a\r\nb",
+		NewText: "a\nb",
+	})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := readFile(t, path); got != "a\nb\r\n" {
+		t.Fatalf("explicit CRLF->LF edit = %q, want a\\nb\\r\\n", got)
+	}
+
 	// Duplicate CRLF match still refuses without replace_all.
 	writeFile(t, path, "dup\r\nline\r\ndup\r\nline\r\n")
 	r = call(t, s, contract.ToolEdit, contract.EditArgs{
@@ -67,10 +91,10 @@ func TestReadQuotesUnsafePathsInShellHints(t *testing.T) {
 
 func TestOutputSanitizesANSIProgressAndNUL(t *testing.T) {
 	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
-	raw := "\x1b[32mgreen\x1b[0m\x00\n\x1b]0;title\x07downloading 10%\rdownloading 50%\rdownloading 100%\r\ndone\n"
+	raw := "\x1b[32mgreen\x1b(B\x1b[0m\n\x1b]0;title\x07downloading 10%\rdownloading 50%\rdownloading 100%\r\r\npath1\x00path2\n\x1b]0;unterminated\nkept\n"
 	_, _ = o.Write([]byte(raw))
 	got := o.settle()
-	want := "green\ndownloading 100%\ndone\n"
+	want := "green\ndownloading 100%\npath1 path2\n0;unterminated\nkept\n"
 	if got != want {
 		t.Fatalf("cleaned = %q, want %q", got, want)
 	}

@@ -15,12 +15,20 @@ import (
 )
 
 // Option is a setting of New beyond the wire, the Connection and the model:
-// WithRetry or WithClassifier.
+// WithRetry, WithClassifier or WithStreamIdleTimeout.
 type Option func(*options)
 
 type options struct {
-	retry    Retry
-	classify Classifier
+	retry      Retry
+	classify   Classifier
+	streamIdle time.Duration
+}
+
+// WithStreamIdleTimeout bounds silence between consecutive bytes on an open
+// provider stream, including keepalive comments. A zero duration keeps the
+// default (5 minutes); a negative duration disables the idle bound.
+func WithStreamIdleTimeout(limit time.Duration) Option {
+	return func(o *options) { o.streamIdle = limit }
 }
 
 // WithClassifier sets the Classifier, which says what every Failure means.
@@ -47,6 +55,9 @@ type Client struct {
 }
 
 func (c *Client) streamIdleTimeout() time.Duration {
+	if c.streamIdle < 0 {
+		return 0
+	}
 	if c.streamIdle > 0 {
 		return c.streamIdle
 	}
@@ -79,7 +90,7 @@ func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*
 		return nil, err
 	}
 	conn.Headers = maps.Clone(conn.Headers)
-	return &Client{wire: wire, conn: conn, httpClient: senderOf(conn.HTTPClient), model: ownConfig(model), writer: writerOf(model, conn), retry: set.retry, classify: set.classify}, nil
+	return &Client{wire: wire, conn: conn, httpClient: senderOf(conn.HTTPClient), model: ownConfig(model), writer: writerOf(model, conn), retry: set.retry, classify: set.classify, streamIdle: set.streamIdle}, nil
 }
 
 // ownConfig is a copy of model that shares no memory with it.

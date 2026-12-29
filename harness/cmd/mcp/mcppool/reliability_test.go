@@ -194,12 +194,18 @@ func TestHungMCPToolCallTimesOutWhileProgressKeepsAlive(t *testing.T) {
 }
 
 func TestStdioStderrIncludedAndScrubbedOnFailure(t *testing.T) {
+	pemSecret := "-----BEGIN PRIVATE KEY-----\nLINEONE-SECRET\nLINETWO-SECRET\n-----END PRIVATE KEY-----"
+	longSecret := strings.Repeat("S", 800)
 	dir := t.TempDir()
 	writeServers(t, dir, map[string]any{
 		"broken": map[string]any{
 			"command": "sh",
-			"args":    []string{"-c", "echo 'missing module xyz secret-token-99' >&2; exit 2"},
-			"env":     map[string]string{"API_TOKEN": "secret-token-99"},
+			"args":    []string{"-c", "printf 'missing module xyz\n%s\n%s\n%s\n' \"$PRIVATE_KEY\" \"$LONG_SECRET\" \"$PGPASSWORD\" >&2; exit 2"},
+			"env": map[string]string{
+				"PRIVATE_KEY": pemSecret,
+				"LONG_SECRET": longSecret,
+				"PGPASSWORD":  "hunter2",
+			},
 		},
 	})
 	p := newPool(t, dir)
@@ -213,7 +219,28 @@ func TestStdioStderrIncludedAndScrubbedOnFailure(t *testing.T) {
 	if !strings.Contains(checked.Error, "missing module xyz") {
 		t.Fatalf("error = %q, want child stderr message", checked.Error)
 	}
-	if strings.Contains(checked.Error, "secret-token-99") {
-		t.Fatalf("error leaked secret: %q", checked.Error)
+	for _, leaked := range []string{"LINEONE-SECRET", "LINETWO-SECRET", "SSSSSS", "hunter2"} {
+		if strings.Contains(checked.Error, leaked) {
+			t.Fatalf("error leaked secret fragment %q: %q", leaked, checked.Error)
+		}
+	}
+}
+
+func TestStdioCloseDoesNotWaitForGrandchildHoldingStderr(t *testing.T) {
+	dir := t.TempDir()
+	writeServers(t, dir, map[string]any{
+		"leaky-child": map[string]any{
+			"command": "sh",
+			"args":    []string{"-c", "(sleep 10 >&2) & echo 'boot fail' >&2; exit 2"},
+		},
+	})
+	p := newPool(t, dir)
+	start := time.Now()
+	_, _ = p.Check(context.Background(), "leaky-child")
+	if err := p.Close(); err != nil {
+		t.Logf("Close returned: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("Check+Close with grandchild holding stderr took %v, want <2s", elapsed)
 	}
 }

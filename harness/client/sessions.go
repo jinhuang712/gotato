@@ -18,25 +18,21 @@ func (c *Client) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
 	return c.collectSessions(ctx, out)
 }
 
+// maxSessionPages bounds client pagination to avoid unbounded refresh walks.
+const maxSessionPages = 10
+
 func (c *Client) collectSessions(ctx context.Context, first contract.SessionList) ([]contract.SessionInfo, error) {
 	all := make([]contract.SessionInfo, 0, len(first.Sessions))
 	seen := make(map[string]bool, len(first.Sessions))
-	add := func(items []contract.SessionInfo) {
-		for _, s := range items {
-			if !seen[s.ID] {
-				seen[s.ID] = true
-				all = append(all, s)
-			}
-		}
-	}
-	add(first.Sessions)
+	all = appendUniqueSessions(all, seen, first.Sessions)
 	seenCursors := map[string]bool{first.Next: true}
-	for cursor := first.Next; cursor != ""; {
+	cursor := first.Next
+	for range maxSessionPages - 1 {
 		page, err := c.SessionsPage(ctx, 0, cursor)
 		if err != nil {
 			return nil, err
 		}
-		add(page.Sessions)
+		all = appendUniqueSessions(all, seen, page.Sessions)
 		if page.Next == "" || seenCursors[page.Next] {
 			break
 		}
@@ -44,6 +40,16 @@ func (c *Client) collectSessions(ctx context.Context, first contract.SessionList
 		cursor = page.Next
 	}
 	return all, nil
+}
+
+func appendUniqueSessions(dst []contract.SessionInfo, seen map[string]bool, items []contract.SessionInfo) []contract.SessionInfo {
+	for _, s := range items {
+		if !seen[s.ID] {
+			seen[s.ID] = true
+			dst = append(dst, s)
+		}
+	}
+	return dst
 }
 
 // SessionsPage returns one page of Sessions, most recently updated first.

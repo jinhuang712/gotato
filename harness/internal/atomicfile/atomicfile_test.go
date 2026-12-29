@@ -92,3 +92,31 @@ func TestWriteRefusesALoopOfLinks(t *testing.T) {
 		t.Errorf("the link became %v, %v", info.Mode(), err)
 	}
 }
+
+func TestWritePreservesZeroModeWhileWriteNewUsesUmask(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "zero")
+	if err := Write(locked, []byte("secret"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(locked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o000 {
+		t.Fatalf("Write with mode 0o000 got %o, want 0", info.Mode().Perm())
+	}
+
+	fresh := filepath.Join(dir, "fresh")
+	if err := WriteNewIf(fresh, []byte("hello"), func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	fInfo, err := os.Stat(fresh)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fInfo.Mode().Perm()&0o600 != 0o600 {
+		t.Fatalf("WriteNewIf mode = %o, want owner rw", fInfo.Mode().Perm())
+	}
+}

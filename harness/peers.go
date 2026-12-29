@@ -23,13 +23,23 @@ const silentPeerBackoff = 5 * time.Second
 // run side by side. Each Session runs in one of them, and a request for a
 // Session that runs in another is forwarded there, so a Client talks to one
 // Daemon and sees every Run.
+type silentPeer struct {
+	until   time.Time
+	younger bool
+}
+
 type peers struct {
 	mu sync.Mutex
 	// inFlight coalesces concurrent look calls so requests share one peer probe.
-	inFlight chan struct{}
+	inFlight      chan struct{}
+	inFlightSeq   uint64
+	inFlightFresh bool
+	lookSeq       uint64
 	// silentUntil suppresses repeated probes of an unresponsive peer until its
-	// backoff elapses.
-	silentUntil map[string]time.Time
+	// backoff elapses while remembering whether it was a younger Daemon.
+	silentUntil map[string]silentPeer
+	// youngerSockets tracks sockets observed as younger so backoff preserves schedule ownership.
+	youngerSockets map[string]bool
 	// at holds the Sessions that run in another Daemon, by ID.
 	at map[string]peerRun
 	// daemons are the sockets of the other Daemons, by the last look, and dead those
@@ -148,38 +158,85 @@ func (h *Harness) lookAround() {
 	}
 }
 
+type lookMode uint8
+
+const (
+	lookCached lookMode = iota
+	lookFreshMode
+)
+
 // look asks the other Daemons which Sessions they run, and acts on what
 // changed: the Clients are told, and a stream read in the wrong place moves.
 func (h *Harness) look(ctx context.Context) {
+	h.probe(ctx, lookCached)
+}
+
+// lookFresh probes peers bypassing silent-peer backoff and ensures the probe
+// starts after this call arrived, so control paths never act on stale ownership.
+func (h *Harness) lookFresh(ctx context.Context) {
+	h.probe(ctx, lookFreshMode)
+}
+
+func (h *Harness) probe(ctx context.Context, mode lookMode) {
 	if h.cfg.Peers == nil {
 		return
 	}
 	p := &h.peers
-	before, tasksBefore, silent, done, wait := p.beginLook()
-	if done == nil {
-		select {
-		case <-wait:
-		case <-ctx.Done():
+	arrived := p.currentSeq()
+	for {
+		before, tasksBefore, silent, youngerBefore, done, wait := p.beginLook(mode, arrived)
+		if done == nil {
+			if !waitForLook(ctx, wait, mode) {
+				return
+			}
+			continue
 		}
+		defer p.finishLook(done)
+		// [LIVENESS] the shared probe uses h.ctx so one caller canceling does not abort the look for waiters.
+		found := h.askPeers(h.ctx, before, silent, youngerBefore)
+		h.applyPeerLook(before, tasksBefore, found)
 		return
 	}
-	defer p.finishLook(done)
-	// [LIVENESS] the shared probe uses h.ctx so one caller canceling does not abort the look for waiters.
-	found := h.askPeers(h.ctx, before, silent)
-	h.applyPeerLook(before, tasksBefore, found)
 }
 
-// beginLook claims the single active look slot, or returns wait when another
-// goroutine is already probing peers.
-func (p *peers) beginLook() (before map[string]peerRun, tasksBefore int, silent map[string]time.Time, done, wait chan struct{}) {
+func (p *peers) currentSeq() uint64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.lookSeq
+}
+
+func waitForLook(ctx context.Context, wait <-chan struct{}, mode lookMode) (retry bool) {
+	if wait == nil {
+		return false
+	}
+	select {
+	case <-wait:
+		return mode == lookFreshMode
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// beginLook claims the active look slot, or returns wait when another
+// goroutine is already probing peers. In lookFreshMode, callers only join a
+// fresh look that started after arrived; returning wait==nil means one already
+// completed after arrived.
+func (p *peers) beginLook(mode lookMode, arrived uint64) (before map[string]peerRun, tasksBefore int, silent map[string]silentPeer, younger map[string]bool, done, wait chan struct{}) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.inFlight != nil {
-		return nil, 0, nil, nil, p.inFlight
+		return nil, 0, nil, nil, nil, p.inFlight
+	}
+	if mode == lookFreshMode && p.lookSeq > arrived && p.inFlightFresh {
+		return nil, 0, nil, nil, nil, nil
 	}
 	done = make(chan struct{})
-	p.inFlight = done
-	return p.at, p.tasks, maps.Clone(p.silentUntil), done, nil
+	p.lookSeq++
+	p.inFlight, p.inFlightSeq, p.inFlightFresh = done, p.lookSeq, mode == lookFreshMode
+	if mode == lookCached {
+		silent = maps.Clone(p.silentUntil)
+	}
+	return p.at, p.tasks, silent, maps.Clone(p.youngerSockets), done, nil
 }
 
 // finishLook releases the active look slot and wakes all coalesced waiters.
@@ -222,10 +279,11 @@ func (h *Harness) applyPeerLook(before map[string]peerRun, tasksBefore int, foun
 func (p *peers) updateBackoff(found peerLook) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.youngerSockets = maps.Clone(found.youngerSockets)
 	if len(found.silent) == 0 && len(p.silentUntil) == 0 {
 		return
 	}
-	next := make(map[string]time.Time, len(found.silent))
+	next := make(map[string]silentPeer, len(found.silent))
 	maps.Copy(next, found.silent)
 	p.silentUntil = next
 }
@@ -261,7 +319,7 @@ func (h *Harness) deskPlace(r *http.Request) place {
 	if h.cfg.Peers == nil || isForwarded(r) || h.isAdmitted(id) {
 		return place{}
 	}
-	h.look(r.Context())
+	h.lookFresh(r.Context())
 	if run := h.runElsewhere(id); run.socket != "" {
 		return peerPlace(run.socket)
 	}

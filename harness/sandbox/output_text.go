@@ -66,12 +66,21 @@ func cleanTerminalText(s string) string {
 	return collapseCarriageReturns(stripped)
 }
 
+// maxOSCLen bounds scanning for an OSC terminator so an unterminated ESC ]
+// never swallows the rest of a command's output.
+const (
+	maxOSCLen        = 256
+	charsetEscapeLen = 3
+)
+
 func stripANSIAndNUL(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	for i := 0; i < len(s); {
 		switch s[i] {
 		case 0:
+			// Preserve separation for NUL-delimited streams such as find -print0.
+			b.WriteByte(' ')
 			i++
 		case '\x1b':
 			i = skipEscape(s, i)
@@ -92,6 +101,9 @@ func skipEscape(s string, i int) int {
 		return skipCSI(s, i+2)
 	case ']':
 		return skipOSC(s, i+2)
+	case '(', ')', '*', '+':
+		// 3-byte G0-G3 charset selection sequences such as tput sgr0's ESC ( B.
+		return min(len(s), i+charsetEscapeLen)
 	default:
 		return i + 2
 	}
@@ -107,17 +119,21 @@ func skipCSI(s string, i int) int {
 	return i
 }
 
-func skipOSC(s string, i int) int {
-	for i < len(s) {
+func skipOSC(s string, start int) int {
+	end := min(len(s), start+maxOSCLen)
+	for i := start; i < end; i++ {
+		if s[i] == '\n' {
+			return start
+		}
 		if s[i] == '\x07' {
 			return i + 1
 		}
 		if s[i] == '\x1b' && i+1 < len(s) && s[i+1] == '\\' {
 			return i + 2
 		}
-		i++
 	}
-	return i
+	// Unterminated OSC: drop only the ESC ] prefix rather than swallowing trailing text.
+	return start
 }
 
 func collapseCarriageReturns(s string) string {
@@ -128,7 +144,7 @@ func collapseCarriageReturns(s string) string {
 	out.Grow(len(s))
 	for len(s) > 0 {
 		line, rest, hasNL := strings.Cut(s, "\n")
-		line = strings.TrimSuffix(line, "\r")
+		line = strings.TrimRight(line, "\r")
 		if idx := strings.LastIndexByte(line, '\r'); idx >= 0 {
 			line = line[idx+1:]
 		}

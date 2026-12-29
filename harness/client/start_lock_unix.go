@@ -15,12 +15,14 @@ import (
 )
 
 const (
-	startLockFile = "start.lock"
-	startLockPoll = 25 * time.Millisecond
+	startLockFile    = "start.lock"
+	startLockPoll    = 25 * time.Millisecond
+	startLockTimeout = 15 * time.Second
 )
 
 // acquireStartLock serializes Daemon cold-start attempts across processes
-// sharing runDir, honoring ctx cancellation while waiting.
+// sharing runDir, honoring ctx cancellation and bounding waits even when
+// redial uses context.WithoutCancel.
 //
 // [CONCURRENCY] the lock file stays in place so concurrent waiters serialize on the same inode.
 func acquireStartLock(ctx context.Context, runDir string) (func(), error) {
@@ -32,7 +34,9 @@ func acquireStartLock(ctx context.Context, runDir string) (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("client: open start lock %s: %w", path, err)
 	}
-	if err := waitStartLock(ctx, f); err != nil {
+	lockCtx, cancel := context.WithTimeout(ctx, startLockTimeout)
+	defer cancel()
+	if err := waitStartLock(lockCtx, f); err != nil {
 		_ = f.Close()
 		return nil, err
 	}

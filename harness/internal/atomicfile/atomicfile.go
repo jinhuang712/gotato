@@ -17,20 +17,38 @@ func Write(path string, data []byte, mode os.FileMode) error {
 	return WriteIf(path, data, mode, func() error { return nil })
 }
 
+// createTempAttempts bounds retrying unique staging filenames under umask.
+const createTempAttempts = 8
+
+type filePerm struct {
+	mode  os.FileMode
+	umask bool
+}
+
 // WriteIf is Write unless ready, which it calls right before the rename, fails.
-// The file then stays as it is, and the error is that of ready. A zero mode
-// creates a new file with 0o666 masked by the process umask.
+// The file then stays as it is, and the error is that of ready. Mode is always
+// applied explicitly, including 0o000.
 func WriteIf(path string, data []byte, mode os.FileMode, ready func() error) error {
+	return writeFile(path, data, filePerm{mode: mode}, ready)
+}
+
+// WriteNewIf is WriteIf for a brand-new user file whose permissions are 0o666
+// masked by the process umask without racing on syscall.Umask.
+func WriteNewIf(path string, data []byte, ready func() error) error {
+	return writeFile(path, data, filePerm{umask: true}, ready)
+}
+
+func writeFile(path string, data []byte, perm filePerm, ready func() error) error {
 	path, err := Resolve(path)
 	if err != nil {
 		return err
 	}
 	dir := filepath.Dir(path)
-	tmp, err := createTemp(dir, mode)
+	tmp, err := createTemp(dir, perm)
 	if err != nil {
 		return fmt.Errorf("create temp in %s: %w", dir, err)
 	}
-	if err := fill(tmp, data, mode); err != nil {
+	if err := fill(tmp, data, perm); err != nil {
 		_ = os.Remove(tmp.Name())
 		return err
 	}
@@ -45,14 +63,14 @@ func WriteIf(path string, data []byte, mode os.FileMode, ready func() error) err
 	return nil
 }
 
-// createTemp opens a unique staging file in dir. Non-zero modes stage at 0o600
-// before chmod so secret files are never transiently readable; a zero mode uses
-// 0o666 so the kernel applies the process umask without racing on syscall.Umask.
-func createTemp(dir string, mode os.FileMode) (*os.File, error) {
-	if mode != 0 {
+// createTemp opens a unique staging file in dir. Explicit modes stage at 0o600
+// before chmod so secret files are never transiently readable; umask mode stages
+// with 0o666 so the kernel applies the process umask atomically.
+func createTemp(dir string, perm filePerm) (*os.File, error) {
+	if !perm.umask {
 		return os.CreateTemp(dir, ".tmp-*")
 	}
-	for range 8 {
+	for range createTempAttempts {
 		name := filepath.Join(dir, ".tmp-"+rand.Text())
 		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o666)
 		if !errors.Is(err, fs.ErrExist) {
@@ -62,11 +80,11 @@ func createTemp(dir string, mode os.FileMode) (*os.File, error) {
 	return nil, errors.New("could not allocate unique temp file")
 }
 
-// fill writes data to tmp, gives it mode when non-zero, and closes it once the disk has it.
-func fill(tmp *os.File, data []byte, mode os.FileMode) error {
+// fill writes data to tmp, gives it perm.mode unless umask applies, and closes it once synced.
+func fill(tmp *os.File, data []byte, perm filePerm) error {
 	_, err := tmp.Write(data)
-	if err == nil && mode != 0 {
-		err = tmp.Chmod(mode)
+	if err == nil && !perm.umask {
+		err = tmp.Chmod(perm.mode)
 	}
 	if err == nil {
 		err = tmp.Sync()

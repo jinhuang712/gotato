@@ -105,14 +105,18 @@ func (h *Harness) newest(ctx context.Context) ([]record.Info, error) {
 	return page.Infos, err
 }
 
-// listed returns all non-helper conversations, paginating across store pages
-// so search reaches history past the single-page limit.
+// maxSessionPages bounds multi-page collection so search and listings cover
+// thousands of sessions without unbounded memory or latency growth.
+const maxSessionPages = 10
+
+// listed returns non-helper conversations across up to maxSessionPages pages
+// so search reaches history past the single-page limit while staying bounded.
 func (h *Harness) listed(ctx context.Context) ([]contract.SessionInfo, error) {
 	var all []contract.SessionInfo
 	seen := map[string]bool{}
 	seenCursors := map[string]bool{}
 	cursor := ""
-	for {
+	for range maxSessionPages {
 		list, err := h.collectSessionPage(ctx, sessionPageFilter{query: store.ListQuery{Limit: listLimit, Cursor: cursor}})
 		if err != nil {
 			return nil, err
@@ -129,6 +133,7 @@ func (h *Harness) listed(ctx context.Context) ([]contract.SessionInfo, error) {
 		seenCursors[list.Next] = true
 		cursor = list.Next
 	}
+	return all, nil
 }
 
 // listSessions answers GET RouteSessions. By default inline wait and background

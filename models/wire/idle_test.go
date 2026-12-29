@@ -40,8 +40,7 @@ func TestStalledStreamRetriesAfterIdleTimeout(t *testing.T) {
 		srv.Close()
 	}()
 
-	c := newClientFor(t, ChatCompletions{}, srv.URL, modelOf(models.ModelFacts{}), WithRetry(quickRetry(2)))
-	c.streamIdle = 120 * time.Millisecond
+	c := newClientFor(t, ChatCompletions{}, srv.URL, modelOf(models.ModelFacts{}), WithRetry(quickRetry(2)), WithStreamIdleTimeout(120*time.Millisecond))
 
 	events, err := collectEvents(t, open(t, context.Background(), c, hello()))
 	if err != nil || textOf(events) != "ok" || hits.Load() != 2 {
