@@ -156,60 +156,6 @@ func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
 	return out
 }
 
-func mergeRescuedSlices(disk, added, removed []persistedDraft) []persistedDraft {
-	kept := removeRescued(disk, removed)
-	for _, item := range added {
-		kept = mergeOneRescued(kept, item)
-	}
-	return kept
-}
-
-func removeRescued(disk, removed []persistedDraft) []persistedDraft {
-	if len(removed) == 0 {
-		return disk
-	}
-	var out []persistedDraft
-	used := make([]bool, len(removed))
-	for _, item := range disk {
-		if !matchedRemoved(item, removed, used) {
-			out = append(out, item)
-		}
-	}
-	return out
-}
-
-func matchedRemoved(diskItem persistedDraft, removed []persistedDraft, used []bool) bool {
-	for i, rem := range removed {
-		if used[i] {
-			continue
-		}
-		if samePersistedDraft(diskItem, rem) || (rem.ID != "" && diskItem.ID == rem.ID && !diskItem.UpdatedAt.After(rem.UpdatedAt)) {
-			used[i] = true
-			return true
-		}
-	}
-	return false
-}
-
-func mergeOneRescued(kept []persistedDraft, item persistedDraft) []persistedDraft {
-	if item.ID == "" {
-		return append(kept, item)
-	}
-	at := slices.IndexFunc(kept, func(other persistedDraft) bool { return other.ID == item.ID })
-	if at < 0 {
-		return append(kept, item)
-	}
-	if item.UpdatedAt.After(kept[at].UpdatedAt) {
-		kept[at] = item
-		return kept
-	}
-	if item.UpdatedAt.Before(kept[at].UpdatedAt) || samePersistedDraft(kept[at], item) {
-		return kept
-	}
-	// Equal timestamps with conflicting text keep both entries rather than discarding either.
-	return append(kept, item)
-}
-
 // updateDraftsFile locks path.lock, merges delta onto the current drafts.json
 // on disk so concurrent Desktop builds cannot clobber each other's drafts,
 // re-applies the LRU and aggregate image bounds, and renames atomically.
@@ -264,70 +210,6 @@ func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, []per
 	// never strip intact in-memory attachments from live rescues.
 	promoted := collectPromotedRescues(delta.rescuedAdded, rescued)
 	return boundPersistedDrafts(drafts, rescued), promoted, nil
-}
-
-func upgradeRescuedFromDisk(drafts map[string]persistedDraft, added []persistedDraft) []persistedDraft {
-	if len(added) == 0 || len(drafts) == 0 {
-		return added
-	}
-	out := make([]persistedDraft, 0, len(added))
-	for _, item := range added {
-		out = append(out, upgradeOneRescued(drafts, item)...)
-	}
-	return out
-}
-
-func upgradeOneRescued(drafts map[string]persistedDraft, item persistedDraft) []persistedDraft {
-	sid, ok := strings.CutPrefix(item.ID, "deleted:")
-	if !ok {
-		return []persistedDraft{item}
-	}
-	onDisk, exists := drafts[sid]
-	if !exists {
-		return []persistedDraft{item}
-	}
-	if onDisk.UpdatedAt.After(item.UpdatedAt) {
-		item.Text, item.Files, item.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
-		return []persistedDraft{item}
-	}
-	if onDisk.UpdatedAt.Equal(item.UpdatedAt) {
-		alt := item
-		alt.Text, alt.Files, alt.UpdatedAt = onDisk.Text, onDisk.Files, onDisk.UpdatedAt
-		if !samePersistedDraft(alt, item) {
-			return []persistedDraft{item, alt}
-		}
-	}
-	return []persistedDraft{item}
-}
-
-// collectPromotedRescues returns un-bounded merged entries only for "deleted:"
-// rescues added in this flush whose merged result differs from the local copy
-// (newer revision promoted from disk or equal-timestamp conflict retained).
-func collectPromotedRescues(localAdded, mergedRescued []persistedDraft) []persistedDraft {
-	seen := map[string]bool{}
-	var promoted []persistedDraft
-	for _, item := range localAdded {
-		if !strings.HasPrefix(item.ID, "deleted:") || seen[item.ID] {
-			continue
-		}
-		seen[item.ID] = true
-		localSet := rescuedByID(localAdded, item.ID)
-		mergedSet := rescuedByID(mergedRescued, item.ID)
-		if len(localSet) != len(mergedSet) || len(diffPersistedSlice(localSet, mergedSet)) > 0 {
-			promoted = append(promoted, mergedSet...)
-		}
-	}
-	return promoted
-}
-
-func rescuedByID(items []persistedDraft, id string) []persistedDraft {
-	var out []persistedDraft
-	for _, item := range items {
-		if item.ID == id {
-			out = append(out, item)
-		}
-	}
-	return out
 }
 
 type keyedPersisted struct {

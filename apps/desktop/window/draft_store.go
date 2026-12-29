@@ -118,6 +118,7 @@ func (ds *draftStore) hydratePersisted(saved persistedDrafts) {
 		if pd.PendingPID > 0 && processAlive(pd.PendingPID) {
 			continue
 		}
+		pd.PendingPID = 0
 		if m, ok := unsentFromPersisted(pd); ok {
 			ds.initialRescued = append(ds.initialRescued, m)
 			ds.syncedRescued = append(ds.syncedRescued, pd)
