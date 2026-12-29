@@ -33,9 +33,9 @@ type printer struct {
 	request   string
 	submitted models.RunID
 	current   models.RunID
-	done    bool
-	failed  error
-	helpers helperRuns
+	done      bool
+	failed    error
+	helpers   helperRuns
 }
 
 func newPrinter(conv conversation) *printer {
