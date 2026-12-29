@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -147,8 +149,8 @@ func (a *App) reveal(id string) {
 	if !ok {
 		return
 	}
-	if open := a.prefs.Peek().opens(s, a.now()); open != nil {
-		a.prefs.change(open)
+	if open := ui.Untrack(a.side.folds.shown).opens(s, a.now()); open != nil {
+		a.side.folds.change(open)
 	}
 }
 
@@ -167,8 +169,9 @@ func (p Prefs) opens(s contract.SessionInfo, now time.Time) func(p *Prefs) {
 			return func(edited *Prefs) { unfoldFolder(edited, s.Workspace) }
 		}
 	case groupDate:
-		if day := dayGroupOf(p.listedAt(s, s.UpdatedAt), now); day.folded(p.Days) {
-			return func(edited *Prefs) { put(&edited.Days, dayRows[day].id, false) }
+		// A day the person did not fold is open by itself while it has the open conversation.
+		if day := dayRows[dayGroupOf(p.listedAt(s, s.UpdatedAt), now)].id; p.Days[day] {
+			return func(edited *Prefs) { put(&edited.Days, day, false) }
 		}
 	}
 	return nil

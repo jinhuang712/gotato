@@ -165,6 +165,12 @@ var pillMotion = s.Of(
 // it, so that both states read in the light and in the dark appearance.
 // label names it for a screen reader.
 func onOff(key string, on *ui.Signal[bool], label string) ui.Element {
+	return switchTrack(ui.SwitchBase(on).Key(key).Label(label), on)
+}
+
+// switchTrack draws the track of a switch and its thumb in track, which is the
+// switch itself, or a part of a row that is one.
+func switchTrack(track ui.Element, on *ui.Signal[bool]) ui.Element {
 	pick := func(yes, no s.Color) func() s.Color {
 		return func() s.Color {
 			if on.Get() {
@@ -174,7 +180,7 @@ func onOff(key string, on *ui.Signal[bool], label string) ui.Element {
 		}
 	}
 	side := float32(switchHeight - 2*switchInset)
-	return ui.SwitchBase(on).Key(key).Label(label).
+	return track.
 		Style(s.NoShrink(true), s.Width(switchWidth), s.Height(switchHeight), s.Radius(switchHeight/2), s.Padding(switchInset), s.Background(pick(colors.solid, colors.fill2))).
 		Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Dynamic(func() s.Attr {

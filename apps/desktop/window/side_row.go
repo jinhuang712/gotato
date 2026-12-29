@@ -51,13 +51,17 @@ func (b *sidebar) rowMenu(row ui.Element, id string) {
 }
 
 // moreRow builds the last line of a filtered list: how many conversations
-// the filter hides, which a click shows again.
+// the filter hides, and that a click shows them again.
 func (b *sidebar) moreRow(it sideItem) {
 	ui.ButtonBase().Key(it.key).
 		Style(style.Height(rowHeight), style.Margin(noteMargin, 0, 0, 0), style.Padding(0, rowPad, 0, rowPad), style.Radius(radiusControl),
 			style.FontSize(sizeUI), style.TextColor(colors.muted), ground).
 		Children(func() {
-			ui.Row().Style(style.Width(style.Fill)).Children(func() { ui.Text(grouped(it.count) + " not shown").Style(style.SingleLine(true)) })
+			ui.Row().Style(style.Width(style.Fill), style.Gap(gapTight/2)).Children(func() {
+				ui.Text(grouped(it.count) + " not shown").Style(style.SingleLine(true))
+				ui.Text("·")
+				ui.Text("Show all").Style(style.SingleLine(true), style.TextColor(colors.text2))
+			})
 		}).
-		OnClick(func() { b.a.prefs.choose(viewShow, showAll) })
+		OnClick(b.clearFilter)
 }

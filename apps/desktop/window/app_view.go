@@ -27,6 +27,7 @@ func (a *App) View() {
 	a.lift.lifts()
 	a.side.order.aloft()
 	a.side.order.takeBeside(window)
+	a.side.clicks.follow(window)
 	window.Children(func() {
 		a.side.sidePane(bar)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(colors.canvas)).Children(func() {
@@ -61,7 +62,7 @@ func (a *App) paneView(now pane) {
 		a.inspectionView(now.target)
 		return
 	}
-	a.prefs.keys[shortcutEscape].bind(a.panes.close)
+	a.bindEscape(a.panes.close)
 	switch now.kind {
 	case paneSettings:
 		a.settings(now.page)
@@ -100,6 +101,17 @@ func (a *App) body() {
 	})
 }
 
+// bindEscape keeps dismissing a popup from also acting on the window behind it.
+func (a *App) bindEscape(action func()) {
+	c := ui.Current()
+	a.prefs.keys[shortcutEscape].bind(func() {
+		// [CONTRACT] Holding Escape through menu dismissal must not close a pane or stop a Run.
+		if !c.ShortcutRepeated() {
+			action()
+		}
+	})
+}
+
 // shortcuts takes a conversation key only while it has something to do,
 // so that it reaches what else would take it.
 func (a *App) shortcuts() {
@@ -107,9 +119,9 @@ func (a *App) shortcuts() {
 		a.prefs.keys[shortcutJumpToEnd].bind(a.jumpToEnd)
 		a.prefs.keys[shortcutFind].bind(a.find.show)
 	})
-	ui.Show(func() bool { return a.finding() && a.unpaneled() }, func() { a.prefs.keys[shortcutEscape].bind(a.find.close) })
-	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() && !a.finding() }, func() { a.prefs.keys[shortcutEscape].bind(a.draft.stayHere) })
-	ui.Show(func() bool { return a.stoppable() && !a.finding() }, func() { a.prefs.keys[shortcutEscape].bind(a.abort) })
+	ui.Show(func() bool { return a.finding() && a.unpaneled() }, func() { a.bindEscape(a.find.close) })
+	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() && !a.finding() }, func() { a.bindEscape(a.draft.stayHere) })
+	ui.Show(func() bool { return a.stoppable() && !a.finding() }, func() { a.bindEscape(a.abort) })
 	ui.Show(a.stoppable, func() { a.prefs.keys[shortcutInterrupt].bind(func() { a.send(contract.MessageInterrupt) }) })
 }
 

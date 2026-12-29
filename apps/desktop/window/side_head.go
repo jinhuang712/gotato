@@ -37,9 +37,9 @@ func (b *sidebar) sideHead(it sideItem) {
 	case itemWorkspace:
 		b.spaceHead(it)
 	case itemPinned:
-		foldHead(it, iconPin, b.a.togglePinned)
+		foldHead(it, iconPin, func() { b.folds.change(func(p *Prefs) { p.PinnedFolded = !it.folded }) })
 	default:
-		foldHead(it, nil, func() { b.toggleDay(it.day) })
+		foldHead(it, nil, func() { b.folds.change(func(p *Prefs) { put(&p.Days, dayRows[it.day].id, !it.folded) }) })
 	}
 }
 
@@ -128,16 +128,10 @@ func (a *App) startNewIn(dir string) {
 // toggleFold folds the group of a folder, or unfolds it.
 func (b *sidebar) toggleFold(dir string) {
 	edit := foldFolder
-	if slices.Contains(b.a.prefs.Peek().Folded, dir) {
+	if slices.Contains(ui.Untrack(b.folds.shown).Folded, dir) {
 		edit = unfoldFolder
 	}
-	b.a.prefs.change(func(p *Prefs) { edit(p, dir) })
-}
-
-// toggleDay folds a date group, or unfolds it.
-func (b *sidebar) toggleDay(day dayGroup) {
-	folded := !day.folded(b.a.prefs.Peek().Days)
-	b.a.prefs.change(func(p *Prefs) { put(&p.Days, dayRows[day].id, folded) })
+	b.folds.change(func(p *Prefs) { edit(p, dir) })
 }
 
 // foldHead builds the header of a group that is the window's own, Pinned or

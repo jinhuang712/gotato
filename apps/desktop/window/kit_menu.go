@@ -21,7 +21,13 @@ const (
 
 // menuRowOf builds one row of a panel, which parts fills from its start.
 func menuRowOf(key string, parts func()) ui.Element {
-	return ui.ButtonBase().Key(key).FocusRing(false).
+	return menuRowIn(ui.ButtonBase().Key(key), parts)
+}
+
+// menuRowIn makes the element row a row of a panel, as a switch is whose whole row
+// turns it.
+func menuRowIn(row ui.Element, parts func()) ui.Element {
+	return row.FocusRing(false).
 		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(colors.text), rowGround).
 		Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Center)).Children(parts)

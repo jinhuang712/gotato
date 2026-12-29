@@ -49,15 +49,15 @@ const sideThumbWidth = 4
 
 // sideLines is the lines of the list as the view and the clock say. A binding
 // that calls it follows the Sessions, the view and the clock. The open
-// conversation is read only while a filter is on, since only then does it
-// change the lines.
+// conversation is read only while a filter is on or the list is grouped by date,
+// since only then does it change the lines.
 func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 	a := b.a
 	tick.Get()
-	p := a.prefs.Get()
+	p := b.folds.shown()
 	p.SideOrder = b.order.dirs()
 	l := listing{prefs: p, places: a.spaces.places(), now: a.now(), hold: b.hold.held.Get()}
-	if b.filtering() {
+	if b.filtering() || viewGroup.value(p) == groupDate {
 		l.keep = a.convs.selected.Get()
 	}
 	return arrange(a.convs.sessions.Get(), l)
@@ -93,18 +93,17 @@ func (b *sidebar) followClock(tick *ui.Signal[int]) {
 	})
 }
 
-// openIn is the open conversation, the folder it works in, and how the list
-// is grouped.
-type openIn struct{ id, dir, group string }
+// openIn is the open conversation, and the folder it works in.
+type openIn struct{ id, dir string }
 
-// unfoldOpen unfolds the group of a conversation as it becomes the open one,
-// and as the list is grouped another way: its folder, its day, or Pinned. A
-// group the person folds after that stays folded.
+// unfoldOpen unfolds the group of a conversation as it becomes the open one: its
+// folder, its day, or Pinned. A group the person folds after that stays folded,
+// also as the list is grouped or filtered another way.
 func (b *sidebar) unfoldOpen() {
 	a := b.a
 	ui.Watch(func() openIn {
 		s, _ := a.convs.session(a.convs.selected.Get())
-		return openIn{s.ID, s.Workspace, viewGroup.value(a.prefs.Get())}
+		return openIn{s.ID, s.Workspace}
 	}, func(in, _ openIn) {
 		if in.id != "" {
 			a.reveal(in.id)

@@ -86,25 +86,49 @@ func (r *rig) wantOrder(what string, want ...string) {
 	}
 }
 
-// view opens the panel of the view if it is shut, and clicks these values in
-// it. The panel stays open as they are chosen.
+// view opens the panel of the view if it is shut, and chooses these values in
+// it, each in the menu of its row. The switch of the panel is its own row. The
+// panel stays open as they are chosen.
 func (r *rig) view(values ...string) {
 	r.t.Helper()
-	if _, ok := r.tt.Find("Group by"); !ok {
-		if err := r.tt.Click("View"); err != nil {
-			r.t.Fatal(err)
-		}
-		settle(r.tt)
+	if !r.viewOpen() {
+		r.clicks("View")
 	}
 	for _, v := range values {
-		if err := r.tt.Click(v); err != nil {
-			r.t.Fatalf("the window shows %q: %v", r.tt.Texts(), err)
+		if row := r.viewRowOf(v); row != "" {
+			r.clicks(row)
 		}
-		settle(r.tt)
+		r.clicks(v)
 	}
-	if _, ok := r.tt.Find("Group by"); !ok {
+	if !r.viewOpen() {
 		r.t.Errorf("the panel closed as %q was chosen", values)
 	}
+}
+
+// clicks clicks what is labeled so and lets the window come to rest.
+func (r *rig) clicks(label string) {
+	r.t.Helper()
+	if err := r.tt.Click(label); err != nil {
+		r.t.Fatalf("the window shows %q: %v", r.tt.Texts(), err)
+	}
+	settle(r.tt)
+}
+
+// viewOpen reports whether the panel of the view shows.
+func (r *rig) viewOpen() bool { return r.tt.HasExactText("Group by") }
+
+// viewRowOf is the title of the row of the panel whose menu offers a value.
+func (r *rig) viewRowOf(value string) string {
+	for _, v := range viewSettings {
+		if !slices.ContainsFunc(v.choices, func(c choice) bool { return c.label == value }) {
+			continue
+		}
+		if v.name == viewSize.name && r.app.prefs.Peek().SideFit {
+			return "Max size"
+		}
+		return v.title
+	}
+	return ""
 }
 
 // closePanel closes the view panel with Escape.
@@ -122,13 +146,13 @@ func TestSideViewPanelChangesTheList(t *testing.T) {
 	r.wantOrder("by date", "Today", "Zebra", "beta", "Fix login", "alpha", "Apple", "alpha", "Older")
 	r.view("Name")
 	r.wantOrder("by date and name", "Today", "Apple", "alpha", "Fix login", "alpha", "Zebra", "beta", "Older")
-	r.view("Created")
+	r.view("Date created")
 	r.wantOrder("by date and creation", "Today", "Fix login", "alpha", "Apple", "alpha", "Last 30 days", "Older")
-	r.view("None")
+	r.view("No grouping")
 	r.wantOrder("with no groups, newest first", "Fix login", "alpha", "Apple", "alpha", "Zebra", "beta", "Old news", "beta")
 	r.view("Name")
 	r.wantOrder("with no groups, by name", "Apple", "alpha", "Fix login", "alpha", "Old news", "beta", "Zebra", "beta")
-	r.view("Folder", "Recent")
+	r.view("Folder", "Last updated")
 	r.wantOrder("by folder again", "beta", "Zebra", "Old news", "alpha", "Fix login", "Apple")
 	r.view("Name")
 	r.wantOrder("by folder and name", "alpha", "Apple", "Fix login", "beta", "Old news", "Zebra")
@@ -138,9 +162,9 @@ func TestSideViewPanelChangesTheList(t *testing.T) {
 // a window that reads it again arranges the list the same.
 func TestSideChoicesAreKept(t *testing.T) {
 	r, path := sideRig(t)
-	r.view("Date", "Created", "30 days")
-	r.closePanel()
 	r.app.side.toggleFold(alphaDir)
+	r.view("Date", "Date created", "Last 30 days")
+	r.closePanel()
 	got := loadPrefs(path)
 	if got.SideGroup != groupDate || got.SideSort != sortCreated || got.SideShow != showMonth || !slices.Equal(got.Folded, []string{alphaDir}) {
 		t.Errorf("the file keeps %+v", got)
@@ -296,7 +320,7 @@ func TestSideNotShownRow(t *testing.T) {
 	if r.shows("not shown") {
 		t.Errorf("the line stays after it was clicked: %q", r.tt.Texts())
 	}
-	r.view("7 days")
+	r.view("Last 7 days")
 	r.closePanel()
 	r.wantOrder("a week", "beta", "Zebra", "alpha", "Fix login", "Apple")
 	if !r.shows("1 not shown") {
@@ -323,7 +347,7 @@ func TestSideFilterMarksItsButton(t *testing.T) {
 	r.tt.MoveTo(ui.Point{X: 1, Y: 1})
 	settle(r.tt)
 	on := rows(r.tt, button.Y, button.Y+button.H)
-	r.view("All")
+	r.view("All conversations")
 	r.closePanel()
 	r.tt.MoveTo(ui.Point{X: 1, Y: 1})
 	settle(r.tt)
@@ -386,7 +410,7 @@ func madeByChoosing(t *testing.T, n int) (chosen, typed int) {
 	settle(r.tt)
 	before := r.tt.Stats()
 	r.view("Date")
-	r.view("None")
+	r.view("No grouping")
 	r.view("Folder", "Name")
 	r.closePanel()
 	chosen = r.tt.Stats().Made - before.Made

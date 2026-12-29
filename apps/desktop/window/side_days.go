@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -31,13 +32,15 @@ var dayRows = [dayGroups]struct{ name, id string }{
 // one: today and yesterday. An older one is one line of what goes on in it.
 const daysOpen = 2
 
-// folded reports whether the group is folded: as the person left it in days, else
-// when it is older than yesterday.
-func (d dayGroup) folded(days map[string]bool) bool {
-	if folded, ok := days[dayRows[d].id]; ok {
+// dayFolded reports whether the group of a day is folded: as the person left it,
+// else when it is older than yesterday, in the list of all, and none of its rows
+// is open or runs. One that is open stays so while the pointer holds the list.
+func (l listing) dayFolded(day dayGroup, rows []contract.SessionInfo) bool {
+	if folded, ok := l.prefs.Days[dayRows[day].id]; ok {
 		return folded
 	}
-	return d >= daysOpen
+	return day >= daysOpen && viewShow.value(l.prefs) == showAll && (l.hold == nil || !l.hold.open[day]) &&
+		!slices.ContainsFunc(rows, func(s contract.SessionInfo) bool { return s.Running || s.ID == l.keep })
 }
 
 // The days that the two longer groups and the filters reach back.
@@ -89,7 +92,7 @@ func (l listing) byDay(list []contract.SessionInfo) []sideItem {
 		}
 		day := dayGroup(i)
 		head := sideItem{kind: itemDay, key: "day:" + dayRows[day].id, name: dayRows[day].name, day: day}
-		if day.folded(l.prefs.Days) {
+		if l.dayFolded(day, rows) {
 			head.folded, head.tally = true, l.tallyOf(rows)
 			items = append(items, head)
 			continue

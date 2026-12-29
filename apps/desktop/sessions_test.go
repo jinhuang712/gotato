@@ -383,6 +383,7 @@ func TestAPersonArrangesTheWindow(t *testing.T) {
 	d.pressed("Try something", ui.KeyD)
 	d.untilGone("Try something")
 	d.click("View")
+	d.click("Group by")
 	d.click("Date")
 	d.until("Today")
 	d.tt.Key(0, ui.KeyEscape)

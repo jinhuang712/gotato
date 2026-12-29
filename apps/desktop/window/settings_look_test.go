@@ -74,33 +74,22 @@ func TestASegmentThumbSlidesUnderTheNames(t *testing.T) {
 	slidesUnder(t, r.tt, "Default", ui.Rect{X: first.X + first.W, Y: last.Y, W: last.X - first.X - first.W, H: last.H}, "Verbose")
 }
 
-// The thumb of a choice of the sidebar's view panel slides under the name
-// between the two ways too.
-func TestAViewThumbSlidesUnderTheNames(t *testing.T) {
-	r, _ := sideRig(t)
-	r.view()
-	between, ok := r.tt.Find("Created")
-	if !ok {
-		t.Fatalf("the panel shows no sort: %q", r.tt.Texts())
-	}
-	slidesUnder(t, r.tt, "Created", between, "Name")
-}
-
-// A thumb slides within its own control: the other controls of the panel
+// A thumb slides within its own control: the other controls of the page
 // stay still all the way, as a thumb never comes from another's.
 func TestAThumbSlidesWithinItsControl(t *testing.T) {
-	r, _ := sideRig(t)
-	r.view()
-	group, ok := r.tt.Find("Group by")
-	sort, found := r.tt.Find("Sort by")
-	show, shown := r.tt.Find("Show")
-	if !ok || !found || !shown {
-		t.Fatalf("the panel shows no view settings: %q", r.tt.Texts())
+	r := newRig(t)
+	r.app.panes.showPage(pageAppearance)
+	settle(r.tt)
+	system, scroll, brief := boxOf(t, r.tt, "System"), boxOf(t, r.tt, "Scroll"), boxOf(t, r.tt, "Brief")
+	left := system.X - markControlWidth/6
+	above := ui.Rect{X: left, Y: system.Y - markSegmentHeight/2, W: markControlWidth, H: scroll.Y - system.Y - markSegmentHeight/2}
+	below := ui.Rect{X: left, Y: brief.Y - markSegmentHeight/2, W: markControlWidth, H: 2 * markSegmentHeight}
+	// The pointer comes to rest on the way first, as its ground changes under it.
+	if err := r.tt.Hover("Scroll"); err != nil {
+		t.Fatal(err)
 	}
-	wide := float32(viewWidth)
-	above := ui.Rect{X: group.X, Y: group.Y, W: wide, H: sort.Y - group.Y}
-	below := ui.Rect{X: show.X, Y: show.Y, W: wide, H: 2 * (show.Y - sort.Y)}
-	if err := r.tt.Click("Name"); err != nil {
+	settle(r.tt)
+	if err := r.tt.Click("Scroll"); err != nil {
 		t.Fatal(err)
 	}
 	var frames [][2]*image.RGBA
@@ -112,7 +101,7 @@ func TestAThumbSlidesWithinItsControl(t *testing.T) {
 	rest := [2]*image.RGBA{cut(r.tt.Image(), above), cut(r.tt.Image(), below)}
 	for i, f := range frames {
 		if !same(f[0], rest[0]) || !same(f[1], rest[1]) {
-			t.Fatalf("frame %d: the other controls move as the thumb of the sort slides", i)
+			t.Fatalf("frame %d: the other controls move as the thumb of the long lines slides", i)
 		}
 	}
 }

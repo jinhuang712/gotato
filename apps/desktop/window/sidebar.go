@@ -13,7 +13,7 @@ const (
 	// right in every row.
 	rowHeight = 30
 	rowPad    = 10
-	// sideGap is the room between New conversation and the view button.
+	// sideGap is the room between an action and the button beside it.
 	sideGap = 2
 	// sideRowGap separates the top rows and the items in the conversation list.
 	sideRowGap = 4
@@ -35,10 +35,19 @@ type sidebar struct {
 	order ordering
 	// fit is the list's shrink to fit.
 	fit fitting
+	// folds are the groups of the list that are folded.
+	folds listFolds
+	// viewAt receives focus after clearing the filter.
+	viewAt ui.Element
+	clicks viewClicks
 }
 
 func newSidebar(a *App) sidebar {
-	return sidebar{a: a, hold: newOrderHold(), order: newOrdering(a.prefs, &a.side), fit: newFitting(a.prefs, &a.side)}
+	return sidebar{
+		a: a, hold: newOrderHold(), order: newOrdering(a.prefs, &a.side),
+		fit: newFitting(a.prefs, &a.side), folds: newListFolds(a.prefs),
+		clicks: viewClicks{swallow: ui.NewSignal(false)},
+	}
 }
 
 // sidebar builds the left pane: New conversation, the list of conversations,
@@ -56,7 +65,10 @@ func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 					sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
 					b.viewButton()
 				})
-				sideAction("search", iconSearch, "Search").Style(style.When(a.panes.on(paneSearch), sideOn)).OnClick(a.OpenSearch)
+				ui.Row().Style(style.Gap(sideGap)).Children(func() {
+					sideAction("search", iconSearch, "Search").Style(style.Grow(1), style.MinWidth(0), style.When(a.panes.on(paneSearch), sideOn)).OnClick(a.OpenSearch)
+					ui.Show(b.filtering, b.filterPill)
+				})
 			})
 			b.conversations()
 			b.sideFoot()

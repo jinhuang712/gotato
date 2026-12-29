@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Gotato · 会话列表视图</title>
+<style>
+:root {
+  color-scheme: dark;
+  --ground:#1e1e1f; --paper:#2a2a2c; --ink:#ededed; --soft:#b4b4b8; --quiet:#939397;
+  --rgb:255 255 255; --blue:#96b4d9; --bluebg:#293139; --sage:#9cbf93; --sagebg:#2b332a;
+  --desk:#141415; --thumb:#39393c; --chosen:rgb(255 255 255 / .125);
+  --shadow:0 0 0 1px #ffffff12, inset 0 1px 0 #ffffff0b, 0 10px 26px -4px #0006, 0 2px 6px #0002;
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --ground:#fff; --paper:#fff; --ink:#1a1a1b; --soft:#616164; --quiet:#757579; --rgb:26 26 27;
+  --blue:#4b6889; --bluebg:#edf1f6; --sage:#4b7041; --sagebg:#edf2ec;
+  --desk:#efeff1; --thumb:#fff; --chosen:rgb(26 26 27 / .09);
+  --shadow:0 0 0 1px #11131a10,0 10px 26px -3px #11131a24, 0 2px 6px #11131a0a;
+}
+*{box-sizing:border-box}
+body{--fill:rgb(var(--rgb)/.05);--select:rgb(var(--rgb)/.08);--line:rgb(var(--rgb)/.09);
+  margin:0;color:var(--ink);background:var(--desk);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+button,select{font:inherit;cursor:pointer;border:none;background:none;padding:0;color:inherit;line-height:inherit}
+button{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border-radius:6px}
+button:focus-visible,select:focus-visible{outline:2px solid color-mix(in srgb,var(--ink) 60%,transparent);outline-offset:1px;z-index:2}
+button:hover{background:var(--fill);color:var(--ink)}
+button:active{background:var(--select)}
+svg{display:block;flex:none}
+[hidden]{display:none!important}
+.flex{display:flex;align-items:center}
+.spacer{flex:1;min-width:0}
+.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.frame{width:min(1016px,100% - 48px);margin:auto;min-height:100dvh;display:flex;flex-direction:column;justify-content:center}
+header{display:flex;align-items:center;gap:20px;margin:18px 0;flex-wrap:wrap}
+h1{font-size:15px;font-weight:600;letter-spacing:.1px;margin:0}
+.tabs,.tools{display:flex;align-items:center;gap:2px;color:var(--soft);font-size:12px}
+.tabs{padding:3px;background:var(--fill);border-radius:9px}
+.tabs button{height:28px;padding:0 12px;gap:7px}
+.tabs button[aria-pressed=true]{background:var(--thumb);box-shadow:0 1px 3px #0002;color:var(--ink);font-weight:550}
+.tabs b,.sample b{font-size:12px;font-weight:650}
+.tools{margin-left:auto;gap:5px}
+.tools button{width:30px;height:30px}
+#scenario{appearance:none;position:relative;z-index:1;padding:7px 23px 7px 9px;border-radius:6px}
+#scenario:hover{background:var(--fill)}
+.pick{position:relative}
+.pick>span{position:absolute;right:4px;top:50%;transform:translateY(-50%);pointer-events:none}
+.pipe{height:14px;border-right:1px solid var(--line);margin:0 4px}
+footer{min-height:58px;gap:24px;padding:14px 3px;color:var(--quiet);font-size:12px}
+footer strong{font-weight:500;color:var(--soft)}
+footer .keys{white-space:nowrap;margin-left:auto}
+kbd{font:inherit;font-size:11px;color:var(--soft);margin:0 4px;padding:1px 5px;border-radius:4px;box-shadow:0 0 0 1px var(--line)}
+/* Window */
+#app{height:clamp(510px,100dvh - 150px,750px);background:var(--ground);border-radius:16px;
+  display:grid;grid-template-columns:236px 1fr;position:relative;isolation:isolate;
+  box-shadow:0 0 0 1px var(--line),0 15px 44px -16px #0003;overflow:hidden}
+aside,.reader{display:flex;flex-direction:column;min-height:0;min-width:0}
+aside{border-right:1px solid var(--line);padding:0 8px;user-select:none}
+.lights{display:flex;padding:18px 0 7px 11px;gap:9px}
+.lights i{width:13px;height:13px;border-radius:50%;background:#ff5e57}
+.lights i+i{background:#febc2f}.lights i+i+i{background:#28c841}
+.brand{transform:translateY(-6px);height:28px;padding-left:9px;margin:3px 0 4px}
+.action + .action{margin-top:4px}
+.brand svg{width:82px;height:auto}
+[data-theme=dark] .light-logo,[data-theme=light] .dark-logo{display:none}
+.action{height:30px;padding:0 2px 0 10px;gap:14px;flex-shrink:0;color:var(--soft);font-weight:500}
+.action>svg{margin-right:-2px}
+#trigger{width:30px;height:30px;border-radius:9px;margin-right:-2px;margin-left:auto;color:var(--soft)}
+#trigger:hover,#trigger[aria-expanded=true],#trigger.active{background:var(--select);color:var(--ink)}
+#clear{margin-left:auto;padding:2px 7px 2px 9px;border-radius:12px;font-size:12px;color:var(--ink);
+  background:var(--select);gap:5px;max-width:104px}
+#clear:hover{background:var(--chosen)}
+.settings{height:46px}
+#list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;flex:1;min-height:0;margin-top:8px}
+#list::-webkit-scrollbar{display:none}
+#list .group{display:flex;flex-direction:column;padding-top:7px;gap:4px}
+#list .group:first-child,#list .group.plain{padding-top:0}
+.headline{justify-content:flex-start;gap:11px;color:var(--quiet);font-size:12px;font-weight:600;width:100%;height:27px;padding:0 10px}
+.headline .tally{font-size:12px;margin-left:auto;display:flex;gap:3px;font-weight:450}
+.convo{margin-bottom:2px;--color:var(--soft);display:block;text-align:left;width:100%;border-radius:10px;padding:8px 10px;line-height:17px;white-space:normal}
+.run{--color:var(--blue);background:var(--bluebg)}
+.done{--color:var(--sage);background:var(--sagebg)}
+.convo[aria-current=true]{background:var(--select)}
+.convo:is(.run,.done,[aria-current=true]){--quiet:#aaaab0}
+[data-theme=light] .convo:is(.run,.done,[aria-current=true]){--quiet:#626268}
+.convo:hover{box-shadow:inset 0 0 0 400px var(--fill)}
+.convo.run:hover{background:var(--bluebg)}.convo.done:hover{background:var(--sagebg)}
+.convo .item{gap:10px;line-height:18px}
+.item strong{font-weight:540;letter-spacing:-.1px}
+.mark{width:16px;flex:none;color:var(--color)}
+.age{margin-left:auto;color:var(--quiet);font-size:12px;font-variant-numeric:tabular-nums}
+#list[data-pins="2"] .pin .convo .line,#list[data-pins="1"] .pin .convo .full-only,#list[data-pins="0"] .pin .convo .compact-only{display:none}
+#list[data-pins="2"] .pin .convo{padding:6px 10px}
+#list[data-pins="2"] .pin .convo .age{color:var(--color)}
+#list[data-quiet="2"] .group:not(.pin) .convo.idle .line,#list[data-quiet="1"] .group:not(.pin) .convo.idle .full-only,#list[data-quiet="0"] .group:not(.pin) .convo.idle .compact-only{display:none}
+#list[data-quiet="2"] .group:not(.pin) .convo.idle{padding:6px 10px}
+#list[data-quiet="2"] .group:not(.pin) .convo.idle .age{color:var(--color)}
+#list[data-busy="2"] .group:not(.pin) .convo:not(.idle) .line,#list[data-busy="1"] .group:not(.pin) .convo:not(.idle) .full-only,#list[data-busy="0"] .group:not(.pin) .convo:not(.idle) .compact-only{display:none}
+#list[data-busy="2"] .group:not(.pin) .convo:not(.idle){padding:6px 10px}
+#list[data-busy="2"] .group:not(.pin) .convo:not(.idle) .age{color:var(--color)}
+.line{margin:3px 0 0 26px;color:var(--quiet);font-size:12px;display:block}
+.line.place,.line.status{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.line.status{color:var(--color);font-weight:500}
+.line.result{color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.more{margin:8px auto;color:var(--soft);font-size:12px;height:28px;gap:5px;padding:0 10px}
+.empty{color:var(--quiet);text-align:center;padding:28px 12px;font-size:12px}
+.titlebar{height:45px;flex-shrink:0;color:var(--soft);padding:0 18px;gap:15px}
+.titlebar strong{display:block;color:var(--ink);font-size:13px;font-weight:590}
+.titlebar small{display:block;color:var(--quiet);font-size:11.5px}
+.column{width:min(620px,100% - 48px);margin:0 auto;display:flex;flex-direction:column;flex:1;min-height:0}
+#thread{overflow:hidden;flex:1;line-height:1.63;font-size:15px;padding:18px 0;overflow-wrap:anywhere}
+.bubble{margin:0 0 31px auto;max-width:min(84%,475px);background:var(--select);width:fit-content;padding:10px 16px;border-radius:18px}
+.work{gap:4px;color:var(--quiet);height:32px;border-bottom:1px solid var(--line);font-size:13px;margin-bottom:18px}
+#thread p{margin:0 0 16px}
+code{background:var(--fill);font:12.5px ui-monospace,monospace;border-radius:4px;padding:2px 4px}
+.composer{border-radius:16px;box-shadow:var(--shadow);background:var(--paper);color:var(--quiet);margin:15px 0 23px;padding:13px 14px 9px}
+.composer .message{font-size:15px;margin-bottom:17px}
+.composer .bottom{gap:15px;color:var(--soft);font-size:12.5px}
+.send{border-radius:50%;background:var(--select);padding:7px;color:var(--quiet)}
+.welcome{font-size:22px;letter-spacing:-.65px;font-weight:600;text-align:center;margin-top:auto}
+.reader[data-empty=yes] .composer{margin-bottom:auto}
+.reader[data-empty=yes] #thread{display:none}
+</style>
+
+<style>
+/* View controls */
+#popover{position:absolute;left:244px;top:73px;z-index:3}
+.panel{position:relative;user-select:none;border-radius:11px;padding:6px;background:var(--paper);
+  box-shadow:var(--shadow);font-size:13px;line-height:17px;letter-spacing:-.06px}
+.panel hr{margin:4px 8px;height:1px;border:none;background:var(--line)}
+.panel button{font-weight:450}
+.panel button[aria-checked=true]:not(.fit){font-weight:550}
+.panel button:hover{color:var(--ink)}
+.fit{width:100%;justify-content:space-between;padding:0 8px;height:30px}
+.fit .track{background:rgb(var(--rgb)/.19);position:relative;width:29px;height:17px;border-radius:17px;transition:background .12s}
+.fit .track:after{content:"";border-radius:50%;height:13px;width:13px;position:absolute;left:2px;top:2px;
+  background:var(--paper);box-shadow:0 1px 2px #0002;transition:transform .12s}
+[data-theme=dark] .fit[aria-checked=false] .track:after{background:#ccc}
+.fit[aria-checked=true] .track{background:var(--ink)}
+.fit[aria-checked=true] .track:after{transform:translateX(12px)}
+.hint{color:var(--soft);font-size:12px;line-height:16px;padding:0 8px 6px}
+.row,.section{width:100%;padding:0 8px;height:31px;gap:9px;justify-content:flex-start}
+.row>svg{color:var(--soft)}
+.value{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--soft);font-size:12.5px}
+.value.changed{color:var(--ink)}
+.value svg{color:var(--quiet)}
+.A{width:240px}
+.A .row[aria-expanded=true]{background:var(--select)}
+.dropdown{position:absolute;right:4px;min-width:152px;background:var(--paper);box-shadow:var(--shadow);border-radius:8px;padding:4px;z-index:2}
+.dropdown button,.choice{width:100%;height:28px;justify-content:flex-start;gap:6px;padding:0 9px 0 5px}
+.tick{width:15px;flex:none}
+.dropdown button:hover,.dropdown button:focus-visible{background:var(--select)}
+.B{width:314px;padding:7px}
+.B .options{display:flex;align-items:center;min-height:33px;padding:0 4px 0 8px}
+.B .label{color:var(--soft);font-size:12px;width:58px;flex:none;font-weight:500}
+.B .values{flex:1;display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:3px}
+.B .show{grid-template-columns: .69fr 1.16fr .99fr 1.1fr}
+.B .values button{height:26px;padding:0 4px;color:var(--soft);border-radius:6px;font-size:13px}
+.B .values button:hover{color:var(--ink)}
+.B .values [aria-checked=true]{background:var(--chosen);color:var(--ink)}
+.B .fit{height:29px;justify-content:flex-start;gap:8px;margin-top:3px}
+.B .track{margin-left:auto}
+.B .fit small{color:var(--soft);font-size:12px}
+.B .hint{display:none}
+.A .fit{margin-top:1px}
+.C .fit{margin-top:4px}
+.C{width:248px}
+.C .section[aria-expanded=true]{font-weight:600}
+.C .section[aria-expanded=true] .value{visibility:hidden}
+.C .section>svg{color:var(--quiet)}
+.C .section[aria-expanded=true]>svg{transform:rotate(90deg)}
+.choice{color:var(--soft)}
+.choice[aria-checked=true]{color:var(--ink)}
+.count,.detail{margin-left:auto;font-weight:400;font-variant-numeric:tabular-nums;color:var(--soft);font-size:12px}
+.fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .14s ease-out}
+.fold.open{grid-template-rows:1fr}
+.fold>div{min-height:0;overflow:hidden;padding:0 2px;margin:0 -2px}
+.fold .choice:focus-visible{outline-offset:-2px}
+.C .hint{padding-top:2px}
+.C .filter-note{padding:5px 9px 4px 26px;font-size:12px;color:var(--soft);line-height:17px}
+/* Side-by-side review */
+.frame.compare{width:min(1224px,100% - 48px)}
+.compare .reader,.compare #popover{display:none}
+.compare #app{background:var(--ground)}
+#samples{display:none}
+.compare #samples{display:flex;flex-wrap:wrap;gap:30px 24px;align-content:flex-start;justify-content:space-evenly;padding:66px 20px 32px;overflow:auto}
+.sample{position:relative}
+.sample:has(.dropdown){z-index:5}
+.sample .name{height:28px;gap:7px;justify-content:flex-start;margin:0 0 12px -5px;padding:0 6px;font-weight:540}
+.name svg{color:var(--quiet)}
+.sample p{font-size:12px;margin:19px 2px 0;color:var(--soft)}
+@media(max-width:1000px){
+  header{gap:10px}.tabs button{padding:0 9px}footer .keys{display:none}
+  .frame,.frame.compare{width:calc(100% - 26px)}
+  .compare #samples{padding:26px 12px;gap:22px 14px}
+}
+@media(max-width:780px){
+  h1{display:none}header{margin:10px 0}.tabs button{padding:0 7px;gap:4px}
+  .column{width:calc(100% - 32px)}.titlebar{gap:8px;padding:0 14px}
+  #app{height:calc(100dvh - 113px);min-height:504px}
+  .composer .bottom{gap:9px}
+}
+@media(max-width:600px){
+  .frame,.frame.compare{width:calc(100% - 18px)}
+  .tabs{flex:1}.tabs button{flex:1}.tools{gap:1px}header{gap:6px;justify-content:center}
+  #app{grid-template-columns:min(236px,100%) 1fr;min-height:540px}
+  #popover{right:9px;left:auto;top:112px}
+  .reader .column,.titlebar{display:none}
+  .compare #app{grid-template-columns:1fr;height:auto;min-height:unset}
+  .compare #samples{padding:18px 4px 27px;gap:28px 20px}
+  .compare aside{display:none}
+  .panel.B{width:min(314px,100vw - 36px)}
+  .B .label{width:55px}.B .values button{font-size:12px;padding:0 2px}
+  footer{min-height:44px}
+}
+@media(max-width:470px){.tools{width:100%;justify-content:flex-end}.pick{margin-right:auto}.pipe{display:none}#app{height:calc(100dvh - 154px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<body>
+<main class="frame">
+  <header>
+    <h1>会话列表视图</h1>
+    <nav class="tabs" aria-label="选择方案">
+      <button data-mode="A"><b>A</b> 菜单</button>
+      <button data-mode="B"><b>B</b> 平铺</button>
+      <button data-mode="C"><b>C</b> 折叠</button>
+      <button data-mode="compare"><span data-icon="compare"></span> 并排比较</button>
+    </nav>
+    <div class="tools">
+      <div class="pick flex">
+        <select id="scenario" aria-label="示例会话">
+          <option value="normal">日常会话</option><option value="long">长列表</option>
+          <option value="quiet">无运行任务</option><option value="empty">空列表</option>
+        </select><span data-icon="down"></span>
+      </div>
+      <span class="pipe"></span>
+      <button id="theme" title="切换浅色"></button>
+      <button id="reset" title="重置视图选项" aria-label="重置视图选项"><span data-icon="reset"></span></button>
+    </div>
+  </header>
+  <div id="app" lang="en">
+    <aside>
+      <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="brand flex"><span class="dark-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 333 92.5" width="360" height="100" role="img" aria-label="gotato"><g transform="translate(4.5 10.5) scale(0.08573717948717949) translate(-100 -100)"><rect x="484.00" y="100.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="356.00" y="100.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="228.00" y="100.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="100.00" y="228.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="100.00" y="356.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="100.00" y="484.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="228.00" y="612.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="356.00" y="612.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="484.00" y="612.00" width="112.00" height="112.00" rx="28.00" fill="#dadada"/><rect x="484.00" y="356.00" width="112.00" height="112.00" rx="28.00" fill="#fcfcfc"/><rect x="612.00" y="356.00" width="112.00" height="112.00" rx="28.00" fill="#fcfcfc"/><rect x="612.00" y="484.00" width="112.00" height="112.00" rx="28.00" fill="#fcfcfc"/><rect x="356.00" y="356.00" width="112.00" height="112.00" rx="28.00" fill="#00add8"/></g><g transform="translate(78.5 43.25)" fill="none" stroke="#f4f4f4" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="0" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/><circle cx="64" cy="0" r="16"/><path d="M98-28V5Q98 18 110 15M90-15H109"/><circle cx="137" cy="0" r="16"/><path d="M153-16V16"/><path d="M173-28V5Q173 18 185 15M165-15H184"/><circle cx="211" cy="0" r="16"/></g><circle cx="322.5" cy="57" r="7" fill="#00add8"/></svg></span><span class="light-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 333 92.5" width="360" height="100" role="img" aria-label="gotato"><g transform="translate(4.5 10.5) scale(0.08573717948717949) translate(-100 -100)"><rect x="484.00" y="100.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="356.00" y="100.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="228.00" y="100.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="100.00" y="228.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="100.00" y="356.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="100.00" y="484.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="228.00" y="612.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="356.00" y="612.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="484.00" y="612.00" width="112.00" height="112.00" rx="28.00" fill="#535353"/><rect x="484.00" y="356.00" width="112.00" height="112.00" rx="28.00" fill="#232323"/><rect x="612.00" y="356.00" width="112.00" height="112.00" rx="28.00" fill="#232323"/><rect x="612.00" y="484.00" width="112.00" height="112.00" rx="28.00" fill="#232323"/><rect x="356.00" y="356.00" width="112.00" height="112.00" rx="28.00" fill="#00add8"/></g><g transform="translate(78.5 43.25)" fill="none" stroke="#1a1a1b" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="0" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/><circle cx="64" cy="0" r="16"/><path d="M98-28V5Q98 18 110 15M90-15H109"/><circle cx="137" cy="0" r="16"/><path d="M153-16V16"/><path d="M173-28V5Q173 18 185 15M165-15H184"/><circle cx="211" cy="0" r="16"/></g><circle cx="322.5" cy="57" r="7" fill="#00add8"/></svg></span></div>
+      <div class="flex action"><span data-icon="edit"></span>New conversation
+        <button id="trigger" aria-label="View" aria-haspopup="dialog" aria-controls="popover"><span data-icon="show"></span></button>
+      </div>
+      <div class="flex action"><span data-icon="search"></span>Search<button id="clear" hidden></button></div>
+      <div id="list" aria-label="Conversations"></div>
+      <div class="flex action settings"><span data-icon="settings"></span>Settings</div>
+    </aside>
+    <div class="reader">
+      <div class="titlebar flex">
+        <span data-icon="side"></span>
+        <div class="spacer"><strong id="chatTitle" class="trunc"></strong><small id="path" class="trunc"></small></div>
+        <span data-icon="more"></span><span data-icon="right"></span>
+      </div>
+      <div class="column">
+        <div id="thread"></div>
+        <div class="welcome" hidden>What would you like to work on?</div>
+        <div class="composer">
+          <div class="flex message"><span class="spacer">Add a message</span><span data-icon="expand"></span></div>
+          <div class="flex bottom"><span data-icon="plus"></span><span class="trunc">OpenCode Go &nbsp;/&nbsp; DeepSeek V4.1 Flash</span><span>High</span>
+            <span class="spacer"></span><span class="send" data-icon="send"></span></div>
+        </div>
+      </div>
+    </div>
+    <div id="popover" role="dialog" aria-label="Conversation view"></div>
+    <div id="samples"></div>
+  </div>
+  <footer class="flex"><span id="notes"></span><span class="keys"><kbd>←</kbd><kbd>→</kbd> 调整选项　<kbd>Esc</kbd> 收起</span></footer>
+</main>
+<script>
+const $ = (sel,root=document)=>root.querySelector(sel);
+const $$ = (sel,root=document)=>Array.from(root.querySelectorAll(sel));
+const icons = {
+  settings:'M2.1 5h6.6m3 0h2.2m-11.8 6h2.2m3 0h6.6M11.7 5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M7.3 11a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+  edit:'M7 3H4.7A2.1 2.1 0 0 0 2.6 5.1v6.2a2.1 2.1 0 0 0 2.1 2.1h6.2a2.1 2.1 0 0 0 2.1-2.1V9 M6 10l.4-2.8 5.4-5.4 2.4 2.4-5.4 5.4z',
+  search:'M11.4 6.8a4.6 4.6 0 1 1-9.2 0 4.6 4.6 0 0 1 9.2 0M10 10l3.5 3.5',
+  compare:'M2 3h3v10H2zM7 3h2v10H7zM11 3h3v10h-3z',
+  side:'M4 2.7h8a2 2 0 0 1 2 2v6.6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4.7a2 2 0 0 1 2-2M6 3v10',
+  right:'M4 2.7h8a2 2 0 0 1 2 2v6.6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4.7a2 2 0 0 1 2-2M10 3v10',
+  reset:'M2.6 3v4h4M3 6a5.4 5.4 0 1 1 .3 4.8',
+  down:'M4.5 6.3 8 9.8l3.5-3.5',chev:'m6.5 4 4 4-4 4',
+  cross:'m4 4 8 8m0-8-8 8',tick:'m3 8 3 3.2L13 4.6',send:'M8 14V2M3 7l5-5 5 5',plus:'M2.5 8h11M8 2.5v11',
+  more:'M3 8h.2m4.7 0h.2m4.7 0h.2',expand:'M9.8 2.5h3.7v3.7M6.2 13.5H2.5V9.8m0 3.7 4-4m3-3 4-4',
+  sun:'M11.4 8A3.4 3.4 0 1 1 4.6 8a3.4 3.4 0 1 1 6.8 0M8 1.1v1.3M8 13.6v1.3M1.1 8h1.3m11.2 0h1.3M3 3l1 1m8 8 1 1M3 13l1-1m8-8 1-1',
+  moon:'M13.9 10.2A6.2 6.2 0 0 1 5.8 2.1a6.2 6.2 0 1 0 8.1 8.1Z',
+  folder:'M1.9 4.5A1.5 1.5 0 0 1 3.4 3h2.7l1.5 1.7h4.8a1.6 1.6 0 0 1 1.6 1.6v5.1a1.6 1.6 0 0 1-1.6 1.6H3.5a1.6 1.6 0 0 1-1.6-1.6Z',
+  pin:'M5.6 2.5h4.8M6.4 2.5v3.8L4.6 9.5h6.8L9.6 6.3V2.5M8 9.5v4',
+  run:'M13.5 8A5.5 5.5 0 1 1 2.5 8a5.5 5.5 0 1 1 11 0M9 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+  date:'M2.5 6h11M5 2v3m6-3v3M3.5 3.5h9a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1',
+  show:'M2.3 4h11.4M4.4 8h7.2m-5.2 4h3.2',group:'M2 4.5 8 2l6 2.5L8 7zM2 8l6 2.5L14 8M2 11.5 8 14l6-2.5',
+  sort:'M2 3.5h7m-7 4H7m-5 4h4m5.5-8v10m-2.4-2.4 2.4 2.4 2.4-2.4',
+  size:'M2.5 2.5h11v4h-11Zm0 7h11v4h-11Z'
+};
+function icon(key,n=16){return `<svg width="${n}" height="${n}" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45"><path d="${icons[key]}"/></svg>`}
+$$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
+
+// Local fixtures. Durations are relative to a fixed afternoon.
+const sample=[
+  ['Release checklist','gotato','2d',2,41,'idle','Both builds passed locally.','pinned'],
+  ['Build testreport CLI','testreport','3m',0,0.3,'run','Checking the parser against the sample report.','Verify the output'],
+  ['Trace slow imports','testreport','12m',0,6,'idle','The cache now skips unchanged imports.'],
+  ['Add JSON output','testreport','1d',1,1,'done','Added JSON output and tests for empty reports.'],
+  ['Tighten sidebar spacing','gotato','43m',0,1.8,'idle','Aligned the icons and title baselines.'],
+  ['Test session recovery','gotato','4d',4,7,'idle','The draft survived a restart.'],
+  ['Check the install path','gotato','12d',12,16,'idle','Verified both macOS bundles.'],
+  ['Audit retry limits','relay','6d',6,11,'idle','The proxy now stops after two retries.'],
+  ['Document event order','relay','5w',35,36,'idle','Updated the event reference.']
+];
+const moreTitles=['Trace a reconnect','Filter long tool calls','Adjust text selection','Simplify date labels','Recover stale workspaces','Index build logs','Profile timeline memory','Remove unused fixtures','Check folder ordering','Test nested markdown','Review keyboard focus','Restore a saved search','Compare clean installs','Repair the slow runner','Align toolbar icons','Update color samples','Verify upload progress','Check empty results'];
+const extra=moreTitles.map((t,i)=>[t,['gotato','testreport','relay'][i%3],i===0?'8m':(i*3)+'d',i*3,i*4+5,i?'idle':'run',i?'Finished the check and updated the tests.':'Replaying the disconnect sequence.','Replay the connection']);
+const defaults={show:'All',group:'Folder',sort:'Updated',size:'Full',fit:false};
+const fields={show:['All','Running','7 days','30 days'],group:['Folder','Date','None'],sort:['Updated','Created','Name'],size:['Full','Compact','Minimal']};
+const names={show:'Show',group:'Group by',sort:'Sort by',size:'Size'};
+const labels={A:'菜单',B:'平铺',C:'折叠'};
+const tips={A:'每行只显示当前值，点开菜单后选择。',B:'所有选项都能直接点选，侧栏会同步更新。',C:'数字只统计符合条件的会话。展开其他行可调整排列和大小。',compare:'三版共用一组设置。点方案名称可回到窗口中试用。'};
+const longLabels={show:['All conversations','Running','Last 7 days','Last 30 days'],group:['Folder','Date','No grouping'],sort:['Last updated','Date created','Name'],size:fields.size};
+const meaning={show:['Include every conversation','Keep running, open and pinned conversations','Updated in the last 7 days, plus running, open and pinned conversations','Updated in the last 30 days, plus running, open and pinned conversations'],group:['Group by folder','Group by date','One list without groups'],sort:['Most recently updated first','Newest first','Alphabetical by title'],size:['Show details and previews','Keep activity and new results','Titles and times only']};
+const state={...defaults};
+let mode=['A','B','C','compare'].includes(location.hash.slice(1))?location.hash.slice(1):'A';
+let variant=mode==='compare'?'B':mode, opened=true, menu='', expanded='show',rows=[],current=2,folds={};
+const list=$('#list'), pop=$('#popover'), samples=$('#samples'), trigger=$('#trigger'), clear=$('#clear');
+function loadScenario(){
+  const scenario=$('#scenario').value;
+  const data=scenario==='long'?[...sample,...extra]:scenario==='empty'?[]:sample;
+  rows=data.map(([title,folder,age,days,created,status,summary,step],id)=>({
+    title,folder,age,days,created,status:scenario==='quiet'?'idle':status,summary,step,id,
+    pinned:step==='pinned',updated:days||parseInt(age)/1440
+  }));
+  current=scenario==='quiet'||scenario==='empty'?-1:2;
+  if(scenario==='quiet')rows=rows.filter(r=>!r.pinned);
+  folds={};list.scrollTop=0;
+}
+function matches(r,filter){
+  if(filter==='Running')return r.status==='run';
+  return filter==='All'||r.days<=parseInt(filter);
+}
+function visible(){
+  return rows.filter(r=>r.pinned||r.id===current||r.status==='run'||matches(r,state.show));
+}
+function headerMark(r){
+  return r.status==='idle'?'':icon(r.status==='run'?'run':'tick',15);
+}
+function card(r){
+  return `<button class="convo ${r.status}" aria-current="${r.id===current}" data-chat="${r.id}" title="${r.title}">
+    <span class="item flex"><span class="mark">${headerMark(r)}</span><strong class="trunc">${r.title}</strong><span class="age">${r.age}</span></span>
+    ${r.pinned||state.group!=='Folder'?`<span class="line place"><span class="trunc">${r.folder}</span>${r.pinned?icon('pin',12):''}</span>`:''}
+    ${r.status==='run'?`<span class="line status">Working<span class="compact-only">3/4</span></span><span class="line trunc full-only">3 of 4 · ${r.step}</span>`:''}
+    ${r.status==='done'?'<span class="line status full-only">Done</span>':''}
+    <span class="line ${r.status==='idle'?'trunc full-only':r.status==='run'?'result full-only':'result'}">${r.summary}</span>
+    </button>`;
+}
+function section(title,items,kind,startsFolded=false){
+  if(!items.length)return '';
+  const key=state.show+'-'+kind+'-'+title;
+  const quiet=items.every(r=>r.id!==current&&r.status!=='run');
+  const folded=folds[key]??(state.show==='All'&&startsFolded&&quiet);
+  const marks=items.filter(r=>r.status!=='idle').map(headerMark).join('');
+  const name=title?`<button class="headline" data-fold="${key}" aria-expanded="${!folded}">
+    ${icon(folded?'chev':kind,15)}<span class="trunc">${title}</span>${folded?`<span class="tally">${marks||items.length}</span>`:''}
+  </button>`:'';
+  return `<div class="group ${kind}">${name}${folded?'':items.map(card).join('')}</div>`;
+}
+function renderList(){
+  const all=visible(), pins=all.filter(r=>r.pinned);
+  const sorted=all.filter(r=>!r.pinned).sort((a,b)=>{
+    const order=state.sort==='Name'?a.title.localeCompare(b.title):state.sort==='Created'?a.created-b.created:0;
+    return order||a.updated-b.updated;
+  });
+  let html=section('Pinned',pins,'pin');
+  if(state.group==='Folder'){
+    const folders=Array.from(new Set(sorted.map(r=>r.folder)));
+    if(state.sort==='Name')folders.sort();
+    for(const name of folders)html+=section(name,sorted.filter(r=>r.folder===name),'folder');
+  }else if(state.group==='Date'){
+    const buckets=['Today','Yesterday','Last 7 days','Last 30 days','Older'];
+    const bucket=r=>[0,1,7,30,Infinity].findIndex(limit=>Math.floor(state.sort==='Created'?r.created:r.days)<=limit);
+    buckets.forEach((name,i)=>html+=section(name,sorted.filter(r=>bucket(r)===i),'date',i>1));
+  }else html+=section('',sorted,'plain');
+  const hidden=rows.length-all.length;
+  if(hidden)html+=`<button class="more" title="Show all conversations">${hidden} not shown · Show all</button>`;
+  if(!all.length)html=`<div class="empty">${hidden?'No matching conversations':'No conversations yet'}</div>`+html;
+  list.innerHTML=html;
+  fitCards();
+  trigger.classList.toggle('active',state.show!=='All');
+  trigger.title=state.show==='All'?'View':'View · '+state.show;
+  clear.hidden=state.show==='All';
+  clear.setAttribute('aria-label','Clear filter and show all conversations');
+  clear.title='Show all conversations. Pinned, open and running conversations always stay visible.';
+  clear.innerHTML=state.show+icon('cross',12);
+}
+function fitCards(){
+  const max=fields.size.indexOf(state.size);
+  list.dataset.pins=max;list.dataset.busy=max;list.dataset.quiet=max;
+  if(!state.fit||!list.clientHeight)return;
+  const pins=$('.pin',list);
+  for(let i=max+1;i<=2&&pins&&pins.offsetHeight>list.clientHeight;i++)list.dataset.pins=i;
+  for(let i=max+1;i<=2&&list.scrollHeight>list.clientHeight;i++){
+    list.dataset.quiet=i;
+    if(list.scrollHeight>list.clientHeight)list.dataset.busy=i;
+  }
+}
+function renderThread(){
+  const item=rows.find(r=>r.id===current);
+  $('.reader').dataset.empty=item?'no':'yes';
+  $('.welcome').hidden=!!item;
+  $('#chatTitle').textContent=item?.title||'New conversation';
+  $('#path').textContent=item?'~/dev/'+item.folder:'';
+  const thread=$('#thread');
+  thread.innerHTML='';
+  if(!item)return;
+  const title=item.title.replace(/^./,s=>s.toLowerCase());
+  const request=item.id===2?'Can you check why importing an unchanged test report still takes so long?':`Please ${title} and summarize the changes.`;
+  const answer=item.id===2?`<p>The importer was parsing every file before it checked the cache. I moved that check ahead of the parser so an unchanged report can skip this step.</p>
+    <p>The second import now takes <strong>42 ms</strong>, down from <strong>1.8 s</strong> on the same set of reports.</p>
+    <p>All 28 tests passed, including a new case for an updated report with the same file name.</p>`:`<p>${item.summary}</p>`;
+  thread.innerHTML=`<div class="bubble">${request}</div><div class="work flex">${item.status==='run'?'Working for '+item.age:'Worked for 1m 24s'} ${icon('chev',12)}</div>${answer}`;
+}
+
+function titleFor(k,short=false){
+  if(k==='size'&&state.fit)return 'Max size';
+  return short?names[k].split(' ')[0]:names[k];
+}
+function fitControl(id){
+  const hint=state.size==='Minimal'?'Minimal already shows titles only.':'Idle conversations shrink first.';
+  return `<button role="switch" aria-checked="${state.fit}" class="fit" data-fit aria-label="Shrink to fit" data-focus="fit" title="Idle conversations shrink first. Pinned conversations keep their size unless the pinned group alone overflows.">
+    Shrink to fit ${id==='B'&&(state.fit||state.size==='Minimal')?`<small>${state.size==='Minimal'?'At minimum':'Idle first'}</small>`:''}<span class="track"></span></button><div class="hint">${hint}</div>`;
+}
+function valueOf(k,fold=false){
+  const value=fold&&k==='size'&&state.fit?'Up to '+state.size:longLabels[k][fields[k].indexOf(state[k])];
+  return `<span class="value ${state[k]!==defaults[k]?'changed':''}">${k==='show'&&state[k]==='All'?'All':value}${fold?'':icon('down',13)}</span>`;
+}
+function choices(k,kind){
+  return fields[k].map((v,i)=>{
+    const on=v===state[k],direct=kind==='B', opt=kind==='A';
+    let meta='';
+    if(kind==='C'&&k==='show')meta=`<span class="count" title="Matching conversations">${rows.filter(r=>matches(r,v)).length}</span>`;
+    if(kind==='C'&&k==='size')meta=`<span class="detail">${['All details','Less detail','Titles only'][i]}</span>`;
+    return `<button role="${opt?'menuitemradio':'radio'}" aria-checked="${on}" data-key="${k}" data-index="${i}" data-focus="${k}-${i}"
+      class="${direct?'':'choice'}" title="${meaning[k][i]}" tabindex="${on?0:-1}">
+      ${direct?'':`<span class="tick">${on?icon('tick',14):''}</span>`}${direct?v:longLabels[k][i]}${meta}</button>`;
+  }).join('');
+}
+function buildPanel(id){
+  let content='',i=0;
+  for(const k in fields){
+    if(i++&&(id==='C'||k==='group'||k==='size'))content+='<hr>';
+    if(id==='A'){
+      content+=`<button class="row" data-menu="${k}" data-focus="${k}" aria-haspopup="menu" aria-expanded="${menu===k}">${icon(k)}${titleFor(k)}${valueOf(k)}</button>`;
+      if(menu===k)content+=`<div class="dropdown" role="menu" aria-label="${titleFor(k)}">${choices(k,id)}</div>`;
+    }else if(id==='B'){
+      content+=`<div class="options" role="radiogroup" aria-label="${titleFor(k)}"><span class="label">${titleFor(k,true)}</span>
+        <div class="values ${k}">${choices(k,id)}</div></div>`;
+    }else{
+      const active=k===expanded;
+      content+=`<button class="section" data-expand="${k}" data-focus="${k}" aria-expanded="${active}">${titleFor(k)}${valueOf(k,true)}${icon('chev',13)}</button>
+        <div class="fold ${active?'open':''}" ${active?'':'inert aria-hidden="true"'}>
+          <div><div role="radiogroup" aria-label="${titleFor(k)}">${choices(k,id)}</div>
+          ${k==='show'?'<div class="filter-note">Pinned, open and running conversations stay visible.</div>':''}
+          ${k==='size'?fitControl(id):''}</div>
+        </div>`;
+    }
+  }
+  if(id!=='C')content+=fitControl(id);
+  return `<div class="panel ${id}" data-panel="${id}">${content}</div>`;
+}
+const summary={A:'只显示当前值，点开再选。',B:'全部选项一目了然，点一次就能切换。',C:'先看匹配数量，再展开其他设置。'};
+function focusIn(id,key){
+  const panel=$('.panel.'+id);
+  if(!panel)return;
+  const target=key?$(`[data-focus="${key}"]`,panel):$('button:not([tabindex="-1"])',panel);
+  target?.focus({preventScroll:true});
+}
+function renderPanels(){
+  const compare=mode==='compare';
+  trigger.setAttribute('aria-expanded',String(opened&&!compare));
+  pop.hidden=!opened||compare;
+  pop.innerHTML=pop.hidden?'':buildPanel(mode);
+  samples.innerHTML=compare?Object.entries(labels).map(([id,name])=>`<div class="sample">
+    <button lang="zh-CN" class="name" data-mode="${id}"><b>${id}</b> ${name} ${icon('chev',13)}</button>
+    ${buildPanel(id)}<p lang="zh-CN">${summary[id]}</p></div>`).join(''):'';
+  if(menu){
+    const dropdown=$('.dropdown'),row=$('[data-menu="'+menu+'"]');
+    const offset=row.offsetTop+row.offsetHeight+3;
+    const room=$('#app').getBoundingClientRect().bottom-row.getBoundingClientRect().bottom;
+    dropdown.style.top=(room<dropdown.offsetHeight+10?row.offsetTop-dropdown.offsetHeight:offset)+'px';
+  }
+}
+function redraw(){
+  $('.frame').classList.toggle('compare',mode==='compare');
+  $$('.tabs button').forEach(b=>b.setAttribute('aria-pressed',String(mode===b.dataset.mode)));
+  $('#notes').innerHTML=`<strong>${tips[mode]}</strong> ${mode==='compare'?'':'切换方案会保留当前设置。'}`;
+  $('.keys').innerHTML=mode==='B'?'<kbd>←</kbd><kbd>→</kbd> 调整选项　<kbd>Esc</kbd> 收起':mode==='compare'?'':'<kbd>↑</kbd><kbd>↓</kbd> 移动　<kbd>↵</kbd> 选择　<kbd>Esc</kbd> 收起';
+  renderList();renderThread();renderPanels();
+}
+function setMode(id){
+  mode=id; if(id!=='compare')variant=id;
+  menu='';expanded='show';opened=true;redraw();
+  history.replaceState(null,'','#'+mode);
+}
+function setOpen(on,keys=false){
+  opened=on;menu='';expanded='show';renderPanels();
+  if(!on)trigger.focus({preventScroll:true});
+  else if(keys)focusIn(mode);
+}
+function apply(key,value,id){
+  state[key]=value;menu='';
+  if(['group','sort','show'].includes(key))list.scrollTop=0;
+  renderList();renderPanels();
+  const focus=key==='fit'?'fit':id==='A'?key:key+'-'+fields[key].indexOf(value);
+  if(id)focusIn(id,focus);
+}
+function theme(){
+  const dark=document.documentElement.dataset.theme==='dark';
+  $('#theme').title=dark?'切换浅色':'切换深色';
+  $('#theme').setAttribute('aria-label',$('#theme').title);
+  $('#theme').innerHTML=icon(dark?'sun':'moon',17);
+}
+function foldSection(k){
+  const panel=$('.panel.C');
+  expanded=k;
+  for(const b of $$('.section',panel)){
+    const active=b.dataset.expand===k,body=b.nextElementSibling;
+    b.setAttribute('aria-expanded',String(active));
+    body.classList.toggle('open',active);
+    body.inert=!active;
+    body.setAttribute('aria-hidden',String(!active));
+  }
+}
+function toggleMenu(k){
+  menu=menu===k?'':k;renderPanels();
+  focusIn('A',menu?k+'-'+fields[k].indexOf(state[k]):k);
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(b?.dataset.mode)return setMode(b.dataset.mode);
+  if(b===trigger)return mode==='compare'?setMode(variant):setOpen(!opened,!e.detail);
+  if(b===$('#theme')){
+    const root=document.documentElement;root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';return theme();
+  }
+  if(b===$('#reset')){Object.assign(state,defaults);menu='';expanded='show';opened=true;folds={};list.scrollTop=0;return redraw()}
+  if(e.target.closest('header'))return;
+  const panel=e.target.closest('.panel');
+  if(!panel){
+    if(mode!=='compare'&&opened)setOpen(false);
+    else if(menu){menu='';renderPanels()}
+    if(!b)return;
+    if(b===clear||b.matches('.more')){
+      apply('show','All');
+      trigger.focus({preventScroll:true});
+      return;
+    }
+    if(b.dataset.fold){
+      const f=b.dataset.fold;folds[f]=b.getAttribute('aria-expanded')==='true';
+      renderList();$(`[data-fold="${f}"]`)?.focus({preventScroll:true});
+    }
+    if(b.dataset.chat!==undefined){
+      current=+b.dataset.chat;
+      const item=rows.find(r=>r.id===current);
+      if(item.status==='done')item.status='idle';
+      renderList();renderThread();renderPanels();
+      $(`[data-chat="${current}"]`)?.focus({preventScroll:true});
+    }
+    return;
+  }
+  const id=panel.dataset.panel;
+  if(b?.dataset.menu)return toggleMenu(b.dataset.menu);
+  if(b?.dataset.key){const {key,index}=b.dataset;return apply(key,fields[key][+index],id)}
+  if(menu){menu='';renderPanels()}
+  if(b?.hasAttribute('data-fit'))return apply('fit',!state.fit,id);
+  if(b?.dataset.expand)foldSection(expanded===b.dataset.expand?'':b.dataset.expand);
+});
+$('#scenario').onchange=()=>{loadScenario();menu='';opened=true;redraw()};
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches('select'))return;
+  const k=e.key;
+  const b=e.target.closest('button'),p=e.target.closest('.panel'),id=p?.dataset.panel;
+  if(k==='Escape'){
+    if(menu){const prev=menu;menu='';renderPanels();focusIn('A',prev)}
+    else if(mode==='compare')setMode(id||variant);
+    else if(opened)setOpen(false);
+    return;
+  }
+  if(!p){
+    if(opened&&mode!=='compare'&&(k.startsWith('Arrow')||k==='Tab'&&e.target===document.body)){
+      e.preventDefault();focusIn(mode);
+    }else if(b===trigger&&k==='ArrowDown'){e.preventDefault();setOpen(true,true)}
+    return;
+  }
+  const delta=k==='ArrowDown'||k==='ArrowRight'?1:k==='ArrowUp'||k==='ArrowLeft'?-1:0;
+  if(k==='Tab'){
+    if(menu){const prev=menu;menu='';renderPanels();focusIn('A',prev)}
+    if(mode==='compare')return;
+    const tabs=$$('button:not([tabindex="-1"])',pop).filter(el=>!el.closest('[inert]'));
+    if(e.shiftKey&&b===tabs[0]||!e.shiftKey&&b===tabs.at(-1)){
+      e.preventDefault();tabs[e.shiftKey?tabs.length-1:0].focus();
+    }
+    return;
+  }
+  if(!delta||!b)return;
+  e.preventDefault();
+  const horizontal=k==='ArrowLeft'||k==='ArrowRight';
+  const cycle=buttons=>buttons[(buttons.indexOf(b)+delta+buttons.length)%buttons.length]?.focus({preventScroll:true});
+  if(id==='A'){
+    if(menu){
+      if(k==='ArrowLeft')return toggleMenu(menu);
+      return cycle($$('.dropdown button',p));
+    }
+    if(horizontal&&b.dataset.menu)return toggleMenu(b.dataset.menu);
+    return cycle($$('.row,.fit',p));
+  }
+  if(id==='B'){
+    if(horizontal){
+      if(b.dataset.key){
+        const options=fields[b.dataset.key],i=options.indexOf(state[b.dataset.key]);
+        apply(b.dataset.key,options[(i+delta+options.length)%options.length],id);
+      }else if(b.matches('.fit'))apply('fit',delta>0,id);
+    }else cycle($$('.values button[aria-checked=true],.fit',p));
+    return;
+  }
+  if(horizontal){
+    const key=b.dataset.expand||expanded;
+    if(delta>0){
+      foldSection(key);focusIn(id,key+'-'+fields[key].indexOf(state[key]));
+    }else {foldSection('');focusIn(id,key)}
+  }else cycle($$('.section,.fold.open button',p));
+});
+new ResizeObserver(()=>fitCards()).observe(list);
+theme();loadScenario();redraw();
+</script>
+</body>
+</html>

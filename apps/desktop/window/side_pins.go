@@ -116,12 +116,6 @@ func (a *App) movePin(id string, edit func(p *Prefs)) {
 	}
 }
 
-// togglePinned folds the group of the pinned conversations, or unfolds it.
-func (a *App) togglePinned() {
-	folded := !a.prefs.Peek().PinnedFolded
-	a.prefs.change(func(p *Prefs) { p.PinnedFolded = folded })
-}
-
 // stateSince is when a Session's card last changed what it says: when its
 // last Run ended, else when the conversation last changed.
 func stateSince(s contract.SessionInfo) time.Time {

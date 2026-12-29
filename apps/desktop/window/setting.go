@@ -87,7 +87,7 @@ var (
 	viewSort  = setting{"side_sort", "Sort by", sortings, sortRecent, textSlot(func(p *Prefs) *string { return &p.SideSort })}
 	viewShow  = setting{"side_show", "Show", showings, showAll, textSlot(func(p *Prefs) *string { return &p.SideShow })}
 	viewSize  = setting{"side_size", "Size", sideSizes, sideUsual, textSlot(func(p *Prefs) *string { return &p.SideSize })}
-	// viewSettings are the settings in the order the panel of the view shows them.
+	// viewSettings are the settings in the order the help of gotato config lists them.
 	viewSettings = []setting{viewGroup, viewSort, viewShow, viewSize}
 )
 

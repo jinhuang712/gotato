@@ -98,7 +98,7 @@ func TestNamedWorkspacesComeFirst(t *testing.T) {
 	r.wantSide("by recent", "Taxes", "Sort the receipts", "Find the forms", "Boat", "Garden", "beta", "Zebra", "Old news", "alpha", "Fix login")
 	r.view("Name")
 	r.wantSide("by name", "Taxes", "Find the forms", "Sort the receipts", "Boat", "Garden", "alpha", "Fix login", "beta", "Old news", "Zebra")
-	r.view("Created")
+	r.view("Date created")
 	r.wantSide("by creation", "Taxes", "Sort the receipts", "Find the forms", "Boat", "Garden", "alpha", "Fix login", "beta", "Zebra", "Old news")
 }
 
@@ -106,7 +106,7 @@ func TestNamedWorkspacesComeFirst(t *testing.T) {
 // it, and a Workspace with no conversation goes with the others.
 func TestTheFilterHidesWorkspacesWithNothingToShow(t *testing.T) {
 	r := spaceSide(t)
-	r.view("30 days")
+	r.view("Last 30 days")
 	r.wantSide("30 days", "Taxes", "Sort the receipts", "Find the forms", "beta", "Zebra", "alpha", "Fix login")
 	r.view("Running")
 	r.wantSide("running, none runs")
@@ -116,7 +116,7 @@ func TestTheFilterHidesWorkspacesWithNothingToShow(t *testing.T) {
 // its title, as one in a folder names the folder.
 func TestAConversationNamesItsWorkspaceUnderItsTitle(t *testing.T) {
 	r := spaceSide(t)
-	r.view("None")
+	r.view("No grouping")
 	r.wantSide("with no groups", "Zebra", "beta", "Sort the receipts", "Taxes", "Fix login", "alpha", "Find the forms", "Taxes", "Old news", "beta")
 	r.view("Date")
 	r.wantSide("by date", "Today", "Zebra", "beta", "Sort the receipts", "Taxes", "Fix login", "alpha", "Find the forms", "Taxes", "Older")

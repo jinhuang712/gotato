@@ -74,6 +74,15 @@ func TestSnapshotSidebar(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	// The menu of a row, over the panel it opens from.
+	snapSide(t, "side-panel-menu", sideApp(sideSample(), Prefs{SideSort: sortCreated, SideFit: true}), func(tt *ui.Tester) {
+		for _, label := range []string{"View", "Sort by"} {
+			if err := tt.Click(label); err != nil {
+				t.Fatal(err)
+			}
+			settle(tt)
+		}
+	})
 	snapSide(t, "side-hover", sideApp(sideSample(), Prefs{Folded: []string{"/Users/sam/照片"}}), func(tt *ui.Tester) {
 		if err := tt.Hover("my-site"); err != nil {
 			t.Fatal(err)

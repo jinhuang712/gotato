@@ -20,7 +20,8 @@ type listing struct {
 	// what the folders are called.
 	places places
 	now    time.Time
-	// keep is the open conversation, which the filter never hides.
+	// keep is the open conversation, which the filter never hides and whose day is
+	// not folded by itself.
 	keep string
 	// hold is the order the list keeps while the pointer moves over it, or
 	// nil.

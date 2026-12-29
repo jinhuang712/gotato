@@ -9,12 +9,30 @@ import (
 )
 
 // heldOrder is the order the list keeps while the pointer moves over it: the
-// pinned conversations as they stand, and when every conversation last
-// changed. A card that a change sends elsewhere then never slides out from
-// under a click.
+// pinned conversations as they stand, when every conversation last changed, and
+// the days that are open. A card that a change sends elsewhere then never slides
+// out from under a click.
 type heldOrder struct {
 	pinned []string
 	clock  map[string]time.Time
+	open   [dayGroups]bool
+}
+
+// orderOnScreen captures the groups, pins and activity times at the start of a hold.
+func orderOnScreen(shown []sideItem, sessions []contract.SessionInfo) *heldOrder {
+	order := &heldOrder{clock: make(map[string]time.Time, len(sessions))}
+	for _, it := range shown {
+		switch {
+		case it.kind == itemRow && it.pinned:
+			order.pinned = append(order.pinned, it.session)
+		case it.kind == itemDay:
+			order.open[it.day] = !it.folded
+		}
+	}
+	for _, s := range sessions {
+		order.clock[s.ID] = s.UpdatedAt
+	}
+	return order
 }
 
 // holdRest is how long a pointer at rest still holds the list. A pointer
@@ -38,16 +56,7 @@ func newOrderHold() orderHold {
 // once the pointer has rested for holdRest.
 func (h *orderHold) keep(c *ui.Context, shown []sideItem, sessions []contract.SessionInfo) {
 	if h.held.Peek() == nil {
-		order := &heldOrder{clock: map[string]time.Time{}}
-		for _, it := range shown {
-			if it.kind == itemRow && it.pinned {
-				order.pinned = append(order.pinned, it.session)
-			}
-		}
-		for _, s := range sessions {
-			order.clock[s.ID] = s.UpdatedAt
-		}
-		h.held.Set(order)
+		h.held.Set(orderOnScreen(shown, sessions))
 	}
 	h.rest.after(c, holdRest, h.release)
 }
