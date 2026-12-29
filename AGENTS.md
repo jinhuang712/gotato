@@ -25,7 +25,7 @@ The immediate focus is **closing Desktop v0.1.0 and Go libraries v0.4.0**. Inspe
 
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|
-| [Desktop](apps/desktop/README.md) | Final UI polish, including code colors for 37 languages, is verified offscreen. MCP zero-footprint and multi-session UI remain for `v0.1.+`. | The maintainer checks real IME input, OS menus, clipboard, dialogs, motion, and both macOS installers on an unlocked Mac. |
+| [Desktop](apps/desktop/README.md) | Final UI polish, including code colors for 37 languages, is verified offscreen. MCP zero-footprint and multi-session UI remain for `v0.1.+`. | The maintainer confirmed all three system Pinyin checks. OS menu shortcuts, Finder drag and drop, dialogs, motion and both macOS installers still need a visible Mac. |
 | [Harness](docs/harness/README.md) | Headless harness MVP, Context growth in long Sessions, shared MCP connections, the unified CLI, and agent discovery are verified; `harness/v0.1.1` shipped on `12d18fd8`. | Post-acceptance sign-in, config and title fixes were rechecked locally. Publish with the `v0.4.0` libraries. |
 | [Runtime](docs/runtime/README.md) | Crash replay, 2,000-Turn workloads, and live Recap checks are verified; `v0.3.10` shipped on `12d18fd8`. | The maintainer confirmed that takeover stores interrupted results for open Runs. Review the remaining recovery findings and finish the `v0.4.0` release checks. |
 | [Models](docs/models/specs/model.md) | All four wire APIs, Gemini streaming and tool replay, and Responses phases passed on OpenCode Go; `models/v0.1.1` shipped on `12d18fd8`. | Ready for `v0.4.0`; direct Google and Anthropic credentials remain unqualified separately. |
