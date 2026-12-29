@@ -18,6 +18,12 @@
   .side p { display: flex; gap: 8px; align-items: center; padding: 6px 18px; margin: 0; }
   .side p span { width: 15px; text-align: center; }
   .side .actions { padding-bottom: 14px; }
+  #spacing { --actions: 4px; --rows: 4px; }
+  #spacing:has([value="original"]:checked) { --actions: 0px; --rows: 1px; }
+  #spacing:has([value="loose"]:checked) { --actions: 6px; --rows: 6px; }
+  #spacing .brand + p, #spacing .actions { margin-top: var(--actions); height: 30px; }
+  #spacing .actions { padding-bottom: 6px; margin-bottom: 8px; }
+  #spacing h2 ~ p { margin-top: var(--rows); height: 32px; margin-bottom: 2px; }
 </style>
 </head>
 <body>
@@ -44,7 +50,7 @@
         <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>
       </aside>
     </section>
-    <section class="specimen">
+    <section class="specimen" id="spacing">
       <div class="caption"><b>B</b> · Wordmark · Selected</div>
       <aside class="side">
         <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -54,6 +60,11 @@
         <p><i class="active-run" aria-label="Running"></i>Build testreport CLI</p>
         <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>
       </aside>
+      <div class="caption" role="group" aria-label="Sidebar spacing">
+        <label><input type="radio" name="spacing" value="original">A · Original</label>
+        <label><input type="radio" name="spacing" value="selected" checked>B · 4 pt</label>
+        <label><input type="radio" name="spacing" value="loose">C · 6 pt</label>
+      </div>
     </section>
     <section class="specimen">
       <div class="caption"><b>C</b> · Under the middle light</div>

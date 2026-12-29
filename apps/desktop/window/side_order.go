@@ -121,12 +121,12 @@ func (o *ordering) takeGroups(el ui.Element, it sideItem) {
 	}).OnDrop(func(heldGroup, ui.Point) { o.keep() })
 }
 
-// takeUnder lets the list take the group dragged under its last line, where
-// it goes last.
-func (o *ordering) takeUnder(list ui.Element) {
+// takeBackground tracks the pointer in the gaps between rows, including
+// while they move, and in the space below the last row.
+func (o *ordering) takeBackground(list ui.Element, place *ui.ScrollState) {
 	list.OnDragMove(func(g heldGroup, at ui.Point) {
 		o.carryGroup(at)
-		o.passOver(string(g), "", 0)
+		o.passOver(string(g), "", at.Y-list.LayoutBounds().Y+place.Y())
 	}).OnDrop(func(heldGroup, ui.Point) { o.keep() })
 }
 
@@ -230,9 +230,9 @@ type groupSpan struct {
 }
 
 // spans are the groups of the list that can be dragged, and how far down the
-// list the line key starts, or below them all for none of that key.
+// list the line key starts, or zero for the list itself.
 func (o *ordering) spans(key string) (groups []groupSpan, line float32) {
-	at, line := float32(0), float32(-1)
+	var at float32
 	for _, it := range o.list.shown() {
 		if it.key == key {
 			line = at
@@ -244,9 +244,6 @@ func (o *ordering) spans(key string) (groups []groupSpan, line float32) {
 		if it.dragged() {
 			groups[len(groups)-1].to = at
 		}
-	}
-	if line < 0 {
-		line = at
 	}
 	return groups, line
 }

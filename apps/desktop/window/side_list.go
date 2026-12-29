@@ -25,11 +25,11 @@ func (b *sidebar) conversations() {
 		b.sideRow(it, tick)
 	})
 	b.order.list = orderedList{shown: items.Peek, tick: tick, tall: func(it sideItem) float32 {
-		return ui.Untrack(func() float32 { return b.fit.rowTall(c, it, b.fit.folds().others, tick) + sideRowGap })
+		return ui.Untrack(func() float32 { return b.fit.rowTall(c, it, b.fit.folds().of(it), tick) + sideRowGap })
 	}, glide: func(m ui.Animation) { list.MoveAnimation(m) }}
-	b.order.takeUnder(list.Element)
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
+	b.order.takeBackground(list.Element, place)
 	fadeMore(list.Element, place, edgeFade)
 	b.fit.follow(list.Element, items, tick)
 	list.Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(sideRowGap)).
@@ -46,9 +46,6 @@ func (b *sidebar) conversations() {
 // track is the room right of the cards, sidePad wide, so the thumb stands in
 // that room and not over the cards' edge.
 const sideThumbWidth = 4
-
-// sideRowGap is the room between two lines of the list, in points.
-const sideRowGap = 1
 
 // sideLines is the lines of the list as the view and the clock say. A binding
 // that calls it follows the Sessions, the view and the clock. The open

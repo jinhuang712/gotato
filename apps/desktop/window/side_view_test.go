@@ -44,6 +44,19 @@ func sideRig(t *testing.T) (*rig, string) {
 	return r, r.app.prefs.path
 }
 
+// The actions and the list use the same gap. A card also keeps its own
+// bottom margin, even when it has no preview.
+func TestSidebarRowSpacing(t *testing.T) {
+	r, _ := sideRig(t)
+	settle(r.tt)
+	if gap := r.headAt("Search").Y - r.headAt("New conversation").Y - rowHeight; gap != 4 {
+		t.Errorf("gap between actions = %v pt, want 4", gap)
+	}
+	if gap := r.headAt("Old news").Y - r.headAt("Zebra").Y - cardLeast; gap != 6 {
+		t.Errorf("gap between conversations = %v pt, want 6", gap)
+	}
+}
+
 // sideWords are the words of the sidebar tests that stand in a list: the
 // four titles and the headers of both views.
 var sideWords = []string{"alpha", "beta", "Today", "Yesterday", "Last 7 days", "Last 30 days", "Older", "Zebra", "Fix login", "Apple", "Old news"}

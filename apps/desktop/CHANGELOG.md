@@ -13,6 +13,8 @@ The sidebar, queued messages, cards and Settings now align labels with their hea
 
 Escape closes Find even after you click back in the composer. Previously it could stop a running task while leaving Find open.
 
+The sidebar has more space between actions, group headings and conversations. Dragging a folder across a gap between conversations no longer sends it to the end of the list.
+
 The sidebar keeps time on long runs, drops the last step’s name when the plan is complete and labels background tasks separately. Search distinguishes title-only results from matches in messages and replies.
 
 A new conversation hides Composer tags until you send the first message. Context, Cache and Speed keep their saved positions as you switch conversations. A dash means there is no reading yet. A cache hit rate of `0%` means the model wrote to the cache without reading from it.

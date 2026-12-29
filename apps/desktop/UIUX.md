@@ -746,6 +746,12 @@ The maintainer chose the G and the gotato wordmark below the window controls on 
 | C, under the middle light | The G falls between the icon and label columns. |
 | D, in the title bar | Puts the mark among the window controls. |
 
+| [Sidebar spacing](prototype/explorations/sidebar-brand.html#spacing) | Verdict |
+| --- | --- |
+| A, original | The first conversation sits too close to its group heading. |
+| B, 4 pt | Use the same gap between the top rows and between list items. Keep the extra 2 pt below each conversation. |
+| C, 6 pt | Leaves less room for conversations in a short window. |
+
 **Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own.
 
 **Files** (17):

@@ -15,6 +15,8 @@ const (
 	rowPad    = 10
 	// sideGap is the room between New conversation and the view button.
 	sideGap = 2
+	// sideRowGap separates the top rows and the items in the conversation list.
+	sideRowGap = 4
 )
 
 // sideOn is an action of the sidebar whose view shows: filled, wherever the
@@ -48,7 +50,7 @@ func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 		style.Background(colors.chrome), style.When(a.panes.on(paneInspection), style.Background(colors.fill))).Children(func() {
 		ui.Box().Style(style.Height(func() style.Length { return style.Px(max(bar.Get().Height, headerHeight)) }), style.NoShrink(true)).DragWindow()
 		ui.Show(a.panes.on(paneSettings), a.settingsSide, func() {
-			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
+			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.Gap(sideRowGap), style.NoShrink(true)).Children(func() {
 				b.brand()
 				ui.Row().Style(style.Gap(sideGap)).Children(func() {
 					sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)

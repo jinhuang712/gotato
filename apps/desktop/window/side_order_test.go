@@ -51,6 +51,44 @@ func (r *rig) carryTo(from, to ui.Point, shown func() []string) [][]string {
 	return orders
 }
 
+// A gap inside the first group keeps a dragged folder first, including
+// when the pointer returns from below the last row.
+func TestDraggingAcrossARowGapKeepsTheFolderInPlace(t *testing.T) {
+	r, _ := sideRig(t)
+	settle(r.tt)
+	gap := r.headAt("beta")
+	gap.Y += headHeight/2 + float32(sideRowGap)/2
+	below := r.headAt("Apple")
+	below.Y += cardLeast
+	r.hold("beta")
+	r.tt.MoveTo(gap)
+	settle(r.tt)
+	r.wantOrder("over the gap", "beta", "Zebra", "Old news", "alpha", "Fix login", "Apple")
+	r.tt.MoveTo(below)
+	settle(r.tt)
+	r.wantOrder("below the list", "alpha", "Fix login", "Apple", "beta", "Zebra", "Old news")
+	r.tt.MoveTo(gap)
+	settle(r.tt)
+	r.tt.Release(gap)
+	settle(r.tt)
+	r.wantOrder("back at the gap", "beta", "Zebra", "Old news", "alpha", "Fix login", "Apple")
+}
+
+// When the other cards shrink first, a drag still counts the full height
+// of the pinned cards above the folders.
+func TestFolderDragMeasuresPinnedCards(t *testing.T) {
+	a := cardApp(t, Prefs{SideFit: true, Pinned: map[string]time.Time{"a2": fixedNow, "a4": fixedNow, "a9": fixedNow}})
+	side := drawSide(t, a, sideSnapHeight)
+	box, _ := side.list()
+	order := &a.side.order
+	groups, _ := order.spans("")
+	first := groups[0]
+	drawn := order.heads[first.dir].LayoutBounds().Y - box.Y
+	if d := first.from - drawn; d > fitSlack || d < -fitSlack {
+		t.Errorf("first folder starts at %v during drag, drawn at %v", first.from, drawn)
+	}
+}
+
 // A folder dragged by its header stays where it is let go, whatever happens in
 // it later, and its group is not folded by the drag. Reset order gives the
 // order back to the sort.
