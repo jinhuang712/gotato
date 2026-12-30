@@ -124,8 +124,8 @@ func TestTheWindowShowsWhatACommandChanged(t *testing.T) {
 func TestThePageCountsWhatACommandDidNotName(t *testing.T) {
 	r := rigOf(t, changedApp(t))
 	r.app.panes.showInspection(inspectionTarget{card: cardFiles})
-	r.saysAll("137 files", "Changed", "137", "file001.go")
-	r.tt.Scroll(r.mustFind("file001.go, changed").Center(), 0, sampleNamed*reviewRow)
+	r.saysAll("Changed", "137", "file001.go")
+	r.tt.Scroll(r.mustFind("file001.go, changed").Center(), 0, sampleNamed*fileLineTall)
 	r.saysAll("file100.go", "37 more")
 }
 

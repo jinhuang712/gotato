@@ -38,7 +38,7 @@ func (v *cardsView) usedActOf(it usedItem) usedAct {
 	switch {
 	case it.kind.file:
 		return usedAct{
-			click: func() { a.opener.openFile(it.detail) },
+			click: func() { a.viewCode(it.detail, 0) },
 			menu:  func(m *letterMenu) { a.opener.pathItems(m, c, it.detail) },
 		}
 	case it.kind == usedSkills:

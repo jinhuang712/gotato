@@ -122,19 +122,6 @@ func TestAPageFadesWhereItGoesOn(t *testing.T) {
 	}
 }
 
-// With files of one kind the page of the files says their number once over the
-// list, and with more it counts each kind.
-func TestFilesOfOneKindAreCountedOnce(t *testing.T) {
-	one := []tally{{iconAlert, s.Color{}, 6, "read"}}
-	for _, kinds := range [][]tally{one, append(one, tally{iconAlert, s.Color{}, 2, "changed"})} {
-		tt := ui.NewTester(func() { inspectionCounts("8 files", "", kinds, func() {}) }, 400, 200)
-		settle(tt)
-		if _, shown := tt.Find("Read"); shown != (len(kinds) > 1) {
-			t.Errorf("with %d kinds the counts show %v", len(kinds), shown)
-		}
-	}
-}
-
 // A request has one name on the page of the usage and on that of the cost.
 func TestARequestHasOneNameOnEveryPage(t *testing.T) {
 	for _, origin := range []timeline.RequestOrigin{

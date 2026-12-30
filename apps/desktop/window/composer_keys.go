@@ -1,8 +1,6 @@
 package window
 
 import (
-	"strings"
-
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -22,7 +20,7 @@ func (c *composerView) composerKey(k ui.KeyEvent) bool {
 		c.a.draft.undoRemoval()
 		return true
 	case kind != "":
-		if strings.TrimSpace(c.a.draft.Peek()) != "" {
+		if !ui.Untrack(c.a.draft.blank) {
 			c.a.send(kind)
 		}
 		return true

@@ -242,38 +242,8 @@ func smallFaceWith(title string, total int, tallies []tally, gap, apart float32)
 	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(apart)).Children(func() { tallyLine(tallies, kindSmall, gap) })
 }
 
-// inspectionCounts gives the full list the same numeric lead as Context.
-// The named counts can wrap without shortening a file type or task state.
-func inspectionCounts(total, label string, kinds []tally, extra func()) {
-	ui.Column().Label(label).Style(s.NoShrink(true), s.Gap(cardBarUnder), s.Margin(0, 0, cardBarUnder, 0)).Children(func() {
-		measurementHeading(func() string { return total }, extra)
-		// With files of one kind, the total and the heading of the list say it.
-		if len(kinds) > 1 {
-			ui.Row().Style(s.Wrap(true), s.Gap(totalApart)).Children(func() {
-				for _, t := range kinds {
-					ui.Row().Style(s.Gap(kindGap), s.NoShrink(true)).Children(func() {
-						iconIn(t.mark, t.ink, iconSize)
-						figures(capitalized(t.word), colors.text2)
-						figures(t.count(), colors.text).Style(stressed)
-					})
-				}
-			})
-		}
-	})
-}
-
 // leadFigure is the look of the figure that leads a card's page.
 var leadFigure = s.Of(s.FontSize(sizeLeadFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
-
-// measurementHeading leads an expanded card with its value and related figures.
-func measurementHeading(value func() string, extra func()) {
-	ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-		ui.Text(value).Style(leadFigure)
-		if extra != nil {
-			extra()
-		}
-	})
-}
 
 // rowsHead builds the heading of a group, with so much room over it: its name,
 // and its count at the end.

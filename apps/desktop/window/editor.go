@@ -44,10 +44,7 @@ func editorViewOf(t *timeline.ToolCall, out string) editorView {
 	lines := strings.Split(out, "\n")
 	view.more = max(len(lines)-editorLines, 0)
 	lines = lines[:len(lines)-view.more]
-	first := 1
-	if from, _, ok := strings.Cut(t.Metadata[contract.MetaLines], "-"); ok {
-		first = max(atoiOr(from, 1), 1)
-	}
+	first := firstRead(t)
 	numbers := make([]string, len(lines))
 	for i := range lines {
 		numbers[i] = strconv.Itoa(first + i)

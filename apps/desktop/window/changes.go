@@ -145,9 +145,11 @@ type filesView struct {
 	a *App
 	// changes is what the open conversation changed.
 	changes *ui.Memo[changes]
+	// look is how the person looks at files.
+	look deskLook
 }
 
-func newFilesView(a *App) filesView { return filesView{a: a} }
+func newFilesView(a *App) filesView { return filesView{a: a, look: newDeskLook()} }
 
 // followChanges keeps what the open conversation changed and read, so that the cards
 // read it again as a file changes and not on every Event.

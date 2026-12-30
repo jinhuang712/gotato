@@ -34,6 +34,10 @@ type fileView struct {
 	source, actual, sameSize *ui.Signal[bool]
 	// place is how far the rendered page is scrolled, while its source shows too.
 	place *ui.ScrollState
+	// lines draws the source, and marked are the lines of it that changed. The page of
+	// the files gives both.
+	lines  *codeList
+	marked func() map[int]bool
 }
 
 // page is the page of a view: that of its file, or else of its card.
@@ -197,31 +201,27 @@ func (v *fileView) renderedPage(got *fileContent) {
 }
 
 // sourcePage builds the lines of a text, which starts at the line it was asked for
-// with that line marked.
+// with that line marked. The page of the files builds them with its comments.
 func (v *fileView) sourcePage(got *fileContent) {
-	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(0, inspectionPad-listPad, listPad, inspectionPad-listPad)).Children(func() {
+	if v.lines == nil {
+		v.lines = &codeList{place: ui.NewScrollState()}
+	}
+	list := v.lines
+	list.rows, list.at, list.wraps = func() []deskRow { return sourceRows(v.target.Path, got.lines, v.markedLines()) }, v.target.line, list.wraps || ui.Untrack(v.a.prefs.Get).WrapCode
+	ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		if words := v.sourceNote(got); words != "" {
-			label(words).Style(s.NoShrink(true), s.Padding(0, listPad, gapLoose, listPad))
+			label(words).Style(s.NoShrink(true), s.Padding(0, inspectionPad-edgeGap, gapLoose, inspectionPad-edgeGap))
 		}
-		lang, inks := syntax.LanguageFor(v.target.Path), codeColors()
-		gutter := textWidth(strconv.Itoa(len(got.lines)), sizeCaption)
-		wide := ui.ShapeText(got.widest, sourceFont, 0).Width + gutter + contextRowGap + 2*listPad
-		list := ui.List(got.lines, func(l sourceLine) int { return l.no }, func(l sourceLine, _ ui.ListRow) {
-			row := ui.Row().Style(s.Height(diffPitch), s.Padding(0, listPad), s.Gap(contextRowGap))
-			if l.no == v.target.line {
-				row.Label("Line "+strconv.Itoa(l.no)).Style(s.Background(colors.foundNow), s.Radius(radiusPick))
-			}
-			row.Children(func() {
-				cell(strconv.Itoa(l.no), gutter, colors.muted).Style(s.FontSize(sizeCaption)).Unselectable()
-				ui.Spans(func() []ui.Span { return l.spans(lang, inks) }).Style(sourceFont, s.NoShrink(true), s.TextColor(colors.text))
-			})
-		})
-		list.RowHeight(diffPitch).RowWidth(wide).RowStyle(s.Width(s.Fill))
-		list.Label("Source").Style(s.Grow(1), s.MinHeight(0)).Selectable()
-		if at := v.target.line; at > 0 && at <= len(got.lines) {
-			list.ScrollTo(at-1, s.Center)
-		}
+		list.build()
 	})
+}
+
+// markedLines are the lines that the conversation changed, when that is known.
+func (v *fileView) markedLines() map[int]bool {
+	if v.marked == nil {
+		return nil
+	}
+	return v.marked()
 }
 
 // sourceNote says what does not show of a text: its end, its rendered page, or the

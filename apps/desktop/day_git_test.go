@@ -97,7 +97,7 @@ func TestDayScenarioCommitOnABranch(t *testing.T) {
 	d.app.ToggleOverview()
 	d.tt.Frame()
 	d.openCardOf("Files card")
-	d.until("2 files", "hello.txt", "bye.txt", "+2", "−2")
+	d.until("hello.txt, changed", "bye.txt, changed", "+2", "−2", "Goddag")
 }
 
 // The Agent reviews a change that is not committed yet. It names the line of

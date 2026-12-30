@@ -132,12 +132,19 @@ type fileTarget struct {
 }
 
 // previewFile shows a file. A picture, a page of Markdown and any other text show
-// over the conversation, the text at a line of its source when line is one. A
-// document opens in its app, and Finder shows a folder and what is not known.
+// over the conversation, the text at a line of its source when line is one, and that
+// of the conversation's own folder on the page of its files. A document opens in its
+// app, and Finder shows a folder and what is not known.
 func (a *App) previewFile(f handed, line int) {
 	switch kindOfFile(f) {
 	case fileUnknown, fileOutside:
 		a.handOver(f)
+	case fileText:
+		if a.ownFile(f.Path) {
+			a.viewCode(f.Path, max(line, 0))
+			return
+		}
+		a.showFile(&fileTarget{handed: f, line: max(line, 0)})
 	default:
 		a.showFile(&fileTarget{handed: f, line: max(line, 0)})
 	}

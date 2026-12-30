@@ -171,14 +171,13 @@ func TestFilesCardTotal(t *testing.T) {
 	}
 }
 
-// A click on a file opens what the system can show and reveals any other, and
-// does nothing for one that is gone. None of them opens the details.
+// A click on a file opens a picture in its app, and any other on the page of the files,
+// one that is gone too.
 func TestAClickOnAChangedFile(t *testing.T) {
 	r, _ := filesRig(t, append(slices.Clone(workFiles), timeline.FileChange{Path: workFolder + "/chart.png", Created: true})...)
-	var opened, revealed []string
+	var opened []string
 	r.app.opener.open = func(p string) { opened = append(opened, p) }
-	r.app.opener.reveal = func(p string) { revealed = append(revealed, p) }
-	for _, label := range []string{"chart.png, new", "match.py, new", "old.xlsx, deleted"} {
+	for _, label := range []string{"chart.png, new", "match.py, new"} {
 		if err := r.tt.Click(label); err != nil {
 			t.Fatalf("%v: %q", err, r.tt.Texts())
 		}
@@ -187,11 +186,9 @@ func TestAClickOnAChangedFile(t *testing.T) {
 	if want := []string{workFolder + "/chart.png"}; !reflect.DeepEqual(opened, want) {
 		t.Errorf("opened %q, want %q", opened, want)
 	}
-	if want := []string{workFolder + "/tools/match.py"}; !reflect.DeepEqual(revealed, want) {
-		t.Errorf("revealed %q, want %q", revealed, want)
-	}
-	if r.shows("3 new, 2 changed, 1 deleted") {
-		t.Error("the details opened")
+	r.saysAll("Collapse to card", "match.py", "work/tools", "Changed")
+	if got, want := r.app.panes.now.Peek().target.item, workFolder+"/tools/match.py"; got != want {
+		t.Errorf("the page is at %q, want %q", got, want)
 	}
 }
 
@@ -220,7 +217,7 @@ func TestThePointerOnAChangedFile(t *testing.T) {
 	}
 }
 
-// A click on the card opens the kinds of change in words, and every file.
+// A click on the card opens the page with every file.
 func TestFilesCardDetails(t *testing.T) {
 	r, _ := filesRig(t, workFiles...)
 	r.putFiles(placeSidebar, cardSmall)
@@ -228,7 +225,7 @@ func TestFilesCardDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	for _, want := range []string{"Collapse to card", "2 new, 2 changed, 1 deleted", "summary.md", "old.xlsx"} {
+	for _, want := range []string{"Collapse to card", "Changed", "summary.md", "old.xlsx"} {
 		if !r.shows(want) {
 			t.Errorf("the details do not say %q: %q", want, r.tt.Texts())
 		}

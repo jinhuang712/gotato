@@ -88,7 +88,7 @@ func TestLiveTwoTasksWithARealModel(t *testing.T) {
 	if os.Getenv(liveEnv) == "" {
 		t.Skip("set " + liveEnv + "=1 to run against the real model")
 	}
-	key := liveKey(t)
+	key := liveKey(t, liveKeyVariable)
 	d := newDesk(t)
 	c, stop := startLiveDaemon(t, d, key)
 	defer stop()
@@ -115,11 +115,11 @@ func TestLiveTwoTasksWithARealModel(t *testing.T) {
 	}
 }
 
-// liveKey is the Anthropic key of the person's key file, or of the
+// liveKey is the key called variable of the person's key file, or of the
 // environment.
-func liveKey(t *testing.T) string {
+func liveKey(t *testing.T, variable string) string {
 	t.Helper()
-	if key := os.Getenv(liveKeyVariable); key != "" {
+	if key := os.Getenv(variable); key != "" {
 		return key
 	}
 	home, err := os.UserHomeDir()
@@ -131,11 +131,11 @@ func liveKey(t *testing.T) string {
 		t.Fatalf("no key for the live test: %v", err)
 	}
 	for line := range strings.SplitSeq(string(raw), "\n") {
-		if name, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok && strings.TrimSpace(name) == liveKeyVariable {
+		if name, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok && strings.TrimSpace(name) == variable {
 			return strings.TrimSpace(value)
 		}
 	}
-	t.Fatalf("no %s for the live test", liveKeyVariable)
+	t.Fatalf("no %s for the live test", variable)
 	return ""
 }
 
@@ -151,8 +151,14 @@ func startLiveDaemon(t *testing.T, d desk, key string) (*client.Client, func()) 
 // clock until the Run it started has ended, keeping a frame now and then.
 func (l *live) work(task string) liveRun {
 	l.t.Helper()
-	before := l.ends.Load()
 	l.v.tt.Type(task)
+	return l.sends(task)
+}
+
+// sends sends what the composer holds, as work does.
+func (l *live) sends(task string) liveRun {
+	l.t.Helper()
+	before := l.ends.Load()
 	l.v.tt.Key(0, ui.KeyEnter)
 	started := time.Now()
 	nextShot := started.Add(liveShot / 2)

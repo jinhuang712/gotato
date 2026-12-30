@@ -91,7 +91,7 @@ func TestContextShortcutFromExpandedCard(t *testing.T) {
 
 func TestInspectionRowActionsStayWithItem(t *testing.T) {
 	for _, item := range []struct{ card, name, action, value string }{
-		{cardFiles, "costs.csv, spreadsheets", "Copy path", "/Users/sam/dev/gotato/data/costs.csv"},
+		{cardFiles, "costs.csv, read", "Copy path", "/Users/sam/dev/gotato/data/costs.csv"},
 		{cardExtensions, "invoice-check, skills", "Copy name", "invoice-check"},
 		{cardSources, "Invoice rules, web pages", "Copy address", "https://tax.example.com/invoice-rules"},
 		{cardTasks, "npm run dev, running", "Copy command", "npm run dev"},
@@ -158,7 +158,7 @@ func TestExpandedCounts(t *testing.T) {
 	r := usageRig(t)
 	r.app.panes.showInspection(inspectionTarget{card: cardFiles})
 	settle(r.tt)
-	if !r.shows("15 files") {
+	if !r.shows("Changed") || !r.shows("Read") {
 		t.Errorf("Files has no total: %q", r.tt.Texts())
 	}
 }

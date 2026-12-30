@@ -28,7 +28,7 @@ func (a *App) toolTarget(l toolLineText, text toolText, soft s.Attr) {
 	}
 	link := ui.ButtonBase().Key("tool-path-"+l.id).Label(t.Summary).FocusRing(false).
 		Style(room, s.Justify(s.Start), s.Cursor(s.CursorPointer)).
-		OnClick(func() { a.opener.openFile(a.toolFile(l.view.cv, t)) }).
+		OnClick(func() { a.viewToolFile(l.view.cv, t) }).
 		Children(func() { target().TruncateStart().Style(s.Hover(s.Underline(true))) })
 	tellIfCut(link, t.Summary)
 }

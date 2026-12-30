@@ -221,7 +221,7 @@ func (a *App) rescuedUnsent() []unsent {
 				pid = 0
 			}
 			out = append(out, unsent{
-				text:       said(mk.followUp.text),
+				text:       said(mk.followUp.whole()),
 				files:      attachments(namedIn(mk.followUp.text, mk.followUp.files)),
 				why:        deletedDraftWhy,
 				persist:    true,

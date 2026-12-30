@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +34,7 @@ const (
 // conversation is open.
 type savedDraft struct {
 	text     string
+	notes    []lineNote
 	files    map[string]handed
 	back     goingBack
 	regained string
@@ -40,8 +42,12 @@ type savedDraft struct {
 }
 
 func (s savedDraft) empty() bool {
-	return strings.TrimSpace(s.text) == "" && len(s.files) == 0 && s.back.key == "" && strings.TrimSpace(s.back.kept) == ""
+	return strings.TrimSpace(s.text) == "" && len(s.notes) == 0 && len(s.files) == 0 && s.back.key == "" && strings.TrimSpace(s.back.kept) == ""
 }
+
+// whole is the text of the draft with its comments as words, for what keeps or shows
+// it away from its conversation.
+func (s savedDraft) whole() string { return withNotesText(s.text, s.notes, wholePath) }
 
 type persistedDraft struct {
 	ID         string                `json:"id,omitempty"`
@@ -131,7 +137,7 @@ func (ds *draftStore) loadInitial(d *draft, h *handing) {
 }
 
 func (ds *draftStore) snapshot(d *draft, h *handing) savedDraft {
-	text := d.Peek()
+	text, notes := d.Peek(), d.notes.Peek()
 	back := d.back.Peek()
 	known := h.files.Peek()
 	kept := map[string]handed{}
@@ -143,10 +149,10 @@ func (ds *draftStore) snapshot(d *draft, h *handing) savedDraft {
 	}
 	prev := ds.bySession[ds.active]
 	updated := prev.updated
-	if updated.IsZero() || prev.text != text || prev.back != back || !sameHandedMap(prev.files, kept) {
+	if updated.IsZero() || prev.text != text || prev.back != back || !sameHandedMap(prev.files, kept) || !slices.Equal(prev.notes, notes) {
 		updated = ds.now()
 	}
-	return savedDraft{text: text, files: kept, back: back, regained: h.regained, updated: updated}
+	return savedDraft{text: text, notes: notes, files: kept, back: back, regained: h.regained, updated: updated}
 }
 
 func sameHandedMap(a, b map[string]handed) bool {
@@ -169,6 +175,7 @@ func (ds *draftStore) apply(entry savedDraft, d *draft, h *handing) {
 	}
 	h.files.Set(files)
 	h.regained = entry.regained
+	d.notes.Set(entry.notes)
 	d.load(entry.text, entry.back)
 }
 
@@ -257,9 +264,9 @@ func (ds *draftStore) promotePreserve(nextID string, d *draft, h *handing) {
 	}
 	delete(ds.bySession, ds.active)
 	ds.active = nextID
-	hasCur := strings.TrimSpace(cur.text) != ""
+	hasCur := strings.TrimSpace(cur.text) != "" || len(cur.notes) > 0
 	existing := ds.bySession[nextID]
-	hasExisting := strings.TrimSpace(existing.text) != ""
+	hasExisting := strings.TrimSpace(existing.text) != "" || len(existing.notes) > 0
 	switch {
 	case hasCur && hasExisting:
 		merged := maps.Clone(existing.files)
@@ -269,6 +276,7 @@ func (ds *draftStore) promotePreserve(nextID string, d *draft, h *handing) {
 		h.files.Set(merged)
 		h.regained = existing.regained
 		adopted := h.adopt(said(cur.text), attachments(namedIn(cur.text, cur.files)))
+		d.notes.Set(slices.Concat(cur.notes, existing.notes))
 		d.load(over(adopted, existing.text), goingBack{})
 	case !hasCur:
 		ds.apply(existing, d, h)
@@ -322,9 +330,15 @@ func (ds *draftStore) watch(d *draft, h *handing) {
 			schedule()
 		}
 	})
-	ui.WatchFunc(h.files.Get, func(now, prev map[string]handed) {
-		if !sameHandedMap(now, prev) {
-			schedule()
+	onChange(d.comments, slices.Equal, schedule)
+	onChange(h.files.Get, sameHandedMap, schedule)
+}
+
+// onChange calls do each time what read returns is no longer the same.
+func onChange[T any](read func() T, same func(a, b T) bool, do func()) {
+	ui.WatchFunc(read, func(now, prev T) {
+		if !same(now, prev) {
+			do()
 		}
 	}, nil)
 }

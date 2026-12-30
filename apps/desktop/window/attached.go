@@ -47,12 +47,11 @@ const (
 	tileOver   = 4
 )
 
-// handedStrip builds the files the next message carries, over its text: one
-// small tile each, in a row that scrolls when it is too long. The row opens
-// and closes the composer as the first file comes, also over the window in a
-// drag, and the last one leaves. It
-// stays made while it is closed, since a tile moves only in a row that showed
-// before it.
+// handedStrip builds what the next message carries, over its text: one small tile for
+// the comments on lines of files and one for each file, in a row that scrolls when it
+// is too long. The row opens and closes the composer as the first tile comes, also over
+// the window in a drag, and the last one leaves. It stays made while it is closed, since
+// a tile moves only in a row that showed before it.
 func (h *handing) handedStrip() {
 	h.tiles = make(map[string]ui.Element)
 	// Most edits change no file, so the names are made again only when one does.
@@ -67,13 +66,14 @@ func (h *handing) handedStrip() {
 		}
 	})
 	open := ui.AnimateTo(func() float32 {
-		if len(files.Get()) == 0 && !undoable() && !h.over.Get() {
+		if len(files.Get()) == 0 && len(h.draft.comments()) == 0 && !undoable() && !h.over.Get() {
 			return 0
 		}
 		return 1
 	}, foldMotion)
 	ui.Row().Key("handed").Style(s.Align(s.Start), s.Gap(gapTight), s.Margin(-tileOver, 0, 0, 0), s.Padding(tileOver, padControl, 0, padControl), s.Overflow(s.ScrollX), s.NoShrink(true),
 		s.Height(func() float32 { return tileOver + open.Get()*(tileHeight+gapLoose) })).Children(func() {
+		h.commentsTile()
 		ui.For(files.Get, handed.tileKey, func(f handed) { h.tile(f, names) })
 		h.dropSlot()
 		ui.Show(undoable, func() {

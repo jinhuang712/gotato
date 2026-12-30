@@ -175,5 +175,9 @@ func TestTheExpandedFilesKeepTheirGuide(t *testing.T) {
 	r.app.panes.showInspection(inspectionTarget{card: cardFiles})
 	settle(r.tt)
 	changed, _ := r.tt.Find("summary.md, " + changeSigns[kindNew].word())
-	inLine(t, r.tt, changed.X+listPad+iconSize+gapLoose, "summary.md", "README.md")
+	guide := changed.X + listPad + iconSize + gapTight
+	inLine(t, r.tt, guide, "README.md")
+	// The header names the open file too, so each is looked at while the other is open.
+	k.click("README.md, read")
+	inLine(t, r.tt, guide, "summary.md")
 }

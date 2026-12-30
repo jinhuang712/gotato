@@ -57,6 +57,8 @@ type pageEdge struct {
 	held, over *ui.Signal[bool]
 	// frame is what the conversation and the page share.
 	frame ui.Element
+	// then runs once the conversation shows, nil for nothing.
+	then func()
 }
 
 func newPageEdge(panes *panes) pageEdge {
@@ -94,11 +96,17 @@ func (e *pageEdge) view(conversation, page func()) {
 // follow keeps the edge where it rests as the frame changes, and puts it back as
 // the page goes.
 func (e *pageEdge) follow() {
-	size := e.frame.Size()
+	c, size := ui.Current(), e.frame.Size()
 	ui.Watch(size.Get, func(now, was ui.Size) {
 		if now.Width != was.Width && !e.held.Peek() {
 			e.shown.Jump(e.stops(now.Width)[e.stop.Peek()])
 		}
+	})
+	ui.Watch(func() bool { return e.shown.Get() > 0 }, func(shows, _ bool) {
+		if then := e.then; shows && then != nil {
+			c.Post(then)
+		}
+		e.then = nil
 	})
 	ui.Watch(e.panes.on(paneInspection), func(paged, _ bool) {
 		if !paged {
@@ -155,6 +163,13 @@ func (e *pageEdge) restNear() {
 		}
 	}
 	e.rest(best)
+}
+
+// reveal shows the conversation at its usual width, and runs then once it does: a field
+// takes the focus only while it shows.
+func (e *pageEdge) reveal(then func()) {
+	e.then = then
+	e.rest(edgeUsual)
 }
 
 // toggle shows the conversation at its usual width, or covers it again.

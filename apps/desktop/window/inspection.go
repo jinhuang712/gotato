@@ -10,6 +10,10 @@ const usageTarget = "usage"
 type inspectionTarget struct {
 	card string
 	item string
+	// spot is the line of the file item that the page of the files opens at, or none,
+	// and code says that it shows the code of a file that changed too.
+	spot lineSpot
+	code bool
 	file *fileTarget
 }
 

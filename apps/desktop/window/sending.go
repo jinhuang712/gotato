@@ -1,11 +1,11 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
 	"slices"
-	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -19,8 +19,7 @@ import (
 // it the text stays, and the line over the composer says so, unless it says
 // already what is wrong.
 func (a *App) send(kind string) {
-	text := a.draft.Peek()
-	if strings.TrimSpace(text) == "" {
+	if ui.Untrack(a.draft.blank) {
 		a.draft.empty()
 		a.draft.focus()
 		return
@@ -33,6 +32,7 @@ func (a *App) send(kind string) {
 		}
 		return
 	}
+	text := withNotesText(a.draft.Peek(), a.draft.notes.Peek(), a.fromHere)
 	a.draft.empty()
 	a.draft.focus()
 	a.submit(backend, kind, text)
@@ -322,4 +322,10 @@ func (a *App) abort() {
 			}
 		}
 	})
+}
+
+// fromHere writes a path as the next message names it: from the folder of the
+// conversation on, or whole outside it.
+func (a *App) fromHere(path string) string {
+	return cmp.Or(reviewPath(ui.Untrack(a.here), path), path)
 }

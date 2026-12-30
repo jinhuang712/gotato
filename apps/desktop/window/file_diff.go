@@ -24,10 +24,12 @@ const (
 
 // diffRow is one row of a diff. The numbers of its line on the two sides count
 // from 1, and are zero on a side without the line and where they are not known.
+// state is that in which the coloring of the language comes to the line.
 type diffRow struct {
 	kind          diffKind
 	before, after int
 	text          string
+	state         uint64
 }
 
 const (
@@ -156,10 +158,10 @@ func appendEdits(rows []diffRow, a, b []string, base int) []diffRow {
 		i, j := nextMatch(a, b, lengths, x, y)
 		left, right := a[x:i], b[y:j]
 		for n := range left {
-			rows = append(rows, diffRow{diffRemoved, base + x + n + 1, 0, editText(left, right, n)})
+			rows = append(rows, diffRow{kind: diffRemoved, before: base + x + n + 1, text: editText(left, right, n)})
 		}
 		for n := range right {
-			rows = append(rows, diffRow{diffAdded, 0, base + y + n + 1, editText(right, left, n)})
+			rows = append(rows, diffRow{kind: diffAdded, after: base + y + n + 1, text: editText(right, left, n)})
 		}
 		same := commonLines(a[i:], b[j:])
 		rows = appendContext(rows, a[i:i+same], base+i, base+j)
@@ -179,7 +181,7 @@ func appendContext(rows []diffRow, lines []string, before, after int) []diffRow 
 			continue
 		}
 		text, _ := splitEnding(line)
-		rows = append(rows, diffRow{diffSame, before + i + 1, after + i + 1, text})
+		rows = append(rows, diffRow{kind: diffSame, before: before + i + 1, after: after + i + 1, text: text})
 	}
 	return rows
 }

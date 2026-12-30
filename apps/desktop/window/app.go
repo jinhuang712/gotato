@@ -257,7 +257,7 @@ func (a *App) initViews() {
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
 	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
-	a.handing.home, a.handing.previewFile, a.handing.addFile = a.cfg.Home, a.previewFile, a.addToFollowUp
+	a.handing.home, a.handing.previewFile, a.handing.addFile, a.handing.viewComments = a.cfg.Home, a.previewFile, a.addToFollowUp, a.viewComments
 	a.drafts = newDraftStore(draftsPathOf(a.cfg.PrefsPath), a.now)
 	a.drafts.rescued = a.rescuedUnsent
 	a.drafts.activePending = a.activeMakingPending

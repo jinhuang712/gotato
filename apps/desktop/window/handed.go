@@ -65,6 +65,8 @@ type handing struct {
 	// it into the draft. Either is nil where the window has no way to do it.
 	previewFile func(f handed, line int)
 	addFile     func(f handed)
+	// viewComments shows the comments of the draft on their lines.
+	viewComments func()
 }
 
 const maxSentEntries = 64

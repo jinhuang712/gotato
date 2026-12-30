@@ -49,8 +49,6 @@ func TestALongToolLineStaysInTheReadingColumn(t *testing.T) {
 				a, cv := toolsConversation(t, []toolCase{line.call})
 				items := cv.live.Peek().Items()
 				items[len(items)-1].Tool.Metadata = map[string]string{contract.MetaAdded: "128", contract.MetaRemoved: "46"}
-				var opened []string
-				a.opener.reveal = func(p string) { opened = append(opened, p) }
 				s := sceneOf(t, a, cv, line.detail)
 				a.room.zoomTo(room.zoom)
 				s.tt.Resize(room.width, room.height)
@@ -86,9 +84,12 @@ func TestALongToolLineStaysInTheReadingColumn(t *testing.T) {
 				}
 				if slices.Contains(line.parts, path) {
 					s.tt.ClickAt(boxOf(t, s.tt, path).Center())
-					if !slices.Equal(opened, []string{path}) {
-						t.Errorf("a click on the path opened %q", opened)
+					settle(s.tt)
+					if got := a.panes.now.Peek().target.item; got != path {
+						t.Errorf("a click on the path opened %q", got)
 					}
+					a.panes.close()
+					settle(s.tt)
 				}
 				recap := line.call.args["tool_call_recap"]
 				shown := func() int { return strings.Count(strings.Join(s.tt.Texts(), "\n"), recap) }

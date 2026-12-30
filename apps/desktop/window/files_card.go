@@ -3,8 +3,6 @@ package window
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-
-	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // The measures of the small and the medium card of the files, in points.
@@ -38,8 +36,8 @@ func filesCard() cardKind {
 		},
 		tall: func(a *App, card CardPref, wide float32) float32 { return a.files.filesBody(card, wide) },
 		line: func(a *App) float32 { return a.files.filesLine() },
-		page: cardPage{view: func(a *App, _ *conversation, _ string) chartView {
-			return listPage(a.files.filesDetails, s.When(a.files.hasDiffs, s.MaxWidth(inspectionMost)))
+		page: cardPage{view: func(a *App, cv *conversation, _ string) chartView {
+			return a.newFileDesk(cv, a.panes.now.Peek().target)
 		}},
 	}
 }
@@ -132,23 +130,3 @@ func removedTotal(all changeCount) {
 		figures(all.down(), colors.bad).Style(stressed)
 	}
 }
-
-// filesDetails builds what a click on the card opens: the counts, and under them
-// the files beside the diff of the selected one, or the files alone while none
-// changed.
-func (v *filesView) filesDetails() {
-	a := v.a
-	ui.DynamicOn(func() changeSum { return v.changes.Get().sum }, func(sum changeSum) {
-		total := sum.total()
-		inspectionCounts(plural(total.files, "file"), sum.words(), sum.tallies(), func() { changeTotals(total) })
-	})
-	cv, target := a.convs.currentPeek(), a.panes.now.Peek().target.item
-	ui.Show(v.hasDiffs, func() { v.fileReview(cv, target) }, func() {
-		v.filesPage(func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) {
-			a.cards.usedLine(cardFiles, it, func() string { return v.folderOf(it.detail) })
-		})
-	})
-}
-
-// hasDiffs reports whether the page of the files has a change to show.
-func (v *filesView) hasDiffs() bool { return len(v.changes.Get().files) > 0 }

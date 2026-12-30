@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"image"
 	"image/png"
 	"os"
@@ -109,6 +110,11 @@ var sampleEfforts = []string{"low", "medium", "high", "xhigh", "max"}
 func sampleApp() *App {
 	a := New(Config{Post: func(fn func()) { fn() }, Home: "/Users/sam", Now: func() time.Time { return fixedNow }})
 	dealInOrder(a)
+	// Its Post runs at once, on whatever goroutine calls it, so a sample takes no file
+	// that is read beside the UI thread: its window has closed for them.
+	closed, end := context.WithCancel(context.Background())
+	end()
+	a.daemon = a.daemon.within(closed)
 	a.workspace.Set("/Users/sam/dev/gotato")
 	a.status.hear(contract.Status{PID: 4127})
 	a.catalog.hear(contract.Catalog{

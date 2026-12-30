@@ -11,10 +11,10 @@ func (v filesChecks) check() {
 	v.app.ToggleOverview()
 	v.tt.Frame()
 	v.openCardOf("Files card")
-	v.until("1 file", "Read", "notes.txt")
+	v.until("Read", "notes.txt, read", "hello")
 	rows := 0
 	for _, text := range v.tt.Texts() {
-		if text == "notes.txt" {
+		if text == "notes.txt, read" {
 			rows++
 		}
 	}

@@ -164,13 +164,13 @@ func (a *App) rescueDeletedDraft(id string) {
 
 func (a *App) stageDeletedDraft(id string) bool {
 	entry, ok := a.drafts.take(id)
-	if !ok || strings.TrimSpace(entry.text) == "" {
+	if !ok || strings.TrimSpace(entry.whole()) == "" {
 		return false
 	}
 	// [DATA-LOSS] Preserve an unsent draft from a conversation deleted by another Client.
 	a.unsent.Update(func(all []unsent) []unsent {
 		return append(slices.Clone(all), unsent{
-			text:     said(entry.text),
+			text:     said(entry.whole()),
 			files:    attachments(namedIn(entry.text, entry.files)),
 			why:      deletedDraftWhy,
 			persist:  true,

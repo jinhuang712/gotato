@@ -184,9 +184,9 @@ func (s *draftSync) encodeRescued() []persistedDraft {
 }
 
 func encodeDraftEntry(s savedDraft) (persistedDraft, bool) {
-	raw := s.text
+	raw := s.whole()
 	if s.back.edits {
-		raw = s.back.kept
+		raw = withNotesText(s.back.kept, s.notes, wholePath)
 	}
 	if strings.TrimSpace(raw) == "" {
 		return persistedDraft{}, false

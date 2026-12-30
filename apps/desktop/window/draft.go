@@ -2,6 +2,7 @@ package window
 
 import (
 	"math"
+	"slices"
 	"time"
 	"unicode/utf8"
 
@@ -10,8 +11,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// draft is the message the person writes: its text, the field it is typed in
-// and the earlier message it takes the place of. Bumping epoch remounts the
+// draft is the message the person writes: its text, the field it is typed in, the
+// comments that go with it and the earlier message it takes the place of. Bumping epoch remounts the
 // text field so switching conversations or sending resets MyGo's undo history
 // and active IME composition cleanly.
 type draft struct {
@@ -22,6 +23,8 @@ type draft struct {
 	words *ui.Signal[string]
 	// field is the composer's text area, once the view made it.
 	field *ui.TextAreaElement
+	// notes are the comments on lines of files, which go with the message.
+	notes *ui.Signal[[]lineNote]
 	// back is the earlier message the next one takes the place of.
 	back *ui.Signal[goingBack]
 	// epoch increments on load/empty to mount a fresh TextAreaElement with clean
@@ -36,6 +39,7 @@ func newDraft() *draft {
 	return &draft{
 		tray:  ui.NewSignal(attachmentTray{}),
 		words: ui.NewSignal(""),
+		notes: ui.NewSignalFunc[[]lineNote](nil, slices.Equal),
 		back:  ui.NewSignal(goingBack{}),
 		epoch: ui.NewSignal(0),
 	}
@@ -147,7 +151,10 @@ func (d *draft) writePreservingCaret(text string) {
 
 // empty leaves the composer blank once its text is taken for a message. It is no
 // edit of the person's, so nothing brings a message back that was sent.
-func (d *draft) empty() { d.resetText("") }
+func (d *draft) empty() {
+	d.notes.Set(nil)
+	d.resetText("")
+}
 
 // load switches the composer to another conversation's draft and clears the
 // previous conversation's undo history and active IME composition.

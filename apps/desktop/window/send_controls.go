@@ -23,7 +23,7 @@ var sendWays = []struct {
 // runControls keeps Stop at the right edge throughout a Run. A draft
 // adds the ways to send on its left without moving the stop target.
 func (c *composerView) runControls(size ui.Reader[ui.Size]) {
-	empty := func() bool { return strings.TrimSpace(c.a.draft.Get()) == "" }
+	empty := c.a.draft.blank
 	typed := func() bool { return !empty() }
 	ui.Show(c.a.convs.running, func() {
 		ui.Row().Style(s.NoShrink(true), s.Gap(gapLoose+2)).Children(func() {

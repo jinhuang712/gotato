@@ -29,18 +29,6 @@ type fileItem struct {
 	read   usedItem
 }
 
-// key names a row among the files.
-func (it fileItem) key() string {
-	switch it.kind {
-	case fileMore:
-		return "more"
-	case fileChanged:
-		return it.change.Path
-	default:
-		return it.read.key()
-	}
-}
-
 // changedRows are the rows of the changed files, with those not named last.
 func (c changes) changedRows() []fileItem {
 	var out []fileItem
@@ -65,23 +53,12 @@ func (c changes) readRows() []fileItem {
 // rows are the changed files and then those only read.
 func (c changes) rows() []fileItem { return append(c.changedRows(), c.readRows()...) }
 
-// groups are the rows of the files as the page lists them.
-func (c changes) groups() []rowGroup[fileItem] {
-	return []rowGroup[fileItem]{{"Changed", c.sum.changed(), c.changedRows()}, {"Read", len(c.reads), c.readRows()}}
-}
-
 // filesList builds the files of the large card, a few of them in view.
 func (v *filesView) filesList(columns func() int) {
 	rows := func() []fileItem { return v.changes.Get().rows() }
 	rowList(rows, fitted(columns, func() int { return len(rows()) }), listShown, func(it fileItem) {
-		fileRowCell(it, func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) { v.a.cards.usedCell(cardFiles, it) })
+		fileRowCell(it, v.fileCell, func(it usedItem) { v.a.cards.usedCell(cardFiles, it) })
 	})
-}
-
-// filesPage builds the files of the page in groups, with change and read the
-// cells of a file that changed and of one that was only read.
-func (v *filesView) filesPage(change func(timeline.FileChange), read func(usedItem)) {
-	groupList(func() []rowGroup[fileItem] { return v.changes.Get().groups() }, fileItem.key, func(it fileItem) { fileRowCell(it, change, read) })
 }
 
 // fileRowCell builds one row of the files with the cell of its kind.
@@ -104,31 +81,18 @@ func fitted(columns, rows func() int) func() int {
 	return func() int { return max(1, min(columns(), rows())) }
 }
 
-// fileCell builds a changed file. A click opens the file, and in the review, which
-// gives the one selected, it selects its diff, of a deleted file too.
-func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
+// fileCell builds a changed file. A click opens what the conversation did to it, of
+// a deleted file too.
+func (v *filesView) fileCell(f timeline.FileChange) {
 	a, kind := v.a, changeSigns[changeKindOf(f)]
-	ink, hover := colors.text, ground
+	ink := colors.text
 	if f.Deleted {
 		ink = colors.muted
 	}
-	if f.Deleted && selected == nil {
-		hover = s.Of()
-	}
-	cell := rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kind.word(), hover).Tooltip(a.short(f.Path))
+	cell := rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kind.word(), ground).Tooltip(a.short(f.Path)).OnClick(func() { a.viewChange(f.Path) })
 	a.room.besideOverview(cell)
-	if selected != nil {
-		cell.Style(s.When(func() bool { return selected.Get() == f.Path }, s.Background(colors.fill2)))
-		cell.OnClick(func() { selected.Set(f.Path) })
-	} else if !f.Deleted {
-		cell.OnClick(func() { a.opener.openFile(f.Path) })
-	}
-	gap := float32(cardMarkGap)
-	if selected != nil {
-		gap = gapLoose
-	}
 	cell.Children(func() {
-		rowLead(kind.mark, kind.ink, gap, func() {
+		rowLead(kind.mark, kind.ink, cardMarkGap, func() {
 			rowText(filepath.Base(f.Path), ink, func() string { return v.folderOf(f.Path) }, s.Of())
 		})
 		fileCounts(linesOf(f))

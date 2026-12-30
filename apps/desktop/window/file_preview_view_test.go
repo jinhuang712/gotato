@@ -182,7 +182,7 @@ func TestAPreviewOpensAtALine(t *testing.T) {
 				t.Error("the file shows its start")
 			}
 			row, ok := p.tt.AccessNamed("Line 640")
-			if !ok || row.Bounds.H != diffPitch {
+			if !ok || row.Bounds.H != codePitch {
 				t.Fatalf("the line has no mark: %+v", row)
 			}
 			middle := row.Bounds.Y + row.Bounds.H/2
@@ -190,7 +190,7 @@ func TestAPreviewOpensAtALine(t *testing.T) {
 				t.Errorf("the line is at %v of %v", middle, rigHeight)
 			}
 			img, x := p.tt.Image(), int(row.Bounds.X+row.Bounds.W/2)
-			if img.At(x, int(middle)) == img.At(x, int(middle)+diffPitch) {
+			if img.At(x, int(middle)) == img.At(x, int(middle)+codePitch) {
 				t.Error("the line looks as the one under it")
 			}
 		})

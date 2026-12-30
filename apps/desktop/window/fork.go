@@ -2,7 +2,6 @@ package window
 
 import (
 	"context"
-	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -19,7 +18,7 @@ var iconFork = icon(`<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.
 // The first conversation stays as it is, and its Run goes on.
 func (a *App) forkFrom(cv *conversation, it *timeline.Item) {
 	a.fork(cv.id, string(it.Message), cv.problem, func() {
-		if strings.TrimSpace(a.draft.Peek()) == "" {
+		if ui.Untrack(a.draft.blank) {
 			a.draft.write(a.handing.adopt(it.Text, it.Files))
 		}
 	})
