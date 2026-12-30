@@ -1,6 +1,7 @@
 package adapter
 
 import (
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -121,7 +122,7 @@ func beside(all, part models.Usage) models.Usage {
 func (p *parser) reply(h core.Header, m models.Message, ended bool) {
 	r := p.request(h, m.Usage)
 	text := models.TextOf(m)
-	r.EmptyReply = ended && text == "" && len(m.ToolCalls) == 0
+	r.EmptyReply = ended && strings.TrimSpace(text) == "" && len(m.ToolCalls) == 0
 	if start, ok := p.starts[m.ID]; ok {
 		r.DurationMS = millisBetween(start, h.Time)
 		if first, ok := p.streamed[m.ID]; ok {

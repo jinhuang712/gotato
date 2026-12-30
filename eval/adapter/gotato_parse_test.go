@@ -352,6 +352,7 @@ func TestTraceDistinguishesAnEmptyReplyFromAFalseClaim(t *testing.T) {
 		empty bool
 	}{
 		{"empty", models.Message{Usage: models.Usage{OutputTokens: 143}}, true},
+		{"whitespace", models.AssistantMessage(" \n\t"), true},
 		{"explicit claim", models.AssistantMessage("STATUS: done"), false},
 		{"tool", models.Message{ToolCalls: []models.ToolCall{{ID: "call", ToolID: "read"}}}, false},
 	} {
