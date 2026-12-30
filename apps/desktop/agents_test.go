@@ -161,15 +161,6 @@ func (d *day) menuOf(name, entry string) {
 	d.press(entry)
 }
 
-// press clicks what the window calls name.
-func (d *day) press(name string) {
-	d.t.Helper()
-	if err := d.tt.Click(name); err != nil {
-		d.t.Fatal(err)
-	}
-	d.tt.Frame()
-}
-
 // A person opens a sub-agent while it works, writes to it, and goes back. The message
 // reaches the sub-agent alone, and its card says so. One that is done takes a message
 // too, and works again with no word of it in the conversation that started it.
