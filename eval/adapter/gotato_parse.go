@@ -101,9 +101,9 @@ func (p *parser) event(event core.Event) {
 	case core.ToolCallOpened:
 		p.stream(e.MessageID, e.Time)
 	case core.ReplyEnded:
-		p.reply(e.Header, e.Message)
+		p.reply(e.Header, e.Message, true)
 	case core.ReplyCutOff:
-		p.reply(e.Header, e.Message)
+		p.reply(e.Header, e.Message, false)
 	case core.TurnEnded:
 		p.turnEnded(e)
 	case core.ToolEnded:

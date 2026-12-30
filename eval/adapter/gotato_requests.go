@@ -118,8 +118,10 @@ func beside(all, part models.Usage) models.Usage {
 }
 
 // reply takes a reply that ended: one request, and the calls it made.
-func (p *parser) reply(h core.Header, m models.Message) {
+func (p *parser) reply(h core.Header, m models.Message, ended bool) {
 	r := p.request(h, m.Usage)
+	text := models.TextOf(m)
+	r.EmptyReply = ended && text == "" && len(m.ToolCalls) == 0
 	if start, ok := p.starts[m.ID]; ok {
 		r.DurationMS = millisBetween(start, h.Time)
 		if first, ok := p.streamed[m.ID]; ok {
@@ -134,7 +136,7 @@ func (p *parser) reply(h core.Header, m models.Message) {
 			Arguments: string(c.Arguments), ArgumentBytes: len(c.Arguments),
 		})
 	}
-	if text := models.TextOf(m); text != "" {
+	if text != "" {
 		p.tr.Final.Text = text
 	}
 }

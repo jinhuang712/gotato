@@ -342,3 +342,30 @@ func TestSpawnToolResultPopulatesSubagentTelemetry(t *testing.T) {
 		t.Fatalf("non-spawn call populated Subagent: %+v", tr.Calls[2].Subagent)
 	}
 }
+
+// A completed reply with usage but no answer must remain distinguishable
+// after a trial drops its final text and tool arguments.
+func TestTraceDistinguishesAnEmptyReplyFromAFalseClaim(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		reply models.Message
+		empty bool
+	}{
+		{"empty", models.Message{Usage: models.Usage{OutputTokens: 143}}, true},
+		{"explicit claim", models.AssistantMessage("STATUS: done"), false},
+		{"tool", models.Message{ToolCalls: []models.ToolCall{{ID: "call", ToolID: "read"}}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tr := parseGotato([]core.Event{
+				core.ReplyEnded{Message: tc.reply},
+				core.RunEnded{Status: core.RunStatusCompleted},
+			})
+			if len(tr.Requests) != 1 || tr.Requests[0].EmptyReply != tc.empty {
+				t.Fatalf("requests = %+v, want empty reply %v", tr.Requests, tc.empty)
+			}
+			if !metrics.Of(tr, metrics.Verdict{}, nil).FalseCompletion {
+				t.Error("completed Run with a failing check did not count as a false completion")
+			}
+		})
+	}
+}

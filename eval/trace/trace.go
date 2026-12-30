@@ -90,6 +90,8 @@ type Request struct {
 	// or has none to report, as of a reply that was cut off.
 	*models.Usage
 
+	// EmptyReply marks a reply that ended with no visible text or tool calls.
+	EmptyReply bool `json:"empty_reply,omitempty"`
 	// Turn is the agent's number of the Turn the request belongs to, when it
 	// numbers them.
 	Turn int `json:"turn,omitempty"`
