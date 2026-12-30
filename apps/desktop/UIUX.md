@@ -61,7 +61,9 @@ On 2026-12-31 the maintainer asked for a light animation on the grid of the logo
 
 A scene plays for a minute and then rests, so that a window left open all day draws nothing. Drawn offscreen, a playing scene takes about 12 frames a second and less than a tenth of a percent of one core. The reading on a lit screen is still to be taken.
 
-**Proof**: 2026-12-31, offscreen. TestASceneLiesOnTheComposer, TestASceneRestsWhileThePersonTypes, TestASceneRestsAfterItsTurn, TestANewConversationShowsAnotherScene and TestALowWindowShowsNoScene passed, and all 30 scenes were looked at in the light and the dark window. TestANewConversationOpensWithAnotherGreeting, TestThePickerListsWorkspacesAndFolders, TestEnterStartsARunInANewConversation and TestTheComposerMovesToTheFoot still pass.
+On the same day the maintainer asked for more. There are 50 scenes, which at five new conversations a day takes ten days to see. Past that a new figure tends to look like one there is, since it has 11 rows of cells.
+
+**Proof**: 2026-12-31, offscreen. TestASceneLiesOnTheComposer, TestASceneRestsWhileThePersonTypes, TestASceneRestsAfterItsTurn, TestANewConversationShowsAnotherScene and TestALowWindowShowsNoScene passed, and all 50 scenes were looked at in the light and the dark window. TestANewConversationOpensWithAnotherGreeting, TestThePickerListsWorkspacesAndFolders, TestEnterStartsARunInANewConversation and TestTheComposerMovesToTheFoot still pass.
 
 **Files** (2):
 

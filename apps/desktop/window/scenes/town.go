@@ -32,10 +32,28 @@ func coffee(f *Field, t int) {
 	f.sprite(-6, 5, "3333333333...", "3333333333333", "33333b3333..3", "3333333333333", ".33333333....")
 }
 
-func snow(f *Field, t int) {
+// flakes lets it snow over the whole field.
+func (f *Field) flakes(t int) {
 	for x := -f.half; x <= f.half; x += 2 {
 		f.put(x, mod(t/2+int(scatter(x)*23), Rows), middle)
 	}
+}
+
+func snowman(f *Field, t int) {
+	f.along(13, 0, func(x, k int) {
+		if k != 0 {
+			f.sprite(x-2, 4+mod(k, 2), pine...)
+		}
+	})
+	f.flakes(t)
+	f.floor()
+	f.sprite(-5, 0, "....333....", "....333....", "...33333...", "....222....", "...23232...", "...bbbbb...", "...22b22...", "..2223222..", "..2222222..", "..2223222..")
+	f.sprite(-6, 5, "3...", ".33.", "...3")
+	f.sprite(3, 4, pick([][]string{{"...3", ".33.", "3..."}, {"....", ".333", "3..."}}, t/3)...)
+}
+
+func snow(f *Field, t int) {
+	f.flakes(t)
 	f.sprite(3+mod(t/3, 2), 0, "1", "1")
 	f.sprite(-6, 2, "......3..33..", ".....333.33..", "....3333333..", "...333333333.", "..33333333333", "...222222222.", "...2bb222332.", "...2bb222332.")
 	f.floor()

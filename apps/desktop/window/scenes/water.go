@@ -135,6 +135,68 @@ func penguin(f *Field, t int) {
 	f.sprite(-4+step, 9, pick([]string{"....22.", ".22...."}, step))
 }
 
+func octopus(f *Field, t int) {
+	f.along(12, 6, func(x, k int) {
+		if abs(x) < 9 {
+			return
+		}
+		for y := 5 + mod(k, 3); y < ground; y++ {
+			f.put(x+sway(y+t/3), y, faint)
+		}
+	})
+	f.floor()
+	drift := pick([]int{0, 0, 1, 1}, t/3)
+	for i := range 6 {
+		for y := range 3 {
+			f.put(-5+2*i+sway(y+2*i+t/2), 6+drift+y, strong)
+		}
+	}
+	f.sprite(-5, drift, "...33333...", "..3333333..", ".333333333.", ".33o333o33.", ".333333333.", "..3333333..")
+	if age := mod(t, 18); age < 9 {
+		f.put(8+age%2, 8-age, blue)
+	}
+}
+
+func crab(f *Field, t int) {
+	walk := pick([]int{0, 0, 1, 2, 3, 3, 3, 2, 1, 0}, t/2)
+	f.along(23, 13, func(x, k int) { f.sprite(x, 8, pick([]string{".1.", "..."}, k), "111") })
+	f.line(ground, func(x int) byte { return pick([]byte{faint, faint, middle, faint, faint}, x*x) })
+	claws := pick([][]string{{"33.......33", "3...3.3...3", "33..3.3..33"}, {"3.3.....3.3", "3.3.3.3.3.3", "33..3.3..33"}}, t/3)
+	f.sprite(-7+walk, 2, claws...)
+	f.sprite(-7+walk, 5, ".3.33333.3.", "..3333333..", ".333333333.", "..3333333..", pick([]string{".3.3...3.3.", "3.3.....3.3"}, t/2))
+	f.sprite(9, 9, "bb")
+}
+
+func submarine(f *Field, t int) {
+	bob := pick([]int{0, 0, 0, 1, 1, 1}, t/3)
+	f.along(21, -(t / 3), func(x, k int) { f.sprite(x, 2+mod(k, 3)*2, "1.11", ".111", "1.11") })
+	f.along(8, -(t / 2), func(x, _ int) { f.sprite(x, 8, "1.1", ".1.") })
+	f.floor()
+	f.sprite(-7, 1+bob, ".......33......", ".......3.......", ".....33333.....", "..333333333333.", ".33oo3oo3bb3333", ".33oo3oo3bb3333", "..333333333333.")
+	f.sprite(-8, 4+bob, pick([][]string{{"2.", "22", "22", "2."}, {"..", "22", "22", ".."}}, t)...)
+	for i := range 3 {
+		f.put(-10-i*3-mod(t, 3), 5+bob-mod(i, 2), faint)
+	}
+}
+
+func frog(f *Field, t int) {
+	f.along(19, 0, func(x, k int) {
+		if k != 0 {
+			f.sprite(x-3, 7, "..1.1..", "..111..", "2222222")
+		}
+	})
+	f.water(9, t/2)
+	f.floor()
+	f.sprite(-8, 9, "22222222222222222")
+	f.sprite(-5, 2, ".333...333.", ".3o3...3o3.", ".333333333.", "33333333333", "33ooooooo33", ".333333333.", "33.33333.33")
+	if mod(t, 21) == 13 {
+		f.sprite(-3, 3, "3.....3")
+	}
+	fly := [][2]int{{8, 3}, {7, 2}, {6, 1}, {7, 0}, {8, 1}, {9, 2}, {9, 3}, {8, 4}}
+	at := pick(fly, t)
+	f.put(at[0], at[1], blue)
+}
+
 var jellyfishBell = [][]string{
 	{"...33333...", ".333333333.", "33333333333", "33333333333"},
 	{"...........", "..3333333..", ".333333333.", "33333333333"},

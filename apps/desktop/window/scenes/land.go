@@ -85,6 +85,29 @@ func desert(f *Field, t int) {
 	f.sprite(roll, 7-pick([]int{0, 1, 1, 0}, roll), pick([][]string{{"2.2", ".2.", "2.2"}, {".2.", "222", ".2."}}, t/2)...)
 }
 
+func volcano(f *Field, t int) {
+	f.along(17, 0, func(x, k int) {
+		if k != 0 {
+			f.sprite(x-2, 5, "11.11", ".111.", "1.1.1", "..1..", "..1..")
+		}
+	})
+	f.floor()
+	f.hills(func(x int) int {
+		return max(0, min(7, 9-abs(x)*7/8))
+	}, strong)
+	f.sprite(-2, 3, "3bbb3", "33b33")
+	for y := range 1 + mod(t/3, 5) {
+		f.put(sway(y), 4+y, blue)
+	}
+	for i := range 3 {
+		if age := mod(t+i*5, 15); age < 7 {
+			side := i - 1
+			f.put(side*(1+age/2), 2-min(age, 6-age), middle)
+		}
+	}
+	f.sprite(3+mod(t/4, 9), 0, ".11.", "1111")
+}
+
 func turtle(f *Field, t int) {
 	gone := t / 3
 	f.along(9, -gone, func(x, _ int) { f.sprite(x, 8, "1.1", ".1.") })
