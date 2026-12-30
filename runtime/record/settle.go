@@ -16,7 +16,8 @@ type unsettled struct {
 	answers []models.Message
 	// cutOff are the replies that were streaming, as Cut-off replies.
 	cutOff []models.Message
-	// queued are the user messages it had accepted and not committed.
+	// queued are the user messages it had accepted and not committed, but for
+	// those that a live inbox of the host holds (stillWaiting).
 	queued []core.PendingMessage
 }
 
@@ -116,18 +117,23 @@ func (s *Record) settle(how settlement) {
 	}
 }
 
-// stillWaiting returns the IDs present in both the live inbox and this
-// Record's queue. A claim leaves those messages for the following Run.
+// stillWaiting returns the IDs present in both the live inboxes and this
+// Record's queue. A claim leaves those messages for the following Run, and
+// drops every other one of the queue: no Run is left to take it. Each call
+// starts over, so the one before a claim is given the IDs of all the inboxes.
 func stillWaiting(s *Record, ids []models.MessageID) []models.MessageID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var waits []models.MessageID
+	// [DATA-LOSS] it is read from the queue each time: a copy that stays in memory between two claims was not loaded, and an earlier claim that failed has settled nothing.
+	s.left.queued = nil
 	for _, pending := range s.queued {
 		if slices.Contains(ids, pending.MessageID) {
 			waits = append(waits, pending.MessageID)
+		} else {
+			s.left.queued = append(s.left.queued, pending)
 		}
 	}
-	s.left.queued = slices.DeleteFunc(s.left.queued, func(p core.PendingMessage) bool { return slices.Contains(waits, p.MessageID) })
 	return waits
 }
 

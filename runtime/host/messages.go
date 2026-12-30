@@ -107,7 +107,8 @@ type MessageResult struct {
 // open the Session, the Session was deleted, its Agent is gone, the writer was
 // fenced). The following Run records the drop if it can still write and the
 // message still waits. Otherwise it reports run_failed on the Instance's
-// stream alone. If another Instance has already claimed the Session and
+// stream alone, and the next claim of the Session, on any Instance, records
+// writer_gone. If another Instance has already claimed the Session and
 // recorded writer_gone, this Instance discards its copy without delivering
 // the message or recording a second drop.
 func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResult, error) {

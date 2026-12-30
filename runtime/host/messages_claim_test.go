@@ -131,6 +131,7 @@ func TestAMessageThatWaitsNoMoreIsNotDelivered(t *testing.T) {
 		"warm, taken over before the look": {warm, false, takenOver},
 		"warm, taken over after the look":  {warm, true, takenOver},
 		"warm, created again":              {warm, false, createdAgain},
+		"warm, stopped here":               {warm, true, stopped},
 	} {
 		for _, kind := range storeKinds {
 			t.Run(name+"/"+kind, func(t *testing.T) {

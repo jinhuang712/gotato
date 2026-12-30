@@ -80,13 +80,16 @@ func (r *Runner) take(ctx context.Context, writer *store.Writer, why core.ClaimW
 }
 
 // keepLive readies rec, which this Instance is about to claim, so that the claim
-// does not drop the messages that wait here for a Run to follow. What proves it
-// is the inbox that holds each, and not the name of the last writer.
+// does not drop the messages that wait here for a Run to follow, and drops every
+// other one that waits in rec, also when rec is a warm copy. What proves it is
+// the inbox that holds each, and not the name of the last writer.
 // [DATA-LOSS] a message dropped as left by a writer that is gone, and then run, has two ends in the Record.
 func (r *Runner) keepLive(rec *record.Record) {
+	var live []models.MessageID
 	for _, handle := range r.runs.Of(rec.ID()) {
-		stillWaiting(rec, handle.inbox.Waiting())
+		live = append(live, handle.inbox.Waiting()...)
 	}
+	stillWaiting(rec, live)
 }
 
 // landed returns err, the result of the first write of rec for this Instance. A

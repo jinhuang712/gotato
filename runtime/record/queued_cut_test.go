@@ -172,3 +172,47 @@ func TestARewindKeepsTheMessagesThatWait(t *testing.T) {
 		t.Errorf("the takeover dropped %q, want %q", got, want)
 	}
 }
+
+// A Record that its writer released stays in memory, and is claimed again there.
+// Each claim drops the messages that no inbox holds any more, once, and leaves
+// those that one does to a later claim, also after a claim that was given up
+// before it wrote.
+func TestAClaimOfAWarmCopyDropsWhatNoInboxHolds(t *testing.T) {
+	t.Parallel()
+	source := queuedSource(t)
+	queueUser(t, source, "m1")
+	queueUser(t, source, "m2")
+	put(t, source, core.RunEnded{Header: core.NewHeader("", "run-1", 0), Status: core.RunStatusCompleted})
+	release(source)
+	log := taken(t, source)
+
+	if got := stillWaiting(source, []models.MessageID{"m1", "m2", "gone"}); !slices.Equal(got, []models.MessageID{"m1", "m2"}) {
+		t.Fatalf("%q wait, want m1 and m2", got)
+	}
+	for _, step := range []struct {
+		held  []models.MessageID
+		drops []string
+	}{
+		{[]models.MessageID{"m1", "m2"}, nil},
+		{[]models.MessageID{"m2"}, []string{"m1 writer_gone run-1"}},
+		{nil, []string{"m2 writer_gone run-1"}},
+		{nil, nil},
+	} {
+		stillWaiting(source, step.held)
+		takeOver(source, "instance-a", core.ClaimWhyIdle, nil)
+		source.Checkpoint(core.CompactionWhyPastCeiling, nil, nil)
+		release(source)
+		entries := taken(t, source)
+		if got := droppedIn(t, entries); !slices.Equal(got, step.drops) {
+			t.Errorf("while an inbox holds %q the claim drops %q, want %q", step.held, got, step.drops)
+		}
+		log = append(log, entries...)
+		var waits []models.MessageID
+		for _, pending := range loadedFrom(t, log).queued {
+			waits = append(waits, pending.MessageID)
+		}
+		if !slices.Equal(waits, step.held) {
+			t.Errorf("a load from the Checkpoint says that %q wait, want %q", waits, step.held)
+		}
+	}
+}

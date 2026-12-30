@@ -34,7 +34,8 @@ func startWriting(s *Record, instance string, write func(context.Context)) {
 
 // takeOver claims the Record for instance, and settles what the last writer
 // left. The Record is one that was loaded, which gets its journal here, or one
-// that its writer released and kept in memory, which has nothing to settle.
+// that its writer released and kept in memory, which can hold messages that no
+// Run is left to take (stillWaiting) and nothing else to settle.
 //
 // The Session is busy from this write on, so another Instance waits instead of
 // claiming it before this writer's Run has started. A writer that holds the

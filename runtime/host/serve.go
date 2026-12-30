@@ -269,7 +269,8 @@ func (st *runState) runFailedDrops(left []core.Queued) []core.Event {
 // Record when the Run opened it and can still write, and then reach its
 // subscribers. When nothing can be written, such as a store that fails to open
 // the Session or a Session deleted meanwhile, they go to the Instance's stream
-// alone: the drop is not stored.
+// alone, and the next claim of a Record where they still wait stores the drop
+// (keepLive).
 func (st *runState) dropFollow(runCtx context.Context) {
 	events := st.runFailedDrops(st.handle.inbox.Empty())
 	if len(events) == 0 {
