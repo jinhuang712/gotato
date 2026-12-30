@@ -42,6 +42,9 @@ type spoken struct {
 
 	// from is who sent it, and nil for the person.
 	from *contract.Sender
+	// wakes says that a Run it starts is one of a Session at rest that no person
+	// started. The first Run of a helper is not.
+	wakes bool
 	// lead is what the model is told before the message.
 	lead string
 	// files are the files that were prepared.

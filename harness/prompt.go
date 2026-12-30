@@ -97,6 +97,10 @@ func (h *Harness) startReserved(ctx context.Context, id string, run plannedRun, 
 	update := h.runUpdate(id, run, versions)
 	text, kept := run.message.said().Written(run.message.lead, run.instructions())
 	request := host.RunRequest{SessionID: id, RequestID: run.message.RequestID, Agent: run.agent, Prompt: text, PromptMetadata: kept, Update: update}
+	if run.message.wakes {
+		// [CONCURRENCY] before the launch, since the Run may spawn a helper at once, which counts by this mark.
+		h.sessions.noteWoken(id)
+	}
 	handle, err := h.launch(request, held.handOver(), onEvent)
 	if err != nil {
 		return nil, err

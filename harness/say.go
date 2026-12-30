@@ -83,11 +83,7 @@ func (h *Harness) queue(ctx context.Context, id string, m *saying) (delivery, er
 }
 
 // sayFromAgent is say for words that no person wrote. It names the request after
-// their sender, and notes that no person started the Run.
+// their sender.
 func (h *Harness) sayFromAgent(ctx context.Context, id string, from contract.Sender, kind host.MessageKind, words string) (delivery, error) {
-	sent, err := h.say(ctx, id, saying{kind: kind, from: &from, RequestID: contract.AgentRequestID(from.ID), Text: words})
-	if sent.started != nil {
-		h.sessions.noteWoken(id)
-	}
-	return sent, err
+	return h.say(ctx, id, saying{kind: kind, from: &from, wakes: true, RequestID: contract.AgentRequestID(from.ID), Text: words})
 }
