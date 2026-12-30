@@ -761,7 +761,7 @@ Attachments, editing and forks have their own checks. Navigation between a Sessi
 
 **Delivered by** (1):
 
-- ⏸️ Many Sessions and sub-agents
+- 🟨 Sub-agents in the window
 
 ---
 
@@ -903,7 +903,7 @@ On 2026-12-31 the maintainer found the lines between the sections of the [sideba
 
 **Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own. 2026-12-29, offscreen. TestEachRowOfTheViewOpensItsMenu, TestTheKeysWorkTheView, TestEscapeHeldOverTheViewStopsNoRun and TestTheViewPanelHasRoomForItsWords cover the sidebar menus, focus, Escape and zoom. Light and dark snapshots checked the panel and a submenu. 2026-12-30, offscreen. TestSnapshotSidebar and TestSnapshotCards supplied light and dark views of the Details menu and cards. TestTheDetailsMenuStandsWholeBesideThePanel checks the menu at large zoom. TestSidebarDetailsFit checks every selection at each size. 2026-12-30, offscreen. Compared light and dark native sidebar captures at each size and with optional readings. TestSidebarReadingColumns checks that the icons and figures hold their columns as values grow. 2026-12-30, offscreen. Compared light and dark native frames at 1× and 2× for mixed, folded, pinned, date, ungrouped, Minimal, selected and hovered Workspace and folder groups. 2026-12-30, offscreen. Compared the Conversations header, pinned, date and ungrouped marks at 1× and 2×. Light and dark picker frames changed only inside the sidebar mark. 2026-12-30, offscreen. Compared 3×3 marks and the unchanged folder outlines in eight sidebar states in light and dark at 1× and 2×. TestSnapshotThePlacePicker covers the picker and conversation header. TestMonochromeSymbolsKeepOneTint checks the original tint on folder, key, helper and New Workspace icons. 2026-12-30, offscreen. Compared 21 native sidebar states in both appearances at 1× and 2×. Additional light and dark renders show the unread failure, its open card and its neutral background after leaving. TestHeaderInks and TestTheViewControlForAssistiveTechnology cover heading contrast and the filter controls. 2026-12-31, offscreen. TestSectionTilesStandInTheGaps, TestRoomOverTheLines, TestHeadersShareTheirColumns and TestTheChevronFollowsTheKeyboard cover the tiles between sections, the columns of the headers and the chevron. Compared light and dark renders of open, folded and ungrouped lists. 2026-12-31, offscreen. TestCardHandlesShowNearTheirCorner, TestNothingInACardMovesForItsHandles, TestDroppedFilesTakeTheSlot, TestACompactionEndsWhereItBegan and TestTheCompactionMarkMovesOnce cover the handles of a card, the slot for dragged files and the compaction on its divider. Compared light and dark films of each with the approved samples.
 
-**Files** (25):
+**Files** (26):
 
 - [background.html](<prototype/explorations/background.html>) (exploration)
 - [cache.html](<prototype/explorations/cache.html>) (exploration)
@@ -919,6 +919,7 @@ On 2026-12-31 the maintainer found the lines between the sections of the [sideba
 - [sidebar-details.html](<prototype/explorations/sidebar-details.html>) (exploration)
 - [sidebar-mark-spacing.html](<prototype/explorations/sidebar-mark-spacing.html>) (exploration)
 - [sidebar-view.html](<prototype/explorations/sidebar-view.html>) (exploration)
+- [sub-agents.html](<prototype/explorations/sub-agents.html>) (exploration)
 - [window-resize.html](<prototype/explorations/window-resize.html>) (exploration)
 - [s4-background.html](<prototype/screens/s4-background.html>) (prototype)
 - [s4-cache.html](<prototype/screens/s4-cache.html>) (prototype)
