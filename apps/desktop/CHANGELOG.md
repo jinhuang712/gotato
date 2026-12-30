@@ -7,6 +7,8 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
+Pause at the edge or corner of the window to see three small squares. The middle square turns blue while you resize the window. All three disappear when you release the mouse.
+
 Desktop skips MCP requests and hides the settings page when the Daemon has no MCP adapter. Turning off every server hides the workspace card and keeps the switches in Settings. Opening Overview and ordinary conversation updates no longer refresh the server list.
 
 In Dark, conversation titles, previews, timestamps and composer hints have more contrast. Text sizes and zoom stay the same.

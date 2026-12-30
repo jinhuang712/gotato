@@ -855,9 +855,17 @@ On 2026-12-30 the maintainer combined the [sidebar studies](prototype/exploratio
 | View D | Pair Search and View on one row. The active filter takes the place of the word View, with a separate clear button. |
 | Card layout 3 | Keep the title on its own line. Pair related values and put progress to the right of the current step. Use one rounded square per step up to nine, then show the share completed. Point to the squares for the exact count. |
 
+The maintainer approved [three squares on the active edge](prototype/screens/s4-resize.html) for resizing the macOS window.
+
+| [Window resize studies](prototype/explorations/window-resize.html) | Verdict |
+| --- | --- |
+| A, permanent corner | Leaves a mark even while reading and gives no hint on a straight edge. |
+| B, frame highlight | Draws attention to the whole window without identifying the edge being dragged. |
+| C, local grip | Chosen. Keep the grip beside the pointer, hold it at the grabbed point and let it fade after release. |
+
 **Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own. 2026-12-29, offscreen. TestEachRowOfTheViewOpensItsMenu, TestTheKeysWorkTheView, TestEscapeHeldOverTheViewStopsNoRun and TestTheViewPanelHasRoomForItsWords cover the sidebar menus, focus, Escape and zoom. Light and dark snapshots checked the panel and a submenu. 2026-12-30, offscreen. TestSnapshotSidebar and TestSnapshotCards supplied light and dark views of the Details menu and cards. TestTheDetailsMenuStandsWholeBesideThePanel checks the menu at large zoom. TestSidebarDetailsFit checks every selection at each size. 2026-12-30, offscreen. Compared light and dark native sidebar captures at each size and with optional readings. TestSidebarReadingColumns checks that the icons and figures hold their columns as values grow. 2026-12-30, offscreen. Compared light and dark native frames at 1× and 2× for mixed, folded, pinned, date, ungrouped, Minimal, selected and hovered Workspace and folder groups. 2026-12-30, offscreen. Compared the Conversations header, pinned, date and ungrouped marks at 1× and 2×. Light and dark picker frames changed only inside the sidebar mark. 2026-12-30, offscreen. Compared 3×3 marks and the unchanged folder outlines in eight sidebar states in light and dark at 1× and 2×. TestSnapshotThePlacePicker covers the picker and conversation header. TestMonochromeSymbolsKeepOneTint checks the original tint on folder, key, helper and New Workspace icons. 2026-12-30, offscreen. Compared 21 native sidebar states in both appearances at 1× and 2×. Additional light and dark renders show the unread failure, its open card and its neutral background after leaving. TestHeaderInks and TestTheViewControlForAssistiveTechnology cover heading contrast and the filter controls.
 
-**Files** (23):
+**Files** (25):
 
 - [background.html](<prototype/explorations/background.html>) (exploration)
 - [cache.html](<prototype/explorations/cache.html>) (exploration)
@@ -873,10 +881,12 @@ On 2026-12-30 the maintainer combined the [sidebar studies](prototype/exploratio
 - [sidebar-details.html](<prototype/explorations/sidebar-details.html>) (exploration)
 - [sidebar-mark-spacing.html](<prototype/explorations/sidebar-mark-spacing.html>) (exploration)
 - [sidebar-view.html](<prototype/explorations/sidebar-view.html>) (exploration)
+- [window-resize.html](<prototype/explorations/window-resize.html>) (exploration)
 - [s4-background.html](<prototype/screens/s4-background.html>) (prototype)
 - [s4-cache.html](<prototype/screens/s4-cache.html>) (prototype)
 - [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)
 - [s4-cost.html](<prototype/screens/s4-cost.html>) (prototype)
+- [s4-resize.html](<prototype/screens/s4-resize.html>) (prototype)
 - [s4-sidebar-cards.html](<prototype/screens/s4-sidebar-cards.html>) (prototype)
 - [s4-sidebar-details.html](<prototype/screens/s4-sidebar-details.html>) (prototype)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
@@ -887,7 +897,7 @@ On 2026-12-30 the maintainer combined the [sidebar studies](prototype/exploratio
 
 - ✅ Sessions and search
 
-**Shaped by** (7):
+**Shaped by** (8):
 
 - Keep MCP recovery in Settings
 - Link Cost charts to individual requests
@@ -896,6 +906,7 @@ On 2026-12-30 the maintainer combined the [sidebar studies](prototype/exploratio
 - Keep the sidebar filter visible outside View
 - Keep conversation details independent of unread state
 - Distinguish Workspace and folder groups without extra headers
+- Show a grip only at the active window edge
 
 **Draws** (5):
 

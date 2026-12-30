@@ -3,6 +3,7 @@ module github.com/jinhuang712/gotato/apps/desktop
 go 1.27.5
 
 require (
+	github.com/ebitengine/purego v0.11.1
 	github.com/egoist/mygo v1.0.0-beta.18
 	github.com/jinhuang712/gotato v0.4.0
 	github.com/jinhuang712/gotato/harness v0.2.0
@@ -17,7 +18,6 @@ require (
 	github.com/JohannesKaufmann/dom v0.3.1 // indirect
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2 // indirect
 	github.com/cloudflare/circl v1.6.2 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/jinhuang712/gotato/adapters/http v0.2.0 // indirect

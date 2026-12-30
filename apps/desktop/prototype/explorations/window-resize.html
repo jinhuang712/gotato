@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Window resize studies · Gotato</title>
+<style>
+  body { font: 14px system-ui; color-scheme: light dark; background: Canvas; color: CanvasText; }
+  iframe { border: 0; width: 100%; height: 245px; }
+  @media (max-width:1095px) { iframe { height: 405px; } }
+  @media (max-width:565px) { iframe { height: 740px; } }
+</style>
+<h3>A · Persistent corner grip</h3>
+<iframe title="Persistent grip" src="../screens/s4-resize.html?fixed"></iframe>
+<h3>B · Frame highlight</h3>
+<iframe title="Frame highlight" src="../screens/s4-resize.html?outline"></iframe>
+<h3>C · Three squares by the pointer</h3>
+<iframe title="Local grip" src="../screens/s4-resize.html"></iframe>

@@ -238,6 +238,8 @@ The active Session shows these cards.
 | The window is lower than `600pt` | The cards over the Composer stand as one line |
 | A row of `S6` would be too narrow for its name and its control | In Appearance, move the control below the name. If the marks no longer fit, keep the text of each choice. In Models, keep the switch beside the model name and wrap the values below. |
 
+Rest the pointer just inside an edge or corner for `170 ms` to see a [three-square grip](../prototype/screens/s4-resize.html). It runs parallel to an edge or diagonally across a corner. During a manual resize the squares spread slightly and the middle one turns blue. They stay together at the grab point until release, then fade over `190 ms`. Reduce Motion keeps spacing fixed and changes the ink immediately. The grip takes no input and stays the same size at every zoom.
+
 The smallest window is `640` by `480pt`, and grows wider past a zoom of `125%`, to `1022pt` at `200%`, so that Stop stays in reach beside the `Overview`. The sidebar and the `Overview` sliding over the conversation, with a backdrop, in a narrow window are not built.
 
 <a id="desktop-spec-uiux-context-profile-s7"></a>

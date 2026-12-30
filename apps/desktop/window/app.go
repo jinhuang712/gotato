@@ -110,6 +110,7 @@ type App struct {
 	// root is the whole window, lift the card the person drags over it, and
 	// cards the deck the cards stand in.
 	root  ui.Element
+	grip  resizeGrip
 	lift  lifting
 	cards cardsView
 	// files is what the open conversation changed and read, and taskCard its

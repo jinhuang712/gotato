@@ -72,6 +72,7 @@ func runWindow(session string) error {
 	// [CONCURRENCY] queue window creation before MyGo can queue a second launch.
 	mygo.App.WhenReady(func() {
 		win = newWindow(app)
+		app.TrackResize(win)
 		installWindowLifecycle(win, app.FlushDrafts, bringFront)
 		app.Start()
 		if session != "" {

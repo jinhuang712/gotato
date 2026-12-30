@@ -40,6 +40,7 @@ func (a *App) View() {
 		ui.Show(a.room.overviewMounted, func() {
 			ui.DynamicOn(a.convs.currentID, func(string) { a.overview() })
 		})
+		a.grip.view()
 	})
 	ui.Watch(a.convs.selected.Get, func(_, before string) {
 		a.convs.letGo(before)

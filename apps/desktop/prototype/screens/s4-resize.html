@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Window resize · Gotato</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<style>
+  body { margin: 20px; background: var(--desk); color: var(--text); font: 13px var(--font-ui); }
+  main { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit,minmax(245px,1fr)); }
+  article { position: relative; padding: 24px; background: var(--canvas); box-shadow: var(--shadow-composer); border-radius: 14px; }
+  aside { margin: 24px 0 10px; padding: 14px; color: var(--muted); border-radius: 12px; box-shadow: var(--shadow-composer); }
+  small { color: var(--text-2); }
+  i { position: absolute; right: 8.3px; bottom: 8.3px; width: 2.45px; height: 2.45px; border-radius: .6px;
+      translate: 50% 50%; color: var(--muted); background: currentColor; box-shadow: -3.35px 3.35px, 3.35px -3.35px;
+      opacity: 0; transition: opacity 190ms, box-shadow 180ms, background 180ms; }
+  .held i { background: #00add8; color: color-mix(in srgb,var(--text) 65%,transparent); box-shadow: -3.87px 3.87px, 3.87px -3.87px; }
+  .side i { bottom: 50%; right: 4.6px; box-shadow: 0 4.77px, 0 -4.77px; }
+  .hover i, .held i, .fixed i { opacity: 1; }
+  .outline i { display: none; }
+  .outline .held { outline: 2px solid #00add8; }
+  @media (prefers-reduced-motion:reduce) { i { transition: none; } }
+</style>
+<main>
+  <article>New conversation<aside>Ask anything</aside><small>Claude Sonnet 4.6</small><i></i></article>
+  <article class="hover">Split the chat window<aside>Reply</aside><small>Claude Sonnet 4.6</small><i></i></article>
+  <article class="held">Split the chat window<aside>Reply</aside><small>Claude Sonnet 4.6</small><i></i></article>
+  <article class="held side">Split the chat window<aside>Reply</aside><small>Claude Sonnet 4.6</small><i></i></article>
+</main>
+<p>At rest · Hover · Corner drag · Edge drag</p>
+<button>Light / Dark</button> <button>Release / Hold</button>
+<script>
+  document.body.className = location.search.slice(1);
+  const [theme, hold] = document.querySelectorAll('button');
+  const root = document.documentElement;
+  root.dataset.theme = matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light';
+  theme.onclick = () => root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  const samples = document.querySelectorAll('.held');
+  hold.onclick = () => samples.forEach(a => a.classList.toggle('held'));
+</script>
