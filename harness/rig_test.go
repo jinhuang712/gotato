@@ -213,8 +213,8 @@ func (r *rig) metadata(id string) map[string]string {
 }
 
 // blocked returns a fake model whose calls wait until release is called.
-func blocked(scripts ...testkit.Script) (*testkit.FakeModel, func()) {
-	model := testkit.NewFakeModel(scripts...)
+func blocked(script testkit.Script, more ...testkit.Script) (*testkit.FakeModel, func()) {
+	model := testkit.NewFakeModel(append([]testkit.Script{script}, more...)...)
 	gate := make(chan struct{})
 	model.Block = gate
 	var once sync.Once

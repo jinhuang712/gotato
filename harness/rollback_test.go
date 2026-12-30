@@ -116,7 +116,7 @@ func (r *rollbackRig) logged() []string {
 
 func newRollbackRig(t *testing.T) *rollbackRig {
 	t.Helper()
-	model, unblock := blocked()
+	model, unblock := blocked(testkit.Text("done"))
 	r := &rollbackRig{dataDir: t.TempDir(), flags: experimental.New(""), unblock: unblock}
 	on := true
 	if _, err := r.flags.Set(contract.SetExperimental{Remember: &on}); err != nil {
