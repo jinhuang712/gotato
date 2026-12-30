@@ -118,7 +118,11 @@ A table that arrived piece by piece fits the column once its reply ends, and aga
 
 An answer that comes late leaves the keyboard and the view with you: a refused message, a finished delete and the first list of models took them. A new conversation takes no Workspace that was made for another one.
 
-A refused answer to a suggested rule is said with that rule, where it stood under whichever one the card had turned to. Korean keeps the spaces between its words on the cards and beside a file in the composer. Unsent drafts are now isolated per conversation (with independent undo and input-method state, and persisted across restarts in a private `drafts.json` beside `window.json`), rescuing drafts via `Restore draft` when another client deletes a background conversation; files in a draft keep their numbers and renumber cleanly if the conversation already used a label.
+A refused answer to a suggested rule is said with that rule, where it stood under whichever one the card had turned to. Korean keeps the spaces between its words on the cards and beside a file in the composer.
+
+Each conversation keeps its own draft, undo history and input-method state. Desktop saves unsent text and attachments locally so you can resume after quitting. If another window deletes the conversation or saves a conflicting edit, look for Restore draft. Dismissing a recovered copy keeps it from reappearing after a late save. Files keep their labels unless the conversation already uses them.
+
+Desktop saves the 100 most recently edited conversation drafts. Pasted pictures larger than 512 KiB or beyond the shared 2 MiB limit stay out of the saved copy. Files added by path still need to be available when you return.
 
 A conversation whose stream broke during a task follows the list of conversations, where it said `Working` for good and the next message did not use the model you had picked. It keeps what it showed while it cannot be read again.
 
