@@ -9,7 +9,7 @@
 
 Pause at the edge or corner of the window to see three small squares. The middle square turns blue while you resize the window. All three disappear when you release the mouse. Cards show small squares near two of their corners, six to move the card and three to resize it, which part and light up while you hold it. The title, figures and bars of a card no longer shift under the pointer.
 
-Dragging files over the window brings a blue square to each corner of the composer.
+While you drag files over the window, the composer opens the place where they will land and says `Drop to attach` there. Before, a dark label covered its upper edge.
 
 While the context is compacted, the conversation shows the divider that will stand there. Its eight squares press together into four and then rest. Before, a compaction between two tasks did not show there while it ran.
 
