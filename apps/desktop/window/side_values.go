@@ -72,20 +72,19 @@ func (v *sideValues) bareUpdate(size string) {
 	}
 }
 
-// Dates that would read the same share one label and keep both times on hover.
+// Dates that would read the same share one label and keep both times on hover. A
+// running time comes first and hides the last update, so the created date stays
+// apart from it.
 func (v *sideValues) date(c cardSource, size string, kind sideDetail, at time.Time) {
 	if c.details&kind == 0 || at.IsZero() {
 		return
 	}
 	at = at.In(c.now.Location())
 	label := sideDate(at, c.now, size)
-	if size != sideMinimal && kind == showCreated && v.n > 0 {
-		prev := &v.items[v.n-1]
-		if prev.kind == showUpdated && prev.text == label {
-			v.created = at
-			prev.sidePart = sidePart{kind: showUpdated | showCreated, icons: showUpdated | showCreated}
-			return
-		}
+	if first := &v.items[0]; size != sideMinimal && kind == showCreated && first.kind == showUpdated && first.text == label {
+		v.created = at
+		first.sidePart = sidePart{kind: showUpdated | showCreated, icons: showUpdated | showCreated}
+		return
 	}
 	v.add(kind, sideValue{text: label, at: at})
 }

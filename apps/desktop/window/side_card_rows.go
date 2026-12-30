@@ -7,8 +7,8 @@ import (
 
 const (
 	// sideRowsMost is the most rows a card has under its title: one for its
-	// place and one for each value.
-	sideRowsMost = 6
+	// place and one for each value. A running time stands for the last update.
+	sideRowsMost = 5
 	// sideRowsGap is the room between two of them, in points.
 	sideRowsGap = 1
 	// placeOutdent brings the ink of a place's icon in line with the title, as
@@ -35,27 +35,31 @@ type sideRows struct {
 	n    int
 }
 
-// rows arranges what a card says under its title. The place has the first row,
-// and the last update its end. A running time takes the update to its own row,
-// the created date has one, and so do the figures of the conversation.
+// rows lays out the visible details. Elapsed time takes the place of the
+// last update on the card, while the tooltip keeps both. Only an update
+// can share a row with the source.
 func (f cardFacts) rows(ctx *ui.Context) sideRows {
 	var r sideRows
 	if f.minimal {
 		return r
 	}
 	elapsed, updated, created := f.values.with(showElapsed), f.values.with(showUpdated), f.values.with(showCreated)
+	if elapsed.kind != 0 {
+		updated = sideValue{}
+	}
 	if created.kind == updated.kind {
 		created = sideValue{}
 	}
 	if place := f.place(); place.kind != lineNone {
 		row := sideRow{place: place.icon}
-		if elapsed.kind == 0 && fitsPlace(ctx, place.text, updated) {
+		if fitsPlace(ctx, place.text, updated) {
 			row.right, updated = updated.sidePart, sideValue{}
 		}
 		r.add(row)
 	}
-	r.pair(ctx, elapsed, updated)
-	r.pair(ctx, created, sideValue{})
+	r.add(sideRow{left: elapsed.sidePart})
+	r.add(sideRow{left: updated.sidePart})
+	r.add(sideRow{left: created.sidePart})
 	r.pair(ctx, f.values.with(showExchanges), f.values.with(showContext))
 	return r
 }

@@ -40,23 +40,23 @@ func planAs(r sideRows) string {
 }
 
 // The place has the first row and the last update its end, while both fit whole.
-// A running time takes the update to a row of its own, the created date stands
-// alone unless it reads as the update does, and the figures share the last row.
+// A running time has a row of its own and hides the update, the created date stands
+// alone unless it reads as an update that shows, and the figures share the last row.
 // What does not fit beside the other goes under it.
 func TestCardRows(t *testing.T) {
 	const long = "a-folder-with-a-long-name"
 	started := liveFacts{since: fixedNow.Add(-2 * time.Minute)}
 	old := contract.SessionInfo{UpdatedAt: fixedNow.Add(-3 * day), CreatedAt: fixedNow.Add(-9 * day)}
 	sameDay := contract.SessionInfo{UpdatedAt: fixedNow.Add(-3 * day), CreatedAt: fixedNow.Add(-3*day - time.Hour)}
-	paused := old
-	paused.Pause = contract.PausePaused
+	paused, pausedDay := old, sameDay
+	paused.Pause, pausedDay.Pause = contract.PausePaused, contract.PausePaused
 	card := func(s contract.SessionInfo, state cardState, place string, details sideDetail) cardSource {
 		return cardSource{session: s, state: state, live: started, place: place, placeIcon: mono(iconFolder), now: fixedNow, details: details, known: true, exchanges: 18, share: 0.5}
 	}
 	huge := card(old, cardIdle, "", showExchanges|showContext)
 	huge.exchanges, huge.share = 1e15, 1e6
-	days := card(old, cardRunning, "", showElapsed|showUpdated)
-	days.live.since = fixedNow.Add(-26 * time.Hour)
+	unknown := card(old, cardRunning, "my-site", showElapsed|showUpdated)
+	unknown.live = liveFacts{}
 	side := drawSide(t, sideApp(nil, Prefs{}), sideSnapHeight)
 	for name, c := range map[string]struct {
 		card cardSource
@@ -66,22 +66,24 @@ func TestCardRows(t *testing.T) {
 		"the update under a long place":     {card(old, cardIdle, long, showUpdated), "place | bare updated"},
 		"a place alone":                     {card(old, cardIdle, "my-site", showStatus), "place"},
 		"the update alone":                  {card(old, cardDone, "", showUpdated), "bare updated"},
-		"a Run beside its update":           {card(old, cardRunning, "", showElapsed|showUpdated), "running, updated"},
-		"a Run under its place":             {card(old, cardRunning, "my-site", showElapsed|showUpdated), "place | running, updated"},
+		"a Run hides its update":            {card(old, cardRunning, "", showElapsed|showUpdated), "running"},
+		"a Run under its place":             {card(old, cardRunning, "my-site", showElapsed|showUpdated), "place | running"},
 		"a Run with no update":              {card(old, cardRunning, "my-site", showElapsed), "place | running"},
 		"a Run whose time is not shown":     {card(old, cardRunning, "my-site", showUpdated), "place, bare updated"},
 		"a Run that is paused":              {card(paused, cardRunning, "my-site", showElapsed|showUpdated), "place, bare updated"},
+		"a Run that is over":                {card(old, cardDone, "my-site", showElapsed|showUpdated), "place, bare updated"},
+		"a Run whose start is not known":    {unknown, "place, bare updated"},
 		"the created date apart":            {card(old, cardIdle, "my-site", showUpdated|showCreated), "place, updated | created"},
 		"the created date with no update":   {card(old, cardIdle, "my-site", showCreated), "place | created"},
 		"both dates as one":                 {card(sameDay, cardIdle, "x", showUpdated|showCreated), "place, updated+created"},
 		"both dates as one under the place": {card(sameDay, cardIdle, "my-site-and-more", showUpdated|showCreated), "place | updated+created"},
-		"both dates as one beside a Run":    {card(sameDay, cardRunning, "x", showElapsed|showUpdated|showCreated), "place | running, updated+created"},
+		"a shared date during a Run":        {card(sameDay, cardRunning, "x", showElapsed|showUpdated|showCreated), "place | running | created"},
+		"both dates as one while paused":    {card(pausedDay, cardRunning, "x", showElapsed|showUpdated|showCreated), "place, updated+created"},
 		"the figures":                       {card(old, cardIdle, "my-site", showUpdated|showExchanges|showContext), "place, bare updated | exchanges, context"},
 		"the exchanges alone":               {card(old, cardIdle, "my-site", showUpdated|showExchanges), "place, bare updated | exchanges"},
 		"the context alone":                 {card(old, cardIdle, "", showUpdated|showContext), "bare updated | context"},
 		"figures too wide for one row":      {huge, "exchanges | context"},
-		"a long Run over its update":        {days, "running | updated"},
-		"everything":                        {card(old, cardRunning, long, allDetails), "place | running, updated | created | exchanges, context"},
+		"everything":                        {card(old, cardRunning, long, allDetails), "place | running | created | exchanges, context"},
 	} {
 		for _, size := range []string{sideFull, sideCompact} {
 			if got := planAs(c.card.facts(size).rows(side.c)); got != c.want {
@@ -161,10 +163,10 @@ func TestOnlyALoneUpdateHasNoIcon(t *testing.T) {
 	}
 }
 
-// The last update has its icon while a running time or a created date of its own
-// shows too, and loses it as that goes: with a detail the person turns off, or with
-// a Run that is paused. The figures of the conversation are no times, and the
-// smallest card shows no second value.
+// The last update has its icon while a created date of its own shows too, and loses
+// it as that goes. A running time hides the update, which is back as the person
+// turns the time off or the Run is paused. The figures of the conversation are no
+// times, and the smallest card shows no second value.
 func TestUpdateKeepsItsIconBesideAnotherTime(t *testing.T) {
 	for _, state := range []cardState{cardIdle, cardRunning} {
 		runs := state == cardRunning
@@ -179,6 +181,13 @@ func TestUpdateKeepsItsIconBesideAnotherTime(t *testing.T) {
 				t.Errorf("runs %v, %s: the update has its icon: %v, want %v", runs, name, got, want)
 			}
 		}
+		hidden := func(name, text string) {
+			t.Helper()
+			settle(tt)
+			if tt.HasExactText(text) {
+				t.Errorf("%s: the update shows beside a running time", name)
+			}
+		}
 		choose := func(size, group string, details sideDetail) string {
 			a.prefs.change(func(p *Prefs) { p.SideSize, p.SideGroup, p.SideDetails = size, group, details.String() })
 			return fmt.Sprintf("%s by %s, %s", size, group, details)
@@ -189,10 +198,15 @@ func TestUpdateKeepsItsIconBesideAnotherTime(t *testing.T) {
 					details sideDetail
 					icon    bool
 				}{
-					{showUpdated, false}, {showUpdated | showElapsed, runs}, {showUpdated, false}, {showUpdated | showCreated, true},
-					{showUpdated | showExchanges | showContext, false}, {allDetails, true}, {usualDetails, runs},
+					{showUpdated, false}, {showUpdated | showElapsed, false}, {showUpdated, false}, {showUpdated | showCreated, true},
+					{showUpdated | showExchanges | showContext, false}, {allDetails, true}, {usualDetails, false},
 				} {
-					marked(choose(size, group, c.details), "Nov 27, 2026", c.icon)
+					name := choose(size, group, c.details)
+					if runs && c.details&showElapsed != 0 {
+						hidden(name, "Nov 27, 2026")
+						continue
+					}
+					marked(name, "Nov 27, 2026", c.icon)
 				}
 			}
 			// The long title reaches up to the value, which leaves no room for an icon.
@@ -205,7 +219,7 @@ func TestUpdateKeepsItsIconBesideAnotherTime(t *testing.T) {
 		}
 		if runs {
 			name := choose(sideFull, groupNone, usualDetails)
-			marked(name, "Nov 27, 2026", true)
+			hidden(name, "Nov 27, 2026")
 			list := slices.Clone(a.convs.sessions.Peek())
 			list[0].Pause = contract.PausePaused
 			a.convs.sessions.hear(list)

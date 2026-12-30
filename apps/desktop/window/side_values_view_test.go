@@ -98,23 +98,36 @@ func (c detailedCard) ends(detail sideDetail, beside string) {
 // that belong together share a row.
 func (c detailedCard) whole() {
 	c.t.Helper()
-	pairs := map[sideDetail]sideDetail{showElapsed: showUpdated, showExchanges: showContext}
 	for detail, text := range c.texts {
 		box, whole := c.box(text), c.c.ShapeText(text, figureLook, 0).Width
 		if sameRow(box, c.title) || box.X+box.W > cardEnd+offGuide || box.W < whole-offGuide {
 			c.t.Errorf("%s: %q is cut or beside the title at %v", c.name, text, box)
 		}
 		for other, next := range c.texts {
-			if other > detail && sameRow(box, c.box(next)) != (pairs[detail] == other) {
+			if other > detail && sameRow(box, c.box(next)) != (detail == showExchanges && other == showContext) {
 				c.t.Errorf("%s: %s and %s share a row or are apart", c.name, detail, other)
 			}
 		}
 	}
 }
 
+// timed checks that a running time hides the last update, and takes the update
+// from the details that show.
+func (c detailedCard) timed() {
+	c.t.Helper()
+	if _, runs := c.texts[showElapsed]; !runs {
+		return
+	}
+	if text, chosen := c.texts[showUpdated]; chosen && c.HasExactText(text) {
+		c.t.Errorf("%s: the update shows beside a running time", c.name)
+	}
+	delete(c.texts, showUpdated)
+}
+
 // arranged checks a card of a larger size, whose place is that given or none.
 func (c detailedCard) arranged(place string) {
 	c.t.Helper()
+	c.timed()
 	c.whole()
 	c.starts(showElapsed, 1)
 	c.starts(showCreated, 1)
@@ -124,10 +137,7 @@ func (c detailedCard) arranged(place string) {
 	} else {
 		c.starts(showContext, 1)
 	}
-	elapsed, runs := c.texts[showElapsed]
 	switch {
-	case runs:
-		c.ends(showUpdated, elapsed)
 	case place != "":
 		c.ends(showUpdated, place)
 	case c.texts[showCreated] != "":

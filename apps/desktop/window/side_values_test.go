@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -25,7 +26,16 @@ func TestSidebarDatesAndRunTimeAreIndependent(t *testing.T) {
 			}
 		}
 	}
-	want("2 min", "09:59")
+	gone := func(why string, values ...string) {
+		t.Helper()
+		for _, v := range values {
+			if tt.HasExactText(v) {
+				t.Errorf("%s left %q in %q", why, v, tt.Texts())
+			}
+		}
+	}
+	want("2 min")
+	gone("a running time", "09:59")
 	set := func(choice string) {
 		t.Helper()
 		a.prefs.change(func(p *Prefs) {
@@ -36,20 +46,56 @@ func TestSidebarDatesAndRunTimeAreIndependent(t *testing.T) {
 		settle(tt)
 	}
 	set("running,created,updated")
-	want("2 min", "09:59", "Nov 25, 2026")
+	want("2 min", "Nov 25, 2026")
+	gone("a running time", "09:59")
+	set("created,updated")
+	want("09:59", "Nov 25, 2026")
+	gone("disabling the running time", "2 min")
 	set("created")
 	want("Nov 25, 2026")
-	if tt.HasExactText("2 min") || tt.HasExactText("09:59") {
-		t.Error("disabling time fields left them on the card")
-	}
-	set("running")
+	gone("disabling the times", "2 min", "09:59")
+	set("running,updated")
 	want("2 min")
 	list[0].Pause = contract.PausePaused
 	a.convs.sessions.hear(list)
 	settle(tt)
-	if tt.HasExactText("2 min") {
-		t.Error("a paused task still shows a running timer")
+	want("09:59")
+	gone("a pause", "2 min")
+}
+
+// Only Created has an icon when the timer hides an identical update date.
+// The tooltip and accessible description retain both timestamps.
+func TestSidebarRunTimeSplitsASharedDate(t *testing.T) {
+	const shared, exact = "Nov 27, 2026", "Last updated Fri, Nov 27, 2026, 10:00\nCreated Fri, Nov 27, 2026, 09:00"
+	a := cardApp(t, Prefs{SideDetails: "running,updated,created"})
+	list := a.convs.sessions.Peek()[:1]
+	list[0].UpdatedAt, list[0].CreatedAt = fixedNow.Add(-3*day), fixedNow.Add(-3*day-time.Hour)
+	a.convs.sessions.hear(list)
+	tt := ui.NewTester(a.View, sideSnapWidth, sideSnapHeight)
+	check := func(name string, icons int) {
+		t.Helper()
+		settle(tt)
+		box := boxOf(t, tt, shared)
+		for i := range 2 {
+			slot := ui.Rect{X: box.X - float32((i+1)*(valueIcon+valueGap)), Y: box.Y, W: valueIcon, H: box.H}
+			if got := inkedIn(tt, slot); got != (i < icons) {
+				t.Errorf("%s: icon %d from the date shows: %v", name, i+1, got)
+			}
+		}
+		cards := tt.AccessAll()
+		at := slices.IndexFunc(cards, func(i ui.AccessInfo) bool { return i.Role == ui.RoleButton && strings.Contains(i.Name, list[0].Title) })
+		if at < 0 {
+			t.Fatalf("%s: no card in %+v", name, cards)
+		}
+		if card := cards[at]; strings.Count(card.Name, shared) != 1 || !strings.Contains(card.Description, exact) {
+			t.Errorf("%s: the card reads %q, %q", name, card.Name, card.Description)
+		}
 	}
+	check("running", 1)
+	list = slices.Clone(list)
+	list[0].Pause = contract.PausePaused
+	a.convs.sessions.hear(list)
+	check("paused", 2)
 }
 
 func TestSidebarCalendarRollsOverInLocalTime(t *testing.T) {
