@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -94,12 +95,11 @@ const (
 	lineText
 )
 
-// cardLine is one line under a card's title, and what stands at its end:
-// words, or the pin of a pinned card.
+// cardLine is one line under a card's title. A place has its icon on the left.
 type cardLine struct {
 	kind      lineKind
 	text, end string
-	pin       bool
+	icon      *ui.SVG
 }
 
 // cardLinesMost is the most lines a card has under its title.
@@ -118,16 +118,14 @@ type cardFacts struct {
 	paused   bool
 }
 
-// cardSource is what a card is made from: its Session, the state of it, what
-// its Run does, which the card of a running one alone reads, the name of
-// the place it works in, or "", whether it stands under Pinned, and how many
-// background tasks of its conversation run.
+// cardSource holds the Session, its state and activity, and the details to
+// show on a card. The place and its icon appear outside the place's group.
 type cardSource struct {
 	session   contract.SessionInfo
 	state     cardState
 	live      liveFacts
 	place     string
-	pinned    bool
+	placeIcon *ui.SVG
 	tasks     int
 	now       time.Time
 	details   sideDetail
@@ -178,7 +176,7 @@ func (c cardSource) facts(size string) cardFacts {
 // lines are the lines under the card's title at a size. One with no text is
 // left out of the card.
 func (c cardSource) lines(size string) []cardLine {
-	place, tasks := cardLine{kind: linePlace, text: c.place, pin: c.pinned}, c.tasksLine()
+	place, tasks := cardLine{kind: linePlace, text: c.place, icon: c.placeIcon}, c.tasksLine()
 	if size == sideMinimal {
 		return nil
 	}

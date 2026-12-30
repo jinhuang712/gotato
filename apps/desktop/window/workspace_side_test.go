@@ -203,3 +203,67 @@ func TestNoWorkspaceChangesNothingInTheSidebar(t *testing.T) {
 		t.Error("a chevron of a Workspace shows with none")
 	}
 }
+
+// The separator belongs to the first plain group only when Workspaces are
+// visible above it. Sorting, folding and filtering can all move that boundary.
+func TestWorkspaceAndFolderBoundary(t *testing.T) {
+	l := listing{places: places{spaces: spaceSpaces()}, now: fixedNow}
+	for _, c := range []struct {
+		prefs Prefs
+		first string
+	}{
+		{Prefs{}, betaDir},
+		{Prefs{SideSort: sortName, Folded: []string{taxesDir, alphaDir}}, alphaDir},
+		{Prefs{SideOrder: []string{alphaDir, betaDir}}, alphaDir},
+		{Prefs{SideShow: showRunning}, ""},
+		{Prefs{SideGroup: groupDate}, ""},
+		{Prefs{SideGroup: groupNone}, ""},
+	} {
+		l.prefs = c.prefs
+		var boundaries []string
+		for _, it := range arrange(spaceSessions(), l) {
+			if it.afterWorkspaces {
+				boundaries = append(boundaries, it.key)
+			}
+		}
+		var want []string
+		if c.first != "" {
+			want = []string{"folder:" + c.first}
+		}
+		if !slices.Equal(boundaries, want) {
+			t.Errorf("boundary at %v, want %v", boundaries, want)
+		}
+	}
+}
+
+// Outside their own group the cards carry the same place marks, even when
+// a Workspace and a folder share a name.
+func TestSidebarPlaceMarks(t *testing.T) {
+	a := spaceSnapApp(Prefs{})
+	list := []contract.SessionInfo{
+		at("named", taxesDir, day, time.Hour),
+		at("plain", "/Users/sam/Taxes", day, time.Hour),
+		at("free", "", day, time.Hour),
+	}
+	a.convs.sessions.hear(list)
+	pins := map[string]time.Time{"named": fixedNow, "plain": fixedNow, "free": fixedNow}
+	for _, p := range []Prefs{{SideGroup: groupNone}, {SideGroup: groupDate}, {Pinned: pins}} {
+		a.prefs.Set(p)
+		tick := ui.NewSignal(0)
+		got := map[string]*ui.SVG{}
+		for _, it := range a.side.sideLines(tick) {
+			if it.kind != itemRow {
+				continue
+			}
+			f := a.side.cardSourceOf(it, tick).facts(sideCompact)
+			line := f.lines[0]
+			if line.kind != linePlace || line.text != map[string]string{"named": "Taxes", "plain": "Taxes", "free": "Conversations"}[it.session] {
+				t.Errorf("place of %s: %+v", it.session, line)
+			}
+			got[it.session] = line.icon
+		}
+		if got["named"] != iconWorkspace || got["plain"] != iconFolder || got["free"] != iconNoFolder {
+			t.Errorf("wrong place marks for %q, %d pinned", p.SideGroup, len(p.Pinned))
+		}
+	}
+}

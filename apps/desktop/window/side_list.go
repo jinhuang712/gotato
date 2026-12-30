@@ -22,6 +22,11 @@ func (b *sidebar) conversations() {
 	c := ui.Current()
 	list := ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, r ui.ListRow) {
 		b.order.takeGroups(r.Element(), it)
+		if it.afterWorkspaces {
+			// Keep the divider in the gap when the header is lifted.
+			ui.Box().IgnoreInput(true).Style(style.Position(style.Absolute), style.Top(headTopUsual/2),
+				style.Left(rowPad), style.Right(rowPad), style.Height(1), style.Background(colors.line2))
+		}
 		b.sideRow(it, tick)
 	})
 	b.order.list = orderedList{shown: items.Peek, tick: tick, tall: func(it sideItem) float32 {

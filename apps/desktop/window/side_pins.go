@@ -74,7 +74,9 @@ func (l listing) pinnedLines(pins []contract.SessionInfo) []sideItem {
 	}
 	lines := []sideItem{head}
 	for _, s := range pins {
-		lines = append(lines, sideItem{kind: itemRow, key: s.ID, session: s.ID, sub: l.places.name(s.Workspace), pinned: true})
+		item := l.placeRow(s)
+		item.pinned = true
+		lines = append(lines, item)
 	}
 	return lines
 }

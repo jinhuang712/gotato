@@ -82,7 +82,10 @@ func (b *sidebar) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	s, _ := a.convs.session(it.session)
 	s = a.convs.withEvents(s)
 	prefs, now := a.prefs.Get(), a.now()
-	c := cardSource{session: s, state: stateOf(s, prefs, now), now: now, details: prefs.sideDetails(), place: it.sub, pinned: it.pinned, tasks: a.tasks.running(s.ID)}
+	c := cardSource{session: s, state: stateOf(s, prefs, now), now: now, details: prefs.sideDetails(), place: it.sub, tasks: a.tasks.running(s.ID)}
+	if it.sub != "" {
+		c.placeIcon = a.spaces.places().icon(s.Workspace)
+	}
 	if s.Running {
 		c.live = a.convs.live(s)
 	}
@@ -224,12 +227,12 @@ func sideUnder(c sideCard) {
 func sideLine(at int, line cardLine, ink style.Color) {
 	over, look := lineOver(line.kind), lineLook(line.kind, ink)
 	indent, gap := float32(rowIndent), float32(gapTight)
-	if line.pin {
+	if line.icon != nil {
 		indent, gap = 0, headGap
 	}
 	ui.Row().Key(at).Style(style.Margin(over, 0, 0, indent), style.Gap(gap), style.NoShrink(true)).Children(func() {
-		if line.pin {
-			markSlot(func() { iconIn(iconFolder, colors.muted, iconSmall) })
+		if line.icon != nil {
+			sidePlaceMark(line.icon, iconSmall)
 		}
 		ui.Text(line.text).Style(look, style.Grow(1), style.MinWidth(0))
 		if line.end != "" {

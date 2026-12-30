@@ -53,6 +53,8 @@ type sideItem struct {
 	grouped bool
 	// aloft says the line is drawn on the pointer, with its group.
 	aloft bool
+	// afterWorkspaces marks the first plain group below the named Workspaces.
+	afterWorkspaces bool
 	// first says that a header is the list's first line, which has less room
 	// over it.
 	first bool
@@ -78,12 +80,23 @@ func titleOf(s contract.SessionInfo) string {
 	return "New conversation"
 }
 
+const conversationsGroup = "Conversations"
+
+// placeRow names a conversation's group when its header isn't there to do so.
+func (l listing) placeRow(s contract.SessionInfo) sideItem {
+	name := conversationsGroup
+	if s.Workspace != "" {
+		name = l.places.name(s.Workspace)
+	}
+	return sideItem{kind: itemRow, key: s.ID, session: s.ID, sub: name}
+}
+
 // twoLines makes a row of each Session that names its folder under its
 // title, as the lists with no folder groups do.
 func (l listing) twoLines(list []contract.SessionInfo) []sideItem {
 	items := make([]sideItem, 0, len(list))
 	for _, s := range list {
-		items = append(items, sideItem{kind: itemRow, key: s.ID, session: s.ID, sub: l.places.name(s.Workspace)})
+		items = append(items, l.placeRow(s))
 	}
 	return items
 }

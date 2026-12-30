@@ -43,11 +43,12 @@ func (b *sidebar) spaceLink(it sideItem) {
 	a := b.a
 	link := ui.ButtonBase().Key("open").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, spaceEndPad, 0, rowPad), style.Radius(radiusControl),
 		style.TextColor(colors.muted), style.When(b.spaceShows(it.space), style.TextColor(colors.text)), ground)
+	link.Tooltip("Open workspace · " + it.name)
 	link.Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
 			ui.Row().Style(style.Gap(headGap), style.MinWidth(0), style.Margin(0, spaceNamePad, 0, 0)).Children(func() {
-				headMark(iconWorkspace)
-				headName(it.name).Style(style.When(b.spaceShows(it.space), style.TextColor(colors.text)))
+				sidePlaceMark(iconWorkspace, headIcon)
+				headName(it.name).Style(style.TextColor(colors.text2), style.When(b.spaceShows(it.space), style.TextColor(colors.text)))
 			})
 			b.spaceChevron(it)
 			ui.Spacer()

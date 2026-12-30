@@ -53,12 +53,28 @@ func (b *sidebar) folderHead(it sideItem) {
 		head := ui.ButtonBase().Key("fold").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, rowPad),
 			style.Radius(radiusControl), style.TextColor(colors.muted), ground)
 		if it.path != "" {
-			head.Tooltip(b.a.short(it.path))
+			head.Tooltip("Folder · " + b.a.short(it.path))
 		}
 		head.Children(func() { b.folderLine(it) })
 		head.OnClick(func() { b.toggleFold(it.path) })
 		b.headMenu(head, it.path)
 		b.newHere(it.path)
+	})
+}
+
+// The Workspace grid uses the same ink under a title as in a group header.
+var workspaceInk = style.LightDark(style.Hex("#307a82"), style.Hex("#77c2ca"))
+
+func sidePlaceMark(svg *ui.SVG, size float32) {
+	name, ink := "Folder", colors.muted
+	switch svg {
+	case iconWorkspace:
+		name, ink = "Workspace", workspaceInk
+	case iconNoFolder:
+		name = noFolder
+	}
+	markSlot(func() {
+		ui.Icon(svg).Label(name).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.TextColor(ink))
 	})
 }
 

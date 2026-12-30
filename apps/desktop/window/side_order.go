@@ -113,8 +113,10 @@ func (o *ordering) takeGroups(el ui.Element, it sideItem) {
 				delete(o.heads, it.path)
 			}
 		})
+	} else if it.dragged() {
+		// dragHead hides the header itself and leaves the divider in the list.
+		el.Style(style.When(func() bool { return o.lifted(it) }, style.Opacity(0)))
 	}
-	el.Style(style.When(func() bool { return o.lifted(it) }, style.Opacity(0)))
 	el.OnDragMove(func(g heldGroup, at ui.Point) {
 		o.carryGroup(at)
 		o.passOver(string(g), it.key, at.Y-el.LayoutBounds().Y)
