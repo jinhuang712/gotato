@@ -364,9 +364,9 @@ func TestViewResultFitsOneMessage(t *testing.T) {
 	}
 }
 
-// A file that is no image is refused from its head, not read whole.
+// A file that is no image is refused from its head, not read whole. It runs
+// alone, since the memory it reads is that of the whole process.
 func TestViewReadsOnlyTheHeadOfAFileThatIsNoImage(t *testing.T) {
-	t.Parallel()
 	s, ws := newTestSandbox(t)
 	const size = 256 << 20
 	path := filepath.Join(ws, "disk.img")
