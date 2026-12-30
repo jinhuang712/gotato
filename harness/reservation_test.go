@@ -26,13 +26,16 @@ type reservedRig struct {
 	parent, id string
 	pinning    chan struct{}
 	pinned     chan error
+	// answer lets the model answer.
+	answer func()
 }
 
-func newReservedRig(t *testing.T, scripts ...testkit.Script) *reservedRig {
+func newReservedRig(t *testing.T, script testkit.Script, more ...testkit.Script) *reservedRig {
 	t.Helper()
-	r := &reservedRig{pinning: make(chan struct{}), pinned: make(chan error, 1)}
+	model, answer := blocked(script, more...)
+	r := &reservedRig{pinning: make(chan struct{}), pinned: make(chan error, 1), answer: answer}
 	var first sync.Once
-	r.rig = newRig(t, testkit.NewFakeModel(scripts...), func(c *testConfig) {
+	r.rig = newRig(t, model, func(c *testConfig) {
 		c.Registry = pinsWith(func(models.SessionID, string) (release func(), err error) {
 			first.Do(func() {
 				close(r.pinning)
@@ -41,6 +44,7 @@ func newReservedRig(t *testing.T, scripts ...testkit.Script) *reservedRig {
 			return nil, err
 		})
 	})
+	t.Cleanup(answer)
 	r.parent = r.stores(map[string]string{contract.SessionCollabGroup: "group"})
 	r.id = r.stores(map[string]string{
 		contract.SessionCollabGroup: "group", contract.SessionParent: r.parent, contract.SessionSpawnMode: contract.SpawnModeNotify,
@@ -228,7 +232,9 @@ func TestAMessageWaitsForARunThatIsOnlyReserved(t *testing.T) {
 			if message == nil {
 				return
 			}
+			// A Run that ended before the message came would leave it to another.
 			got := <-message
+			r.answer()
 			if c.stopped {
 				r.wantRefused("the message", got, "the user stopped it")
 			} else if got.status != http.StatusAccepted || got.Queued != c.queued {
