@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -165,11 +164,56 @@ func resumeByHeader(epoch string, k int) (string, map[string]string) {
 	return "?record_epoch=" + epoch, map[string]string{"Last-Event-ID": strconv.Itoa(k)}
 }
 
-// cutAndResume plays task once, with one reader that never lets go and one
-// that is cut after its k-th stored Event and reconnects after k, with the
-// epoch it was told, by Last-Event-ID or by the after parameter. It returns the
-// Events of the uncut reader and of the cut one, the two parts joined.
-func cutAndResume(t *testing.T, task reftasks.Task, k int, resume resumeStyle) (uncut, resumed []storedFrame) {
+// cutReader is a client that is cut after its k-th stored Event and reconnects
+// after k, with the epoch it was told.
+type cutReader struct {
+	k      int
+	resume resumeStyle
+	epoch  string
+	frames *frames
+	cut    context.CancelFunc
+	// before is what it read until the cut, and after what reads on.
+	before []storedFrame
+	after  *follower
+}
+
+// readAndResume reads until the cut, cuts the connection and opens the next.
+func (c *cutReader) readAndResume(t *testing.T, server *httptest.Server, id string) {
+	t.Helper()
+	c.before = readStored(t, c.frames, c.k)
+	c.cut()
+	query, headers := c.resume(c.epoch, c.k)
+	resp, rf, _ := openSession(t, server, id, query, headers)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("resume after %d: %d", c.k, resp.StatusCode)
+	}
+	c.after = follow(rf)
+}
+
+// read is what it read before the cut and after, up to the Event last: no gap,
+// no repeat. Deltas sent before the cut are not sent again: those of the resumed
+// stream all follow a stored Event numbered at least k.
+func (c *cutReader) read(t *testing.T, last uint64) []storedFrame {
+	t.Helper()
+	var after []storedFrame
+	if uint64(c.k) < last {
+		after = c.after.reached(t, last)
+	}
+	c.after.mu.Lock()
+	defer c.after.mu.Unlock()
+	for _, d := range c.after.deltas {
+		if number, _ := d["number"].(float64); uint64(number) < uint64(c.k) {
+			t.Errorf("the resumed stream sent a delta that follows Event %v, before the cut at %d", number, c.k)
+		}
+	}
+	return slices.Concat(c.before, after)
+}
+
+// cutAndResume plays task once, with one reader that never lets go and one for
+// each of cuts, in their order, that is cut after that many stored Events. It
+// returns the Events of the uncut reader, and of each cut one its two parts
+// joined.
+func cutAndResume(t *testing.T, task reftasks.Task, cuts ...int) (uncut []storedFrame, resumed [][]storedFrame) {
 	t.Helper()
 	server, runner := taskRunner(t, task)
 	created, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: task.Name, Messages: task.History})
@@ -182,48 +226,38 @@ func cutAndResume(t *testing.T, task reftasks.Task, k int, resume resumeStyle) (
 	startOf(t, uf)
 	whole := follow(uf)
 
-	_, cf, cancel := openSession(t, server, id, "", nil)
-	start := startOf(t, cf)
-	if start.RecordEpoch == "" {
-		t.Fatal("no epoch")
+	readers := make([]*cutReader, len(cuts))
+	for i, k := range cuts {
+		r := &cutReader{k: k, resume: resumeByAfter}
+		if k%2 == 0 {
+			r.resume = resumeByHeader
+		}
+		_, r.frames, r.cut = openSession(t, server, id, "", nil)
+		if r.epoch = startOf(t, r.frames).RecordEpoch; r.epoch == "" {
+			t.Fatal("no epoch")
+		}
+		readers[i] = r
 	}
 
 	final := make(chan uint64, 1)
 	go func() { final <- playTask(t, server, runner, task, id) }()
-
-	firstPart := readStored(t, cf, k)
-	cancel() // the connection is cut here
-	query, headers := resume(start.RecordEpoch, k)
-	resp, rf, _ := openSession(t, server, id, query, headers)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("resume after %d: %d", k, resp.StatusCode)
+	for _, r := range readers {
+		r.readAndResume(t, server, id)
 	}
-	again := follow(rf)
-
 	last := <-final
 	if last == 0 {
 		t.FailNow()
 	}
 	uncut = whole.reached(t, last)
-	var secondPart []storedFrame
-	if uint64(k) < last {
-		secondPart = again.reached(t, last)
+	for _, r := range readers {
+		resumed = append(resumed, r.read(t, last))
 	}
-
-	// What the cut reader read before the cut, and after: no gap, no repeat.
-	resumed = append(append([]storedFrame(nil), firstPart...), secondPart...)
-
-	// Deltas sent before the cut are not sent again: those of the resumed
-	// stream all follow a stored Event numbered at least k.
-	again.mu.Lock()
-	for _, d := range again.deltas {
-		if number, _ := d["number"].(float64); uint64(number) < uint64(k) {
-			t.Errorf("the resumed stream sent a delta that follows Event %v, before the cut at %d", number, k)
-		}
-	}
-	again.mu.Unlock()
 	return uncut, resumed
 }
+
+// cutsOfAPlay is how many readers are cut in one play of a task, each in
+// another part of it.
+const cutsOfAPlay = 4
 
 // TestStreamCutAtEveryEventResumesEqualToAnUncutOne is the Phase 5 exit test,
 // over HTTP: for each Event of each reference task, a Session's stream is cut
@@ -236,27 +270,31 @@ func TestStreamCutAtEveryEventResumesEqualToAnUncutOne(t *testing.T) {
 	for _, task := range reftasks.ReferenceTasks() {
 		t.Run(task.Name, func(t *testing.T) {
 			t.Parallel()
-			calibration, _ := cutAndResume(t, task, 1, resumeByHeader)
+			calibration, _ := cutAndResume(t, task)
 			total := len(calibration)
 			if total < 6 {
 				t.Fatalf("a play made only %d Events", total)
 			}
 			t.Logf("%d Events, a cut after each", total)
-			for k := 1; k <= total; k++ {
-				t.Run(strconv.Itoa(k), func(t *testing.T) {
+			plays := (total + cutsOfAPlay - 1) / cutsOfAPlay
+			for first := 1; first <= plays; first++ {
+				var cuts []int
+				for k := first; k <= total; k += plays {
+					cuts = append(cuts, k)
+				}
+				t.Run(strings.Trim(fmt.Sprint(cuts), "[]"), func(t *testing.T) {
 					t.Parallel()
-					resume := resumeByAfter
-					if k%2 == 0 {
-						resume = resumeByHeader
-					}
-					uncut, resumed := cutAndResume(t, task, k, resume)
+					uncut, resumed := cutAndResume(t, task, cuts...)
 					for i, e := range uncut {
 						if e.number != uint64(i+1) {
-							t.Fatalf("cut after %d: the uncut stream has Event %d at place %d", k, e.number, i+1)
+							t.Fatalf("cuts after %v: the uncut stream has Event %d at place %d", cuts, e.number, i+1)
 						}
 					}
-					if got, want := normalized(resumed), normalized(uncut); !reflect.DeepEqual(got, want) {
-						t.Fatalf("cut after %d: the resumed stream differs from the uncut one (%d Events, uncut %d); first difference: %s", k, len(got), len(want), firstDifference(got, want))
+					want := normalized(uncut)
+					for i, k := range cuts {
+						if got := normalized(resumed[i]); !slices.Equal(got, want) {
+							t.Errorf("cut after %d: the resumed stream differs from the uncut one (%d Events, uncut %d); first difference: %s", k, len(got), len(want), firstDifference(got, want))
+						}
 					}
 				})
 			}
