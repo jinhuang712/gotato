@@ -1,13 +1,63 @@
 package window
 
 import (
+	"slices"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// sectionStarts gives the first key of each visible section. The toolbar
-// owns the first divider. Keeping boundaries out of sideItem lets a card
-// move across a boundary without losing an in-progress rename.
+// The room over a line of the list, in points: over the first line of a section,
+// over the list's first line, which has the room under the toolbar too, and over
+// a header that follows the conversations of another group.
+const (
+	sectionRoom = 20
+	firstRoom   = sectionRoom - sidePad
+	groupRoom   = 6
+)
+
+// The two tiles over a section, in points. Each is a tile of a Workspace's grid:
+// its side, its corner and the gap after it. tilesRise is how far their top stands
+// over the end of the room, halfway between the words over and under them.
+const (
+	tileSide   = 3
+	tileCorner = 0.75
+	tileGap    = 1
+	tilesRise  = 12
+	tileAlpha  = 0.3
+)
+
+// tileInk is the quiet ink of the two tiles.
+var tileInk = style.LightDark(lightColors.text.Alpha(tileAlpha), darkColors.text.Alpha(tileAlpha))
+
+// lineGap is the room over a line of the list, and whether a section starts there.
+type lineGap struct {
+	room   float32
+	starts bool
+}
+
+// lineGaps gives the lines that have room over them, by key. Keeping the room out
+// of sideItem lets a card move across a boundary without losing an in-progress
+// rename.
+func lineGaps(items []sideItem) map[string]lineGap {
+	gaps := map[string]lineGap{}
+	starts := sectionStarts(items)
+	for i, it := range items {
+		switch {
+		case !slices.Contains(starts, it.key):
+			if it.heads() && items[i-1].kind == itemRow {
+				gaps[it.key] = lineGap{room: groupRoom}
+			}
+		case i == 0:
+			gaps[it.key] = lineGap{firstRoom, true}
+		default:
+			gaps[it.key] = lineGap{sectionRoom, true}
+		}
+	}
+	return gaps
+}
+
+// sectionStarts gives the first key of each visible section.
 func sectionStarts(items []sideItem) []string {
 	var starts []string
 	var last itemKind
@@ -36,27 +86,16 @@ func (it sideItem) startsSection(last itemKind) bool {
 	}
 }
 
-// lineTop is how far under the top of a line the hairline over its section
-// stands: in the room over a header, or halfway between two cards.
-func (it sideItem) lineTop() float32 {
-	if it.kind == itemRow {
-		return -(sideRowGap + cardBelow) / 2
-	}
-	return headTopUsual / 2
-}
-
-// sectionLine builds the hairline between two sections, top under the top of what
-// holds it. It takes no room and no input.
-func sectionLine(top float32) ui.Element {
-	return ui.Box().IgnoreInput(true).Style(style.Position(style.Absolute), style.Top(top),
-		style.Left(rowPad), style.Right(rowPad), style.Height(1), style.Background(colors.line))
-}
-
-// toolbarLine builds the hairline between the toolbar and the list, while the list
-// has a section. It stands in the room under the toolbar's buttons, so the list
-// scrolls under it and keeps its height.
-func toolbarLine(starts ui.Reader[[]string]) {
-	ui.Box().Style(style.Height(0), style.NoShrink(true), style.Margin(0, sidePad)).Children(func() {
-		sectionLine(-sidePad / 2).Hidden(func() bool { return len(starts.Get()) == 0 })
-	})
+// partSections gives a line of the list, whose element is el, the room over it,
+// and draws the two tiles in the room over a section, in the middle of the list.
+func partSections(el ui.Element, gap func() lineGap) {
+	el.Style(style.Dynamic(func() style.Attr { return style.Padding(gap().room, 0, 0, 0) }))
+	ui.Row().IgnoreInput(true).Hidden(func() bool { return !gap().starts }).
+		Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Justify(style.Center), style.Gap(tileGap),
+			style.Dynamic(func() style.Attr { return style.Top(gap().room - tilesRise) })).
+		Children(func() {
+			for range 2 {
+				ui.Box().Style(style.Width(tileSide), style.Height(tileSide), style.Radius(tileCorner), style.Background(tileInk))
+			}
+		})
 }

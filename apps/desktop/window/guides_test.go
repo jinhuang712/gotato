@@ -104,9 +104,8 @@ func TestTheActionsOfSettingsStandOnTheGuidesOfTheirPage(t *testing.T) {
 }
 
 // Every row of the sidebar starts its text where New conversation does: the
-// titles of conversations and the lines under them, and Settings. The names of
-// folders and Workspaces and Pinned stand in one column of their own, after
-// their chevrons.
+// titles of conversations and the lines under them, the names of folders and
+// Workspaces, Pinned, and Settings.
 func TestSidebarTextColumns(t *testing.T) {
 	for _, size := range sideSizes {
 		a := cardApp(t, Prefs{SideSize: size.value})
@@ -115,9 +114,9 @@ func TestSidebarTextColumns(t *testing.T) {
 		settle(tt)
 		guide := boxOf(t, tt, "New conversation").X
 		inLine(t, tt, guide, "Search", "升级依赖", "整理发票", "修登录页的报错", "Settings")
-		inLine(t, tt, nameStart, "Pinned", "发票")
+		inLine(t, tt, guide, "Pinned", "发票")
 		if size.value == sideMinimal {
-			inLine(t, tt, nameStart, "my-site")
+			inLine(t, tt, guide, "my-site")
 		}
 	}
 	spaces := ui.NewTester(spaceSnapApp(Prefs{}).View, sideSnapWidth, snapHeight)

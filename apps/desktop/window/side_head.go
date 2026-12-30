@@ -7,16 +7,13 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The sizes of a group's header, in points: its height, the room over it
-// and over the first one, the size of the small plus and of the column of the
-// chevron, the room before that column, the size of the chevron in it, and how
-// faint and how wide the name of a parent folder is.
+// The sizes of a group's header, in points: its height, the room over it, the
+// size of the small plus and of the chevron, and how faint and how wide the name
+// of a parent folder is.
 const (
 	headHeight     = 26
-	headTopUsual   = 10
-	headTopFirst   = 4
+	headTop        = 4
 	plusSize       = 22
-	foldPad        = 4
 	chevronSize    = 11
 	nearAlphaLight = 0.7
 	nearAlphaDark  = 0.9
@@ -29,9 +26,10 @@ var (
 	// nearInk distinguishes the parent when two folders share a name.
 	nearInk = style.LightDark(lightColors.muted.Alpha(nearAlphaLight), darkColors.muted.Alpha(nearAlphaDark))
 	// headLook is the look of the button every header is.
-	headLook = style.Of(style.Padding(0, rowPad, 0, foldPad), style.Radius(radiusControl), style.TextColor(colors.muted), ground)
-	// foldColumn is the column of a header's chevron, the same in every header.
-	foldColumn = style.Of(style.Width(plusSize), style.Height(plusSize), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center))
+	headLook = style.Of(style.Padding(0, rowPad), style.Radius(radiusControl), style.TextColor(colors.muted), ground)
+	// yields hides a part of a header while the pointer is on it, for what takes
+	// its place.
+	yields = style.Of(style.Opacity(1), style.GroupHover(style.Opacity(0)))
 )
 
 // sideHead builds the header of a group. A kind of group is made here and
@@ -49,15 +47,21 @@ func (b *sidebar) sideHead(it sideItem) {
 	}
 }
 
-// sideHeadLine reserves a column for the chevron unless the header already
-// has a separate fold button.
-func sideHeadLine(chevron, title, end func()) {
+// sideHeadLine builds the line of a header: its title, and what stands at its end.
+func sideHeadLine(title, end func()) {
 	ui.Row().Style(style.Width(style.Fill)).Children(func() {
-		if chevron != nil {
-			ui.Box().Style(foldColumn).Children(chevron)
-		}
 		ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(headGap), style.Margin(0, gapTight, 0, 0)).Children(title)
 		end()
+	})
+}
+
+// foldMark builds the icon of a header, and in its place the chevron while the
+// pointer is on the header or the keyboard on fold, the button that folds it.
+func (it sideItem) foldMark(fold ui.Element, mark func()) {
+	ui.Box().Style(style.Width(iconSize), style.NoShrink(true)).Children(func() {
+		ui.Box().Style(yields, style.When(fold.FocusVisible, style.Opacity(0))).Children(mark)
+		ui.Box().Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Left(0), style.Right(0), style.Align(style.Center), style.Justify(style.Center),
+			style.Opacity(0), style.GroupHover(style.Opacity(1)), style.When(fold.FocusVisible, style.Opacity(1))).Children(it.headChevron)
 	})
 }
 
@@ -80,14 +84,14 @@ func groupName(name string) ui.Element {
 // unfolds the group, and over its end a plus that starts a conversation in
 // the folder while the pointer or the keyboard is on the header.
 func (b *sidebar) folderHead(it sideItem) {
-	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.NoShrink(true))
+	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(headTop, 0, 0, 0), style.NoShrink(true))
 	b.order.dragHead(bar, it)
 	bar.Children(func() {
 		head := ui.ButtonBase().Key("fold").Expanded(!it.folded).Style(headLook, style.Grow(1), style.MinWidth(0), style.Height(style.Fill))
 		if it.path != "" {
 			head.Tooltip("Folder · " + b.a.short(it.path))
 		}
-		head.Children(func() { b.folderLine(it) })
+		head.Children(func() { b.folderLine(head, it) })
 		head.OnClick(func() { b.toggleFold(it.path) })
 		b.headMenu(head, it.path)
 		b.newHere(it.path)
@@ -117,12 +121,14 @@ func sidePlaceMark(mark symbol, size float32) {
 	})
 }
 
-// folderLine builds what a folder's header shows: its icon, its name, and
-// the name of its parent when another folder has the same name.
-func (b *sidebar) folderLine(it sideItem) {
+// folderLine builds what a folder's header, whose button is fold, shows: its icon,
+// its name, and the name of its parent when another folder has the same name.
+func (b *sidebar) folderLine(fold ui.Element, it sideItem) {
 	a := b.a
-	sideHeadLine(it.headChevron, func() {
-		ui.DynamicOn(func() symbol { return a.spaces.places().groupIcon(it.path) }, headMark)
+	sideHeadLine(func() {
+		it.foldMark(fold, func() {
+			ui.DynamicOn(func() symbol { return a.spaces.places().groupIcon(it.path) }, headMark)
+		})
 		groupName(it.name)
 		if it.near != "" {
 			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(nearInk), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))
@@ -136,7 +142,7 @@ func (b *sidebar) folderLine(it sideItem) {
 // pointer or the keyboard.
 func yieldingEnd(it sideItem) {
 	ui.Row().Style(style.NoShrink(true), style.MinWidth(plusSize-padPlus), style.Justify(style.End),
-		style.Opacity(1), style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
+		yields, style.GroupFocusWithin(style.Opacity(0))).Children(func() {
 		foldedEnd(it)
 	})
 }
@@ -196,17 +202,19 @@ func (it sideItem) foldLabel() string {
 // a day: a button that folds and unfolds it, with svg before its name when
 // it has one. A day has none, and its name stands in line with the others.
 func foldHead(it sideItem, svg *ui.SVG, toggle func()) {
-	head := ui.ButtonBase().Key(it.key).Label(it.foldLabel()).Expanded(!it.folded).
-		Style(headLook, style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.NoShrink(true))
+	head := ui.ButtonBase().Key(it.key).Group().Label(it.foldLabel()).Expanded(!it.folded).
+		Style(headLook, style.Height(headHeight), style.Margin(headTop, 0, 0, 0), style.NoShrink(true))
 	if it.folded {
 		head.Tooltip(it.tally.words())
 	}
 	head.Children(func() {
-		sideHeadLine(it.headChevron, func() {
-			markSlot(func() {
-				if svg != nil {
-					mono(svg).draw(headIcon)
-				}
+		sideHeadLine(func() {
+			it.foldMark(head, func() {
+				markSlot(func() {
+					if svg != nil {
+						mono(svg).draw(headIcon)
+					}
+				})
 			})
 			groupName(it.name)
 		}, func() { foldedEnd(it) })

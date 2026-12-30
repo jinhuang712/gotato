@@ -14,17 +14,16 @@ import (
 )
 
 // The columns of every header in a sidebar of its usual width, in points: the
-// middle of its chevron, the middle of its mark, the start of its name, and the
-// middle of its plus.
+// middle of its mark, whose place its chevron takes, the start of its name, and
+// the middle of its plus.
 const (
-	foldMiddle = 23
-	markMiddle = 41.5
-	nameStart  = 57
+	markMiddle = 25.5
+	nameStart  = 41
 	plusMiddle = 211
 	// columnSlack is how far the ink of an icon may be off the middle of its box.
 	columnSlack = 1
 	// headsTall is a window every line of the header tests fits in.
-	headsTall = 1200
+	headsTall = 1400
 )
 
 const (
@@ -95,9 +94,9 @@ func (r *rig) clicksAt(at ui.Point) {
 
 func offBy(got, want float32) bool { return got < want-columnSlack || got > want+columnSlack }
 
-// Every header has its chevron, its mark and its name in the same columns,
-// whether its group is open or folded: the chevron points down on an open group
-// and to the right on a folded one. A day has no mark.
+// Every header has its mark and its name in the same columns, whether its group is
+// open or folded. Under the pointer the chevron takes the place of the mark: it
+// points down on an open group and to the right on a folded one. A day has no mark.
 func TestHeadersShareTheirColumns(t *testing.T) {
 	r := headRig(t)
 	s := &markScene{t: t, a: r.app, tt: r.tt}
@@ -107,15 +106,19 @@ func TestHeadersShareTheirColumns(t *testing.T) {
 		if box.X != nameStart {
 			t.Errorf("%s, folded %v: the name starts at %v, want %v", name, folded, box.X, nameStart)
 		}
-		top, end := box.Center().Y-headHeight/2+1, box.Center().Y+headHeight/2-1
-		chevron := s.inkIn(sidePad+foldPad, top, sidePad+foldPad+plusSize, end)
-		pointsDown := chevron.W > chevron.H
-		if offBy(chevron.Center().X, foldMiddle) || pointsDown == folded {
-			t.Errorf("%s, folded %v: the chevron is drawn at %v", name, folded, chevron)
+		inColumn := func() ui.Rect {
+			settle(r.tt)
+			return s.inkIn(sidePad+rowPad-1, box.Center().Y-headHeight/2+1, nameStart-1, box.Center().Y+headHeight/2-1)
 		}
-		mark := s.inkIn(sidePad+foldPad+plusSize, top, nameStart-1, end)
-		if marked != (mark.W > 0) || marked && offBy(mark.Center().X, markMiddle) {
+		r.tt.MoveTo(ui.Point{X: 1, Y: 1})
+		if mark := inColumn(); marked != (mark.W > 0) || marked && (offBy(mark.Center().X, markMiddle) || mark.W < headIcon/2) {
 			t.Errorf("%s, folded %v: the mark is drawn at %v", name, folded, mark)
+		}
+		r.tt.MoveTo(box.Center())
+		chevron := inColumn()
+		pointsDown := chevron.W > chevron.H
+		if offBy(chevron.Center().X, markMiddle) || pointsDown == folded || max(chevron.W, chevron.H) > chevronSize {
+			t.Errorf("%s, folded %v: the chevron is drawn at %v", name, folded, chevron)
 		}
 	}
 	for _, folded := range []bool{false, true} {
@@ -135,15 +138,51 @@ func TestHeadersShareTheirColumns(t *testing.T) {
 	}
 }
 
+// The chevron shows for the keyboard on the button that folds, and goes with it. A
+// click leaves the mark in its place once the pointer is gone.
+func TestTheChevronFollowsTheKeyboard(t *testing.T) {
+	r := headRig(t)
+	s := &markScene{t: t, a: r.app, tt: r.tt}
+	away := ui.Point{X: 1, Y: 1}
+	for name, fold := range map[string]string{"Pinned": "Fold Pinned", "Taxes": "Fold Taxes", "alpha": "alpha"} {
+		y := r.headAt(name).Y
+		inColumn := func() ui.Rect {
+			r.tt.MoveTo(away)
+			settle(r.tt)
+			return s.inkIn(markMiddle-headIcon/2, y-headIcon/2, markMiddle+headIcon/2, y+headIcon/2)
+		}
+		mark := inColumn()
+		for range 2 {
+			r.clicksAt(r.onHead(name, markMiddle))
+		}
+		if got := inColumn(); got != mark {
+			t.Errorf("%s: after two clicks the column shows %v, want the mark at %v", name, got, mark)
+		}
+		if err := r.tt.Focus(fold); err != nil {
+			t.Fatal(err)
+		}
+		if got := inColumn(); got.W <= got.H || got.W > chevronSize {
+			t.Errorf("%s: with the keyboard on it the column shows %v, want the chevron", name, got)
+		}
+		// The tooltip of a card near the header would cover it.
+		if err := r.tt.Focus("Settings"); err != nil {
+			t.Fatal(err)
+		}
+		if got := inColumn(); got != mark {
+			t.Errorf("%s: after the keyboard left the column shows %v, want the mark at %v", name, got, mark)
+		}
+	}
+}
+
 // Folded headers follow each other at the height shrink to fit reckons with.
 func TestHeadersKeepTheirHeight(t *testing.T) {
 	r := headRig(t)
 	r.foldAll()
-	const pitch = headHeight + headTopUsual + sideRowGap
+	const pitch = headHeight + headTop + sideRowGap
 	heads := []string{"Pinned", "Taxes", boatyard, "Garden"}
-	for i, name := range heads[1:] {
-		if got := r.headAt(name).Y - r.headAt(heads[i]).Y; got != pitch {
-			t.Errorf("%s stands %v points under %s, want %v", name, got, heads[i], pitch)
+	for i, want := range []float32{sectionRoom + pitch, pitch, pitch} {
+		if got := r.headAt(heads[i+1]).Y - r.headAt(heads[i]).Y; got != want {
+			t.Errorf("%s stands %v points under %s, want %v", heads[i+1], got, heads[i], want)
 		}
 	}
 }
@@ -206,20 +245,20 @@ func TestHeaderInks(t *testing.T) {
 	}
 }
 
-// The chevron folds every group. Beside it the header of a Workspace opens its
-// view and folds nothing, and any other header folds its group.
+// The column of the mark folds every group. After it the header of a Workspace opens
+// its view and folds nothing, and any other header folds its group.
 func TestWhereAHeaderFolds(t *testing.T) {
 	r := headRig(t)
 	folded := func(dir string) bool { return slices.Contains(r.app.prefs.Peek().Folded, dir) }
-	r.clicksAt(r.onHead("Taxes", foldMiddle))
+	r.clicksAt(r.onHead("Taxes", markMiddle))
 	if !folded(taxesDir) || r.app.panes.shown() == paneWorkspace {
 		t.Errorf("the chevron of a Workspace folded it: %v, and showed %v", folded(taxesDir), r.app.panes.shown())
 	}
-	r.clicksAt(r.onHead("Taxes", markMiddle))
+	r.clicksAt(r.onHead("Taxes", nameStart+1))
 	if !folded(taxesDir) || !r.showsSpace("taxes") {
-		t.Errorf("the mark of a Workspace left it folded: %v, and opened %+v", folded(taxesDir), r.app.panes.now.Peek().space)
+		t.Errorf("the name of a Workspace left it folded: %v, and opened %+v", folded(taxesDir), r.app.panes.now.Peek().space)
 	}
-	for i, x := range []float32{foldMiddle, markMiddle, nameStart + 1, plusMiddle - plusSize} {
+	for i, x := range []float32{sidePad + 1, markMiddle, nameStart + 1, plusMiddle - plusSize} {
 		want := i%2 == 0
 		for name, dir := range map[string]string{"alpha": alphaDir, conversationsGroup: ""} {
 			if r.clicksAt(r.onHead(name, x)); folded(dir) != want {
@@ -232,7 +271,7 @@ func TestWhereAHeaderFolds(t *testing.T) {
 	}
 	r.app.prefs.change(func(p *Prefs) { p.SideGroup = groupDate })
 	settle(r.tt)
-	if r.clicksAt(r.onHead("Today", foldMiddle)); !r.app.prefs.Peek().Days["today"] {
+	if r.clicksAt(r.onHead("Today", markMiddle)); !r.app.prefs.Peek().Days["today"] {
 		t.Error("the chevron of a day did not fold it")
 	}
 }
@@ -307,7 +346,7 @@ func TestAHeaderKeepsTheKeyboardAsItFolds(t *testing.T) {
 // header does.
 func TestTheChevronHasTheMenuOfItsHeader(t *testing.T) {
 	r := headRig(t)
-	r.tt.RightClickAt(r.onHead("Garden", foldMiddle))
+	r.tt.RightClickAt(r.onHead("Garden", markMiddle))
 	settle(r.tt)
 	r.pick("Open")
 	settle(r.tt)
@@ -417,7 +456,7 @@ func TestWorkspaceHeaderTargets(t *testing.T) {
 	if !apart(fold.Bounds, name.Bounds) || fold.Bounds.H != headHeight || fold.Bounds.X != sidePad {
 		t.Errorf("workspace disclosure at %v, name at %v", fold.Bounds, name.Bounds)
 	}
-	r.clicksAt(ui.Point{X: foldMiddle, Y: name.Bounds.Y + 1})
+	r.clicksAt(ui.Point{X: markMiddle, Y: name.Bounds.Y + 1})
 	if !slices.Contains(r.app.prefs.Peek().Folded, taxesDir) || r.showsSpace("taxes") {
 		t.Error("the top edge of the fold column did not fold the workspace")
 	}

@@ -44,9 +44,6 @@ func arrange(all []contract.SessionInfo, l listing) []sideItem {
 	default:
 		items = append(items, l.twoLines(kept)...)
 	}
-	if len(items) > 0 && items[0].kind != itemRow {
-		items[0].first = true
-	}
 	if hidden > 0 {
 		items = append(items, sideItem{kind: itemMore, key: "more", count: hidden})
 	}

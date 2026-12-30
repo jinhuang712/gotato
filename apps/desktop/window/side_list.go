@@ -1,6 +1,7 @@
 package window
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -27,13 +28,12 @@ func (b *sidebar) conversations() {
 		}
 		return lines
 	}, slices.Equal)
-	starts := ui.NewMemoFunc(func() []string { return sectionStarts(items.Get()) }, slices.Equal)
-	toolbarLine(starts)
+	gaps := ui.NewMemoFunc(func() map[string]lineGap { return lineGaps(items.Get()) }, maps.Equal)
 	c := ui.Current()
 	list := ui.List(lines, func(it sideItem) string { return it.key }, func(it sideItem, r ui.ListRow) {
 		b.order.takeGroups(r.Element(), it)
-		// The header of a lifted group hides alone, so the line stays in the gap.
-		sectionLine(it.lineTop()).Hidden(func() bool { return slices.Index(starts.Get(), it.key) <= 0 })
+		// The header of a lifted group hides alone, so the tiles stay in the gap.
+		partSections(r.Element(), func() lineGap { return gaps.Get()[it.key] })
 		if !it.heads() {
 			b.sideRow(it, tick)
 			return
@@ -44,7 +44,9 @@ func (b *sidebar) conversations() {
 		})
 	})
 	b.order.list = orderedList{shown: items.Peek, tick: tick, tall: func(it sideItem) float32 {
-		return ui.Untrack(func() float32 { return b.fit.rowTall(c, it, b.fit.folds().of(it), tick) + sideRowGap })
+		return ui.Untrack(func() float32 {
+			return b.fit.rowTall(c, it, b.fit.folds().of(it), tick) + gaps.Get()[it.key].room + sideRowGap
+		})
 	}, glide: func(m ui.Animation) { list.MoveAnimation(m) }}
 	place := ui.NewScrollState()
 	list.TrackScroll(place)

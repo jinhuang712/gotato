@@ -63,11 +63,10 @@ func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.Gap(sideRowGap), style.NoShrink(true)).Children(func() {
 				b.brand()
 				sideAction("new", iconCompose, "New conversation").OnClick(a.startNew)
-				ui.Row().Style(style.Gap(gapLoose)).Children(func() {
+				ui.Row().Style(style.Gap(sideRowGap)).Children(func() {
 					sideHalf(func() {
 						sideAction("search", iconSearch, "Search").Style(style.Grow(1), style.MinWidth(0), style.When(a.panes.on(paneSearch), sideOn)).OnClick(a.OpenSearch)
 					})
-					viewSplit()
 					sideHalf(b.viewControl)
 				})
 			})

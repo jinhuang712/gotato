@@ -202,7 +202,7 @@ func (o *ordering) aloft() {
 				style.Gap(sideRowGap), style.Radius(radiusControl), style.Background(colors.raised),
 				style.When(func() bool { return !o.landing.Get() }, floatShadow), style.Enter(style.Shadow(style.BoxShadow{})),
 				ui.Animate(&ui.Transition{Animation: foldMotion, Shadow: true}),
-				style.Dynamic(func() style.Attr { return style.Top(o.aloftAt() - headTopFirst) })).
+				style.Dynamic(func() style.Attr { return style.Top(o.aloftAt() - headTop) })).
 				Children(o.aloftLines)
 		})
 	})
@@ -219,7 +219,7 @@ func (o *ordering) aloftLines() {
 			continue
 		}
 		tall += o.list.tall(it)
-		it.aloft, it.first = true, it.kind != itemRow
+		it.aloft = true
 		o.side.sideRow(it, o.list.tick)
 	}
 }

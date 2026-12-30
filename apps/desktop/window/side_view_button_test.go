@@ -18,10 +18,10 @@ var filterWords = []struct{ filter, word string }{
 // Where the parts of Search's row stand at 100%, in points from the left.
 const (
 	searchLabelX = 41
-	splitX       = 118
-	viewLeftX    = 126.5
-	viewIconX    = 144
-	viewLabelX   = 159.5
+	searchRightX = 116
+	viewLeftX    = 120
+	viewIconX    = 137.5
+	viewLabelX   = 153
 	viewRightX   = sidebarWidth - sidePad
 	crossLeftX   = viewRightX - filterCrossWidth
 )
@@ -65,7 +65,7 @@ func TestSearchAndViewShareARowInEqualParts(t *testing.T) {
 		r.room(c)
 		r.showOnly(showAll)
 		r.wantBox(c, "New conversation", sidePad, viewRightX)
-		r.wantBox(c, "Search", sidePad, splitX-gapLoose-0.5)
+		r.wantBox(c, "Search", sidePad, searchRightX)
 		r.wantBox(c, "View", viewLeftX, viewRightX)
 		r.wantWordAt(c, "Search", searchLabelX)
 		fresh, still := r.named("New conversation").Bounds, r.sideTops()
@@ -112,27 +112,8 @@ func (r *rig) wantWordAt(c roomCase, word string, x float32) {
 	}
 }
 
-// A short line parts Search from View, and a filter changes nothing left of View.
-func TestAShortLinePartsSearchFromView(t *testing.T) {
-	for _, dark := range []bool{false, true} {
-		tt := ui.NewTesterWith(sideApp(sideSample(), Prefs{}).View, rigWidth, rigHeight, ui.TesterOptions{Dark: dark})
-		settle(tt)
-		search, ok := tt.AccessNamed("Search")
-		if !ok {
-			t.Fatalf("no Search: %q", tt.Texts())
-		}
-		img, middle := tt.Image(), int(search.Bounds.Center().Y)
-		ground := img.At(splitX-4, middle)
-		if ground != img.At(splitX+4, middle) || !lineAt(img, middle, ground) {
-			t.Errorf("dark %v: no line stands %d points from the left", dark, splitX)
-		}
-		for _, y := range []int{middle - viewSplitHeight/2 - 2, middle + viewSplitHeight/2 + 2} {
-			if lineAt(img, y, ground) {
-				t.Errorf("dark %v: the line reaches %d, from its middle at %d", dark, y, middle)
-			}
-		}
-	}
-
+// A filter changes nothing left of View.
+func TestAFilterLeavesSearchAlone(t *testing.T) {
 	r, _ := sideRig(t)
 	left := func() *image.RGBA {
 		at := r.named("Search").Bounds
@@ -147,11 +128,6 @@ func TestAShortLinePartsSearchFromView(t *testing.T) {
 			t.Errorf("%q changes what stands left of View", f.word)
 		}
 	}
-}
-
-// lineAt reports whether the line between Search and View crosses this row of pixels.
-func lineAt(img image.Image, y int, ground any) bool {
-	return img.At(splitX-1, y) != ground || img.At(splitX, y) != ground
 }
 
 // viewStands is what a click or a key on the View control leaves: whether the panel
@@ -195,7 +171,7 @@ func TestTheTargetsOfTheViewControl(t *testing.T) {
 				r.wantView(fmt.Sprintf("%s: a click at %v on the cross of %q", c.name, x, f.word), path, cleared)
 			}
 		}
-		if r.clickIn(c, splitX); r.viewOpen() || r.app.panes.shown() != paneBody {
+		if r.clickIn(c, searchRightX); r.viewOpen() || r.app.panes.shown() != paneBody {
 			t.Errorf("%s: a click on the line opened the panel %v or the pane %v", c.name, r.viewOpen(), r.app.panes.shown())
 		}
 		r.clickIn(c, viewRightX-1)

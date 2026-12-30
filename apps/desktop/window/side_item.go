@@ -49,9 +49,6 @@ type sideItem struct {
 	count int
 	// aloft says the line is drawn on the pointer, with its group.
 	aloft bool
-	// first says that a header is the list's first line, which has less room
-	// over it.
-	first bool
 }
 
 // groupFold is how the group of a header stands: whether it is folded, and the
@@ -68,14 +65,6 @@ func (it sideItem) heads() bool { return it.kind != itemRow && it.kind != itemMo
 // a plain one, which a drag can move. Conversations has no folder and stays last.
 func (it sideItem) headsFolder() bool {
 	return it.path != "" && (it.kind == itemFolder || it.kind == itemWorkspace)
-}
-
-// headTop is the room over a header.
-func (it sideItem) headTop() float32 {
-	if it.first {
-		return headTopFirst
-	}
-	return headTopUsual
 }
 
 // titleOf is the title a conversation shows.

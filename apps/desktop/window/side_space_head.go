@@ -9,11 +9,11 @@ import (
 // and start a conversation. Their keyboard order follows the visible row.
 func (b *sidebar) spaceHead(it sideItem) {
 	open := b.spaceShows(it.space)
-	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
+	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(headTop, 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
 		style.When(open, style.Background(colors.fill2)))
 	b.order.dragHead(bar, it)
 	bar.Children(func() {
-		b.spaceChevron(it)
+		b.spaceFold(it)
 		b.spaceLink(it)
 		b.newHere(it.path)
 	})
@@ -24,15 +24,14 @@ func (b *sidebar) spaceShows(id string) func() bool {
 	return func() bool { p := b.a.panes.now.Get().space; return p != nil && p.id == id }
 }
 
-// spaceLink opens the Workspace from its mark or name. Folded counts give
+// spaceLink opens the Workspace from its name. Folded counts give
 // way to the plus on hover or keyboard focus.
 func (b *sidebar) spaceLink(it sideItem) {
 	a, open := b.a, b.spaceShows(it.space)
-	link := ui.ButtonBase().Key("open").Style(headLook, style.Padding(0, rowPad, 0, 0), style.Grow(1), style.MinWidth(0), style.Height(style.Fill))
+	link := ui.ButtonBase().Key("open").Label("Workspace "+it.name).Style(headLook, style.Padding(0, rowPad, 0, 0), style.Grow(1), style.MinWidth(0), style.Height(style.Fill))
 	link.Tooltip("Open workspace · " + it.name)
 	link.Children(func() {
-		sideHeadLine(nil, func() {
-			sidePlaceMark(a.spaces.marks.forID(it.space), headIcon)
+		sideHeadLine(func() {
 			groupName(it.name).Style(style.When(open, style.TextColor(colors.text)))
 		}, func() { yieldingEnd(it) })
 	})
@@ -40,14 +39,16 @@ func (b *sidebar) spaceLink(it sideItem) {
 	b.spaceMenu(link, it)
 }
 
-// spaceChevron owns the full leading column, including the padding.
-func (b *sidebar) spaceChevron(it sideItem) {
+// spaceFold folds the Workspace from the column of its mark, up to its name.
+func (b *sidebar) spaceFold(it sideItem) {
 	label := it.foldLabel()
-	chevron := ui.ButtonBase().Key("fold").Label(label).Tooltip(label).Expanded(!it.folded).
-		Style(foldColumn, style.Width(plusSize+foldPad), style.Height(style.Fill), style.Padding(0, 0, 0, foldPad), style.Radius(radiusControl-padPlus), ground)
-	chevron.Children(it.headChevron)
-	chevron.OnClick(func() { b.toggleFold(it.path) })
-	b.spaceMenu(chevron, it)
+	fold := ui.ButtonBase().Key("fold").Label(label).Tooltip(label).Expanded(!it.folded).
+		Style(style.Padding(0, headGap, 0, rowPad), style.Height(style.Fill), style.NoShrink(true), style.Align(style.Center), style.Radius(radiusControl), ground)
+	fold.Children(func() {
+		it.foldMark(fold, func() { sidePlaceMark(b.a.spaces.marks.forID(it.space), headIcon) })
+	})
+	fold.OnClick(func() { b.toggleFold(it.path) })
+	b.spaceMenu(fold, it)
 }
 
 // spaceMenu gives a part of a Workspace's header its menu: start a conversation

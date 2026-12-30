@@ -116,6 +116,7 @@ func (f *fitting) heights(c *ui.Context, items []sideItem, largest string, tick 
 	var h fitHeights
 	steps := foldSteps(largest)
 	long := unpinnedRows(items) > fitRowsMost
+	gaps := lineGaps(items)
 	for at, it := range items {
 		group := &h.others
 		if it.pinned || it.kind == itemPinned {
@@ -124,7 +125,7 @@ func (f *fitting) heights(c *ui.Context, items []sideItem, largest string, tick 
 			continue
 		}
 		for i, step := range steps {
-			group[i] += f.rowTall(c, it, step, tick) + gapAfter(at, len(items))
+			group[i] += f.rowTall(c, it, step, tick) + gaps[it.key].room + gapAfter(at, len(items))
 		}
 	}
 	if long {
@@ -172,7 +173,7 @@ func headTall(it sideItem) float32 {
 	if it.kind == itemMore {
 		return rowHeight + noteMargin
 	}
-	return headHeight + it.headTop()
+	return headHeight + headTop
 }
 
 // cardTall is how tall the card of a line of the list is at a fold.

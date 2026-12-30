@@ -8,13 +8,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The sizes of the View control, in points: the height of the line between Search
-// and it, and the width of the cross that ends a filter, which leaves the longest
-// word of a filter whole.
-const (
-	viewSplitHeight  = 14
-	filterCrossWidth = 18
-)
+// filterCrossWidth is the width of the cross that ends a filter, in points. It
+// leaves the longest word of a filter whole.
+const filterCrossWidth = 18
 
 // iconView is the icon of the View button and of the filter in its panel: three
 // lines that shrink.
@@ -43,11 +39,6 @@ func (b *sidebar) filterWord() string {
 
 // viewWord is the word on the View button: the filter, or its own name.
 func (b *sidebar) viewWord() string { return cmp.Or(b.filterWord(), "View") }
-
-// viewSplit builds the short line between Search and the View control.
-func viewSplit() {
-	ui.Box().Style(style.Width(1), style.Height(viewSplitHeight), style.NoShrink(true), style.Background(colors.line2))
-}
 
 // viewControl builds the View button and, over its end while a filter is on, the
 // cross that ends the filter. The button and its tint keep their size as the cross
