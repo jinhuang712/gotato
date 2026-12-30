@@ -127,9 +127,11 @@ func overStdio(*testing.T, *sdk.Server) gmcp.Transport {
 func serverCommand() *exec.Cmd { return serverProcess("1") }
 
 // serverProcess runs the test binary as the server that mode names to TestMain.
+// The race detector holds a process for a second as it exits, which every test
+// that closes a server would wait for, so the server is told not to.
 func serverProcess(mode string) *exec.Cmd {
 	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(os.Environ(), serverEnv+"="+mode)
+	cmd.Env = append(os.Environ(), serverEnv+"="+mode, "GORACE=atexit_sleep_ms=0")
 	return cmd
 }
 

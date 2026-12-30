@@ -46,13 +46,14 @@ func TestFailedConnectBacksOffUntilCheck(t *testing.T) {
 	}
 	firstDials := dials.Load()
 
-	// Second attempt hits failure cache immediately without re-dialing.
+	// Second attempt is answered from the failure cache: it neither dials again
+	// nor waits out the backoff.
 	start := time.Now()
 	if _, err := ts.Tools(context.Background()); err == nil {
 		t.Fatal("second Tools succeeded during backoff")
 	}
-	if elapsed := time.Since(start); elapsed > 60*time.Millisecond {
-		t.Fatalf("cached failure took %v, want immediate return", elapsed)
+	if elapsed := time.Since(start); elapsed > p.failBackoff/2 {
+		t.Fatalf("cached failure took %v, want it before the backoff ends", elapsed)
 	}
 	if dials.Load() != firstDials {
 		t.Fatalf("dials increased from %d to %d during backoff", firstDials, dials.Load())
@@ -273,7 +274,7 @@ func TestStdioCloseDoesNotWaitForGrandchildHoldingStderr(t *testing.T) {
 		"leaky-child": map[string]any{
 			"command": "sh",
 			"args":    []string{"-c", "(sleep 10 >&2) & exec \"$0\" -test.run=^$", os.Args[0]},
-			"env":     map[string]string{serverEnv: "1", logEnv: logPath, tagEnv: "leaky"},
+			"env":     map[string]string{serverEnv: "1", logEnv: logPath, tagEnv: "leaky", "GORACE": "atexit_sleep_ms=0"},
 		},
 	})
 	p := newPool(t, dir)

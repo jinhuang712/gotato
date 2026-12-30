@@ -75,12 +75,14 @@ func echoServer(tag string) *sdk.Server {
 }
 
 // stdio is the entry of a stdio server run by the test binary, which notes
-// its start and exit in log.
+// its start and exit in log. The race detector holds a process for a second as
+// it exits, which every test that closes a server would wait for, so the server
+// is told not to.
 func stdio(tag, log string) map[string]any {
 	return map[string]any{
 		"command": os.Args[0],
 		"args":    []string{"-test.run=^$"},
-		"env":     map[string]string{serverEnv: "1", logEnv: log, tagEnv: tag},
+		"env":     map[string]string{serverEnv: "1", logEnv: log, tagEnv: tag, "GORACE": "atexit_sleep_ms=0"},
 	}
 }
 
