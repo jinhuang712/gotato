@@ -202,7 +202,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
 
 1. **Inspect before editing.** Read the package, its tests and the relevant `feature` in `pmo`.
 2. **Run the focused tests first,** such as `go test ./runtime/record/... ./runtime/store/...`.
-3. **Run the full checks with `scripts/check.sh`.** It runs gofmt on the tracked `.go` files outside `notes/`, then `go build`, `go vet`, `go test -race` and `golangci-lint` (config in `.golangci.yml`, 0 issues) in each module, and exits 1 if any step fails. Give it module paths, such as `scripts/check.sh adapters/http`, to check only those; the root is `.`.
+3. **Run the full checks with `scripts/check.sh`.** It runs gofmt and a check of how imports are grouped on the tracked `.go` files, then `go build`, `go vet`, `go test -race` and `golangci-lint` (config in `.golangci.yml`, 0 issues) in each module, and exits 1 if any step fails. Give it module paths, such as `scripts/check.sh adapters/http`, to check only those; the root is `.`.
 4. **Choose the modules by what you touched.** `scripts/check-changed.sh` makes this choice from the files a branch changed, and `-n` prints it.
 
    | You touched | Run |

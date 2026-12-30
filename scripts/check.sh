@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Checks the Go modules of the repository the way CI does: gofmt, go build,
-# go vet, go test -race and golangci-lint.
+# Checks the Go modules of the repository the way CI does: gofmt, the groups of
+# imports, go build, go vet, go test -race and golangci-lint.
 #
 # Usage: scripts/check.sh [--lint-only | --test-only] [module-path ...]
 #   With no argument it checks every module; with paths (for example
 #   adapters/http) it checks only those. The root module is ".".
-#   --lint-only runs gofmt, go build, go vet, and golangci-lint (skipping go test -race).
+#   --lint-only runs everything but go test -race.
 #   --test-only runs go test -race alone.
 #
 # On a machine with cores to spare it checks a few modules at the same time, and
@@ -82,13 +82,37 @@ step() {
 }
 
 # gofmt_clean: fail if gofmt -l lists a tracked .go file under the current
-# directory, outside notes/. A nested module is listed again on its own turn.
+# directory. A nested module is listed again on its own turn.
 gofmt_clean() {
   local unformatted
-  unformatted=$(git ls-files -z -- '*.go' ':(exclude,top)notes' | xargs -0 gofmt -l)
+  unformatted=$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)
   if [ -n "$unformatted" ]; then
     echo "gofmt needed on:"
     echo "$unformatted"
+    return 1
+  fi
+}
+
+# imports_grouped: fail if a tracked .go file under the current directory names
+# the standard library and other modules with no blank line between them, as
+# goimports would put one.
+imports_grouped() {
+  local mixed
+  mixed=$(git ls-files -z -- '*.go' | xargs -0 awk '
+    FNR == 1 { inside = 0 }
+    /^import \($/ { inside = 1; std = other = 0; next }
+    /^\)/ { inside = 0 }
+    !inside { next }
+    /^[ \t]*$/ { std = other = 0 }
+    match($0, /^[ \t]*([A-Za-z0-9_.]+[ \t]+)?"[^"\/]+/) {
+      first = substr($0, RSTART, RLENGTH)
+      sub(/.*"/, "", first)
+      if (first ~ /\./) other = 1; else std = 1
+      if (std && other) { print FILENAME; inside = 0 }
+    }')
+  if [ -n "$mixed" ]; then
+    echo "a blank line is needed between the standard library and other imports in:"
+    echo "$mixed"
     return 1
   fi
 }
@@ -148,6 +172,7 @@ check_module() {
   cd "$m"
   if [ "$only" != --test-only ]; then
     step "$m gofmt" gofmt_clean
+    step "$m imports" imports_grouped
     step "$m go build" go build ./...
     step "$m go vet" go vet ./...
   fi

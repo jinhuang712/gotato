@@ -66,9 +66,10 @@ linters:
         source: (host|record)link\.
 
 formatters:
+  # Not goimports: it reads a whole folder again for a file that names a variable
+  # of its package. scripts/check.sh checks how imports are grouped.
   enable:
     - gofmt
-    - goimports
   exclusions:
     generated: strict
 
