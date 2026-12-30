@@ -28,9 +28,8 @@ type localShell struct {
 	commandDir string
 	// work tells which changes of a command are named.
 	work work
-	// trackLimit is the most files of one folder whose changes a command
-	// tracks.
-	trackLimit int
+	// track tells the files that a command changed.
+	track tracker
 	// logLimit is the most bytes the log of a background task takes.
 	logLimit int
 	tasks    taskTable
@@ -44,7 +43,7 @@ var (
 )
 
 func newLocalShell(cfg Config) *localShell {
-	return &localShell{shell: findShell(), commandDir: cfg.CommandDir, work: workOf(cfg), trackLimit: trackLimit, logLimit: maxSavedOutputBytes}
+	return &localShell{shell: findShell(), commandDir: cfg.CommandDir, work: workOf(cfg), track: tracker{limit: trackLimit}, logLimit: maxSavedOutputBytes}
 }
 
 // findShell returns bash, or sh when no bash is found.
@@ -76,7 +75,7 @@ func (l *localShell) command(ws, scratch, line string) *exec.Cmd {
 func (l *localShell) Run(ctx context.Context, req ExecRequest, out io.Writer) (ExecResult, error) {
 	folders := l.work.folders(req.Workspace)
 	skip := func(dir string) bool { return l.work.leavesOut(dir, func() []string { return folders }) }
-	watched := watchFolders(folders, skip, l.trackLimit)
+	watched := l.track.watch(folders, skip)
 	f, err := l.start(req, out)
 	if err != nil {
 		return ExecResult{}, err

@@ -70,7 +70,7 @@ func TestBashCountsTheChangesPastTheList(t *testing.T) {
 func TestBashTracksNoWorkspacePastTheLimit(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	localShellOf(t, s).trackLimit = 2
+	localShellOf(t, s).track.limit = 2
 	for _, name := range []string{"a", "b", "c"} {
 		writeFile(t, filepath.Join(ws, name), "x")
 	}
@@ -171,7 +171,7 @@ func TestBashLimitsEachFolderOnItsOwn(t *testing.T) {
 		writeFile(t, filepath.Join(huge, name), "x")
 	}
 	b := newBound(t, huge, small)
-	localShellOf(t, b.Sandbox).trackLimit = 2
+	localShellOf(t, b.Sandbox).track.limit = 2
 	got := b.changed(t, "rm '"+huge+"/a'; echo y > '"+small+"/new'; echo z > '"+b.ws+"/own'")
 	want := []string{filepath.Join(b.ws, "own"), filepath.Join(small, "new")}
 	slices.Sort(want)
