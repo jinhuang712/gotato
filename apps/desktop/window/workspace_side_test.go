@@ -241,7 +241,7 @@ func TestWorkspaceAndFolderBoundary(t *testing.T) {
 func TestSidebarPlaceMarks(t *testing.T) {
 	a := spaceSnapApp(Prefs{})
 	places := a.spaces.places()
-	if places.groupIcon("") != iconConversations || places.icon("") != iconNoFolder {
+	if places.groupIcon("") != mono(iconConversations) || places.icon("") != mono(iconNoFolder) {
 		t.Error("the Conversations group and the folder picker need distinct marks")
 	}
 	list := []contract.SessionInfo{
@@ -254,7 +254,7 @@ func TestSidebarPlaceMarks(t *testing.T) {
 	for _, p := range []Prefs{{SideGroup: groupNone}, {SideGroup: groupDate}, {Pinned: pins}} {
 		a.prefs.Set(p)
 		tick := ui.NewSignal(0)
-		got := map[string]*ui.SVG{}
+		got := map[string]symbol{}
 		for _, it := range a.side.sideLines(tick) {
 			if it.kind != itemRow {
 				continue
@@ -266,7 +266,7 @@ func TestSidebarPlaceMarks(t *testing.T) {
 			}
 			got[it.session] = line.icon
 		}
-		if got["named"] != iconWorkspace || got["plain"] != iconFolder || got["free"] != iconConversations {
+		if got["named"] != places.marks.forID("taxes") || got["plain"] != mono(iconFolder) || got["free"] != mono(iconConversations) {
 			t.Errorf("wrong place marks for %q, %d pinned", p.SideGroup, len(p.Pinned))
 		}
 	}

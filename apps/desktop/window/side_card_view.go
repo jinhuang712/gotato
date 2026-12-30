@@ -192,8 +192,8 @@ func markSlot(mark func()) {
 }
 
 // headMark builds the icon of a group's header in its markSlot.
-func headMark(svg *ui.SVG) {
-	markSlot(func() { ui.Icon(svg).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true)) })
+func headMark(mark symbol) {
+	markSlot(func() { mark.draw(headIcon) })
 }
 
 // Titles use the primary ink. Open, active and unread cards have more weight.
@@ -227,11 +227,11 @@ func sideUnder(c sideCard) {
 func sideLine(at int, line cardLine, ink style.Color) {
 	over, look := lineOver(line.kind), lineLook(line.kind, ink)
 	indent, gap := float32(rowIndent), float32(gapTight)
-	if line.icon != nil {
+	if line.icon.svg != nil {
 		indent, gap = 0, headGap
 	}
 	ui.Row().Key(at).Style(style.Margin(over, 0, 0, indent), style.Gap(gap), style.NoShrink(true)).Children(func() {
-		if line.icon != nil {
+		if line.icon.svg != nil {
 			sidePlaceMark(line.icon, iconSmall)
 		}
 		ui.Text(line.text).Style(look, style.Grow(1), style.MinWidth(0))

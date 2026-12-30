@@ -84,9 +84,9 @@ func plainBlock(key string, rows func()) {
 
 // partHeadRow builds the head of a part of the page: its icon and its name,
 // and what end builds at the other end.
-func partHeadRow(svg *ui.SVG, name string, end func()) {
+func partHeadRow(mark symbol, name string, end func()) {
 	ui.Row().Style(s.Height(partHead), s.Padding(0, rowEnd, 0, rowStart), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
-		ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(colors.text2), s.NoShrink(true))
+		mark.draw(iconSize).Style(s.TextColor(colors.text2))
 		ui.Text(name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1))
 		end()
 	})

@@ -18,7 +18,7 @@ func (a *App) senderLine(it *timeline.Item) {
 	if it.From.Kind == contract.SenderSchedule {
 		svg = iconClock
 	}
-	ui.DynamicOn(func() string { return a.senderWords(*it.From) }, func(words string) { noteOver("sender", svg, words) })
+	ui.DynamicOn(func() string { return a.senderWords(*it.From) }, func(words string) { noteOver("sender", mono(svg), words) })
 }
 
 // senderWords says who sent a message. A binding that calls it follows the title

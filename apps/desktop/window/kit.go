@@ -26,6 +26,23 @@ const (
 	padControl = 9
 )
 
+// A symbol keeps the drawing mode with the SVG when a row can show
+// either a tinted icon or an image with colors of its own.
+type symbol struct {
+	svg     *ui.SVG
+	colored bool
+}
+
+func mono(svg *ui.SVG) symbol { return symbol{svg: svg} }
+
+func (m symbol) draw(size float32) ui.Element {
+	box := s.Of(s.Width(size), s.Height(size), s.NoShrink(true))
+	if m.colored {
+		return ui.Image(m.svg).Style(box)
+	}
+	return ui.Icon(m.svg).Style(box)
+}
+
 // iconIn builds an icon of the given size in a color.
 func iconIn(svg *ui.SVG, ink s.Color, size float32) {
 	ui.Icon(svg).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(ink))

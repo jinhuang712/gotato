@@ -76,7 +76,7 @@ func (m *modelsView) modelsPart() {
 		part := ui.Column().Key("models-part").Style(s.Gap(partHeadGap), s.Margin(partGap, 0, 0, 0))
 		size := part.Size()
 		part.Children(func() {
-			partHeadRow(iconChat, "Models", func() { m.modelColumns(size) })
+			partHeadRow(mono(iconChat), "Models", func() { m.modelColumns(size) })
 			plainBlock("model-groups", func() {
 				ui.Show(m.modelSearch.open, m.modelSearchField)
 				ui.Column().Style(s.Gap(groupGap)).Children(func() {

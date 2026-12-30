@@ -17,7 +17,7 @@ The sidebar, queued messages, cards and Settings now align labels with their hea
 
 Escape closes Find even after you click back in the composer. Previously it could stop a running task while leaving Find open.
 
-In the sidebar, Workspaces have a teal grid and folders have an outline. A thin line separates the two groups. Pinned cards and lists grouped by date or left ungrouped use the same icons. Two speech bubbles mark `Conversations` in the sidebar. The folder picker keeps the dashed folder beside `No folder`.
+Each Workspace now has its own 3×3 color pattern. It stays the same in the sidebar, conversation header, picker and search, even after a rename or restart. Ordinary folders keep their outline. A thin line separates the two groups. Pinned cards and lists grouped by date or left ungrouped use the same icons. Two speech bubbles mark `Conversations` in the sidebar. The folder picker keeps the dashed folder beside `No folder`.
 
 View → Details lets you choose what conversation cards show. The default keeps a status icon, a timer for running tasks and the last update. Add the creation date, exchange count or context use, or hide every optional detail. Full and Compact show earlier dates with the year below the title. Titles stand out from the smaller icons and dates. Exchange counts and context percentages line up across cards. Minimal keeps one value beside the title. The bundled CLI accepts the same choices through `side_details`.
 

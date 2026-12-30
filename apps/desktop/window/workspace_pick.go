@@ -26,7 +26,7 @@ const (
 // directory a conversation in it works in.
 type pickRow struct {
 	dir, label, note string
-	icon             *ui.SVG
+	icon             symbol
 	// picked says it is the place in use, which has a check mark.
 	picked bool
 }
@@ -43,8 +43,8 @@ func (s *spaceState) placeButton() {
 			style.When(s.pickOpen, style.Background(colors.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(style.Gap(gapTight)).Children(func() {
-			ui.DynamicOn(func() *ui.SVG { return s.places().icon(s.a.here()) }, func(svg *ui.SVG) {
-				ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
+			ui.DynamicOn(func() symbol { return s.places().icon(s.a.here()) }, func(mark symbol) {
+				mark.draw(iconSize)
 			})
 			ui.Text(s.a.folder).Style(style.SingleLine(true), style.MinWidth(0))
 		})
@@ -92,11 +92,12 @@ func samePlaceOffer(a, b placeOffer) bool {
 	return a.picked == b.picked && a.visitWorkspaceID == b.visitWorkspaceID && slices.Equal(a.spaces, b.spaces) && slices.Equal(a.folders, b.folders)
 }
 
-// inSpace says the place a conversation works in is a named Workspace. A
-// binding that calls it follows the choice.
-func (s *spaceState) inSpace() bool {
-	_, ok := s.places().byDir(s.a.here())
-	return ok
+// currentMark follows the Workspace of the open conversation, if any.
+func (s *spaceState) currentMark() symbol {
+	if w, ok := s.places().byDir(s.a.here()); ok {
+		return s.marks.forID(w.ID)
+	}
+	return symbol{}
 }
 
 // offered are the rows of the panel, with picked the place in use: the named
@@ -104,7 +105,7 @@ func (s *spaceState) inSpace() bool {
 // folder picked before them when it is not one of them, and no folder after them.
 func (s *spaceState) offered(picked string) (spaces, folders []pickRow) {
 	for _, w := range s.list.Get().Workspaces {
-		spaces = append(spaces, pickRow{dir: w.Dir, label: w.Name, icon: iconWorkspace})
+		spaces = append(spaces, pickRow{dir: w.Dir, label: w.Name, icon: s.marks.forID(w.ID)})
 	}
 	dirs := []string{}
 	for _, info := range s.a.convs.sessions.Get() {
@@ -118,9 +119,9 @@ func (s *spaceState) offered(picked string) (spaces, folders []pickRow) {
 		dirs = append([]string{picked}, dirs...)
 	}
 	for _, dir := range dirs {
-		folders = append(folders, pickRow{dir: dir, label: s.places().folder(dir), note: s.a.short(dir), icon: iconFolder})
+		folders = append(folders, pickRow{dir: dir, label: s.places().folder(dir), note: s.a.short(dir), icon: mono(iconFolder)})
 	}
-	return spaces, append(folders, pickRow{label: noFolder, icon: iconNoFolder})
+	return spaces, append(folders, pickRow{label: noFolder, icon: mono(iconNoFolder)})
 }
 
 // placeRows builds the rows of the panel: the Workspaces and the folders, the
@@ -154,12 +155,12 @@ func (s *spaceState) placeRows(cur placeOffer) {
 // with the system's dialog, and a new Workspace.
 func (s *spaceState) placeActions() {
 	if s.a.cfg.PickFolder != nil {
-		placeRow("choose-folder", pickRow{label: "Choose folder…", icon: iconFolder}).Disabled(s.a.convs.running).OnClick(func() {
+		placeRow("choose-folder", pickRow{label: "Choose folder…", icon: mono(iconFolder)}).Disabled(s.a.convs.running).OnClick(func() {
 			s.pickOpen.Set(false)
 			s.pickFolder()
 		})
 	}
-	placeRow("new-workspace", pickRow{label: "New Workspace…", icon: iconWorkspace}).Disabled(s.a.convs.running).OnClick(func() {
+	placeRow("new-workspace", pickRow{label: "New Workspace…", icon: mono(iconWorkspace)}).Disabled(s.a.convs.running).OnClick(func() {
 		s.pickOpen.Set(false)
 		s.openNew()
 	})
@@ -168,12 +169,12 @@ func (s *spaceState) placeActions() {
 // placeVisit builds the way to the place in use: the view of a Workspace, or
 // a folder in Finder. No folder has none.
 func (s *spaceState) placeVisit(cur placeOffer) {
-	row := pickRow{label: revealLabel, icon: iconLaunch}
+	row := pickRow{label: revealLabel, icon: mono(iconLaunch)}
 	// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
 	visit := s.a.opener.reveal
 	if cur.visitWorkspaceID != "" {
 		id := cur.visitWorkspaceID
-		row, visit = pickRow{label: "Open Workspace", icon: iconWorkspace}, func(string) { s.open(id) }
+		row, visit = pickRow{label: "Open Workspace", icon: s.marks.forID(id)}, func(string) { s.open(id) }
 	}
 	if cur.picked == "" || visit == nil {
 		return
@@ -190,7 +191,7 @@ func (s *spaceState) placeVisit(cur placeOffer) {
 // is the place in use.
 func placeRow(key string, p pickRow) ui.Element {
 	return menuRowOf(key, func() {
-		iconIn(p.icon, colors.text2, iconSize)
+		p.icon.draw(iconSize).Style(style.TextColor(colors.text2))
 		ui.Text(p.label).Style(style.SingleLine(true), style.MinWidth(0), style.MaxWidth(placeNameWidth))
 		if p.note != "" {
 			ui.Text(p.note).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()

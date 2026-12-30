@@ -62,7 +62,7 @@ func providerID(p contract.ProviderInfo) string { return p.ID }
 // way to ask the Agent for the rest.
 func (m *modelsView) providersPart() {
 	ui.Column().Key("providers").Style(s.Gap(partHeadGap)).Children(func() {
-		partHeadRow(iconKey, "Providers", func() {})
+		partHeadRow(mono(iconKey), "Providers", func() {})
 		ui.Show(func() bool { return len(m.listedProviders()) > 0 }, func() {
 			plainBlock("listed", func() { ui.For(m.listedProviders, providerID, m.providerRow) })
 		})

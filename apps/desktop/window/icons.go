@@ -28,7 +28,6 @@ var (
 	iconFolder       = icon(`<path d="M2.5 5A1.5 1.5 0 0 1 4 3.5h2.4l1.4 1.6H12A1.5 1.5 0 0 1 13.5 6.6V11A1.5 1.5 0 0 1 12 12.5H4A1.5 1.5 0 0 1 2.5 11z"/>`)
 	// iconNoFolder is the folder in dashes: a conversation that works in none.
 	iconNoFolder  = icon(`<path stroke-dasharray="2.2 1.9" d="M2.5 5A1.5 1.5 0 0 1 4 3.5h2.4l1.4 1.6H12A1.5 1.5 0 0 1 13.5 6.6V11A1.5 1.5 0 0 1 12 12.5H4A1.5 1.5 0 0 1 2.5 11z"/>`)
-	iconWorkspace = icon(`<g fill="currentColor" stroke="none"><rect x="2.3" y="2.3" width="5.1" height="5.1" rx="1.4"/><rect x="8.6" y="2.3" width="5.1" height="5.1" rx="1.4"/><rect x="2.3" y="8.6" width="5.1" height="5.1" rx="1.4"/><rect x="8.6" y="8.6" width="5.1" height="5.1" rx="1.4"/></g>`)
 	iconDone      = icon(`<circle cx="8" cy="8" r="5.6"/><path d="m5.6 8.2 1.7 1.7 3.2-3.5"/>`)
 	iconNow       = icon(`<circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.3" fill="currentColor" stroke="none"/>`)
 	iconTodo      = icon(`<circle cx="8" cy="8" r="5.6"/>`)

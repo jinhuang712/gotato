@@ -14,7 +14,8 @@ import (
 type spaceState struct {
 	a *App
 	// list is the Daemon's list, by name.
-	list *mirror[contract.WorkspaceList]
+	list  *mirror[contract.WorkspaceList]
+	marks workspaceMarks
 	// rules holds the text of the rules the person typed, by Workspace ID,
 	// for as long as the window lives, so that no text is lost with a view.
 	rules map[string]*rulesDraft
@@ -25,7 +26,7 @@ type spaceState struct {
 // newSpaceState returns the state of a window that knows no Workspace.
 func newSpaceState(a *App) *spaceState {
 	s := &spaceState{
-		a: a, rules: map[string]*rulesDraft{}, pickOpen: ui.NewSignal(false),
+		a: a, marks: workspaceMarks{}, rules: map[string]*rulesDraft{}, pickOpen: ui.NewSignal(false),
 	}
 	s.list = newMirror(a.daemon, always(Backend.Workspaces), s.answered)
 	return s
@@ -48,11 +49,15 @@ func (s *spaceState) answered(err error) {
 // rules follow the file unless the person has typed what is not saved, and the
 // view of a Workspace that is gone closes.
 func (s *spaceState) followList() {
-	for _, w := range s.list.Peek().Workspaces {
+	list := s.list.Peek().Workspaces
+	marks := make(workspaceMarks, len(list))
+	for _, w := range list {
+		marks[w.ID] = s.marks[w.ID]
 		if d := s.rules[w.ID]; d != nil {
 			d.read(w.Rules)
 		}
 	}
+	s.marks = marks
 	if p := s.a.panes.now.Peek().space; p != nil && p.id != "" {
 		if _, ok := s.byID(p.id); !ok {
 			s.a.panes.close()

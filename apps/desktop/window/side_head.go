@@ -65,26 +65,23 @@ func (b *sidebar) folderHead(it sideItem) {
 // Conversations is a sidebar group. The folder picker keeps its dashed folder.
 var iconConversations = icon(`<path d="M10.25 4.25v-.5a1.5 1.5 0 0 0-1.5-1.5h-5a1.5 1.5 0 0 0-1.5 1.5v6.5L3.9 8.7"/><path d="M7.75 6.75h4.5a1.5 1.5 0 0 1 1.5 1.5v5.5L11.75 12h-4a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5z"/>`)
 
-func (p places) groupIcon(dir string) *ui.SVG {
+func (p places) groupIcon(dir string) symbol {
 	if dir == "" {
-		return iconConversations
+		return mono(iconConversations)
 	}
 	return p.icon(dir)
 }
 
-// The Workspace grid uses the same ink under a title as in a group header.
-var workspaceInk = style.LightDark(style.Hex("#307a82"), style.Hex("#77c2ca"))
-
-func sidePlaceMark(svg *ui.SVG, size float32) {
-	name, ink := "Folder", colors.muted
-	switch svg {
-	case iconWorkspace:
-		name, ink = "Workspace", workspaceInk
+func sidePlaceMark(mark symbol, size float32) {
+	name := "Workspace"
+	switch mark.svg {
+	case iconFolder:
+		name = "Folder"
 	case iconConversations:
 		name = noFolder
 	}
 	markSlot(func() {
-		ui.Icon(svg).Label(name).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.TextColor(ink))
+		mark.draw(size).Label(name).Style(style.TextColor(colors.muted))
 	})
 }
 
@@ -94,7 +91,7 @@ func sidePlaceMark(svg *ui.SVG, size float32) {
 func (b *sidebar) folderLine(it sideItem) {
 	a := b.a
 	ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
-		ui.DynamicOn(func() *ui.SVG { return a.spaces.places().groupIcon(it.path) }, headMark)
+		ui.DynamicOn(func() symbol { return a.spaces.places().groupIcon(it.path) }, headMark)
 		headName(it.name)
 		if it.near != "" {
 			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(nearInk), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))
@@ -177,7 +174,7 @@ func foldHead(it sideItem, svg *ui.SVG, toggle func()) {
 	head.Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
 			if svg != nil {
-				headMark(svg)
+				headMark(mono(svg))
 			}
 			headName(it.name)
 			if !it.folded {

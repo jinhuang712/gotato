@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -99,7 +98,7 @@ const (
 type cardLine struct {
 	kind      lineKind
 	text, end string
-	icon      *ui.SVG
+	icon      symbol
 }
 
 // cardLinesMost is the most lines a card has under its title.
@@ -125,7 +124,7 @@ type cardSource struct {
 	state     cardState
 	live      liveFacts
 	place     string
-	placeIcon *ui.SVG
+	placeIcon symbol
 	tasks     int
 	now       time.Time
 	details   sideDetail

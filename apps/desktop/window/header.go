@@ -56,8 +56,10 @@ func (a *App) headerFolder() {
 		s.When(a.spaces.pickOpen, s.Background(colors.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(s.Gap(headerIconGap), s.Align(s.Center)).Children(func() {
-			ui.Show(a.spaces.inSpace, func() {
-				ui.Icon(iconWorkspace).Style(s.Width(headerIcon), s.Height(headerIcon), s.NoShrink(true))
+			ui.DynamicOn(a.spaces.currentMark, func(mark symbol) {
+				if mark.svg != nil {
+					mark.draw(headerIcon)
+				}
 			})
 			ui.Text(a.folder).Style(s.SingleLine(true), s.MinWidth(0))
 		})

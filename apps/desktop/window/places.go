@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -15,11 +13,12 @@ import (
 type places struct {
 	spaces []contract.WorkspaceInfo
 	home   string
+	marks  workspaceMarks
 }
 
 // places are the places as the Daemon listed the Workspaces last. A binding that
 // calls it follows the list.
-func (s *spaceState) places() places { return places{s.list.Get().Workspaces, s.a.cfg.Home} }
+func (s *spaceState) places() places { return places{s.list.Get().Workspaces, s.a.cfg.Home, s.marks} }
 
 // noFolder is how the window calls the place of a conversation that works in
 // no folder of the person.
@@ -57,14 +56,14 @@ func (p places) folder(dir string) string {
 
 // icon is the icon of a named Workspace when dir is the directory of one, of a
 // folder, or of none when dir is "".
-func (p places) icon(dir string) *ui.SVG {
+func (p places) icon(dir string) symbol {
 	if dir == "" {
-		return iconNoFolder
+		return mono(iconNoFolder)
 	}
-	if _, ok := p.byDir(dir); ok {
-		return iconWorkspace
+	if w, ok := p.byDir(dir); ok {
+		return p.marks.forID(w.ID)
 	}
-	return iconFolder
+	return mono(iconFolder)
 }
 
 // placeName is how a place is called among others: its name, and the name of the

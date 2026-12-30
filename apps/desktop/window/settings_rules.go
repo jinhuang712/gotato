@@ -114,14 +114,14 @@ func placeOfRule(r contract.AtomicRuleInfo) string {
 type placeHead struct {
 	placeName
 
-	icon *ui.SVG
+	icon symbol
 }
 
 // headOf is the head of the place dir. A binding that calls it follows the
 // Workspaces and the places.
 func (k *keptRules) headOf(dir string) placeHead {
 	if dir == "" {
-		return placeHead{placeName{name: "Every project"}, iconEverywhere}
+		return placeHead{placeName{name: "Every project"}, mono(iconEverywhere)}
 	}
 	at := k.a.spaces.places()
 	return placeHead{at.names(rulePlaces(k.Get().Rules), noFolder)[dir], at.icon(dir)}
