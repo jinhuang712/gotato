@@ -256,7 +256,6 @@ func TestHeadersByTheKeyboard(t *testing.T) {
 	if got := r.app.prefs.Peek().Folded; !slices.Equal(got, []string{taxesDir}) {
 		t.Errorf("Enter on the chevron folded %q", got)
 	}
-	focus("Unfold Taxes")
 	press(ui.KeySpace)
 	if got := r.app.prefs.Peek().Folded; len(got) != 0 || r.app.panes.shown() == paneWorkspace {
 		t.Errorf("Space on the chevron left %q folded and showed %v", got, r.app.panes.shown())
@@ -268,6 +267,40 @@ func TestHeadersByTheKeyboard(t *testing.T) {
 	if !slices.Equal(r.app.prefs.Peek().Folded, []string{alphaDir}) || !r.showsSpace("garden") {
 		t.Errorf("Enter on two headers folded %q and opened %+v", r.app.prefs.Peek().Folded, r.app.panes.now.Peek().space)
 	}
+}
+
+// A header keeps the keyboard as its group folds and opens, so that a second
+// press turns it back, and as what goes on in the folded group changes.
+func TestAHeaderKeepsTheKeyboardAsItFolds(t *testing.T) {
+	r := headRig(t)
+	turns := func(open, folded string) {
+		t.Helper()
+		if err := r.tt.Focus(open); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{folded, open, folded} {
+			r.tt.Key(0, ui.KeyEnter)
+			settle(r.tt)
+			if !r.tt.Focused(want) {
+				t.Fatalf("Enter on %q left the keyboard off %q", open, want)
+			}
+		}
+	}
+	turns("Fold Pinned", "Unfold Pinned")
+	turns("Fold Taxes", "Unfold Taxes")
+	turns("alpha", "alpha")
+	list := slices.Clone(r.app.convs.sessions.Peek())
+	for i := range list {
+		list[i].Running = list[i].Workspace == alphaDir
+	}
+	r.app.convs.sessions.hear(list)
+	settle(r.tt)
+	if !r.tt.Focused("alpha") {
+		t.Error("a Run in the folded group took the keyboard from its header")
+	}
+	r.app.prefs.change(func(p *Prefs) { p.SideGroup = groupDate })
+	settle(r.tt)
+	turns("Fold Today", "Unfold Today")
 }
 
 // The chevron of a Workspace opens the menu of its header, as the rest of the

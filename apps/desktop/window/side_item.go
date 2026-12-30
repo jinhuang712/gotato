@@ -41,12 +41,10 @@ type sideItem struct {
 	path string
 	// space is the ID of the named Workspace an itemWorkspace heads.
 	space string
-	// folded says the group of a header is folded, and tally counts the
-	// states of its conversations, which its one line then says. day is the
-	// group of an itemDay.
-	folded bool
-	tally  stateTally
-	day    dayGroup
+	groupFold
+
+	// day is the group of an itemDay.
+	day dayGroup
 	// count is the number of the hidden for an itemMore.
 	count int
 	// grouped says the conversation stands in the group of the folder path.
@@ -59,6 +57,16 @@ type sideItem struct {
 	// over it.
 	first bool
 }
+
+// groupFold is how the group of a header stands: whether it is folded, and the
+// states of its conversations counted, which its one line then says.
+type groupFold struct {
+	folded bool
+	tally  stateTally
+}
+
+// heads says the line is the header of a group.
+func (it sideItem) heads() bool { return it.kind != itemRow && it.kind != itemMore }
 
 // headsFolder says the line heads the group of a folder, a named Workspace's or
 // a plain one.

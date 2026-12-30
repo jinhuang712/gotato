@@ -19,15 +19,30 @@ func (b *sidebar) conversations() {
 	b.followClock(tick)
 	b.unfoldOpen()
 	items := ui.NewMemoFunc(func() []sideItem { return b.sideLines(tick) }, slices.Equal)
+	// [IMPORTANT] the list makes a line anew as it changes, and the keyboard then leaves it. A header follows its group's fold by itself, and its line stays.
+	lines := ui.NewMemoFunc(func() []sideItem {
+		lines := slices.Clone(items.Get())
+		for i := range lines {
+			lines[i].groupFold = groupFold{}
+		}
+		return lines
+	}, slices.Equal)
 	c := ui.Current()
-	list := ui.List(items, func(it sideItem) string { return it.key }, func(it sideItem, r ui.ListRow) {
+	list := ui.List(lines, func(it sideItem) string { return it.key }, func(it sideItem, r ui.ListRow) {
 		b.order.takeGroups(r.Element(), it)
 		if it.afterWorkspaces {
 			// Keep the divider in the gap when the header is lifted.
 			ui.Box().IgnoreInput(true).Style(style.Position(style.Absolute), style.Top(headTopUsual/2),
 				style.Left(rowPad), style.Right(rowPad), style.Height(1), style.Background(colors.line2))
 		}
-		b.sideRow(it, tick)
+		if !it.heads() {
+			b.sideRow(it, tick)
+			return
+		}
+		ui.DynamicOn(func() groupFold { return groupFoldOf(items.Get(), it.key) }, func(now groupFold) {
+			it.groupFold = now
+			b.sideHead(it)
+		})
 	})
 	b.order.list = orderedList{shown: items.Peek, tick: tick, tall: func(it sideItem) float32 {
 		return ui.Untrack(func() float32 { return b.fit.rowTall(c, it, b.fit.folds().of(it), tick) + sideRowGap })
@@ -45,6 +60,14 @@ func (b *sidebar) conversations() {
 				b.hold.release()
 			}
 		})
+}
+
+// groupFoldOf is how the group of the header key stands among the lines.
+func groupFoldOf(lines []sideItem, key string) groupFold {
+	if i := slices.IndexFunc(lines, func(it sideItem) bool { return it.key == key }); i >= 0 {
+		return lines[i].groupFold
+	}
+	return groupFold{}
 }
 
 // sideThumbWidth is the width of the list's scroll bar thumb, in points. Its
