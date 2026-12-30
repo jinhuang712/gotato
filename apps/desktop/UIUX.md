@@ -513,11 +513,24 @@ Elapsed time above live work, a mark in the margin of the current line, text-onl
 
 Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.
 
-**Proof**: On 2026-12-30 TestTheLastMarkGoesOutInPlace and TestAToolLineIsTextAlone verified disappearance and alignment offscreen. TestAClickOnAToolPathOpensTheFile, TestAClickBesideAToolPathFoldsTheLine and TestTheMenuOfAToolLineOpensItsFile passed. TestATaskFromTheWindowToTheFilesAndBack ran real tools through the Daemon on 2026-12-22.
+On 2026-12-31 the maintainer compared where the parts of a line stand (*Line up short actions and results, not recaps*). Every option ends the results at the edge of the reading column.
 
-**Files** (1):
+| Option | Verdict |
+| --- | --- |
+| A, short actions line up | Chosen. A line with a recap stays out of the column. |
+| B, paths line up | Leaves `Read` far from its file and breaks in a narrow window. |
+| C, every line starts with its action | A recap gets a word it does not need. |
 
+**Proof**: On 2026-12-30 TestTheLastMarkGoesOutInPlace and TestAToolLineIsTextAlone verified disappearance and alignment offscreen. TestAClickOnAToolPathOpensTheFile, TestAClickBesideAToolPathFoldsTheLine and TestTheMenuOfAToolLineOpensItsFile passed. TestATaskFromTheWindowToTheFilesAndBack ran real tools through the Daemon on 2026-12-22. On 2026-12-31 TestToolLinesShareTheirEdges measured the shared edges offscreen, in a wide window and in the smallest at 150%.
+
+**Files** (2):
+
+- [tool-line-columns.html](<prototype/explorations/tool-line-columns.html>) (exploration)
 - [tool-call-card.html](<prototype/parts/tool-call-card.html>) (prototype)
+
+**Shaped by** (1):
+
+- Line up short actions and results, not recaps
 
 **Draws** (1):
 

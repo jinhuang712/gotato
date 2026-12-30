@@ -70,7 +70,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 |---|---|---|---|---|
 | [parts/composer.html](parts/composer.html) | ComposerInput | Its 6 states and [long draft options](explorations/long-draft.html) | `CP7, CP8` | wireframe |
 | [parts/message-files.html](parts/message-files.html) | Files in messages and drafts | A sent screenshot, [three layouts](explorations/message-files.html), previews and follow-up attachments | `CP7` | wireframe |
-| [parts/tool-call-card.html](parts/tool-call-card.html) | ToolCallCard | Collapsed, expanded, failed, spilled, running | `CP8` | wireframe |
+| [parts/tool-call-card.html](parts/tool-call-card.html) | ToolCallCard | Collapsed, expanded, failed, spilled, running. [Line layouts](explorations/tool-line-columns.html) | `CP8` | wireframe |
 | [parts/code-colors.html](parts/code-colors.html) | Code colors | Reply and expanded read in both themes. [Compare palettes](explorations/code-colors.html) | `CP10` | wireframe |
 | [parts/stream-notices.html](parts/stream-notices.html) | Stream notices | Thinking, a cut-off reply, notices, compaction, how a Run ends | `CP5, CP8` | wireframe |
 | [parts/progress-view.html](parts/progress-view.html) | ProgressView | Active, blocked, reconciled and [completed](parts/progress-view.html#finished) | `CP8` | wireframe |

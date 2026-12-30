@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -39,9 +40,9 @@ func (a *App) toolLine(v *streamView, it *timeline.Item, at markAt) {
 
 // toolWords builds a tool call's line, the item id, as toolTextOf has it: the
 // recap the model gave, or the word for the tool, the target in the code font,
-// and the fact at the end when there is one. They follow the call as it runs and
-// ends, and mark the matches of the find field. While the mark at is the one that
-// moves, it hangs beside the line, which stays as it is.
+// and the fact at the end of the column when there is one. They follow the call as
+// it runs and ends, and mark the matches of the find field. While the mark at is
+// the one that moves, it hangs beside the line, which stays as it is.
 func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open func() bool, at markAt) {
 	cv := v.cv
 	state := func() timeline.ToolState {
@@ -54,8 +55,9 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 	kind, known := toolKindOf(t.ToolID)
 	ui.Row().Style(s.Width(s.Fill), s.Height(toolRow), s.Gap(gapLoose)).Children(func() {
 		besideLine(v, at, kind.motion)
-		// Let the words share the space left by the result or timer.
-		words := ui.Row().Style(s.MinWidth(0), s.Gap(gapLoose))
+		// The words take the space left by the result or timer, which so ends
+		// at one edge on every line.
+		words := ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapLoose))
 		line := toolLineText{row: words, view: v, id: id, call: t, known: known}
 		words.Children(func() {
 			line.purpose(ui.Untrack(text), strong)
@@ -125,6 +127,27 @@ func toolTipIfCut(el ui.Element, text string) {
 	})
 }
 
+// wordWidth is the width that the short words share when they stand with no recap,
+// so that the targets beside them start at one edge.
+func wordWidth() float32 { return textWidth(toolKinds[contract.ToolWebSearch].word, sizeUI) }
+
+// action draws the word for the tool. With no recap a short one takes the shared
+// width, and a longer name what it needs.
+func (l toolLineText) action(text toolText, verb func() string, look s.Attr) {
+	word := l.spans("", text.word).Label(verb).Style(look)
+	switch shared := wordWidth(); {
+	case text.recap == "" && textWidth(text.word, sizeUI) <= shared:
+		word.Style(s.NoShrink(true), s.MinWidth(shared))
+	case l.known:
+		word.Style(l.space(text.word, s.FontSize(sizeUI), 1))
+	default:
+		if text.recap != "" {
+			word.Style(l.space(text.word, s.FontSize(sizeUI), targetYields))
+		}
+		toolTipIfCut(word.TruncateMiddle(), text.word)
+	}
+}
+
 // purpose draws the word and recap. Both stay the same at every detail
 // level. Keep their full text available when a narrow line cuts them.
 func (l toolLineText) purpose(text toolText, ink s.Attr) {
@@ -134,15 +157,7 @@ func (l toolLineText) purpose(text toolText, ink s.Attr) {
 		return toolVerb(l.call)
 	}
 	if text.word != "" {
-		word := l.spans("", text.word).Label(verb).Style(lead)
-		if l.known {
-			word.Style(l.space(text.word, s.FontSize(sizeUI), 1))
-			return
-		}
-		if text.recap != "" {
-			word.Style(l.space(text.word, s.FontSize(sizeUI), targetYields))
-		}
-		toolTipIfCut(word.TruncateMiddle(), text.word)
+		l.action(text, verb, lead)
 	}
 	if text.recap == "" {
 		return
