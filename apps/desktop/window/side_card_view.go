@@ -7,9 +7,8 @@ import (
 
 // The sizes of a conversation's card, in points. The room over and under a
 // card's text is the same in every state, so that its title stays where it is
-// as its state changes. The mark before a title and the icon in a folder's
-// header stand in the column of the icon of a sideAction, and rowIndent is how
-// far the text after them starts, as the label of a sideAction does.
+// as its state changes. The status mark aligns with a sideAction's icon.
+// rowIndent puts the title in line with the action's label.
 const (
 	rowPadY   = 7
 	titleTall = 18

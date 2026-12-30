@@ -85,7 +85,7 @@ type lineKind int
 const (
 	// lineNone is no line.
 	lineNone lineKind = iota
-	// linePlace names the folder or the Workspace, small and muted.
+	// linePlace names the source when a card appears outside its group.
 	linePlace
 	// lineState is in the color of the card's state.
 	lineState
