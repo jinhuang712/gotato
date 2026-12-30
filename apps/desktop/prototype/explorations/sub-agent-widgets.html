@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Gotato · 对话里的子 Agent 小组件</title>
+<meta name="claude:search" content="A design sheet that compares three looks of the sub-agent widgets in the conversation of a desktop chat window: chips, tiles and one block. Each is drawn while the conversation waits, while the sub-agents work in the background, and once they are done. Tap a window to see it at its own size. Also known as a mockup or wireframe comparison.">
+<style>
+/* Colors, sizes and icons are those of window/look.go and window/icons.go. */
+:root{color-scheme:light;--canvas:#fff;--raised:#fff;--ink:26 26 27;--second:.64;--quiet:.42;
+  --running:#4b6889;--bad:#a34a4f;--desk:#ececee;--spot:#d9622b;--shadow:0 4px 16px #0000001a}
+:root[data-theme=dark]{color-scheme:dark;--canvas:#1e1e1f;--raised:#2a2a2c;--ink:237 237 237;--second:.82;--quiet:.64;
+  --running:#96b4d9;--bad:#dc8d92;--desk:#111112;--spot:#f08a55;--shadow:0 4px 16px #00000080}
+*{box-sizing:border-box}
+body{--text:rgb(var(--ink));--text2:rgb(var(--ink)/var(--second));--muted:rgb(var(--ink)/var(--quiet));
+  --fill:rgb(var(--ink)/.045);--fill2:rgb(var(--ink)/.08);--line2:rgb(var(--ink)/.12);
+  margin:0;background:var(--desk);color:var(--text);font:13px/18px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+svg{width:16px;height:16px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+button:focus-visible{outline:2px solid var(--text2);outline-offset:3px}
+p,h1,h2{margin:0;font:inherit}
+
+/* The sheet */
+main{max-width:1760px;margin:auto;padding:24px 28px 60px}
+h1{font-size:20px;line-height:28px;font-weight:600;margin-bottom:4px}
+.lead{color:var(--text2);margin-bottom:20px}
+.columns,.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.columns h2{font-size:14px;font-weight:600}
+.option{margin-top:22px}
+.option h2{display:flex;align-items:center;gap:10px;font-size:16px;line-height:22px;font-weight:600;margin-bottom:10px;flex-wrap:wrap}
+.option h2 b{background:var(--text);color:var(--desk);border-radius:7px;width:24px;height:24px;display:grid;place-items:center;font-size:14px}
+.option h2 span{font-size:13px;font-weight:400;color:var(--text2)}
+.shot{display:block;width:100%;aspect-ratio:724/772;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 0 0 1px var(--line2),var(--shadow);cursor:zoom-in}
+.shot .window{position:absolute;left:0;top:0;transform-origin:0 0}
+.under{display:none;margin-top:7px;font-weight:600}
+dialog{border:0;padding:0;margin:auto;background:none;max-width:100vw;max-height:100dvh;border-radius:12px;box-shadow:0 0 0 1px var(--line2),0 30px 80px #0007;cursor:zoom-out;overflow:auto;outline:0}
+dialog::backdrop{background:#0008}
+.spot{outline:2.5px solid var(--spot);outline-offset:5px;border-radius:9px}
+
+/* The window with its sidebar folded, at its own size */
+.window{width:724px;height:772px;background:var(--canvas);display:flex;flex-direction:column;overflow:hidden;cursor:inherit}
+.head{height:52px;padding:9px 18px;flex:none}
+.head strong{display:block;font-size:14px;font-weight:600}.head span{font-size:12px;color:var(--muted)}
+.stream{flex:1;min-height:0;overflow:hidden;width:676px;margin:0 auto;padding:12px 8px 0}
+.bubble{background:var(--fill2);border-radius:18px;padding:9px 14px;font-size:15px;line-height:22px;max-width:510px;width:fit-content;margin:0 0 20px auto}
+.said+.bubble{margin-top:26px}
+.work{color:var(--text2);border-bottom:1px solid var(--line2);padding-bottom:4px;margin-bottom:12px}
+.call{display:flex;gap:9px;height:24px;align-items:center;color:var(--text2);margin:-5px 0 9px}
+.call code{font:12.5px ui-monospace,"SF Mono",Menlo,monospace;color:var(--muted)}
+.said{font-size:15px;line-height:23px;margin-top:16px}
+.still{display:flex;align-items:center;gap:8px;color:var(--text2);margin:20px 0 11px}
+.composer{width:660px;margin:12px auto 14px;flex:none;border-radius:16px;background:var(--raised);box-shadow:0 0 0 1px var(--line2),var(--shadow);height:86px;padding:13px 16px;display:flex;flex-direction:column;justify-content:space-between;color:var(--muted);font-size:14px}
+.composer div{display:flex;gap:14px;align-items:center;font-size:12.5px}
+.composer b{font-weight:400;color:var(--text2)}
+.composer u{margin-left:auto;width:28px;height:28px;border-radius:50%;background:var(--fill2);display:grid;place-items:center;text-decoration:none;color:var(--text2)}
+
+/* The widgets */
+.is-running{color:var(--running)}.is-ok{color:var(--muted)}.is-bad{color:var(--bad)}
+.widget b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.widget time{font-size:12px;color:var(--muted);flex:none}
+.widget span{color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.A{display:flex;flex-wrap:wrap;gap:7px}
+.A .widget{display:flex;align-items:center;gap:7px;height:28px;padding:0 11px 0 8px;border-radius:10px;background:var(--fill)}
+.A .widget span{display:none}
+.B{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.B .widget{display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:8px;row-gap:2px;padding:9px 12px;border:1px solid var(--line2);border-radius:10px}
+.B .widget i{grid-row:1}.B .widget b{grid-row:1;grid-column:2}.B .widget time{grid-row:1;grid-column:3}
+.B .widget span{grid-row:2;grid-column:2/4;font-size:12px;line-height:17px}
+.C{background:var(--fill);border-radius:14px;padding:9px 14px 7px}
+.C .widget{display:flex;align-items:center;gap:9px;height:27px}
+.C .widget span{flex:1}
+.C .sum{display:flex;align-items:center;gap:9px;color:var(--text2);margin-bottom:4px}
+.C.spot{border-radius:14px;outline-offset:2px}
+.said+.C{margin-top:20px}
+@media(max-width:1000px){.columns{display:none}.three{grid-template-columns:minmax(0,1fr)}.under{display:block}main{padding:20px 14px 40px}}
+</style>
+
+<main>
+  <h1>对话里的子 Agent 小组件长什么样？</h1>
+  <p class="lead">位置已定：派出它们的地方，和等待时的对话末尾（橙框）。三个方案只有样子不同。点图看原尺寸。</p>
+  <div class="columns"></div>
+  <div id="options"></div>
+</main>
+<dialog id="full"></dialog>
+
+<script>
+const icon = path => `<svg viewBox="0 0 16 16">${path}</svg>`
+const ring = '<circle cx="8" cy="8" r="5.6"/>'
+const icons = {
+  running: icon(ring + '<circle cx="8" cy="8" r="2.3" fill="currentColor" stroke="none"/>'),
+  ok: icon(ring + '<path d="m5.6 8.2 1.7 1.7 3.2-3.5"/>'),
+  bad: icon(ring + '<path d="M8 5.2v3.3M8 10.9v.1"/>'),
+  agents: icon('<circle cx="4" cy="8" r="1.9"/><circle cx="12" cy="4" r="1.9"/><circle cx="12" cy="12" r="1.9"/><path d="M5.7 7.2 10.3 4.8M5.7 8.8l4.6 2.4"/>'),
+  stop: icon('<rect x="4.5" y="4.5" width="7" height="7" rx="1.6" fill="currentColor" stroke="none"/>'),
+  send: icon('<path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/>'),
+}
+const working = [
+  {state: 'running', name: 'Read the contracts', now: 'Reading acme-2026.pdf', took: '1m 12s'},
+  {state: 'running', name: 'Run the test suite', now: 'Running go test ./...', took: '1m 12s'},
+  {state: 'ok', name: 'Review the diff for races', now: 'Two races in queue.go', took: '48s'},
+  {state: 'bad', name: 'Check the licenses', now: 'The provider refused the request', took: '9s'},
+]
+const done = [
+  {state: 'ok', name: 'Read the contracts', now: 'Acme needs 60 days of notice', took: '1m 31s'},
+  {state: 'ok', name: 'Run the test suite', now: 'TestLogin fails, 128 pass', took: '1m 20s'},
+  ...working.slice(2),
+]
+const count = list => {
+  const running = list.filter(a => a.state === 'running').length
+  return `${list.length} sub-agents${running && running < list.length ? `, ${running} working` : ''}`
+}
+const widgets = (look, list, title) => `${title && look !== 'C' ? `<div class="still">${icons.agents}${title}</div>` : ''}<div class="${look} spot">${look === 'C' ? `<div class="sum">${icons.agents}${title || count(list)}</div>` : ''}${
+  list.map(a => `<div class="widget"><i class="is-${a.state}">${icons[a.state]}</i><b>${a.name}</b><span>${a.now}</span><time>${a.took}</time></div>`).join('')}</div>`
+
+const asked = '<div class="bubble">Check the contracts, run the tests, review my branch and check the licenses.</div>'
+const situations = [
+  {name: '1️⃣ 主对话在等它们：派出的地方就是末尾', busy: true, stream: look => `${asked}<div class="work">Working for 1m 34s</div>
+    <div class="call">Look at the branch<code>git diff main --stat</code></div>${widgets(look, working)}`},
+  {name: '2️⃣ 它们在后台：派出处留一份，没做完的跟到末尾', stream: look => `${asked}<div class="work">Worked for 6s ›</div>
+    ${widgets(look, working)}<p class="said">Four sub-agents are at work. I will put their reports together.</p>
+    <div class="bubble">Meanwhile, what does queue.go do?</div><div class="work">Worked for 4s ›</div>
+    <p class="said" style="margin-top:0">It holds the messages you send while a task runs.</p>
+    ${widgets(look, working.slice(0, 2), '2 sub-agents still working')}`},
+  {name: '3️⃣ 都结束了：只留派出处那一份', stream: look => `${asked}<div class="work">Worked for 1m 52s ›</div>
+    ${widgets(look, done)}<p class="said">Acme needs 60 days of notice, and the other contracts 30. TestLogin fails and 128 tests pass. The review found two races in queue.go.</p>
+    <p class="said">The licenses are not checked: the provider refused the request. Shall I try again?</p>`},
+]
+const draw = (look, at) => `<div class="window"><div class="head"><strong>Check contracts, tests and branch</strong><span>~/dev/gotato</span></div>
+  <div class="stream">${at.stream(look)}</div>
+  <div class="composer">${at.busy ? 'Add a message' : 'Reply'}<div><span>Anthropic / <b>Sonnet 5.5</b></span><em>High</em><u>${at.busy ? icons.stop : icons.send}</u></div></div></div>`
+
+const looks = [
+  {look: 'A', name: '标签', note: '只有状态、名字和用时，最省地方'},
+  {look: 'B', name: '小卡片', note: '每个一张，多一行：正在做什么，或结果'},
+  {look: 'C', name: '合成一块', note: '一批一块，每个一行'},
+]
+document.querySelector('.columns').innerHTML = situations.map(at => `<h2>${at.name}</h2>`).join('')
+document.querySelector('#options').innerHTML = looks.map(o => `<section class="option" id="${o.look}">
+  <h2><b>${o.look}</b>${o.name}<span>${o.note}</span></h2><div class="three">${situations.map(at =>
+    `<div><button class="shot" aria-label="${o.look} ${at.name}，看原尺寸">${draw(o.look, at)}</button><p class="under">${at.name}</p></div>`).join('')}</div></section>`).join('')
+
+const shots = document.querySelectorAll('.shot')
+const fit = () => shots.forEach(shot => { shot.firstElementChild.style.transform = `scale(${shot.clientWidth / 724})` })
+addEventListener('resize', fit)
+fit()
+const full = document.querySelector('#full')
+shots.forEach(shot => shot.addEventListener('click', () => {
+  full.innerHTML = shot.innerHTML
+  full.firstElementChild.style.transform = ''
+  full.showModal()
+}))
+full.addEventListener('click', () => full.close())
+const root = document.documentElement
+root.dataset.theme = new URLSearchParams(location.search).get('theme') || root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+</script>
+</html>
