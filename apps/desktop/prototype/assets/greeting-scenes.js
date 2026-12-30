@@ -40,6 +40,11 @@ const mod = (a, n) => ((a % n) + n) % n;
 const at = (list, t) => list[mod(Math.floor(t), list.length)];
 // scatter is a fixed number from 0 to 1 for a whole number, for stars and snow.
 const scatter = (n) => mod(Math.sin(n * 127.1) * 43758.5453, 1);
+// along places something every so many columns over the whole width and a little past it.
+const along = (f, step, offset, place) => {
+  const last = Math.floor((f.half + step - offset) / step);
+  for (let k = Math.ceil((-f.half - step - offset) / step); k <= last; k++) place(k * step + offset, k);
+};
 const swell = (x, t) => (mod(x + t, 7) < 3 ? "2" : "1");
 
 const FISH = [
@@ -79,7 +84,13 @@ function beach(f, t) {
   f.sprite(-3, 8, ["333"]);
 }
 
+const HOUSE = ["....1....", "..11111..", "111111111", ".1111111.", ".1oo1oo1.", ".1oo1oo1.", ".1111111.", ".1111111."];
+
 function rain(f, t) {
+  along(f, 14, 0, (x, k) => Math.abs(x) > 10 && f.sprite(x - 4, 2 + mod(k, 2), HOUSE));
+  for (let x = -f.half; x <= f.half; x += 3) {
+    if (Math.abs(x) > 9) f.put(x, mod(t + Math.floor(scatter(x) * 19), SCENE_ROWS), "2");
+  }
   f.line(SCENE_GROUND, (x) => (mod(x * 3 + t, 7) === 0 ? "2" : "1"));
   for (let i = 0; i < 6; i++) {
     const y = 5 + mod(t + i * 2, 6);
@@ -100,7 +111,14 @@ function night(f, t) {
   if (flight < 6) f.sprite(-9 + flight, flight, ["1.", ".b"]);
 }
 
+const ON_THE_TABLE = [
+  ["..........", ".22222222.", "1111111111", ".2222222..", "1111111111"],
+  ["..1.1.1...", ".1111111..", "..11111...", "..22222...", "...222...."],
+  ["..........", "..........", "..222222..", ".22222222.", "1111111111"],
+];
+
 function coffee(f, t) {
+  along(f, 17, 0, (x, k) => k && f.sprite(x - 5, 5, at(ON_THE_TABLE, k)));
   for (let i = 0; i < 3; i++) {
     for (let y = 0; y < 4; y++) f.put(-4 + i * 3 + (mod(y + i + Math.floor(t / 2), 4) < 2 ? 0 : 1), y, y < 2 ? "1" : "2");
   }
@@ -111,6 +129,11 @@ function coffee(f, t) {
 const SPROUT = [["b"], ["b", "2"], ["b.b", ".2.", ".2."], ["bb.bb", ".b2b.", "..2..", "..2.."], [".bb.bb", "..b2b.", "..2...", "..2..."]];
 
 function potato(f, t) {
+  along(f, 8, 4, (x, k) => {
+    if (Math.abs(x) < 10) return;
+    f.sprite(x - 2, 9, ["11111"]);
+    f.sprite(x - 1, 6, mod(k + Math.floor(t / 6), 3) ? ["2.2", "222", ".2."] : [".2.", "222", ".2."]);
+  });
   const age = mod(t, 44);
   const stage = age < 16 ? Math.floor(age / 4) : 3 + (Math.floor(age / 3) % 2);
   const leaves = SPROUT[stage];
