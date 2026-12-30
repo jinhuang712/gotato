@@ -247,17 +247,18 @@ func TestACardFollowsTheEventsAheadOfTheList(t *testing.T) {
 	events := invoiceEvents(t)
 	at := readingAt(events)
 	for _, e := range events[:at] {
-		r.daemon.events <- e
+		r.feed(e)
 	}
-	r.until("the card says that the Run goes", func() bool { return says("核对金额和日期") })
-	if says("The answer before.") {
+	settle(r.tt)
+	if !says("核对金额和日期") || says("The answer before.") {
 		t.Errorf("the card of a Run that goes says what the Run before answered: %q", sideSays(r))
 	}
+	// The answer shows before the Run is over, so the text alone does not say that it is.
 	for _, e := range events[at:] {
-		r.daemon.events <- e
+		r.feed(e)
 	}
-	r.until("the card says what the Run came to", func() bool { return says("全部核对好了。") })
-	if says("The answer before.") || says("核对金额和日期") {
+	settle(r.tt)
+	if !says("全部核对好了。") || says("The answer before.") || says("核对金额和日期") {
 		t.Errorf("the card of a Run that ended says something else too: %q", sideSays(r))
 	}
 }
