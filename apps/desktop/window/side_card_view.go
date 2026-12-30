@@ -21,6 +21,13 @@ const (
 	rowIndent  = iconSize + headGap
 	placeRaise = 2
 	textLines  = 2
+	// Keep line heights whole so marks and text round to the same pixels
+	// down the list. The preview sits a point farther from the details.
+	sideCaptionHeight = 17
+	folderLineHeight  = 15
+	textOver          = underGap + 1
+	// A top margin centers the mark half a point lower, at the letters' center.
+	markDrop = 1
 )
 
 // The field a card's title is edited in, in points: it stands around the title
@@ -178,7 +185,7 @@ func sideMark(c sideCard) {
 // markSlot builds the column before the text of a row of the list, with what
 // mark builds in its middle.
 func markSlot(mark func()) {
-	ui.Box().Style(style.Width(iconSize), style.Height(headIcon), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(mark)
+	ui.Box().Style(style.Width(iconSize), style.Height(headIcon), style.Margin(markDrop, 0, 0, 0), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(mark)
 }
 
 // headMark builds the icon of a group's header in its markSlot.
@@ -186,12 +193,11 @@ func headMark(svg *ui.SVG) {
 	markSlot(func() { ui.Icon(svg).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true)) })
 }
 
-// sideTitle builds a card's title, which is stronger while the card has
-// something to say or is the open one.
+// Titles use the primary ink. Open, active and unread cards have more weight.
 func (b *sidebar) sideTitle(c sideCard) {
 	strong := func() bool { return b.isOpen(c) || c.facts.Get().state != cardIdle }
 	ui.Text(func() string { return c.facts.Get().title }).
-		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.When(strong, style.TextColor(colors.text), style.FontWeight(weightMedium)))
+		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.TextColor(colors.text), style.When(strong, style.FontWeight(weightMedium)))
 }
 
 // sideUnder builds the lines under a card's title, in line with it.
@@ -225,7 +231,7 @@ func sideLine(at int, line cardLine, ink style.Color) {
 		if line.pin {
 			markSlot(func() { iconIn(iconFolder, colors.muted, iconSmall) })
 		}
-		ui.Text(line.text).Style(look, style.LineHeight(leading), style.Grow(1), style.MinWidth(0))
+		ui.Text(line.text).Style(look, style.Grow(1), style.MinWidth(0))
 		if line.end != "" {
 			ui.Text(line.end).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"))
 		}

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"fmt"
 	"math/bits"
 	"slices"
@@ -44,23 +45,36 @@ var (
 	iconPartRing  = icon(`<path d="M8 2.4A5.6 5.6 0 1 1 2.4 8"/>`)
 )
 
-// cardDetail is one detail: its flag, its name in gotato config, and its icon and its
-// words in the window.
+// The icons of the figures on a card. They repeat on every card beside small
+// text, so their strokes are as thin as its letters, and their rings and boxes
+// are of one size. The icons of the menu keep the strokes of the rows around them.
+var (
+	fineStopwatch = fineIcon(`<circle cx="8" cy="8.8" r="5"/><path d="M6.6 1.6h2.8M8 6.2v2.6M12.2 3.8l.8.8"/>`)
+	fineHistory   = fineIcon(`<path d="M3.1 6A5.3 5.3 0 1 1 3.4 10.6M2.8 3.2V6h2.8M8 5.2V8l2 1.3"/>`)
+	fineCreated   = fineIcon(`<rect x="2.9" y="3.5" width="10.2" height="9.8" rx="1.7"/><path d="M5.6 2.2v2.4M10.4 2.2v2.4M8 6.7v3.8M6.1 8.6h3.8"/>`)
+	fineChat      = fineIcon(`<path d="M2.9 4.7a1.6 1.6 0 0 1 1.6-1.6h7a1.6 1.6 0 0 1 1.6 1.6v4.8a1.6 1.6 0 0 1-1.6 1.6h-4l-3 2.3v-2.3a1.6 1.6 0 0 1-1.6-1.6z"/>`)
+)
+
+// fineIcon is an icon whose strokes match the letters of a caption.
+func fineIcon(shapes string) *ui.SVG { return icon(`<g stroke-width="1.2">` + shapes + `</g>`) }
+
+// cardDetail is one detail: its flag, its name in gotato config, and its words and its
+// icon in the menu. fine is its icon on a card, where that is another one.
 type cardDetail struct {
 	detail      sideDetail
 	name, label string
-	svg         *ui.SVG
+	svg, fine   *ui.SVG
 }
 
 // cardDetails are the details in the order that the menu offers them and the
 // preferences name them.
 var cardDetails = []cardDetail{
-	{showStatus, "status", "Run status", iconNow},
-	{showElapsed, "running", "Running for", iconStopwatch},
-	{showUpdated, "updated", "Last updated", iconHistory},
-	{showCreated, "created", "Created", iconCreated},
-	{showExchanges, "exchanges", "Exchanges", iconChat},
-	{showContext, "context", "Context", iconPartRing},
+	{showStatus, "status", "Run status", iconNow, nil},
+	{showElapsed, "running", "Running for", iconStopwatch, fineStopwatch},
+	{showUpdated, "updated", "Last updated", iconHistory, fineHistory},
+	{showCreated, "created", "Created", iconCreated, fineCreated},
+	{showExchanges, "exchanges", "Exchanges", iconChat, fineChat},
+	{showContext, "context", "Context", iconPartRing, nil},
 }
 
 // kind is what is known of a detail, and nothing of a set that is not one detail.
@@ -72,8 +86,11 @@ func (d sideDetail) kind() cardDetail {
 	return cardDetails[i]
 }
 
-// icon is the icon of one detail, and nil for a set that is not one.
-func (d sideDetail) icon() *ui.SVG { return d.kind().svg }
+// icon is the icon of one detail on a card, and nil for a set that is not one.
+func (d sideDetail) icon() *ui.SVG {
+	k := d.kind()
+	return cmp.Or(k.fine, k.svg)
+}
 
 // String writes the set as gotato config and the preferences do.
 func (d sideDetail) String() string {

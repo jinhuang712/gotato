@@ -8,9 +8,11 @@ import (
 )
 
 const (
-	valueIcon   = 13
-	valueGap    = 3
-	valueHeight = 17
+	valueIcon = 13
+	valueGap  = 1
+	// valueOutdent brings the ink of a row's first icon, which has some room
+	// around it, in line with the letters over and under it.
+	valueOutdent = 1
 )
 
 // Keep the break points for sizing and drawing together. A change to a
@@ -34,16 +36,29 @@ func (v *sideValues) layout(ctx *ui.Context) valueLayout {
 		need := width
 		// Reserve room for the gauge when it follows the exchange count.
 		if item.kind == showExchanges && i+1 < v.n {
-			need += gapLoose + v.items[i+1].width(ctx)
+			need += gapTight + v.items[i+1].width(ctx)
 		}
-		if i == 0 || used+need > cardTextWidth {
+		if i == 0 || used+need > cardTextWidth+valueOutdent {
 			l.rows++
 			used = 0
 		}
 		l.row[i] = l.rows - 1
-		used += width + gapLoose
+		used += width + gapTight
 	}
 	return l
+}
+
+// Allow two tabular digits, with room for the percent sign on context.
+// Wider readings keep their natural width.
+func (d sideDetail) columnWidth() float32 {
+	const digits, percentSign = 16, 11
+	switch d {
+	case showExchanges:
+		return digits
+	case showContext:
+		return digits + percentSign
+	}
+	return 0
 }
 
 func (item sideValue) width(ctx *ui.Context) float32 {
@@ -52,14 +67,15 @@ func (item sideValue) width(ctx *ui.Context) float32 {
 		icons++
 	}
 	text := ctx.ShapeText(item.text, style.Of(style.FontSize(sizeCaption), style.FontFeatures("tnum")), 0)
-	return float32(icons*(valueIcon+valueGap)) + float32(math.Ceil(float64(text.Width)))
+	width := max(item.kind.columnWidth(), float32(math.Ceil(float64(text.Width))))
+	return float32(icons*(valueIcon+valueGap)) + width
 }
 
 func (l valueLayout) height() float32 {
 	if l.rows == 0 {
 		return 0
 	}
-	return underGap + float32(l.rows*valueHeight+l.rows-1)
+	return underGap + float32(l.rows*sideCaptionHeight+l.rows-1)
 }
 
 func drawSideMark(mark sign) {
@@ -96,7 +112,7 @@ func (c sideCard) belowTitle() {
 			if row == 0 {
 				over = underGap
 			}
-			ui.Row().Key(-row-1).Style(style.Height(valueHeight), style.NoShrink(true), style.Margin(float32(over), 0, 0, rowIndent), style.Gap(gapLoose), style.Align(style.Center)).Children(func() {
+			ui.Row().Key(-row-1).Style(style.Height(sideCaptionHeight), style.NoShrink(true), style.Margin(float32(over), 0, 0, rowIndent-valueOutdent), style.Gap(gapTight), style.Align(style.Center)).Children(func() {
 				c.valueRow(l, row)
 			})
 		}
@@ -137,15 +153,16 @@ func (c sideCard) value(i int, kind sideDetail) ui.Element {
 		default:
 			iconIn(kind.icon(), ink, valueIcon)
 		}
-		ui.Text(func() string { return current().text }).Style(style.FontSize(sizeCaption), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
+		ui.Text(func() string { return current().text }).Style(style.FontSize(sizeCaption), style.MinWidth(kind.columnWidth()), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
 	})
 }
 
 func sideGauge(share float64) {
 	ui.Box().Style(style.Width(valueIcon), style.Height(valueIcon), style.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
-		const thickness, trackAlpha = 1.6, 0.3
+		// The ring is as wide as those of the icons beside it.
+		const radius, thickness, trackAlpha = 4.5, 1.3, 0.3
 		x, y := r.Center().X, r.Center().Y
-		ring := (&ui.Path{}).Circle(x, y, r.W/2-thickness)
+		ring := (&ui.Path{}).Circle(x, y, radius)
 		p.StrokePath(ring, thickness, colors.muted.Alpha(trackAlpha))
 		p.StrokePath(ring.Trim(0, float32(min(share, 1))), thickness, colors.text2)
 	})

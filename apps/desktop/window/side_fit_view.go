@@ -199,29 +199,34 @@ func (f *fitting) lineTall(c *ui.Context, line cardLine) float32 {
 	if len(f.shaped) >= shapedMost {
 		clear(f.shaped)
 	}
-	tall := c.ShapeText(line.text, style.Of(lineLook(line.kind, cardSigns[cardIdle].ground), style.LineHeight(leading)), cardTextWidth).Height
+	tall := c.ShapeText(line.text, lineLook(line.kind, cardSigns[cardIdle].ground), cardTextWidth).Height
 	f.shaped[line] = tall
 	return tall
 }
 
 // lineOver is the room over a line under a card's title.
 func lineOver(kind lineKind) float32 {
-	if kind == linePlace {
+	switch kind {
+	case linePlace:
 		return underGap - placeRaise
+	case lineState:
+		return underGap
 	}
-	return underGap
+	return textOver
 }
 
 // lineLook is how the text of a line under a card's title looks. ink is the
 // color of the card's state.
 func lineLook(kind lineKind, ink style.Color) style.Attr {
+	const placeLeading, textLeading = float32(folderLineHeight) / sizeUnder, float32(sideCaptionHeight) / sizeCaption
+	caption := style.Of(style.FontSize(sizeCaption), style.LineHeight(textLeading))
 	switch kind {
 	case linePlace:
-		return style.Of(style.FontSize(sizeUnder), style.TextColor(colors.muted), style.SingleLine(true))
+		return style.Of(style.FontSize(sizeUnder), style.LineHeight(placeLeading), style.TextColor(colors.muted), style.SingleLine(true))
 	case lineState:
-		return style.Of(style.FontSize(sizeCaption), style.TextColor(ink), style.FontWeight(weightMedium), style.SingleLine(true))
+		return style.Of(caption, style.TextColor(ink), style.FontWeight(weightMedium), style.SingleLine(true))
 	case lineText:
-		return style.Of(style.FontSize(sizeCaption), style.TextColor(colors.text2), style.MaxLines(textLines))
+		return style.Of(caption, style.TextColor(colors.text2), style.MaxLines(textLines))
 	}
-	return style.Of(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true))
+	return style.Of(caption, style.TextColor(colors.muted), style.SingleLine(true))
 }

@@ -3,6 +3,8 @@ package window
 import (
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -42,5 +44,35 @@ func TestSidebarDetailsFit(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A date and two common readings fit in one row. Crossing ten exchanges or
+// ten percent doesn't move the columns of the figures beside the date.
+func TestSidebarReadingColumns(t *testing.T) {
+	list := []contract.SessionInfo{
+		{ID: "one", Title: "Release notes", UpdatedAt: fixedNow.Add(-3 * day), Model: "demo/main"},
+		{ID: "two", Title: "整理本周的所有报销材料和会议记录", UpdatedAt: fixedNow.Add(-4 * day), Model: "demo/main"},
+	}
+	a := sideApp(list, Prefs{SideDetails: "updated,exchanges,context"})
+	a.catalog.hear(contract.Catalog{Models: []contract.ModelInfo{{ID: "demo/main", WindowTokens: 100000}}})
+	a.side.readings.keep("one", reading{at: list[0].UpdatedAt, exchanges: 6, tokens: 7000}, list)
+	a.side.readings.keep("two", reading{at: list[1].UpdatedAt, exchanges: 18, tokens: 52000}, list)
+	side := drawSide(t, a, sideSnapHeight)
+	find := func(text string) ui.Rect {
+		t.Helper()
+		box, ok := side.Find(text)
+		if !ok {
+			t.Fatalf("missing %q in %q", text, side.Texts())
+		}
+		return box
+	}
+	short, long := find("6"), find("18")
+	low, high := find("7%"), find("52%")
+	if short.Y != find("Nov 27, 2026").Y || long.Y != find("Nov 26, 2026").Y || short.Y != low.Y || long.Y != high.Y {
+		t.Error("the figures left the date's row")
+	}
+	if short.X != long.X || low.X != high.X {
+		t.Errorf("misaligned readings: %v %v, %v %v", short, long, low, high)
 	}
 }
