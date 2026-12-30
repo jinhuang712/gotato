@@ -149,7 +149,7 @@ func (h *handing) bubbleText(v *streamView, it *timeline.Item, files []handed) u
 			ui.DynamicOn(func() look { return look{h.folderNow(seen, v.cv), v.finding()} }, func(now look) {
 				seen.folder = now.folder
 				refs := seen.references(it.Text)
-				names := shownNames(refs)
+				names := namesWithFiles(refs, files)[:len(refs)]
 				if now.finding {
 					names = namesInSearch(refs, it.Text, labels)
 				}

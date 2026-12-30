@@ -17,12 +17,13 @@ import (
 
 // handed is a file the person hands over, with the key its picture is kept
 // under. alone says it is the only file of a message that was sent, which
-// needs no number.
+// needs no number. shownName distinguishes namesakes in a sent message.
 type handed struct {
 	contract.Attachment
 
-	key   string
-	alone bool
+	key       string
+	alone     bool
+	shownName string
 }
 
 // name is the file's name, which a pasted one has none of.
@@ -105,6 +106,32 @@ func namedIn(text string, files map[string]handed) []handed {
 		}
 	}
 	return out
+}
+
+// tileKey tells a file from one that has its label in another conversation.
+func (f handed) tileKey() string { return f.Label + ":" + f.key }
+
+// sameFiles reports whether a and b show the same files in the same order.
+func sameFiles(a, b []handed) bool {
+	return slices.EqualFunc(a, b, func(f, g handed) bool { return f.Label == g.Label && f.key == g.key })
+}
+
+// namesWithFiles names the inline references followed by the attachments.
+// A file above the sentence may have a namesake inside it.
+func namesWithFiles(refs []reference, files []handed) []string {
+	refs = slices.Grow(refs, len(files))
+	for _, f := range files {
+		refs = append(refs, reference{file: f})
+	}
+	return shownNames(refs)
+}
+
+func tileNames(files []handed) map[string]string {
+	names := make(map[string]string, len(files))
+	for i, name := range namesWithFiles(nil, files) {
+		names[files[i].tileKey()] = name
+	}
+	return names
 }
 
 // attachments are files as a message carries them.

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -53,7 +54,9 @@ const (
 // before it.
 func (h *handing) handedStrip() {
 	h.tiles = make(map[string]ui.Element)
-	files := ui.NewMemoFunc(func() []handed { return namedIn(h.draft.Get(), h.files.Get()) }, nil)
+	// Most edits change no file, so the names are made again only when one does.
+	files := ui.NewMemoFunc(func() []handed { return namedIn(h.draft.Get(), h.files.Get()) }, sameFiles)
+	names := ui.NewMemoFunc(func() map[string]string { return tileNames(files.Get()) }, nil)
 
 	undoable := func() bool { return h.draft.tray.Get().removed != "" }
 	// The next edit belongs to the native editor's undo history.
@@ -70,7 +73,7 @@ func (h *handing) handedStrip() {
 	}, foldMotion)
 	ui.Row().Key("handed").Style(s.Align(s.Start), s.Gap(gapTight), s.Margin(-tileOver, 0, 0, 0), s.Padding(tileOver, padControl, 0, padControl), s.Overflow(s.ScrollX), s.NoShrink(true),
 		s.Height(func() float32 { return tileOver + open.Get()*(tileHeight+gapLoose) })).Children(func() {
-		ui.For(files.Get, func(f handed) string { return f.Label + ":" + f.key }, h.tile)
+		ui.For(files.Get, handed.tileKey, func(f handed) { h.tile(f, names) })
 		ui.Show(undoable, func() {
 			textButton("undo-remove", "Undo", nil, nil).OnClick(h.draft.undoRemoval)
 		})
@@ -78,7 +81,14 @@ func (h *handing) handedStrip() {
 }
 
 // tile keeps the name, preview and removal action visible at the same time.
-func (h *handing) tile(f handed) {
+// The name can change without rebuilding the tile or losing focus.
+func (h *handing) tile(f handed, names ui.Reader[map[string]string]) {
+	name := f.displayName()
+	shown := ui.NewMemo(func() string {
+		// Keep the last name while the removed tile fades out.
+		name = cmp.Or(names.Get()[f.tileKey()], name)
+		return name
+	})
 	row := ui.Row().Key("tile-"+f.Label).Style(s.NoShrink(true), tileMotion, s.Height(tileHeight), s.Radius(radiusControl), s.Background(colors.fill), s.Hover(s.Background(colors.fill2))).
 		OnPointerMove(func(_, _ float32) { h.lit.Set(f.Label) }).
 		OnHover(func(in bool) {
@@ -87,7 +97,7 @@ func (h *handing) tile(f handed) {
 			}
 		})
 	row.Children(func() {
-		open := h.opens(f)
+		open := h.opens(f, shown.Get)
 		h.tiles[f.Label] = open
 		ui.OnCleanup(func() {
 			if h.tiles[f.Label] == open {
@@ -106,7 +116,7 @@ func (h *handing) tile(f handed) {
 				} else {
 					fileIcon(f)
 				}
-				ui.Text(f.displayName()).Style(s.SingleLine(true), s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(colors.text), s.MaxWidth(tileNameWidth)).TruncateMiddle()
+				ui.Text(shown).Style(s.SingleLine(true), s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(colors.text), s.MaxWidth(tileNameWidth)).TruncateMiddle()
 			})
 		})
 		iconButtonOf("unhand-"+f.Label, iconClose, "Remove "+f.Plain(), tileHeight, iconSmall).OnClick(func() { h.unhand(f.Label) })
@@ -114,7 +124,10 @@ func (h *handing) tile(f handed) {
 }
 
 func (f handed) displayName() string {
-	if f.name() == "pasted" {
+	switch {
+	case f.shownName != "":
+		return f.shownName
+	case f.name() == "pasted":
 		return f.Plain()
 	}
 	return f.name()
@@ -122,9 +135,16 @@ func (f handed) displayName() string {
 
 func fileIcon(f handed) { iconIn(referenceIcon(f), colors.text2, iconSize) }
 
-// opens previews a file on a click, including a paste with no path yet.
-func (h *handing) opens(f handed) ui.Element {
-	b := ui.ButtonBase().Label(f.Plain() + ", " + f.name()).Tooltip(f.displayName()).Style(s.Overflow(s.Clip))
+// opens previews a file on a click, including a paste with no path yet. shown
+// is the name it shows, which the label says after its number.
+func (h *handing) opens(f handed, shown func() string) ui.Element {
+	spoken := func() string {
+		if name := shown(); name != f.Plain() {
+			return f.Plain() + ", " + name
+		}
+		return f.Plain() + ", " + f.name()
+	}
+	b := ui.ButtonBase().Label(spoken).Tooltip(shown).Style(s.Overflow(s.Clip))
 	if f.Path != "" {
 		h.opener.pathMenu(b, f.Path)
 	}

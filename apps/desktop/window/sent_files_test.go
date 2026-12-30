@@ -51,6 +51,29 @@ func TestSentPictureCanReload(t *testing.T) {
 	}
 }
 
+// The files of one message that share a name show the folders that differ, both
+// those above the sentence and beside one that the sentence names.
+func TestSentFilesOfOneNameShowTheirFolders(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	dir := referenceFolder(t, "old/a/plan.md", "new/a/plan.md", "before/cover.png", "after/cover.png", "alone.png")
+	var files []contract.Attachment
+	for i, name := range []string{"before/cover.png", "after/cover.png", "alone.png", "old/a/plan.md", "new/a/plan.md"} {
+		path := filepath.Join(dir, name)
+		files = append(files, contract.Attachment{Label: contract.LabelOf(kindOf(path), i+1), Path: path})
+	}
+	r.feed(committed("[Image #1] [Image #2] [Image #3] [File #4] Match [File #5] with [Image #2] today.", files...))
+	settle(r.tt)
+	for _, name := range []string{"Image 1, before/cover.png", "Image 2, after/cover.png", "Image 3, alone.png", "File 4, old/a/plan.md"} {
+		if _, ok := r.tt.AccessNamed(name); !ok {
+			t.Errorf("the message has no %q: %q", name, r.tt.Texts())
+		}
+	}
+	if !r.tt.HasExactText("old/a/plan.md") || !r.shows("new/a/plan.md with") || !r.shows("after/cover.png today.") {
+		t.Errorf("the message says %q", r.tt.Texts())
+	}
+}
+
 func TestDraftAttachmentsNameAndUndo(t *testing.T) {
 	r := newRig(t)
 	path := filepath.Join(t.TempDir(), "release.md")

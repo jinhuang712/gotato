@@ -44,6 +44,79 @@ func TestFollowUpBeforeTheNextFrame(t *testing.T) {
 	}
 }
 
+// Two files of one name show the folder that tells them apart, for as long as both
+// are attached. Neither tile is made again, and each still goes to its own file.
+func TestTrayTellsFilesOfOneNameApart(t *testing.T) {
+	r := newDraftRig(t, "", []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}})
+	dir := referenceFolder(t, "before/cover.png", "after/cover.png")
+	r.app.open("s1")
+	r.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+	add := func(name string) { r.app.addToFollowUp(handed{Path: filepath.Join(dir, name)}) }
+	tile := func(label, name string) ui.AccessInfo {
+		t.Helper()
+		settle(r.tt)
+		info, ok := r.tt.AccessNamed(label + ", " + name)
+		if !ok || !r.tt.HasExactText(name) {
+			t.Fatalf("no tile %s, %s in %q", label, name, r.tt.Texts())
+		}
+		return info
+	}
+	add("before/cover.png")
+	first := tile("Image 1", "cover.png")
+	r.pasteImage(pngOf(t, 4, 4, teal))
+	add("after/cover.png")
+	both := func() {
+		t.Helper()
+		tile("Image 1", "before/cover.png")
+		tile("Image 3", "after/cover.png")
+		if _, ok := r.tt.AccessNamed("Image 2, pasted"); !ok || !r.tt.HasExactText("Image 2") {
+			t.Fatalf("the pasted image lost its label: %q", r.tt.Texts())
+		}
+	}
+	both()
+	if now := tile("Image 1", "before/cover.png"); now.ID != first.ID {
+		t.Error("the first tile was made again")
+	}
+	add("before/cover.png")
+	if len(r.tiles()) != 3 || !r.app.handing.tiles["Image #1"].Focused() {
+		t.Error("the same file again does not lead to its tile")
+	}
+	r.wantDraft("[Image #1] [Image #2] [Image #3]")
+
+	previewed := ""
+	r.app.handing.previewFile = func(f handed, _ int) { previewed = f.Path }
+	for label, name := range map[string]string{"Image 1": "before/cover.png", "Image 3": "after/cover.png"} {
+		if got := tile(label, name).Description; got != name {
+			t.Errorf("the tooltip of %s says %q", name, got)
+		}
+		r.choose(label+", "+name, "Copy path")
+		if err := r.tt.Click(label + ", " + name); err != nil {
+			t.Fatal(err)
+		}
+		if path := filepath.Join(dir, name); r.tt.Clipboard() != path || previewed != path {
+			t.Errorf("%s copies %q and previews %q", name, r.tt.Clipboard(), previewed)
+		}
+	}
+
+	if err := r.tt.Click("Remove Image 3"); err != nil {
+		t.Fatal(err)
+	}
+	if now := tile("Image 1", "cover.png"); now.ID != first.ID {
+		t.Error("the tile that stayed was made again")
+	}
+	if err := r.tt.Click("Undo"); err != nil {
+		t.Fatal(err)
+	}
+	both()
+
+	r.app.open("s2")
+	r.until("s2 is read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+	add("after/cover.png")
+	tile("Image 1", "cover.png")
+	r.app.open("s1")
+	both()
+}
+
 // On a failed local read the reply retains its caption and offers another
 // attempt. The new bitmap, including its proportions, replaces the failure.
 func TestReloadAPictureInAReply(t *testing.T) {

@@ -25,6 +25,11 @@ func handedOf(it *timeline.Item) []handed {
 	for i, f := range it.Files {
 		out[i] = handed{Attachment: f, key: keyOf(f), alone: len(it.Files) == 1}
 	}
+	if len(out) > 1 {
+		for i, name := range namesWithFiles(nil, out) {
+			out[i].shownName = name
+		}
+	}
 	return out
 }
 
@@ -119,7 +124,7 @@ func (h *handing) shot(f handed, available func() float32) {
 				textButton("reload-"+f.Label, "Reload", nil, nil).OnClick(func() { h.thumbs.load(f, picture) })
 			})
 		}, func() {
-			h.opens(f).Style(filling, s.Radius(radiusShot)).Children(func() {
+			h.opens(f, f.displayName).Style(filling, s.Radius(radiusShot)).Children(func() {
 				ui.Show(func() bool { return picture.source.Get() != nil }, func() {
 					pictureOf(picture.source, radiusShot)
 				}, func() {
@@ -142,7 +147,7 @@ func pictureOf(src *ui.Signal[ui.ImageSource], radius float32) {
 
 // fileLine keeps a name available when there is no sentence to carry it.
 func (h *handing) fileLine(f handed) {
-	h.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight), s.MaxWidth(bubbleWidth)).Children(func() {
+	h.opens(f, f.displayName).Key("shot-"+f.Label).Style(s.Height(controlHeight), s.MaxWidth(bubbleWidth)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight), s.MinWidth(0)).Children(func() {
 			iconIn(referenceIcon(f), referenceInk, iconSize)
 			ui.Text(f.displayName()).Style(s.FontSize(sizeBody), s.TextColor(referenceInk), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
