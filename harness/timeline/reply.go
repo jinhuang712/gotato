@@ -162,6 +162,7 @@ func (s *State) addPiece(r *reply, st *step, in stretch, at time.Time) {
 		r.callMade()
 	}
 	item := &Item{Kind: ItemReply, At: r.at(at), Phase: r.phaseOf(in.given), Labeled: in.given != ""}
+	item.Elapsed = at.Sub(item.At)
 	st.pieces = append(st.pieces, piece{stretch: in, item: s.insertBefore(item, "reply:"+string(r.id), r.after(st.calls))})
 	s.rules.byModel(item)
 }

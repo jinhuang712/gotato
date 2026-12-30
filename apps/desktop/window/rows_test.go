@@ -143,3 +143,20 @@ func TestWorkCountsToWhatEndedIt(t *testing.T) {
 		}
 	}
 }
+
+// What the model waited for its provider and thought before the answer is counted
+// into the work, as it was while the time ran.
+func TestWorkCountsTheWaitForItsAnswer(t *testing.T) {
+	for items, want := range map[string]string{
+		"user tool answer":                       "Worked for 2m 24s",
+		"user spawnA tool answer":                "Worked for 4m 24s · 1 sub-agent",
+		"user spawnA answer reportA tool answer": "Worked for 6m 24s · 1 sub-agent",
+	} {
+		list := delegatedItems(items)
+		list[len(list)-1].Elapsed = 84 * time.Second
+		rows := streamRows(list, timeline.Run{}, working("", ""))
+		if got := workedLabel(rows[1]); got != want {
+			t.Errorf("%s: %q, want %q", items, got, want)
+		}
+	}
+}

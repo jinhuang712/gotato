@@ -160,7 +160,7 @@ func lastRows(items []*timeline.Item, run timeline.Run) []streamRow {
 	said := lastFunc(items, func(it *timeline.Item) bool { return it.Kind == timeline.ItemReply && !it.Labeled })
 	var rows []streamRow
 	if said >= 0 {
-		rows = append(settled(items[:said], items[said].At), streamRow{item: items[said]})
+		rows = append(settled(items[:said], saidAt(items[said])), streamRow{item: items[said]})
 	}
 	if rest := items[said+1:]; len(rest) > 0 {
 		rows = append(rows, streamRow{kind: rowWork, work: rest, live: true})
@@ -172,7 +172,7 @@ func lastRows(items []*timeline.Item, run timeline.Run) []streamRow {
 func rowsBefore(items []*timeline.Item, next *timeline.Item) []streamRow {
 	switch {
 	case next.Kind == timeline.ItemReply:
-		return settled(items, next.At)
+		return settled(items, saidAt(next))
 	case next.Kind == timeline.ItemRunEnd:
 		return endedRows(items, next.At)
 	case next.StartsRun:
@@ -244,6 +244,10 @@ func lastAt(items []*timeline.Item) time.Time {
 	}
 	return items[len(items)-1].At
 }
+
+// saidAt is when a text of the model began to show. What the model waited and thought
+// for before it is part of the work.
+func saidAt(it *timeline.Item) time.Time { return it.At.Add(it.Elapsed) }
 
 // waits reports whether a Run that goes shows nothing of it after the last
 // message: no live work, and no reply being written.

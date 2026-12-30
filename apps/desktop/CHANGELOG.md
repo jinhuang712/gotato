@@ -13,6 +13,8 @@ Click the card to open the conversation of the sub-agent. The card grows into it
 
 The sidebar no longer shows a check mark while sub-agents still work. It says `2 sub-agents work`.
 
+`Worked for` now counts the wait for the answer too. Before, a slow provider made it fall from the `1m 43s` that the header had counted to `14s`.
+
 Pause at the edge or corner of the window to see three small squares. The middle square turns blue while you resize the window. All three disappear when you release the mouse. Cards show small squares near two of their corners, six to move the card and three to resize it, which part and light up while you hold it. The title, figures and bars of a card no longer shift under the pointer.
 
 While you drag files over the window, the composer opens the place where they will land and says `Drop to attach` there. Before, a dark label covered its upper edge.

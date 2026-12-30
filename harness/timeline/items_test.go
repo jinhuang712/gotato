@@ -81,6 +81,9 @@ func TestThinkingTextAndTwoTools(t *testing.T) {
 	if thinking.Text != "let me look" || thinking.Streaming || thinking.Elapsed != firstText.Sub(start) {
 		t.Fatalf("thinking = %+v, want elapsed %v", thinking, firstText.Sub(start))
 	}
+	if reply := items[2]; !reply.At.Equal(start) || reply.Elapsed != firstText.Sub(start) {
+		t.Errorf("the reply is at %v and was waited for %v, want %v and %v", reply.At, reply.Elapsed, start, firstText.Sub(start))
+	}
 	read, bash := items[3].Tool, items[4].Tool
 	if read.CallID != "c1" || read.Summary != "a.go" || read.State != timeline.ToolOK || items[3].Text != "package a" {
 		t.Fatalf("read = %+v text %q", read, items[3].Text)

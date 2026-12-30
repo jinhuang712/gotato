@@ -178,7 +178,7 @@ func (p *part) goingRows() []streamRow {
 	if said < 0 {
 		return []streamRow{{kind: rowWork, work: p.items, live: true}}
 	}
-	rows := append(settled(p.items[:said], p.items[said].At), streamRow{item: p.items[said]})
+	rows := append(settled(p.items[:said], saidAt(p.items[said])), streamRow{item: p.items[said]})
 	if rest := p.items[said+1:]; len(rest) > 0 {
 		rows = append(rows, streamRow{kind: rowWork, work: rest, live: true})
 	}
@@ -190,7 +190,7 @@ func (p *part) goingRows() []streamRow {
 func (p *part) endedRows() []streamRow {
 	until := lastAt(p.items)
 	if at := lastFunc(p.items, (*timeline.Item).OfModel); at >= 0 {
-		until = p.items[at].At
+		until = saidAt(p.items[at])
 	}
 	return endedRows(p.items, until)
 }
