@@ -6,6 +6,7 @@ package folder
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -67,17 +68,33 @@ func asMade(path string) string {
 	return filepath.Join(asMade(parent), nameIn(parent, name))
 }
 
+// namesAtOnce is how many names of a folder are read at a time.
+const namesAtOnce = 256
+
 // nameIn is the name that parent has for name. The name itself goes first, so
 // two folders that differ in case alone stay two where a file system keeps both.
+// It ends the reading, since a parent such as a folder of downloads or of
+// temporary files has tens of thousands of names.
 func nameIn(parent, name string) string {
-	entries, err := os.ReadDir(parent)
-	if err != nil || slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == name }) {
+	dir, err := os.Open(parent)
+	if err != nil {
 		return name
 	}
-	for _, e := range entries {
-		if strings.EqualFold(e.Name(), name) {
-			return e.Name()
+	defer func() { _ = dir.Close() }()
+	made := name
+	for {
+		names, err := dir.Readdirnames(namesAtOnce)
+		if slices.Contains(names, name) {
+			return name
+		}
+		if i := slices.IndexFunc(names, func(n string) bool { return strings.EqualFold(n, name) }); i >= 0 {
+			made = names[i]
+		}
+		if errors.Is(err, io.EOF) {
+			return made
+		}
+		if err != nil {
+			return name
 		}
 	}
-	return name
 }

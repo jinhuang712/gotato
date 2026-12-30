@@ -1,6 +1,7 @@
 package folder
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -49,6 +50,12 @@ func TestAFolderIsNamedAsItWasMade(t *testing.T) {
 	dir := filepath.Join(Real(t.TempDir()), "Made")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
+	}
+	// More names than are read at a time, on both sides of it.
+	for i := range 2*namesAtOnce + 10 {
+		if err := os.WriteFile(filepath.Join(filepath.Dir(dir), fmt.Sprint(i)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	typed := filepath.Join(filepath.Dir(dir), "mADE")
 	if _, err := os.Stat(typed); err != nil {
