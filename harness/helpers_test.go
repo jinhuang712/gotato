@@ -92,8 +92,12 @@ func TestTheHelpersOfASessionSayWhatTheyUsed(t *testing.T) {
 		t.Errorf("helpers = %d, want the 2 that report back", got)
 	}
 	inline, used := usageOf(contract.SpawnModeWait)
-	if inline.Parent != parent.ID || used.Requests != 1 || used.InputTokens != 1000 || used.OutputTokens != 100 || used.CacheReadTokens != 400 {
+	if inline.Parent != parent.ID || inline.SpawnCall != "inline" || slow.SpawnCall != "slow" || used.Requests != 1 || used.InputTokens != 1000 || used.OutputTokens != 100 || used.CacheReadTokens != 400 {
 		t.Errorf("the inline helper = %+v", inline)
+	}
+
+	if last := inline.Last; last == nil || inline.WorkedMS != last.EndedAt.Sub(last.StartedAt).Milliseconds() || slow.WorkedMS != 0 {
+		t.Errorf("worked = %d ms and %d ms, want the time of the Run that ended, and none of the one that goes", inline.WorkedMS, slow.WorkedMS)
 	}
 
 	close(release)

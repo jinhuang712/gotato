@@ -21,10 +21,12 @@ type helperRead struct {
 	sessions map[string]helperWork
 }
 
-// helperWork is the requests of a helper as it was updated last.
+// helperWork is the requests of a helper as it was updated last, and how long its
+// Runs that ended took together.
 type helperWork struct {
 	updated  time.Time
 	requests []helperRequest
+	worked   time.Duration
 }
 
 // helperRequest is what one request of a helper used, and the model it went to.
@@ -50,7 +52,7 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 	list := contract.HelperList{Helpers: make([]contract.Helper, 0, len(infos))}
 	rates := h.ratesByModel()
 	for _, info := range infos {
-		requests, err := h.requestsOf(r.Context(), info)
+		work, err := h.helperWorkOf(r.Context(), info)
 		if isNotFound(err) {
 			continue
 		}
@@ -60,7 +62,8 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 		}
 		list.Helpers = append(list.Helpers, contract.Helper{
 			SessionInfo: h.sessionInfo(r.Context(), info, look),
-			Usage:       usageByModel(requests, rates),
+			Usage:       usageByModel(work.requests, rates),
+			WorkedMS:    work.worked.Milliseconds(),
 		})
 	}
 	WriteJSON(w, http.StatusOK, list)
@@ -102,37 +105,43 @@ func (h *Harness) helpersUnder(ctx context.Context, id string) ([]record.Info, e
 // helperReadMost bounds how many helpers are kept as read.
 const helperReadMost = 2000
 
-// requestsOf is what each request of a helper used, read again only once the
+// helperWorkOf is what a helper used and how long it worked, read again only once the
 // helper changed.
-func (h *Harness) requestsOf(ctx context.Context, info record.Info) ([]helperRequest, error) {
+func (h *Harness) helperWorkOf(ctx context.Context, info record.Info) (helperWork, error) {
 	h.helped.mu.Lock()
 	defer h.helped.mu.Unlock()
 	if work, ok := h.helped.sessions[info.ID]; ok && work.updated.Equal(info.UpdatedAt) {
-		return work.requests, nil
+		return work, nil
 	}
 	events, err := h.runner.Events(ctx, info.ID)
 	if err != nil {
-		return nil, err
+		return helperWork{}, err
 	}
-	requests := readRequests(events)
+	work := readWork(events)
+	work.updated = info.UpdatedAt
 	if h.helped.sessions == nil || len(h.helped.sessions) >= helperReadMost {
 		// [LIVENESS] what was read is dropped at a bound, so a long-lived Daemon does not keep every helper it ever showed.
 		h.helped.sessions = map[string]helperWork{}
 	}
-	h.helped.sessions[info.ID] = helperWork{updated: info.UpdatedAt, requests: requests}
-	return requests, nil
+	h.helped.sessions[info.ID] = work
+	return work, nil
 }
 
-// readRequests folds a helper's Events into its requests, a compaction's too.
-func readRequests(events []core.Event) []helperRequest {
+// readWork folds a helper's Events into its requests, a compaction's too, and the
+// time of its Runs.
+func readWork(events []core.Event) helperWork {
 	state := timeline.New()
+	var out helperWork
 	for _, event := range events {
 		state.Apply(event)
+		if _, ended := event.(core.RunEnded); ended {
+			run := state.Run()
+			out.worked += run.EndedAt.Sub(run.StartedAt)
+		}
 	}
-	var out []helperRequest
 	for _, request := range state.Requests() {
 		if request.Usage != (models.Usage{}) {
-			out = append(out, helperRequest{model: request.ModelID(), usage: request.Usage})
+			out.requests = append(out.requests, helperRequest{model: request.ModelID(), usage: request.Usage})
 		}
 	}
 	return out

@@ -21,11 +21,14 @@ const (
 
 // SessionInfo is one Session in the list.
 type SessionInfo struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Workspace   string `json:"workspace"`
-	Parent      string `json:"parent,omitempty"`
-	SpawnMode   string `json:"spawn_mode,omitempty"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Workspace string `json:"workspace"`
+	Parent    string `json:"parent,omitempty"`
+	SpawnMode string `json:"spawn_mode,omitempty"`
+	// SpawnCall is the ID of the spawn call in Parent that started the Session.
+	// A Client finds the Session of a call by it while the call still runs.
+	SpawnCall   string `json:"spawn_call,omitempty"`
 	CollabGroup string `json:"collab_group,omitempty"`
 	NoSubagents bool   `json:"no_subagents,omitempty"`
 	// MCPOff names the MCP servers that are off for this Session alone.
@@ -71,6 +74,8 @@ type Helper struct {
 	// Usage is by model, since a helper can run on another model than its
 	// caller. It holds the requests of compactions too.
 	Usage []ModelUsage `json:"usage,omitempty"`
+	// WorkedMS is how long its Runs that ended took together.
+	WorkedMS int64 `json:"worked_ms,omitempty"`
 }
 
 // ModelUsage is what the requests to one model used together.
