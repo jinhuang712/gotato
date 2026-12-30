@@ -65,7 +65,6 @@ const (
 // context replaces the list so even long tool names have their own space.
 func (v *mcpView) context() {
 	a := v.a
-	v.list.reload()
 	pageProblems([]*ui.Signal[string]{v.loadError}, v.problems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0)).Children(func() {
 		ui.Dynamic(func() {

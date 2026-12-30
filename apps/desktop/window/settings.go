@@ -108,9 +108,16 @@ func (a *App) settingsSide() {
 			if page.listed() != page {
 				continue
 			}
-			sideAction("page-"+row.name, row.icon, row.name).
-				Style(s.When(func() bool { return a.panes.onPage(page) }, sideOn)).
-				OnClick(func() { a.panes.showPage(page) })
+			button := func() {
+				sideAction("page-"+row.name, row.icon, row.name).
+					Style(s.When(func() bool { return a.panes.onPage(page) }, sideOn)).
+					OnClick(func() { a.panes.showPage(page) })
+			}
+			if page == pageMCP {
+				ui.Show(a.mcp.available.Get, button)
+			} else {
+				button()
+			}
 		}
 	})
 }

@@ -16,10 +16,13 @@ import (
 // one does: a server turned off gives no tools, and a check connects one and
 // lists a tool.
 type fakeMCP struct {
-	mu      sync.Mutex
-	list    contract.MCPServerList
-	changes []string
-	checked []string
+	unmounted bool
+	listReads int
+	reading   chan context.Context
+	mu        sync.Mutex
+	list      contract.MCPServerList
+	changes   []string
+	checked   []string
 	// refuse is the reason the fake refuses every change with, when set.
 	refuse            string
 	checkErr, listErr error
@@ -43,9 +46,17 @@ func (f *fakeMCP) sent() (changes, checked []string) {
 	return slices.Clone(f.changes), slices.Clone(f.checked)
 }
 
-func (d *fakeDaemon) MCPServers(context.Context) (contract.MCPServerList, error) {
+func (d *fakeDaemon) MCPServers(ctx context.Context) (contract.MCPServerList, error) {
 	f := &d.mcp
 	f.mu.Lock()
+	f.listReads++
+	if started := f.reading; started != nil {
+		f.reading = nil
+		f.mu.Unlock()
+		started <- ctx
+		<-ctx.Done()
+		return mcpSample(), nil
+	}
 	defer f.mu.Unlock()
 	if f.listErr != nil {
 		return contract.MCPServerList{}, f.listErr
@@ -232,7 +243,7 @@ func TestTheMCPPageAsksTheAgentForAnyOtherChange(t *testing.T) {
 		}
 		settle(r.tt)
 		draft := r.app.draft.Peek()
-		if r.app.panes.shown() == paneSettings || !strings.Contains(draft, "MCP server") || !strings.Contains(draft, "/.config/gotato/mcp.json") {
+		if r.app.panes.shown() == paneSettings || !strings.Contains(draft, "MCP server") || !strings.Contains(draft, "/.config/gotato/mcp.json") || !strings.Contains(draft, "mcpServers") {
 			t.Errorf("asking the Agent left Settings shown %v with the draft %q", r.app.panes.shown() == paneSettings, draft)
 		}
 	}
@@ -371,4 +382,63 @@ func (d *fakeDaemon) SetSessionMCPServer(_ context.Context, session string, set 
 		}
 	}
 	return slices.Clone(f.session), nil
+}
+
+func TestMCPFollowsTheConnectedDaemon(t *testing.T) {
+	r := newRig(t)
+	a, fake := r.app, &r.daemon.mcp
+	reads := func() int {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		return fake.listReads
+	}
+	a.room.overviewShown.Set(true)
+	a.noticed(contract.Notice{Kind: contract.NoticeSessions})
+	a.noticed(contract.Notice{Kind: contract.NoticeCatalog})
+	r.until("catalog refreshed", func() bool { return !a.status.comes() && !a.mcp.list.comes() })
+	if got := reads(); got != 1 {
+		t.Errorf("asked for unchanged MCP list %d times, want once", got)
+	}
+	list := mcpSample()
+	list.Servers = list.Servers[1:2]
+	fake.mu.Lock()
+	fake.list = list
+	fake.mu.Unlock()
+	a.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
+	r.until("disabled server loaded", func() bool { return len(a.mcp.list.Peek().Servers) == 1 })
+	if mcpCard().speaks(a) {
+		t.Error("all servers are disabled but the workspace card is visible")
+	}
+	a.panes.showPage(pageMCP)
+	r.until("disabled server still in Settings", func() bool { return r.shows("notes") && !a.mcp.list.comes() })
+	started := make(chan context.Context, 1)
+	fake.mu.Lock()
+	fake.reading = started
+	fake.mu.Unlock()
+	a.mcp.noticed()
+	r.until("request in progress", func() bool { return len(started) == 1 })
+	old := <-started
+	before := reads()
+	fake.mu.Lock()
+	fake.unmounted = true
+	fake.mu.Unlock()
+	a.linked()
+	if old.Err() == nil {
+		t.Error("the request to the previous daemon is still live")
+	}
+	r.until("new daemon status", func() bool { return !a.status.comes() && !a.mcp.list.comes() })
+	a.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
+	r.until("notice handled", func() bool { return !a.mcp.list.comes() })
+	if r.shows(mcpTitle) || len(a.mcp.list.Peek().Servers) != 0 || reads() != before {
+		t.Errorf("unmounted MCP: visible=%v servers=%d extra requests=%d", r.shows(mcpTitle), len(a.mcp.list.Peek().Servers), reads()-before)
+	}
+}
+
+func TestDisablingTheLastServerClosesMCPInspection(t *testing.T) {
+	r := mcpSessionRig(t)
+	r.daemon.mcp.mu.Lock()
+	r.daemon.mcp.list = contract.MCPServerList{}
+	r.daemon.mcp.mu.Unlock()
+	r.app.mcp.noticed()
+	r.until("MCP inspection closed", func() bool { return r.app.panes.shown() == paneBody })
 }

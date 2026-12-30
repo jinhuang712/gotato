@@ -102,7 +102,13 @@ type fakeDaemon struct {
 }
 
 func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {
-	return contract.Status{PID: 4127}, nil
+	d.mcp.mu.Lock()
+	defer d.mcp.mu.Unlock()
+	status := contract.Status{PID: 4127}
+	if !d.mcp.unmounted {
+		status.Extensions = []string{contract.ExtensionMCP}
+	}
+	return status, nil
 }
 
 func (d *fakeDaemon) Catalog(_ context.Context, dir string) (contract.Catalog, error) {
@@ -338,7 +344,7 @@ func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.W
 	// A list is nil until it arrives: one that came later, also an empty
 	// one, would replace what a test set.
 	r.until("the catalog and the lists load", func() bool {
-		return r.app.status.heard() && r.app.catalog.heard() && r.app.convs.sessions.Peek() != nil && r.app.tasks.Peek() != nil && (len(spaces) == 0 || r.app.spaces.list.heard())
+		return r.app.status.heard() && !r.app.mcp.list.comes() && r.app.catalog.heard() && r.app.convs.sessions.Peek() != nil && r.app.tasks.Peek() != nil && (len(spaces) == 0 || r.app.spaces.list.heard())
 	})
 	return r
 }

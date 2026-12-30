@@ -21,7 +21,7 @@ const mcpTitle = "MCP servers"
 func mcpCard() cardKind {
 	return cardKind{
 		name: cardMCP, title: mcpTitle, icon: iconToolOther, place: placeSidebar, size: cardMedium,
-		speaks: func(a *App) bool { return len(a.mcp.list.Get().Servers) > 0 },
+		speaks: func(a *App) bool { return a.mcp.enabled() },
 		body:   func(a *App, _ *conversation, card CardPref) { a.mcp.face(card) },
 		tall:   func(a *App, card CardPref, _ float32) float32 { return a.mcp.cardHeight(card) },
 		line:   func(a *App) float32 { return a.mcp.lineWidth() },

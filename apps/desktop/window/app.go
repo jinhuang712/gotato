@@ -226,7 +226,7 @@ func New(cfg Config) *App {
 	}
 	a.convs = newConversations(d, newSubmissions(a.unsent), a.deletedElsewhere)
 	// [LIMITATION] a status that could not be read stays as it was, until the Daemon is connected to again.
-	a.status = newMirror(d, always(Backend.Status), func(error) {})
+	a.status = newMirror(d, always(Backend.Status), func(err error) { a.mcp.statusAnswered(err) })
 	a.catalog = newModelCatalog(d, a.workspace, a.catalogAnswered)
 	a.popups = &popups{prefs: a.prefs}
 	a.tasks = newTaskList(a.daemon, a.convs, a.problem)

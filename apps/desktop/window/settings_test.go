@@ -14,6 +14,7 @@ import (
 // written to opened and revealed.
 func settingsApp(page settingsPage, opened, revealed *[]string) *App {
 	a := sampleApp()
+	a.mcp.available.Set(true)
 	a.opener.open = func(p string) { *opened = append(*opened, p) }
 	a.opener.reveal = func(p string) { *revealed = append(*revealed, p) }
 	a.panes.showPage(page)

@@ -43,6 +43,7 @@ func TestOverviewReturnsFromMCPServers(t *testing.T) {
 	r.daemon.mcp.mu.Lock()
 	r.daemon.mcp.list = mcpPictured()
 	r.daemon.mcp.mu.Unlock()
+	r.app.mcp.noticed()
 	r.openPriced()
 	r.app.room.overviewShown.Set(true)
 	r.untilShows("MCP servers card")

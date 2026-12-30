@@ -93,6 +93,18 @@ func TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool(t *testing.T) {
 	v.tt.Key(0, ui.KeyEnter)
 	v.until("The vault answered.")
 	requests := model.Requests()
+	for _, request := range requests {
+		declaredCall := false
+		for _, tool := range request.Tools {
+			if tool.ID == "vault.word" {
+				t.Fatal("the server tool changed the fixed tool list")
+			}
+			declaredCall = declaredCall || tool.ID == models.CallToolName
+		}
+		if !declaredCall {
+			t.Fatal("the request did not declare call")
+		}
+	}
 	if results := strings.Join(testkit.ToolResults(requests[len(requests)-1]), "\n"); !strings.Contains(results, vaultWord) {
 		t.Fatalf("the model read %q of the server's tool", results)
 	}

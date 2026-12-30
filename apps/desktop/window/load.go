@@ -32,7 +32,6 @@ func (a *App) reload() {
 	a.convs.sessions.reload()
 	a.spaces.list.reload()
 	a.tasks.reload()
-	a.mcp.list.reload()
 	a.suggested.list.reload()
 }
 
@@ -76,6 +75,7 @@ func (a *App) listen(backend Backend) {
 func (a *App) linked() {
 	a.link.Set(linkUp)
 	a.startProblem.Set("")
+	a.mcp.disconnect()
 	*a.daemon.links++
 	a.reload()
 	a.convs.followCut()
@@ -95,10 +95,6 @@ func (a *App) lost(err error) {
 func (a *App) noticed(n contract.Notice) {
 	switch n.Kind {
 	case contract.NoticeSessions:
-		// Admitting a Run can start an idle server or discover a file edit.
-		if a.mcp.visible() {
-			a.mcp.list.reload()
-		}
 		a.convs.sessions.reload()
 		a.spaces.list.reload()
 	case contract.NoticeWorkspaces:

@@ -19,7 +19,9 @@ var iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>
 // page groups the connections separately from the actions for the list.
 func (v *mcpView) page() {
 	a := v.a
-	v.list.reload()
+	if v.available.Peek() {
+		v.list.reload()
+	}
 	f := a.newForm()
 	pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, v.problems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
@@ -69,7 +71,7 @@ func (v *mcpView) file() string {
 
 // mcpDraft is what asking the Agent writes in a new conversation's composer.
 func mcpDraft(file string) string {
-	return "Help me set up or change an MCP server in " + file + ". Ask what I want to connect or change first."
+	return "Help me set up or change an MCP server in " + file + ". Ask what I want to connect or change first. In mcp.json, mcpServers maps names to entries with command and args or a url."
 }
 
 // problems are what is wrong in the file the servers are listed in, which goes by

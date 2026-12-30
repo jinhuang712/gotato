@@ -17,7 +17,6 @@ const (
 // conversation, with no token spent on it, in cards. A card shows once it has
 // something to say, and the readings always.
 func (a *App) overview() {
-	a.mcp.list.reload()
 	ui.ScrollView().Hidden(func() bool { return a.panes.shown() != paneBody || a.room.overviewYields() }).Style(s.Width(overviewWidth), s.NoShrink(true), s.Background(colors.chrome)).Children(func() {
 		ui.Column().Style(s.Padding(headerHeight, overviewPad, overviewPad, overviewPad), s.Gap(overviewGap)).Children(func() {
 			a.cards.cardsIn(placeSidebar)

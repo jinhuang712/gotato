@@ -25,8 +25,8 @@ const (
 
 func (a *App) mcpSessionPage(cv *conversation) {
 	v := &mcpSession{
-		daemon: a.daemon, changed: a.mcp.changed, picker: &a.picker, manage: func() { a.openSettings(pageMCP) },
-		cv: cv, list: ownServersOf(a.daemon, cv), tab: ui.NewSignal(mcpTabServers),
+		daemon: a.mcp.list.daemon, changed: a.mcp.changed, picker: &a.picker, manage: func() { a.openSettings(pageMCP) },
+		cv: cv, list: ownServersOf(a.mcp.list.daemon, cv), tab: ui.NewSignal(mcpTabServers),
 	}
 	v.uses = ui.NewMemoFunc(func() mcpUses {
 		return mcpUsesOf(v.list.Get(), cv.state().Contents(), cv.state().Items())
