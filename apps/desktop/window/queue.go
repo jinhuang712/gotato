@@ -1,7 +1,11 @@
 package window
 
 import (
+	"cmp"
 	"context"
+	"slices"
+	"strconv"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -21,6 +25,17 @@ const (
 	queueApart = gapLoose + 2
 	// queueMaxRows caps visible queued messages before the queue scrolls.
 	queueMaxRows = 5
+	// queueThumbs is the most pictures of a message that show, and the others
+	// are counted. A picture is queueThumbWidth by queueThumbHeight.
+	queueThumbs      = 3
+	queueThumbWidth  = 74
+	queueThumbHeight = 42
+	queueThumbRadius = 6
+	// queueWordsLeast is the room that the pictures of a message leave its words
+	// in a narrow column, and queueNoteYields the share of the note at its end in
+	// what the line lacks, so that the note is cut before the message.
+	queueWordsLeast = 40
+	queueNoteYields = 100
 )
 
 // queued is the messages that wait for the Run of the open conversation. A
@@ -33,11 +48,11 @@ func (c *conversations) queued() []timeline.Queued {
 }
 
 // queueBlock builds the messages that wait for the Run: one line each, cut to
-// one line of text, in a block of their own directly over the composer. Their
-// text starts where that of the message being typed does.
+// one line of text, under a heading directly over the composer. They start where
+// the text of the message being typed does.
 func (a *App) queueBlock() {
 	ui.Show(func() bool { return len(a.convs.queued()) > 0 }, func() {
-		block().Style(
+		ui.Column().Style(
 			s.Padding(0, composerPadSide, blockFoot-queueTrim, composerPadSide),
 			s.Overflow(s.Clip),
 			s.Dynamic(func() s.Attr { return s.MaxHeight(a.dockQueueCap()) }),
@@ -45,6 +60,7 @@ func (a *App) queueBlock() {
 			ui.Row().Style(s.Height(blockHead-queueTrim), s.Gap(gapTight)).Children(func() {
 				iconIn(iconQueue, colors.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(colors.text2))
+				ui.Box().Style(s.Grow(1), s.Height(hairline), s.Margin(0, 0, 0, gapTight), s.Background(colors.line2))
 			})
 			ui.ScrollView().Style(s.Dynamic(func() s.Attr { return s.MaxHeight(a.dockQueueListCap()) })).Children(func() {
 				ui.Column().Children(func() {
@@ -59,17 +75,141 @@ func (a *App) queueBlock() {
 // interrupts has taken effect.
 func takesBack(m timeline.Queued) bool { return string(m.Source) != contract.MessageInterrupt }
 
-// queueLine builds one queued message: its text and its queueEnd, and while it
-// waits its menu.
+// withPictures reports whether a queued message carries images.
+func withPictures(m timeline.Queued) bool {
+	return slices.ContainsFunc(m.Files, func(f contract.Attachment) bool { return f.Kind() == contract.AttachedImage })
+}
+
+// queueLine builds one queued message: its pictures, its words and its queueEnd,
+// and while it waits its menu.
 func (a *App) queueLine(m timeline.Queued) {
-	line := ui.Row().Group().Style(s.Height(queueRow), s.Gap(queueApart))
+	line := ui.Row().Group().Style(s.Height(queueHeight(m)), s.Gap(queueApart))
 	line.Children(func() {
-		ui.Text(contract.PlainMarks(m.Text, m.Files)).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		if withPictures(m) {
+			a.queuePictures(m)
+		} else {
+			queueText(contract.PlainMarks(m.Text, m.Files)).Style(s.Basis(queueWordsLeast))
+		}
 		a.queueEnd(m)
 	})
 	if takesBack(m) {
 		a.queueMenu(line, m.ID)
 	}
+}
+
+// queueText builds the words of a queued message, cut to the room they have.
+func queueText(words string) ui.Element {
+	return ui.Text(words).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+}
+
+// queuePictures builds a queued message with images: as many of them as its room
+// holds, the count of the others, and its words.
+func (a *App) queuePictures(m timeline.Queued) {
+	pictures := slices.DeleteFunc(handedOf(&timeline.Item{Files: m.Files}), func(f handed) bool { return f.Kind() != contract.AttachedImage })
+	words := queueWords(m)
+	row := ui.Row()
+	size := row.Size()
+	fit := ui.NewMemo(func() thumbFit {
+		room := cmp.Or(size.Get().Width, columnWidth)
+		if words != "" {
+			room -= gapLoose + queueWordsLeast
+		}
+		return thumbsIn(room, len(pictures))
+	})
+	row.Style(s.Height(s.Fill), s.Grow(1), s.Basis(queueThumbHeight+gapLoose+queueWordsLeast), s.MinWidth(0), s.Gap(gapLoose), s.Overflow(s.Clip)).Children(func() {
+		for i, f := range pictures[:min(len(pictures), queueThumbs)] {
+			ui.Show(func() bool { return i < fit.Get().shown }, func() {
+				a.queueThumb(f).Style(s.Width(func() float32 { return fit.Get().width }))
+			})
+		}
+		ui.Show(func() bool { return fit.Get().shown < len(pictures) }, func() {
+			figuresOf(func() string { return moreThumbs(len(pictures) - fit.Get().shown) }, colors.text2).Tooltip(func() string {
+				var names []string
+				for _, f := range pictures[fit.Get().shown:] {
+					names = append(names, thumbName(f))
+				}
+				return strings.Join(names, "\n")
+			})
+		})
+		if words != "" {
+			queueText(words)
+		}
+	})
+}
+
+// thumbFit is how many pictures of a queued message show, and how wide each is.
+type thumbFit struct {
+	shown int
+	width float32
+}
+
+// thumbsIn fits count pictures into room, beside the number of those that do not
+// show. The last one narrows to a square before it goes too.
+func thumbsIn(room float32, count int) thumbFit {
+	// A lone picture is more useful than a "+1". Let its words
+	// shorten first when Overview leaves little room.
+	if count == 1 {
+		room = max(room, queueThumbHeight)
+	}
+	for shown := min(count, queueThumbs); shown > 0; shown-- {
+		each, least := room-float32(shown-1)*gapLoose, float32(queueThumbWidth)
+		if shown < count {
+			each -= gapLoose + textWidth(moreThumbs(count-shown), sizeCaption)
+		}
+		if shown == 1 {
+			least = queueThumbHeight
+		}
+		if each /= float32(shown); each >= least {
+			return thumbFit{shown, min(each, queueThumbWidth)}
+		}
+	}
+	return thumbFit{}
+}
+
+// moreThumbs counts the pictures that do not show.
+func moreThumbs(n int) string { return "+" + strconv.Itoa(n) }
+
+// queueThumb builds the picture of an image, or its icon while there is none.
+func (a *App) queueThumb(f handed) ui.Element {
+	name, picture := thumbName(f), a.thumbs.of(f)
+	return ui.Box().Role(ui.RoleImage).Label(name).Tooltip(name).
+		Style(s.Height(queueThumbHeight), s.NoShrink(true), s.Radius(queueThumbRadius), s.Overflow(s.Clip), s.Background(colors.fill), s.Align(s.Center), s.Justify(s.Center)).
+		Children(func() {
+			ui.Show(func() bool { return picture.Get() != nil }, func() {
+				ui.Image(picture).Fit(ui.Cover).Style(filling)
+			}, func() { fileIcon(f) })
+		})
+}
+
+// thumbName names a picture by its Label, as the words of a message do, and by
+// its file when that has a name.
+func thumbName(f handed) string {
+	if name := f.displayName(); name != f.Plain() {
+		return f.Plain() + ", " + name
+	}
+	return f.Plain()
+}
+
+// queueWords is what a queued message says beside its pictures. The marks of
+// pictures it starts with go, since these stand there. They stay when the words
+// after them speak of a picture too, and so need each by its name.
+func queueWords(m timeline.Queued) string {
+	rest := sentWords(&timeline.Item{Text: m.Text, Files: m.Files})
+	leading := strings.TrimSuffix(m.Text, rest)
+	var words []string
+	for _, f := range m.Files {
+		if f.Kind() == contract.AttachedImage {
+			if strings.Contains(rest, f.Mark()) {
+				return contract.PlainMarks(m.Text, m.Files)
+			}
+		} else if strings.Contains(leading, f.Mark()) {
+			words = append(words, f.Plain())
+		}
+	}
+	if rest != "" {
+		words = append(words, contract.PlainMarks(rest, m.Files))
+	}
+	return strings.Join(words, " ")
 }
 
 // queueMenu gives the line of a message that waits its menu: Edit and Remove.
@@ -81,10 +221,11 @@ func (a *App) queueMenu(line ui.Element, id models.MessageID) {
 }
 
 // queueEnd builds the end of a queued message's line: when the message is
-// taken, if that is not the next step. With the pointer on the line or the
-// keyboard in it, Edit and Remove of one that waits take the place of that note.
+// taken, if that is not the next step, cut in a narrow column to the room of the
+// buttons. With the pointer on the line or the keyboard in it, Edit and Remove of
+// one that waits take the place of that note.
 func (a *App) queueEnd(m timeline.Queued) {
-	ui.Row().Style(s.Height(queueRow), s.NoShrink(true), s.Justify(s.End), s.MinWidth(2*barHeight)).Children(func() {
+	ui.Row().Style(s.Height(queueRow), s.Shrink(queueNoteYields), s.Justify(s.End), s.MinWidth(2*barHeight)).Children(func() {
 		if note := queueNote(string(m.Source)); note != "" {
 			label := ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true))
 			if takesBack(m) {
@@ -100,7 +241,7 @@ func (a *App) queueEnd(m timeline.Queued) {
 // queueButtons builds Edit and Remove of a queued message. They end where the
 // text of the block does.
 func (a *App) queueButtons(m timeline.Queued) {
-	ui.Row().Style(s.Position(s.Absolute), s.Right(-stepInset), s.Top((queueRow-barHeight)/2), onItsRow).Children(func() {
+	ui.Row().Style(s.Position(s.Absolute), s.Right(0), s.Top((queueRow-barHeight)/2), onItsRow).Children(func() {
 		rowButton("edit-"+string(m.ID), iconEdit, "Edit").OnClick(func() { a.editQueued(m.ID) })
 		rowButton("remove-"+string(m.ID), iconClose, "Remove").OnClick(func() { a.removeQueued(m.ID) })
 	})

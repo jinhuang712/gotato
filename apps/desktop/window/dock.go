@@ -3,6 +3,8 @@ package window
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // The sizes of the blocks over the composer, in points.
@@ -12,8 +14,10 @@ const (
 	blockHead = 34
 	blockPad  = 12
 	blockFoot = 10
-	// queueRow is the height of one queued message.
-	queueRow = 26
+	// queueRow is the height of one queued message, and queuePictureRow that of
+	// one with pictures.
+	queueRow        = 26
+	queuePictureRow = 49
 	// noticePadY is the room over and under a line of text over the composer,
 	// which makes it as high as one with a button.
 	noticePadY = 13
@@ -42,6 +46,14 @@ func (a *App) hasDockNotices() bool {
 	return a.suggested.suggestionNow().ID != ""
 }
 
+// queueHeight is the height of a queued message.
+func queueHeight(m timeline.Queued) float32 {
+	if withPictures(m) {
+		return queuePictureRow
+	}
+	return queueRow
+}
+
 // dockBudget splits the vertical room above the composer between notices
 // (above composer cards) and the queue block (directly above the composer).
 func (a *App) dockBudget() (noticesCap, queueCap float32) {
@@ -51,10 +63,13 @@ func (a *App) dockBudget() (noticesCap, queueCap float32) {
 	}
 	avail := a.room.dockNoticesCap(a.compose.cardChrome.Get(), a.cards.composerHeight.Get(), folderH)
 	hasNotices := a.hasDockNotices()
-	queuedN := len(a.convs.queued())
-	queueWant := min(float32(queueMaxRows*queueRow), float32(queuedN)*queueRow) + queueChrome
-	if queuedN == 0 {
+	queue := a.convs.queued()
+	if len(queue) == 0 {
 		return avail, 0
+	}
+	queueWant := float32(queueChrome)
+	for _, m := range queue[:min(len(queue), queueMaxRows)] {
+		queueWant += queueHeight(m)
 	}
 	if !hasNotices {
 		return 0, min(queueWant, avail)
@@ -78,7 +93,7 @@ func (a *App) dockQueueCap() float32 {
 }
 
 func (a *App) dockQueueListCap() float32 {
-	return min(float32(queueMaxRows*queueRow), max(0, a.dockQueueCap()-queueChrome))
+	return max(0, a.dockQueueCap()-queueChrome)
 }
 
 // dockBlocks builds what sits over the composer in spec order: bounded notices

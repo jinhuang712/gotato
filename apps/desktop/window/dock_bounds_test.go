@@ -80,6 +80,77 @@ func TestStackedDockBlocksKeepStopInViewAt200Zoom(t *testing.T) {
 	}
 }
 
+// The queue is as high as its first five messages, whatever each of them holds,
+// and the others scroll into view.
+func TestTheQueueIsAsHighAsItsFirstFiveMessages(t *testing.T) {
+	const words, pictures = 26, 49
+	k := newQueue(t, core.MessageSourceSteer, core.MessageSourceSteer)
+	k.tt.Resize(snapWidth, snapHeight)
+	files := covers(t, 1)
+	head := func() float32 { return findIn(t, k.tt, "Queued").Y }
+	want := func(rows float32) {
+		t.Helper()
+		k.rest()
+		if got := k.app.dockQueueCap(); got != rows+queueChrome {
+			t.Errorf("the queue may be %v high, want %v", got, rows+queueChrome)
+		}
+	}
+	want(2 * words)
+	before := head()
+	for i, rows := range []float32{2*words + pictures, 2*words + 2*pictures, 2*words + 3*pictures, 2*words + 3*pictures} {
+		k.queues(models.MessageID(fmt.Sprint("p", i)), core.MessageSourceSteer, fmt.Sprintf("[Image #1] picture %d", i), files...)
+		want(rows)
+		if got := before - head(); got != rows-2*words {
+			t.Errorf("with %d pictures the queue grew by %v, want %v", i+1, got, rows-2*words)
+		}
+	}
+	first, second := findIn(t, k.tt, "text of q1"), findIn(t, k.tt, "text of q2")
+	if second.Y-first.Y != words {
+		t.Errorf("a message of words takes %v, want %v", second.Y-first.Y, words)
+	}
+	if got := findIn(t, k.tt, "picture 1").Y - findIn(t, k.tt, "picture 0").Y; got != pictures {
+		t.Errorf("a message with a picture takes %v, want %v", got, pictures)
+	}
+	list := first.Center()
+	k.tt.Scroll(list, 0, snapHeight)
+	k.rest()
+	stop, last := findIn(t, k.tt, "Stop"), findIn(t, k.tt, "picture 3")
+	if last.H == 0 || last.Y < head() || last.Y+last.H > stop.Y {
+		t.Errorf("the last message stands at %v once scrolled, over Stop at %v", last, stop)
+	}
+}
+
+// Pictures in the queue never push Stop out of a low window, nor the notice
+// over them out of reach.
+func TestQueuedPicturesKeepStopAndNoticesInView(t *testing.T) {
+	for _, zoom := range []float32{1, 1.5, 2} {
+		k := newQueue(t, core.MessageSourceFollowUp)
+		for i, f := range covers(t, 6) {
+			k.queues(models.MessageID(fmt.Sprint("p", i)), core.MessageSourceFollowUp, f.Mark(), f)
+		}
+		k.app.room.zoomTo(zoom)
+		width, height := k.app.MinSize()
+		k.tt.Resize(float32(width), float32(height))
+		k.rest()
+		inView := func(what string) {
+			t.Helper()
+			if stop := findIn(t, k.tt, "Stop"); stop.H == 0 || stop.Y < 0 || stop.Y+stop.H > float32(height) {
+				t.Errorf("%v zoom, %s: Stop stands at %v in a window %d high", zoom, what, stop, height)
+			}
+		}
+		inView("pictures alone")
+		cv := k.app.convs.currentPeek()
+		cv.problem.Set("Provider failed: " + strings.Repeat("long error detail ", 120))
+		k.rest()
+		inView("under a notice")
+		k.clickNamed("Dismiss")
+		k.rest()
+		if cv.problem.Peek() != "" {
+			t.Errorf("%v zoom: the notice over the pictures is out of reach", zoom)
+		}
+	}
+}
+
 func TestDockOrderCardsAboveQueueAboveComposer(t *testing.T) {
 	k := newQueue(t, core.MessageSourceFollowUp)
 	k.app.prefs.change(func(p *Prefs) {
