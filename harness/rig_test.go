@@ -45,6 +45,11 @@ type testConfig struct {
 	ChatGPT       accounts.ChatGPTConfig
 }
 
+// Rigs without configuration share only the read-only, in-memory account.
+// Each configured rig gets its own files, credentials and catalog store.
+var rigEnv = testEnv{"ANTHROPIC_API_KEY": "test-key"}.get
+var defaultRigAccounts = accounts.New(accounts.Config{Getenv: rigEnv})
+
 // newRig builds a Harness on a fake model and a directory of its own, with
 // the person's models of its GlobalDir. A test that asks no model gives nil.
 // edit changes the Config before New.
@@ -55,7 +60,6 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*testConfig)) *rig
 	cfg := testConfig{
 		DataDir: t.TempDir(),
 		Version: "test",
-		Getenv:  testEnv{"ANTHROPIC_API_KEY": "test-key"}.get,
 		NewModel: func(name, effort string) (models.Model, error) {
 			r.mu.Lock()
 			r.chosen = append(r.chosen, name+"@"+effort)
@@ -63,7 +67,10 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*testConfig)) *rig
 			return model, nil
 		},
 	}
-	if edit != nil {
+	if edit == nil {
+		cfg.Models = defaultRigAccounts
+	} else {
+		cfg.Getenv = rigEnv
 		edit(&cfg)
 	}
 	if cfg.Models == nil {
