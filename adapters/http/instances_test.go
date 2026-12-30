@@ -159,105 +159,102 @@ type sessionPlan struct {
 func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 	tasks := reftasks.ReferenceTasks()
 	for _, kill := range []bool{false, true} {
-		t.Run(fmt.Sprintf("killed=%v", kill), inBubble(func(t *testing.T) {
-			c := newBubbleCluster(t, 3, tasks, 17)
-			const perTask = 2
-			var plans []sessionPlan
-			for _, task := range tasks {
-				for range perTask {
-					plans = append(plans, sessionPlan{task: task, id: c.create(task)})
+		t.Run(fmt.Sprintf("killed=%v", kill), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				c := newBubbleCluster(t, 3, tasks, 17)
+				const perTask = 2
+				var plans []sessionPlan
+				for _, task := range tasks {
+					for range perTask {
+						plans = append(plans, sessionPlan{task: task, id: c.create(task)})
+					}
 				}
-			}
-			// Streams on the member that is never killed, which is the
-			// writer of some of these Sessions and not of others.
-			watchers := map[string]*watcher{}
-			for _, p := range plans {
-				watchers[p.id] = watch(t, c.client, c.instances[0].server.URL, p.id)
-			}
-
-			play := func(from, to func(task reftasks.Task) int) {
-				var wg sync.WaitGroup
+				// Streams on the member that is never killed, which is the
+				// writer of some of these Sessions and not of others.
+				watchers := map[string]*watcher{}
 				for _, p := range plans {
-					wg.Go(func() {
-						for i := from(p.task); i < to(p.task) && i < len(p.task.Prompts); i++ {
-							r := c.prompt(p.id, p.task.Prompts[i])
-							if r.status != http.StatusOK {
-								t.Errorf("%s %s prompt %d = %d %s", p.task.Name, p.id, i, r.status, r.body)
-								return
+					watchers[p.id] = watch(t, c.client, c.instances[0].server.URL, p.id)
+				}
+
+				play := func(from, to func(task reftasks.Task) int) {
+					var wg sync.WaitGroup
+					for _, p := range plans {
+						wg.Go(func() {
+							for i := from(p.task); i < to(p.task) && i < len(p.task.Prompts); i++ {
+								r := c.prompt(p.id, p.task.Prompts[i])
+								if r.status != http.StatusOK {
+									t.Errorf("%s %s prompt %d = %d %s", p.task.Name, p.id, i, r.status, r.body)
+									return
+								}
 							}
+						})
+					}
+					wg.Wait()
+				}
+				// The first prompt of every Session, all Sessions at once.
+				play(func(reftasks.Task) int { return 0 }, func(reftasks.Task) int { return 1 })
+				victim := c.instances[len(c.instances)-1]
+				held := map[string]bool{}
+				if kill {
+					// The victim holds the Claim of every Session that has more
+					// prompts to come: it has opened each as a Writer, as a Run
+					// does, and never releases it. Then it dies, and the rest of
+					// the prompts take each Session over from a dead holder.
+					for _, p := range plans {
+						if len(p.task.Prompts) < 2 {
+							continue
 						}
-					})
+						if _, err := store.OpenWriter(context.Background(), victim.store, p.id, victim.name); err != nil {
+							t.Fatal(err)
+						}
+						held[p.id] = true
+					}
+					if len(held) == 0 {
+						t.Fatal("no Session has a second prompt to take over")
+					}
+					c.kill(victim)
 				}
-				wg.Wait()
-			}
-			// The first prompt of every Session, all Sessions at once.
-			play(func(reftasks.Task) int { return 0 }, func(reftasks.Task) int { return 1 })
-			victim := c.instances[len(c.instances)-1]
-			held := map[string]bool{}
-			if kill {
-				// The victim holds the Claim of every Session that has more
-				// prompts to come: it has opened each as a Writer, as a Run
-				// does, and never releases it. Then it dies, and the rest of
-				// the prompts take each Session over from a dead holder.
+				// The rest, with the member gone.
+				play(func(reftasks.Task) int { return 1 }, func(reftasks.Task) int { return 1 << 20 })
+
+				references := map[string]view{}
+				for _, task := range tasks {
+					references[task.Name] = reference(t, task)
+				}
 				for _, p := range plans {
-					if len(p.task.Prompts) < 2 {
-						continue
+					got := viewOf(t, c.backing, p.id)
+					want := references[p.task.Name]
+					if held[p.id] {
+						got.events = withoutHeldClaim(t, got.events)
+						assertTakenOver(t, c.backing, p.id, victim.name)
 					}
-					if _, err := store.OpenWriter(context.Background(), victim.store, p.id, victim.name); err != nil {
-						t.Fatal(err)
+					if got.transcript != want.transcript {
+						t.Fatalf("%s %s: the Transcript differs from one instance's\n%s\nwant\n%s", p.task.Name, p.id, got.transcript, want.transcript)
 					}
-					held[p.id] = true
+					if !slices.Equal(got.events, want.events) {
+						t.Fatalf("%s %s: the Events differ from one instance's\n%s", p.task.Name, p.id, firstDifferenceOf(got.events, want.events))
+					}
 				}
-				if len(held) == 0 {
-					t.Fatal("no Session has a second prompt to take over")
+				// The watchers, which read the Session streams on member 0 only,
+				// saw every stored Event once, in order.
+				for _, p := range plans {
+					want := kindsOnly(viewOf(t, c.backing, p.id).events)
+					var got []string
+					testkit.Within(testkit.HangLimit, func() bool {
+						got = watchers[p.id].read()
+						return len(got) >= len(want)
+					})
+					if !slices.Equal(got, want) {
+						t.Fatalf("%s %s: a stream on one instance read\n%s", p.task.Name, p.id, firstDifferenceOf(got, want))
+					}
 				}
-				c.kill(victim)
-			}
-			// The rest, with the member gone.
-			play(func(reftasks.Task) int { return 1 }, func(reftasks.Task) int { return 1 << 20 })
-
-			references := map[string]view{}
-			for _, task := range tasks {
-				references[task.Name] = reference(t, task)
-			}
-			for _, p := range plans {
-				got := viewOf(t, c.backing, p.id)
-				want := references[p.task.Name]
-				if held[p.id] {
-					got.events = withoutHeldClaim(t, got.events)
-					assertTakenOver(t, c.backing, p.id, victim.name)
+				t.Logf("%d Sessions, %d requests hashed on session-id, %d retried by the proxy", len(plans), c.proxy.hashed.Load(), c.proxy.retries.Load())
+				if c.proxy.hashed.Load() == 0 {
+					t.Fatal("no request went through the hash")
 				}
-				if got.transcript != want.transcript {
-					t.Fatalf("%s %s: the Transcript differs from one instance's\n%s\nwant\n%s", p.task.Name, p.id, got.transcript, want.transcript)
-				}
-				if !slices.Equal(got.events, want.events) {
-					t.Fatalf("%s %s: the Events differ from one instance's\n%s", p.task.Name, p.id, firstDifferenceOf(got.events, want.events))
-				}
-			}
-			// The watchers, which read the Session streams on member 0 only,
-			// saw every stored Event once, in order.
-			for _, p := range plans {
-				want := kindsOnly(viewOf(t, c.backing, p.id).events)
-				var got []string
-				testkit.Within(testkit.HangLimit, func() bool {
-					got = watchers[p.id].read()
-					return len(got) >= len(want)
-				})
-				if !slices.Equal(got, want) {
-					t.Fatalf("%s %s: a stream on one instance read\n%s", p.task.Name, p.id, firstDifferenceOf(got, want))
-				}
-			}
-			t.Logf("%d Sessions, %d requests hashed on session-id, %d retried by the proxy", len(plans), c.proxy.hashed.Load(), c.proxy.retries.Load())
-			if c.proxy.hashed.Load() == 0 {
-				t.Fatal("no request went through the hash")
-			}
-		}))
+			})
+		})
 	}
-}
-
-// inBubble is a test that runs in a synctest bubble.
-func inBubble(test func(t *testing.T)) func(t *testing.T) {
-	return func(t *testing.T) { synctest.Test(t, test) }
 }
 
 // withoutHeldClaim removes the Claim that a dead member held, which has no
