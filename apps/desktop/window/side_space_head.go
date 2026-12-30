@@ -5,20 +5,16 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// spaceHead builds the header of a named Workspace's group: one button over
-// the whole header that opens the Workspace's view, as a folder's header is
-// one that folds its group. It holds the Workspace's icon and name, and the
-// count of a folded group. Over its start is a small chevron that folds and
-// unfolds the group, and over its end a plus that starts a conversation in it.
-// The header whose view shows has the ground of the open conversation's row.
+// spaceHead gives a Workspace separate buttons to fold it, open its view
+// and start a conversation. Their keyboard order follows the visible row.
 func (b *sidebar) spaceHead(it sideItem) {
 	open := b.spaceShows(it.space)
 	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
 		style.When(open, style.Background(colors.fill2)))
 	b.order.dragHead(bar, it)
 	bar.Children(func() {
-		b.spaceLink(it)
 		b.spaceChevron(it)
+		b.spaceLink(it)
 		b.newHere(it.path)
 	})
 }
@@ -28,16 +24,14 @@ func (b *sidebar) spaceShows(id string) func() bool {
 	return func() bool { p := b.a.panes.now.Get().space; return p != nil && p.id == id }
 }
 
-// spaceLink builds the button over a Workspace's header, which opens its
-// view, and what it holds: the room of the chevron over it, the icon, the name
-// and, in a folded group, the count that gives its place to the plus under the
-// pointer.
+// spaceLink opens the Workspace from its mark or name. Folded counts give
+// way to the plus on hover or keyboard focus.
 func (b *sidebar) spaceLink(it sideItem) {
 	a, open := b.a, b.spaceShows(it.space)
-	link := ui.ButtonBase().Key("open").Style(headLook, style.Grow(1), style.MinWidth(0), style.Height(style.Fill))
+	link := ui.ButtonBase().Key("open").Style(headLook, style.Padding(0, rowPad, 0, 0), style.Grow(1), style.MinWidth(0), style.Height(style.Fill))
 	link.Tooltip("Open workspace · " + it.name)
 	link.Children(func() {
-		sideHeadLine(func() {}, func() {
+		sideHeadLine(nil, func() {
 			sidePlaceMark(a.spaces.marks.forID(it.space), headIcon)
 			groupName(it.name).Style(style.When(open, style.TextColor(colors.text)))
 		}, func() { yieldingEnd(it) })
@@ -46,13 +40,11 @@ func (b *sidebar) spaceLink(it sideItem) {
 	b.spaceMenu(link, it)
 }
 
-// spaceChevron builds the button that folds the group of a Workspace or
-// unfolds it, over the start of the button that opens the Workspace. It stands
-// beside that one and not in it, since a screen reader finds no button inside another.
+// spaceChevron owns the full leading column, including the padding.
 func (b *sidebar) spaceChevron(it sideItem) {
 	label := it.foldLabel()
 	chevron := ui.ButtonBase().Key("fold").Label(label).Tooltip(label).Expanded(!it.folded).
-		Style(foldColumn, style.Position(style.Absolute), style.Top((headHeight-plusSize)/2), style.Left(foldPad), style.Radius(radiusControl-padPlus), ground)
+		Style(foldColumn, style.Width(plusSize+foldPad), style.Height(style.Fill), style.Padding(0, 0, 0, foldPad), style.Radius(radiusControl-padPlus), ground)
 	chevron.Children(it.headChevron)
 	chevron.OnClick(func() { b.toggleFold(it.path) })
 	b.spaceMenu(chevron, it)

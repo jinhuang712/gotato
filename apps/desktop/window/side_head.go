@@ -49,12 +49,13 @@ func (b *sidebar) sideHead(it sideItem) {
 	}
 }
 
-// sideHeadLine builds what every header shows: its chevron in a column of its own
-// at the left, so that the marks and the names of all groups stand in line, then
-// what title builds, and what end builds at the right.
+// sideHeadLine reserves a column for the chevron unless the header already
+// has a separate fold button.
 func sideHeadLine(chevron, title, end func()) {
 	ui.Row().Style(style.Width(style.Fill)).Children(func() {
-		ui.Box().Style(foldColumn).Children(chevron)
+		if chevron != nil {
+			ui.Box().Style(foldColumn).Children(chevron)
+		}
 		ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(headGap), style.Margin(0, gapTight, 0, 0)).Children(title)
 		end()
 	})

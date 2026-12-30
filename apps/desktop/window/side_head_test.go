@@ -364,3 +364,28 @@ func TestTheMarksOfAFoldedGroupYieldToThePlus(t *testing.T) {
 		t.Errorf("under the pointer the marks still show at %v", left)
 	}
 }
+
+// The fold button owns the leading column for the full height of the header.
+// Tab follows the visible order from the arrow to the name and then the plus.
+func TestWorkspaceHeaderTargets(t *testing.T) {
+	r := headRig(t)
+	if err := r.tt.Focus("Fold Taxes"); err != nil {
+		t.Fatal(err)
+	}
+	for _, next := range []string{"Taxes", "New conversation here"} {
+		r.tt.Key(0, ui.KeyTab)
+		settle(r.tt)
+		if !r.tt.Focused(next) {
+			t.Errorf("Tab did not reach %q", next)
+		}
+	}
+	fold := r.named("Fold Taxes")
+	name := r.named("Workspace Taxes")
+	if !apart(fold.Bounds, name.Bounds) || fold.Bounds.H != headHeight || fold.Bounds.X != sidePad {
+		t.Errorf("workspace disclosure at %v, name at %v", fold.Bounds, name.Bounds)
+	}
+	r.clicksAt(ui.Point{X: foldMiddle, Y: name.Bounds.Y + 1})
+	if !slices.Contains(r.app.prefs.Peek().Folded, taxesDir) || r.showsSpace("taxes") {
+		t.Error("the top edge of the fold column did not fold the workspace")
+	}
+}
