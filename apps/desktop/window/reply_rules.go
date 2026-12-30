@@ -27,9 +27,10 @@ const (
 )
 
 // thought builds a thought that is all the work of row, with the rules of the
-// reply under it at the other end of its line.
-func (a *App) thought(v *streamView, it *timeline.Item, row func() streamRow) {
-	thinkingLine(v, it, markAt{}, func(line func()) { a.besideRules(row, line) })
+// reply under it at the other end of its line. The place of its mark is the one it
+// had in the live work, so that its dots go out there.
+func (a *App) thought(v *streamView, it *timeline.Item, key string, row func() streamRow) {
+	thinkingLine(v, it, markAt{row: key, item: it.ID}, func(line func()) { a.besideRules(row, line) })
 }
 
 // besideRules builds a line of the stream with the rules of row at its other

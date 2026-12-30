@@ -136,7 +136,7 @@ func newestRecapped(work []*timeline.Item) string {
 		if it.Kind != timeline.ItemTool {
 			continue
 		}
-		if it.Tool.Recap() != "" {
+		if toolRecap(it.Tool) != "" {
 			return it.ID
 		}
 		if newest == "" {

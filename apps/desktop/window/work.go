@@ -33,7 +33,7 @@ func (a *App) work(v *streamView, key string, row func() streamRow) {
 		if ui.Untrack(row).kind == rowRules {
 			a.besideRules(row, func() {})
 		} else if lines := ui.Untrack(row).work; len(lines) > 0 {
-			a.thought(v, lines[0], row)
+			a.thought(v, lines[0], key, row)
 		}
 	})
 	ui.Show(func() bool { return row().parted }, func() {
@@ -117,7 +117,7 @@ func workedLabel(r streamRow) string {
 // so that nothing before it shifts as the mark comes and goes.
 func (a *App) workingLine(v *streamView, key string, shown *ui.Animated) {
 	cv := v.cv
-	mark := func() { movingSquares(v, markAt{row: key}, motionWorking) }
+	mark := func() { headerMark(v, key) }
 	ui.Show(func() bool { return a.detail() == detailBrief }, func() {
 		line := ui.ButtonBase().Key("working").Style(style.AlignSelf(style.Start), style.Gap(gapTight), style.TextColor(colors.muted),
 			style.Hover(style.TextColor(colors.text2)))

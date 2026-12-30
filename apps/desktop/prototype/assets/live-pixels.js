@@ -176,6 +176,71 @@
       p.push([2 + i * 5, 7 - 1.4 * wave, 3, 0.31 + 0.69 * wave, Number(i === 1)]);
     }
   }
+  function spawn(t, p) {
+    const u = pulse(t, 0.05, 0.3, 0.68, 0.94);
+    size(p, 3.6, u);
+    for (let i = 0; i < 4; i++) {
+      shift(p, i, 2 + 10 * (i % 2), 4.5 + 5 * Math.floor(i / 2), u);
+      if (i % 2) glow(p, i, u);
+    }
+  }
+  function send(t, p) {
+    const u = pulse(t, 0.04, 0.22, 0.74, 0.96);
+    const sweep = ease(t, 0.26, 0.6);
+    size(p, 3.2, u);
+    for (let i = 0; i < 4; i++) {
+      shift(p, i, 2.2 + 4.2 * (i % 2) + 5.4 * sweep, 4.9 + 4.2 * Math.floor(i / 2), u);
+      glow(p, i, u * (i % 2 ? sweep : 1 - sweep));
+    }
+  }
+  function peek(t, p) {
+    const u = pulse(t, 0.05, 0.24, 0.76, 0.95);
+    for (let i = 0; i < 2; i++) {
+      const at = 0.24 + 0.24 * i;
+      p[i][2] -= 0.7 * u;
+      p[i][1] -= 1.65 * u;
+      glow(p, i, pulse(t, at, at + 0.1, at + 0.16, at + 0.26));
+      p[i + 2][3] -= 0.27 * u;
+    }
+  }
+  function control(t, p) {
+    const u = pulse(t, 0.06, 0.28, 0.7, 0.94);
+    size(p, 3.8, u);
+    for (let i = 0; i < 4; i++) {
+      shift(p, i, p[i][0], 4.8 + 4.4 * Math.floor(i / 2), u);
+      glow(p, i, u);
+    }
+  }
+  function pick(t, p) {
+    const u = pulse(t, 0.06, 0.3, 0.66, 0.92);
+    size(p, 3, u);
+    p[0][2] += 3.4 * u;
+    for (let i = 0; i < 4; i++) {
+      shift(p, i, 4.8 + 6.1 * (i % 2), 4.8 + 6.1 * Math.floor(i / 2), u);
+    }
+    glow(p, 0, u);
+  }
+  function readResult(t, p) {
+    const u = pulse(t, 0.04, 0.22, 0.76, 0.96);
+    size(p, 3.5, u);
+    for (let i = 0; i < 2; i++) {
+      const x = 4.6 + 4.8 * i;
+      shift(p, i, x, 3.2, u);
+      p[i][3] -= 0.27 * u;
+      shift(p, i + 2, x, 11.9 - 4.4 * ease(t, 0.28, 0.58), u);
+      glow(p, i + 2, u);
+    }
+  }
+  function readSegment(t, p) {
+    const u = pulse(t, 0.05, 0.27, 0.73, 0.95);
+    const slide = pulse(t, 0.05, 0.27, 0.38, 0.62) - pulse(t, 0.38, 0.62, 0.73, 0.95);
+    size(p, 3.5, u);
+    for (let i = 0; i < 4; i++) {
+      const x = 4.5 + 5 * (i % 2) + (i > 1 ? -2.5 : 2.5) * slide;
+      shift(p, i, x, 4.5 + 5 * Math.floor(i / 2), u);
+      glow(p, i, Math.max(0, i === 1 || i === 2 ? -slide : slide));
+    }
+  }
   const motions = {
     matrix: [matrix, 1600],
     working: [working, 1800],
@@ -189,9 +254,20 @@
     view: [view, 2040],
     skill: [skill, 2310],
     remember: [remember, 1920],
+    spawn: [spawn, 2000],
+    send: [send, 1850],
+    peek: [peek, 2050],
+    control: [control, 2150],
+    pick: [pick, 1900],
+    result: [readResult, 2100],
+    segment: [readSegment, 2200],
+    extension: [working, 1800],
   };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const samples = document.querySelectorAll("[data-pixels]");
+  const choice = document.querySelector("#action");
+  const finish = document.querySelector("#finish");
+  let done = false;
   let frame;
   function paint(ms) {
     cancelAnimationFrame(frame);
@@ -211,31 +287,43 @@
         ctx.fill();
       }
     }
-    if (!reduced.matches) frame = requestAnimationFrame(paint);
+    if (!reduced.matches && !done) frame = requestAnimationFrame(paint);
   }
-  const choice = document.querySelector("#action");
+  const liveState = {working: "waiting_model", thinking: "streaming_reply"};
+  function showState() {
+    const state = done ? "idle" : liveState[choice.value] ?? "running_tool";
+    for (const label of document.querySelectorAll(".chain .state"))
+      label.classList.toggle("on", label.textContent === state);
+  }
+  function showAction() {
+    const mark = samples[0];
+    finish.textContent = done ? "Replay" : "Finish";
+    mark.classList.toggle("finished", done);
+    document.querySelector("#elapsed").textContent = done ? "Worked for 8s" : "Working for 8s";
+    mark.dataset.pixels = choice.value;
+    const [recap, target = ""] = choice.selectedOptions[0].dataset.target.split(" · ");
+    document.querySelector("#recap").textContent = done && choice.value === "thinking" ? "Thought for 2s" : recap;
+    document.querySelector("#target").textContent = target;
+    const waiting = choice.value === "working";
+    showState();
+    const call = document.querySelector("#call");
+    const parent = waiting ? document.querySelector("#total") : call;
+    if (mark.parentElement !== parent) parent.append(mark);
+    call.hidden = waiting;
+  }
   function update() {
-    if (choice) {
-      const mark = samples[0];
-      mark.dataset.pixels = choice.value;
-      const [recap, target = ""] = choice.selectedOptions[0].dataset.target.split(" · ");
-      document.querySelector("#recap").textContent = recap;
-      document.querySelector("#target").textContent = target;
-      const waiting = choice.value === "working";
-      let state = "running_tool";
-      if (waiting) state = "waiting_model";
-      if (choice.value === "thinking") state = "streaming_reply";
-      for (const label of document.querySelectorAll(".chain .state"))
-        label.classList.toggle("on", label.textContent === state);
-      const call = document.querySelector("#call");
-      if (waiting) document.querySelector("#total").append(mark);
-      else if (choice.value === "thinking") call.append(mark);
-      else call.prepend(mark);
-      call.hidden = waiting;
-    }
-    paint(performance.now());
+    if (choice) showAction();
+    if (done) cancelAnimationFrame(frame);
+    else paint(performance.now());
   }
-  choice?.addEventListener("change", update);
+  choice?.addEventListener("change", () => {
+    done = false;
+    update();
+  });
+  finish?.addEventListener("click", () => {
+    done = !done;
+    update();
+  });
   reduced.addEventListener("change", update);
   new MutationObserver(update).observe(document.documentElement, {
     attributes: true,

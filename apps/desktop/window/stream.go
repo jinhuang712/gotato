@@ -47,8 +47,9 @@ type streamView struct {
 	found *ui.Signal[foundRow]
 	// left is the first row that the next message leaves behind.
 	left *ui.Memo[int]
-	// moving is where the one moving mark is.
+	// moving is where the one moving mark is, and fading the one that goes out.
 	moving *ui.Memo[markAt]
+	fading *ui.Signal[fadingMark]
 
 	// made is each exchange that is drawn, by its key.
 	made map[string]madeExchange
@@ -66,7 +67,7 @@ type streamView struct {
 // final reply under it.
 func (a *App) stream(cv *conversation) {
 	v := &streamView{
-		cv: cv, theme: markdownTheme(), found: ui.NewSignal(foundRow{}), made: map[string]madeExchange{},
+		cv: cv, theme: markdownTheme(), found: ui.NewSignal(foundRow{}), fading: ui.NewSignal(fadingMark{}), made: map[string]madeExchange{},
 		index: ui.NewMemoFunc(func() streamIndex { return indexRows(cv.rows()) }, nil),
 		glide: newGlide(),
 	}
@@ -83,6 +84,7 @@ func (a *App) stream(cv *conversation) {
 		}
 		return a.movingMark(v)
 	})
+	v.fadeMarks()
 	hits := a.find.look(v)
 	a.streamList(v)
 	cv.view = v

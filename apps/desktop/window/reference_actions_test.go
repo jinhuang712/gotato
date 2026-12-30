@@ -73,7 +73,7 @@ func TestReloadAPictureInAReply(t *testing.T) {
 
 func TestFindIgnoresTheAttachmentStrip(t *testing.T) {
 	item := &timeline.Item{Kind: timeline.ItemUser, Text: "[Image #1]\n\nThe image is blurry", Files: []contract.Attachment{{Label: "Image #1", Path: "/test/image.png"}}}
-	if got := (replyIndex{}).text(item); got != "The image is blurry" {
+	if got := newFindTexts().text(item, detailDefault); got != "The image is blurry" {
 		t.Fatalf("searched %q", got)
 	}
 }

@@ -70,14 +70,23 @@ func findSpotOf(hits []findHit, at int, looksFor findSpot) findSpot {
 	return looksFor
 }
 
-// replyIndex keeps the visible text of finished replies while Find is open.
-// A keystroke or a streaming update need not parse the whole history again.
-type replyIndex map[string]string
+// findTexts keeps the visible text of finished replies and the recaps of calls
+// while Find is open. A keystroke or a streaming update need not parse the
+// whole history again.
+type findTexts struct {
+	replies map[string]string
+	recaps  map[*timeline.ToolCall]string
+}
+
+// newFindTexts returns a findTexts that has read nothing yet.
+func newFindTexts() findTexts {
+	return findTexts{map[string]string{}, map[*timeline.ToolCall]string{}}
+}
 
 // hits lists every match of the query in the rows, in order: each time
-// the text of a message, a reply or a tool call's line holds one, matched
-// as plain text with no regard to case, as markedRuns marks them.
-func (replies replyIndex) hits(rows []streamRow, spot findSpot) []findHit {
+// the text of a message, a reply or a tool call's line at a detail level holds
+// one, matched as plain text with no regard to case, as markedRuns marks them.
+func (texts findTexts) hits(rows []streamRow, spot findSpot, detail string) []findHit {
 	looksFor := spot.search()
 	if len(looksFor.needles) == 0 {
 		return nil
@@ -89,7 +98,7 @@ func (replies replyIndex) hits(rows []streamRow, spot findSpot) []findHit {
 			items = []*timeline.Item{r.item}
 		}
 		for _, it := range items {
-			n, hit := looksFor.matches(it, replies.text(it))
+			n, hit := looksFor.matches(it, texts.text(it, detail))
 			hit.row, hit.folded = r.key(), r.folds()
 			for range n {
 				hits = append(hits, hit)
@@ -123,40 +132,36 @@ func targetHit(hits []findHit, target findTarget, id string) int {
 }
 
 // text is the text of an item the find field looks in, as the item
-// shows it.
-func (replies replyIndex) text(it *timeline.Item) string {
+// shows it at a detail level.
+func (texts findTexts) text(it *timeline.Item, detail string) string {
 	switch it.Kind {
 	case timeline.ItemUser:
 		return written(sentWords(it), byLabel(handedOf(it)))
 	case timeline.ItemReply:
-		if text, ok := replies[it.Text]; ok {
+		if text, ok := texts.replies[it.Text]; ok {
 			return text
 		}
 		text := replyText(it.Text)
 		if !it.Streaming {
-			replies[it.Text] = text
+			texts.replies[it.Text] = text
 		}
 		return text
 	case timeline.ItemNotice:
 		return it.Text
 	case timeline.ItemTool:
-		return toolDrawn(it.Tool)
+		return toolTextOf(it.Tool, texts.recap(it.Tool), detail).drawn()
 	}
 	return ""
 }
 
-// toolDrawn is the text a tool call's line draws, which is all the find
-// field looks in: the target, led by the tool's name for a tool with no icon,
-// since the icon of the others is no text.
-func toolDrawn(t *timeline.ToolCall) string { return toolLead(t) + t.Summary }
-
-// toolLead is the text a tool call's line draws before its target: the name
-// of a tool with no icon and a space, and nothing for any other.
-func toolLead(t *timeline.ToolCall) string {
-	if _, known := toolKinds[t.ToolID]; known {
-		return ""
+// recap is the recap of a call, whose arguments never change.
+func (texts findTexts) recap(t *timeline.ToolCall) string {
+	recap, ok := texts.recaps[t]
+	if !ok {
+		recap = toolRecap(t)
+		texts.recaps[t] = recap
 	}
-	return toolVerb(t) + " "
+	return recap
 }
 
 // wrapAt is the index among count matches of the match at, which counts
@@ -195,13 +200,14 @@ func (f *finder) goTo(at int) {
 // look looks for the text of the field in the rows of a stream, and tells the
 // stream what its texts and its rows mark. It returns every match.
 func (f *finder) look(v *streamView) *ui.Memo[[]findHit] {
-	replies := replyIndex{}
+	texts := newFindTexts()
 	hits := ui.NewMemoFunc(func() []findHit {
 		if !f.open.Get() {
-			clear(replies)
+			clear(texts.replies)
+			clear(texts.recaps)
 			return nil
 		}
-		return replies.hits(v.index.Get().rows, findSpot{query: f.query.Get(), words: f.words.Get()})
+		return texts.hits(v.index.Get().rows, findSpot{query: f.query.Get(), words: f.words.Get()}, lookDetail.value(f.prefs.Get()))
 	}, nil)
 	v.mark = ui.NewMemo(func() string { return markedRow(hits.Get(), f.at.Get()) })
 	v.spot = ui.NewMemo(func() findSpot {

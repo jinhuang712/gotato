@@ -8,7 +8,11 @@
 <style>
   #total, #call:not([hidden]) { display:flex; align-items:center; height:22px; gap:8px; }
   #total { border-bottom:1px solid var(--border); }
-  #call { margin-top:6px; }
+  #call { margin-top:6px; position:relative; }
+  #call canvas { position:absolute; right:calc(100% + 7px); top:4px; }
+  canvas { transition:opacity 140ms ease-out; }
+  canvas.finished { opacity:0; }
+  @media (prefers-reduced-motion:reduce) { canvas { display:none; } }
   #target { font:var(--size-code) var(--font-mono); color:var(--muted); }
   #target:empty { display:none; }
   canvas { width:14px; height:14px; color:var(--text); }
@@ -36,8 +40,17 @@
       <option value="view" data-target="Check the layout · window.png">View</option>
       <option value="skill" data-target="Load review instructions · review">Load Skill</option>
       <option value="remember" data-target="Suggest using temporary test folders">Remember</option>
+      <option value="spawn" data-target="Spawn · Review the setup guide">Spawn</option>
+      <option value="send" data-target="Send · Check the links first">Send</option>
+      <option value="peek" data-target="Peek · guide-review">Peek</option>
+      <option value="control" data-target="Control · pause guide-review">Control</option>
+      <option value="pick" data-target="Pick · test reports">Pick</option>
+      <option value="result" data-target="Read result">Read result</option>
+      <option value="segment" data-target="Read segment">Read segment</option>
+      <option value="extension" data-target="Tracker ticket">MCP</option>
     </select>
   </label>
+  <button type="button" id="finish">Finish</button>
   
   <span class="switch" role="group" aria-label="Theme">
     <button type="button" data-theme-set="system">System</button>
@@ -56,7 +69,7 @@
   <div class="specimen">
     <div class="caption"><b>What the person sees</b></div>
     <div class="sample" style="color:var(--text-2);font-size:var(--size-ui)">
-      <div id="total">Working for 8s</div>
+      <div id="total"><span id="elapsed">Working for 8s</span></div>
       <div id="call">
         <canvas data-pixels="edit" width="56" height="56" aria-hidden="true"></canvas>
         <span id="recap"></span><code id="target"></code>
@@ -65,8 +78,8 @@
   </div>
   <div class="specimen"><div class="caption"><b>Live work</b></div>
     <ul class="points">
-      <li>Only the current line moves. A finished call returns to its own icon.</li>
-      <li>Reduce Motion keeps the marks still.</li>
+      <li>Only the current line moves. Its mark fades away in the margin when the call ends.</li>
+      <li>Finished calls and calls under Reduce Motion show text alone.</li>
       <li>An Interrupt leaves a cut-off reply.</li>
     </ul>
   </div>

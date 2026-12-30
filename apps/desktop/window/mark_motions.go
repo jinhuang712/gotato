@@ -73,12 +73,23 @@ func (m *markMotion) draw(p *ui.Painter, r ui.Rect) {
 		next = half
 	}
 	p.RepaintAfter(next.Sub(now))
+	q := m.at(now)
+	q.draw(p, r, 1)
+}
+
+// at returns the pose at a point in time, including the instant a line stops.
+func (m *markMotion) at(now time.Time) squares {
 	q := restingSquares
 	m.pose(float64(now.Sub(now.Truncate(m.period)))/float64(m.period), &q)
+	return q
+}
+
+// draw paints the squares of a mark at the given opacity.
+func (q *squares) draw(p *ui.Painter, r ui.Rect, opacity float64) {
 	ink := p.Theme().Resolve(colors.text)
-	for i := range q {
-		if q[i].ink > 0 {
-			q[i].draw(p, r, ink)
+	for _, sq := range q {
+		if sq.ink *= opacity; sq.ink > 0 {
+			sq.draw(p, r, ink)
 		}
 	}
 }

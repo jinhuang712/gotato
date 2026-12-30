@@ -13,14 +13,14 @@ import (
 const (
 	// toolRow is the height of the line.
 	toolRow = 22
-	// toolIconSize is the size of the icon a tool's line starts with.
+	// toolIconSize is the size of the mark beside a line, and of a small icon.
 	toolIconSize = 14
 )
 
 // toolLine builds one tool call where it happened, as one line of text:
 // what was done, what it was done to, and a fact about how it went. A click
-// unfolds what came back. The line has no ground, no mark and no button
-// that approves anything. at is the place of its icon.
+// unfolds what came back. The line has no ground, no icon and no button
+// that approves anything. at is the place of its mark.
 func (a *App) toolLine(v *streamView, it *timeline.Item, at markAt) {
 	cv := v.cv
 	// At the verbose level a call shows unfolded, and a click folds it.
@@ -35,45 +35,42 @@ func (a *App) toolLine(v *streamView, it *timeline.Item, at markAt) {
 	}, func() { a.toolBody(cv, it) })
 }
 
-// toolWords builds a tool call's line, the item id: the icon of the tool, its
-// recap when the model gave one, the target in the code font, and the fact at
-// the end when there is one. A tool
-// with no icon of its own shows a plug and its name. They follow the call as
-// it runs and ends, and the name and the target mark the matches of the find
-// field. Nothing but the icon moves, and only while the mark at is the one that
-// does.
+// toolWords builds a tool call's line, the item id, as toolTextOf has it: the
+// recap the model gave, or the word for the tool, the target in the code font,
+// and the fact at the end when there is one. They follow the call as it runs and
+// ends, and mark the matches of the find field. While the mark at is the one that
+// moves, it hangs beside the line, which stays as it is.
 func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open func() bool, at markAt) {
 	cv := v.cv
 	state := func() timeline.ToolState {
 		cv.state()
 		return t.State
 	}
-	verb := func() string {
-		cv.state()
-		return toolVerb(t)
-	}
+	recap := toolRecap(t)
+	text := func() toolText { return toolTextOf(t, recap, a.detail()) }
 	strong, soft := toolLook(cv, t, open)
 	kind, known := toolKindOf(t.ToolID)
-	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-		toolMark(v, kind, at, verb, strong)
-		if !known {
-			ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
-		}
-		recap := func() string {
+	ui.Row().Style(s.Width(s.Fill), s.Height(toolRow), s.Gap(gapLoose)).Children(func() {
+		besideLine(v, at, kind.motion)
+		// The target gives way first: what leads the line says what the call is for.
+		lead := s.Of(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
+		verb := func() string {
 			cv.state()
-			return t.Recap()
+			return toolVerb(t)
 		}
-		ui.Show(func() bool { return recap() != "" }, func() {
-			// The target gives way first: the recap says what the call is for.
-			ui.Text(recap).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
+		ui.Show(func() bool { return text().word != "" }, func() {
+			ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", text().word) }).Label(verb).Style(lead)
+		})
+		ui.Show(func() bool { return recap != "" }, func() {
+			line := ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, text().beforeRecap(), recap) }).Style(lead)
+			if known {
+				// The line leaves out what the tool did.
+				line.Label(func() string { return verb() + " " + recap }).Tooltip(verb)
+			}
 		})
 		// A tool with no target draws none: an empty one would still count
-		// as an item of the row and double the gap before the fact. At the
-		// brief level the tool call recap stands for the target.
-		ui.Show(func() bool {
-			cv.state()
-			return t.Summary != "" && (recap() == "" || a.detail() == detailDefault)
-		}, func() { a.toolTarget(v, id, t, soft) })
+		// as an item of the row and double the gap before the fact.
+		ui.Show(func() bool { return text().target != "" }, func() { a.toolTarget(v, id, t, text, soft) })
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
 			ui.Text(a.now.ticking(func() time.Time { return t.Started })).Style(meta)
@@ -84,24 +81,6 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 			}
 			ui.Text(fact).Hidden(func() bool { return fact() == "" }).Style(meta)
 		})
-	})
-}
-
-// toolMark builds the icon a tool's line starts with, in the verb's color. The
-// verb is its tip under the pointer and its label for assistive technology. While
-// the mark at is the one that moves, the motion of the tool stands in for the
-// glyph in the same element, so that the tip and the label stay.
-func toolMark(v *streamView, kind toolKind, at markAt, verb func() string, strong s.Attr) {
-	size := s.Of(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Center))
-	ui.Icon(func() *ui.SVG {
-		if v.moves(at) {
-			return iconBlank
-		}
-		return kind.mark
-	}).Label(verb).Tooltip(verb).Style(size, strong).DrawOver(func(p *ui.Painter, r ui.Rect) {
-		if ui.Untrack(func() bool { return v.moves(at) }) {
-			kind.motion.draw(p, r)
-		}
 	})
 }
 

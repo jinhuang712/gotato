@@ -3,6 +3,7 @@ package window
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -12,11 +13,12 @@ import (
 
 // toolKind is what the window knows of a tool.
 type toolKind struct {
-	// did and does are the words for what it did and, while it runs, does.
-	did, does string
-	// mark stands in for these words in the line of a call.
+	// word leads the line of a call that has no recap, and stays as the call
+	// runs and ends. did and does say what it did and, while it runs, does.
+	word, did, does string
+	// mark stands for the tool in the lists of what a conversation used.
 	mark *ui.SVG
-	// motion takes the place of the mark while the call is the moving line.
+	// motion plays beside the line of a call while it is the moving one.
 	motion *markMotion
 	// onFile says that its target is one file.
 	onFile bool
@@ -24,31 +26,63 @@ type toolKind struct {
 	source costSource
 }
 
-// toolKinds are the tools the window knows, by their IDs. The results of the
+// toolKinds are the tools with their own wording, by ID. The results of the
 // others count to the conversation, as those of a tool with no source here do.
 var toolKinds = map[string]toolKind{
-	contract.ToolRead:      {did: "Read", does: "Reading", mark: iconToolRead, motion: motionRead, onFile: true, source: costFromFiles},
-	contract.ToolWrite:     {did: "Wrote", does: "Writing", mark: iconToolWrite, motion: motionWrite, onFile: true},
-	contract.ToolEdit:      {did: "Edited", does: "Editing", mark: iconToolEdit, motion: motionEdit, onFile: true},
-	contract.ToolBash:      {did: "Ran", does: "Running", mark: iconToolBash, motion: motionBash, source: costFromCommands},
-	contract.ToolView:      {did: "Viewed", does: "Viewing", mark: iconToolView, motion: motionView, onFile: true, source: costFromImages},
-	contract.ToolWebSearch: {did: "Searched the web for", does: "Searching the web for", mark: iconToolWeb, motion: motionSearch, source: costFromWeb},
-	contract.ToolWebFetch:  {did: "Read", does: "Reading", mark: iconToolPage, motion: motionFetch, source: costFromWeb},
-	contract.ToolLoadSkill: {did: "Loaded skill", does: "Loading skill", mark: iconToolSkill, motion: motionSkill},
-	contract.ToolRemember:  {did: "Suggested a rule", does: "Suggesting a rule", mark: iconRule, motion: motionRemember},
+	contract.ToolRead:      {word: "Read", did: "Read", does: "Reading", mark: iconToolRead, motion: motionRead, onFile: true, source: costFromFiles},
+	contract.ToolWrite:     {word: "Write", did: "Wrote", does: "Writing", mark: iconToolWrite, motion: motionWrite, onFile: true},
+	contract.ToolEdit:      {word: "Edit", did: "Edited", does: "Editing", mark: iconToolEdit, motion: motionEdit, onFile: true},
+	contract.ToolBash:      {word: "Run", did: "Ran", does: "Running", mark: iconToolBash, motion: motionBash, source: costFromCommands},
+	contract.ToolView:      {word: "View", did: "Viewed", does: "Viewing", mark: iconToolView, motion: motionView, onFile: true, source: costFromImages},
+	contract.ToolWebSearch: {word: "Search", did: "Searched the web for", does: "Searching the web for", mark: iconToolWeb, motion: motionSearch, source: costFromWeb},
+	contract.ToolWebFetch:  {word: "Read page", did: "Read", does: "Reading", mark: iconToolPage, motion: motionFetch, source: costFromWeb},
+	contract.ToolLoadSkill: {word: "Load skill", did: "Loaded skill", does: "Loading skill", mark: iconToolSkill, motion: motionSkill},
+	contract.ToolRemember:  {word: "Suggest a rule", did: "Suggested a rule", does: "Suggesting a rule", mark: iconRule, motion: motionRemember},
 }
 
-// toolKindOf is the kind of the tool of an ID, and for one the window does not
-// know a plug and its name in words. known tells the two apart.
+// toolKindOf reports whether a tool is built in. Tools without special wording
+// use their name and share the plug in inspection cards.
 func toolKindOf(id string) (kind toolKind, known bool) {
 	if kind, known = toolKinds[id]; known {
 		return kind, true
 	}
 	name := toolName(id)
-	return toolKind{did: name, does: name, mark: iconToolOther, motion: motionWorking}, false
+	motion, native := nativeMotions[id]
+	if !native {
+		motion = motionWorking
+	}
+	return toolKind{word: name, did: name, does: name, mark: iconToolOther, motion: motion}, native
 }
 
-// toolVerb is the word a tool call's line starts with.
+// toolRecap keeps a blank recap from hiding the action and its target.
+func toolRecap(t *timeline.ToolCall) string { return strings.TrimSpace(t.Recap()) }
+
+// toolText is the text the line of a tool call draws, in order: the word for the
+// tool, the recap and the target, each empty where the line leaves it out.
+type toolText struct{ word, recap, target string }
+
+// toolTextOf is the text of the line of t, whose recap is given, at a detail
+// level. A recap says what a tool the window knows does, so the word goes, and
+// only the default level shows the target beside it.
+func toolTextOf(t *timeline.ToolCall, recap, detail string) toolText {
+	text := toolText{recap: recap, target: t.Summary}
+	if kind, known := toolKindOf(t.ToolID); !known || recap == "" {
+		text.word = kind.word
+	}
+	if recap != "" && detail != detailDefault {
+		text.target = ""
+	}
+	return text
+}
+
+// beforeRecap, beforeTarget and drawn are what the find field reads: the text
+// before a part, and all of it. The parts stand on lines of their own, since a
+// match in two of them could not be marked.
+func (x toolText) beforeRecap() string  { return x.word + "\n" }
+func (x toolText) beforeTarget() string { return x.beforeRecap() + x.recap + "\n" }
+func (x toolText) drawn() string        { return x.beforeTarget() + x.target }
+
+// toolVerb is what a tool call did or does, in a word or two.
 func toolVerb(t *timeline.ToolCall) string {
 	kind, _ := toolKindOf(t.ToolID)
 	if t.State == timeline.ToolPending || t.State == timeline.ToolRunning {

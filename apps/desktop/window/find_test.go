@@ -12,7 +12,7 @@ import (
 
 // findHits searches one snapshot of the conversation.
 func findHits(rows []streamRow, needles ...string) []findHit {
-	return replyIndex{}.hits(rows, findSpot{query: strings.Join(needles, " "), words: len(needles) > 1})
+	return newFindTexts().hits(rows, findSpot{query: strings.Join(needles, " "), words: len(needles) > 1}, detailDefault)
 }
 
 // Command+F finds in the conversation: the count of the matches, Enter and
@@ -166,10 +166,10 @@ func TestFindMarksTheWords(t *testing.T) {
 	_, cv := sampleConversation(t, nil)
 	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run())
 	hits := findHits(rows, "chat.go")
-	replies := replyIndex{}
+	seen := newFindTexts()
 	texts := map[string]string{}
 	for _, it := range cv.live.Peek().Items() {
-		texts[it.ID] = replies.text(it)
+		texts[it.ID] = seen.text(it, detailDefault)
 	}
 	for at, h := range hits {
 		if row := markedRow(hits, at); row != "" {

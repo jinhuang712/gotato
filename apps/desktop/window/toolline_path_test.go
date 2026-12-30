@@ -136,7 +136,7 @@ func TestAClickBesideAToolPathFoldsTheLine(t *testing.T) {
 	item := r.itemOf("c1")
 	path := r.boundsOf("notes.md")
 	beside := []ui.Point{
-		{X: path.X - toolIconSize, Y: path.Y + path.H/2},
+		{X: path.X - 2*gapLoose, Y: path.Y + path.H/2},
 		{X: path.X + path.W + 4*gapLoose, Y: path.Y + path.H/2},
 	}
 	for i, p := range beside {

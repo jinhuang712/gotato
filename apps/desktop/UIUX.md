@@ -18,7 +18,7 @@ UI and UX
 │   ├── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
 │   ├── ✅ 2.7 The folder of a conversation — The folder under the title, and the panel that picks another.  [part-folder-of-a-conversation]
 │   └── ✅ 2.8 Code colors in replies and reads  [part-code-colors]
-├── ✅ 3 S3 Active Run and queues — Elapsed time above live work, a shared sidebar mark, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
+├── ✅ 3 S3 Active Run and queues — Elapsed time above live work, a mark in the margin of the current line, text-only tool history, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── ✅ 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
 │   ├── ✅ 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
 │   ├── ✅ 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
@@ -458,7 +458,7 @@ The same code uses the same colors in a Markdown fence and in an expanded file r
 
 `screen-active-run` · ✅ verified · P1 · screen
 
-Elapsed time above live work, a shared sidebar mark, still tool icons, ProgressCard, QueueBar and interruption controls.
+Elapsed time above live work, a mark in the margin of the current line, text-only tool history, ProgressCard, QueueBar and interruption controls.
 
 **Proof**: 2026-12-22, offscreen. The window suite passed with -race, 829 tests and 4 skipped, and the four tests of a Run in flight passed against a real Daemon.
 
@@ -510,7 +510,7 @@ Elapsed time above live work, a shared sidebar mark, still tool icons, ProgressC
 
 Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.
 
-**Proof**: On 2026-12-30 a scripted offscreen window showed the Read, Edit and Bash marks in sequence in both themes. Their icons returned when each call ended. On 2026-12-22 TestAClickOnAToolPathOpensTheFile, TestTheMenuOfAToolLineOpensItsFile and TestEveryToolHasItsOwnIcon passed with -race. TestATaskFromTheWindowToTheFilesAndBack ran real tools through the Daemon.
+**Proof**: On 2026-12-30 TestTheLastMarkGoesOutInPlace and TestAToolLineIsTextAlone verified disappearance and alignment offscreen. TestAClickOnAToolPathOpensTheFile, TestAClickBesideAToolPathFoldsTheLine and TestTheMenuOfAToolLineOpensItsFile passed. TestATaskFromTheWindowToTheFilesAndBack ran real tools through the Daemon on 2026-12-22.
 
 **Files** (1):
 
@@ -651,7 +651,15 @@ On 2026-12-30 the maintainer asked to implement the four moving squares. Keep th
 | B, a shared moving highlight | Keep for Working. It gives every tool the same motion. |
 | C, four moving squares | Chosen for tools. Each action moves the same four squares in its own way. Keep the three dots for Thinking. |
 
-**Proof**: On macOS, 2026-12-30, TestEveryToolMovesInItsSlot and TestEveryMotionStaysInItsSlot cover all nine actions. TestAThoughtMovesWhileItIsWritten, TestOneMarkMovesAmongParallelCalls, TestFoldingBriefWorkMovesOneMark and TestReduceMotionLeavesLiveWorkStill check which line moves. TestAMovingMarkOnlyPaints and TestAMarkOutOfViewDrawsNothing check layout and repainting. TestLiveWorkingTime and TestWorkingUnfoldsBriefLiveWork cover the timer and chevron. Offscreen in both themes.
+On 2026-12-30 the maintainer chose C for [the end of a call](prototype/explorations/live-pixels.html#history), for all native tools.
+
+| Finished tool line | Verdict |
+| --- | --- |
+| A, original icon | Switching back to a pencil breaks the transition. |
+| B, still squares | Leaves a field of marks after a long Run. |
+| C, text alone | Chosen. Fade the mark in the margin over 140 ms and leave the words where they were. |
+
+**Proof**: On 2026-12-30 TestTheLastMarkGoesOutInPlace verified the 140 ms fade frame by frame. TestTheEndOfTheRunLeavesNoMark, TestAThoughtMovesWhileItIsWritten, TestReduceMotionLeavesLiveWorkStill and TestAMarkGoesOutOfViewUnseen passed. The native window was exercised offscreen. Live motion still needs a visible Mac.
 
 **Files** (3):
 
@@ -659,9 +667,10 @@ On 2026-12-30 the maintainer asked to implement the four moving squares. Keep th
 - [working-line.html](<prototype/explorations/working-line.html>) (exploration)
 - [3-live-activity.html](<prototype/states/3-live-activity.html>) (prototype)
 
-**Shaped by** (1):
+**Shaped by** (2):
 
 - Only the current line of work moves
+- Keep only text on completed tool lines
 
 <a id="state-queues"></a>
 ### 3.5 State: Steer and FollowUp queues

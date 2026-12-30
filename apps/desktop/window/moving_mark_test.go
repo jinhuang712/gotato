@@ -73,9 +73,14 @@ func (s *liveScene) hears(events ...core.Event) {
 	s.tt.Frame()
 }
 
-// ends ends the call id.
+// ended is the Event that ends the call id.
+func (s *liveScene) ended(id string) core.Event {
+	return core.ToolEnded{Header: s.head(), CallID: models.ToolCallID(id), Status: models.ToolResultStatusOK, Executed: true, ElapsedMS: 400}
+}
+
+// ends ends the call id, and waits until its mark is gone.
 func (s *liveScene) ends(id string) {
-	s.hears(core.ToolEnded{Header: s.head(), CallID: models.ToolCallID(id), Status: models.ToolResultStatusOK, Executed: true, ElapsedMS: 400})
+	s.hears(s.ended(id))
 	settle(s.tt)
 }
 
@@ -104,7 +109,7 @@ func (s *liveScene) moved() image.Rectangle {
 	return changed
 }
 
-// onlyMoves checks that something moves in a slot of an icon's size, and nothing
+// onlyMoves checks that something moves in a slot of a mark's size, and nothing
 // outside of it.
 func (s *liveScene) onlyMoves(when string, slot ui.Rect) {
 	s.t.Helper()
@@ -172,11 +177,27 @@ func (s *liveScene) rests(when string) {
 	}
 }
 
-// slotBeside is the slot of a mark that follows a text, over between points.
-func (s *liveScene) slotBeside(text string, over float32) ui.Rect {
+// beside is the slot of the mark that hangs beside a line that starts with text.
+func (s *liveScene) beside(text string) ui.Rect {
 	s.t.Helper()
+	return s.besideAt(text, 1)
+}
+
+// besideAt is beside in a window at a zoom.
+func (s *liveScene) besideAt(text string, zoom float32) ui.Rect {
+	s.t.Helper()
+	const gap, side = 7, 14 // as the prototype has them
 	at := boxOf(s.t, s.tt, text)
-	return ui.Rect{X: at.X + at.W + over, Y: at.Y + (at.H-toolIconSize)/2, W: toolIconSize, H: toolIconSize}
+	return ui.Rect{X: at.X - zoom*(gap+side), Y: at.Y + (at.H-zoom*side)/2, W: zoom * side, H: zoom * side}
+}
+
+// ink is how much of what a slot shows is not its ground.
+func (s *liveScene) ink(slot ui.Rect) int {
+	ink, look := 0, s.look(slot)
+	for i, c := range look.Pix {
+		ink += max(int(c)-int(look.Pix[i%4]), int(look.Pix[i%4])-int(c))
+	}
+	return ink
 }
 
 // header is the slot of the mark of the line that says Working.
@@ -190,7 +211,8 @@ func (s *liveScene) header() ui.Rect {
 	if s.a.detail() == detailBrief {
 		over = 2*gapTight + foldChevronSize
 	}
-	return s.slotBeside(s.tt.Texts()[at], over)
+	text := boxOf(s.t, s.tt, s.tt.Texts()[at])
+	return ui.Rect{X: text.X + text.W + over, Y: text.Y + (text.H-toolIconSize)/2, W: toolIconSize, H: toolIconSize}
 }
 
 // look is what the window draws in a slot.
@@ -209,43 +231,32 @@ func runningCase(id string) toolCase {
 	return toolCase{id, args, "running"}
 }
 
-// A running call of every tool draws its motion in the slot of its icon.
-func TestEveryToolMovesInItsSlot(t *testing.T) {
+// A running call of every tool draws its motion beside its line.
+func TestEveryToolMovesBesideItsLine(t *testing.T) {
 	for id, kind := range toolKinds {
 		s := newLiveScene(t, detailDefault, runningCase(id))
-		s.onlyMoves(id, boxOf(t, s.tt, kind.does))
+		s.onlyMoves(id, s.beside(kind.does))
 	}
 }
 
-// The motion of a call has the look of the window at any zoom, with the label the
-// icon had. Once the call ends the slot holds the icon it would hold had nothing
-// moved. A tool with an icon of its own and one with none stand for them all.
-func TestARunningCallMovesInItsSlotAndRestsAgain(t *testing.T) {
+// The mark of a call hangs beside the text, in the colors and at the zoom of the
+// window. A tool the window knows and one it does not stand for them all.
+func TestAMarkHangsBesideTheText(t *testing.T) {
 	for _, id := range []string{contract.ToolRead, "weather_lookup"} {
 		s := newLiveScene(t, detailDefault, runningCase(id))
 		kind, _ := toolKindOf(id)
-		slot := boxOf(t, s.tt, kind.does)
-		s.onlyMoves(id, slot)
+		slot := s.beside(kind.does)
+		if working := boxOf(t, s.tt, wordWorking); boxOf(t, s.tt, kind.does).X != working.X || slot.X < 0 {
+			t.Errorf("%s: the mark is at %v and the line does not start under Working at %v", id, slot, working)
+		}
 		for _, dark := range []bool{false, true} {
 			s.tt.SetDark(dark)
 			settle(s.tt)
-			still := func() *image.RGBA {
-				s.tt.SetReduceMotion(true)
-				settle(s.tt)
-				defer func() {
-					s.tt.SetReduceMotion(false)
-					settle(s.tt)
-				}()
-				return s.look(slot)
-			}()
-			ground := int(still.Pix[0])
+			ground := int(s.look(slot).Pix[0])
 			blue, ink := false, false
 			for range liveSteps {
 				s.tt.Advance(liveStep)
 				now := s.look(slot)
-				if same(now, still) {
-					t.Errorf("%s, dark %v: a running call shows its still icon", id, dark)
-				}
 				for i := 0; i < len(now.Pix); i += 4 {
 					r, b := int(now.Pix[i]), int(now.Pix[i+2])
 					blue = blue || b-r > 100
@@ -259,27 +270,69 @@ func TestARunningCallMovesInItsSlotAndRestsAgain(t *testing.T) {
 		const zoom = 1.1
 		s.tt.SetZoom(zoom)
 		settle(s.tt)
-		s.onlyMovesIn(id+" zoomed in", boxOf(t, s.tt, kind.does), zoom*toolIconSize)
-		s.tt.SetZoom(1)
-		s.ends("ca")
-		if after := boxOf(t, s.tt, kind.did); after != slot {
-			t.Errorf("%s: the icon went from %v to %v as the call ended", id, slot, after)
-		}
-		rested := s.look(slot)
-		s.onlyMoves(id+" ended", s.header())
-		if !same(rested, s.look(slot)) {
-			t.Errorf("%s: the icon of an ended call changes", id)
-		}
-		s.tt.SetReduceMotion(true)
-		settle(s.tt)
-		if !same(rested, s.look(slot)) {
-			t.Errorf("%s: the icon of an ended call is not the one that never moved", id)
+		s.onlyMovesIn(id+" zoomed in", s.besideAt(kind.does, zoom), zoom*toolIconSize)
+	}
+}
+
+// The mark of the last line that moves goes out where it is, frame by frame, over
+// text that holds still. The header has its mark only after, and the line none.
+func TestTheLastMarkGoesOutInPlace(t *testing.T) {
+	const frame = 16 * time.Millisecond
+	whole := map[string]int{}
+	for _, detail := range []string{detailDefault, detailBrief} {
+		for _, id := range []string{contract.ToolRead, contract.ToolBash, "weather_lookup"} {
+			s := newLiveScene(t, detail, runningCase(id))
+			kind, _ := toolKindOf(id)
+			s.litBy(kind.motion)
+			slot, words, header := s.beside(kind.does), boxOf(t, s.tt, kind.does), s.header()
+			text, left := s.look(words), s.ink(slot)
+			if detail == detailDefault {
+				whole[id] = left
+			} else if left != whole[id] {
+				t.Errorf("%s: the line that rolls shows ink %d of a mark of %d", id, left, whole[id])
+			}
+			s.hears(s.ended("ca"))
+			for past := frame; past < 140*time.Millisecond-frame; past += frame {
+				if now := s.ink(slot); now == 0 || now >= left {
+					t.Errorf("%s, %s: %v after the end the mark has ink %d, after %d", detail, id, past, now, left)
+				} else {
+					left = now
+				}
+				if s.ink(header) != 0 {
+					t.Errorf("%s, %s: %v after the end the header has a mark too", detail, id, past)
+				}
+				if !same(text, s.look(words)) {
+					t.Errorf("%s, %s: %v after the end the text moved", detail, id, past)
+				}
+				s.tt.Frame()
+			}
+			settle(s.tt)
+			if s.ink(slot) != 0 || boxOf(t, s.tt, kind.did) != words || !same(text, s.look(words)) {
+				t.Errorf("%s, %s: the ended line is not its text alone, where it was: %q", detail, id, s.tt.Texts())
+			}
+			s.onlyMoves(detail+" "+id+" ended", header)
 		}
 	}
 }
 
+// The Run that ends with a call takes the header away and leaves no mark, once
+// that of the call went out.
+func TestTheEndOfTheRunLeavesNoMark(t *testing.T) {
+	for _, detail := range []string{detailDefault, detailBrief} {
+		s := newLiveScene(t, detail, runningCase(contract.ToolRead))
+		s.litBy(motionRead)
+		s.hears(s.ended("ca"), core.RunEnded{Header: s.head(), Status: core.RunStatusCompleted})
+		s.oneMark(detail + " the Run ends")
+		if blue := s.blue(); !blue.Empty() {
+			t.Errorf("%s: blue stays in %v", detail, blue)
+		}
+		s.rests(detail + " the Run ended")
+	}
+}
+
 // Of the calls that run at once the last one moves, then the ones that remain,
-// and the header once none does. A call that still waits to run never moves.
+// and the header once none does. The next mark takes over at once, with nothing
+// left of the one before. A call that still waits to run never moves.
 func TestOneMarkMovesAmongParallelCalls(t *testing.T) {
 	const tall = 760 // all of the unfolded calls
 	for _, detail := range []string{detailDefault, detailVerbose} {
@@ -287,9 +340,14 @@ func TestOneMarkMovesAmongParallelCalls(t *testing.T) {
 		s.hears(core.ToolCallOpened{Header: s.head(), MessageID: "m2", CallID: "later", ToolID: contract.ToolEdit})
 		s.tt.Resize(liveWidth, tall)
 		settle(s.tt)
-		for _, step := range []struct{ word, id string }{{"Weather lookup", "cc"}, {"Running", "cb"}, {"Reading", "ca"}} {
-			s.onlyMoves(detail+" "+step.word, boxOf(t, s.tt, step.word))
-			s.ends(step.id)
+		for _, step := range []struct{ word, id, next string }{{"Weather lookup", "cc", "Running"}, {"Running", "cb", "Reading"}, {"Reading", "ca", ""}} {
+			slot := s.beside(step.word)
+			s.onlyMoves(detail+" "+step.word, slot)
+			s.hears(s.ended(step.id))
+			if step.next != "" && (s.ink(slot) != 0 || s.ink(s.beside(step.next)) == 0) {
+				t.Errorf("%s: %s does not take the mark of %s over", detail, step.next, step.word)
+			}
+			settle(s.tt)
 		}
 		s.onlyMoves(detail+" with none running", s.header())
 	}
@@ -303,14 +361,14 @@ func TestBriefWorkMovesOneMark(t *testing.T) {
 	r.tt.Resize(liveWidth, liveHeight)
 	settle(r.tt)
 	s := &liveScene{t: t, a: r.a, cv: r.cv, tt: r.tt}
-	s.onlyMoves("the call of the line runs", boxOf(t, s.tt, "Reading"))
+	s.onlyMoves("the call of the line runs", s.beside(sampleRecaps["c2"]))
 	r.playUntil(c2Done)
 	settle(s.tt)
 	s.onlyMoves("the call of the line ended", s.header())
 	s.litBy(motionEdit)
 	r.playUntil(startedCall("c4"))
 	s.oneMark("the roll")
-	s.onlyMoves("the next call runs", boxOf(t, s.tt, "Editing"))
+	s.onlyMoves("the next call runs", s.beside(sampleRecaps["c4"]))
 }
 
 // The chevron of brief work unfolds the lines, of which the last running one then
@@ -319,17 +377,17 @@ func TestBriefWorkMovesOneMark(t *testing.T) {
 func TestFoldingBriefWorkMovesOneMark(t *testing.T) {
 	first := toolCase{contract.ToolBash, map[string]string{"command": "sleep 9", "tool_call_recap": "Wait a little"}, "running"}
 	s := newLiveScene(t, detailBrief, first, runningCase(contract.ToolRead), runningCase(contract.ToolWebSearch))
-	s.onlyMoves("folded", boxOf(t, s.tt, "Running"))
+	s.onlyMoves("folded", s.beside("Wait a little"))
 	at := boxOf(t, s.tt, "for 9s")
 	chevron := ui.Point{X: at.X + at.W + gapTight + foldChevronSize/2, Y: at.Y + at.H/2}
 	s.litBy(motionSearch)
 	s.tt.ClickAt(chevron)
 	s.oneMark("unfolding")
-	s.onlyMoves("unfolded", boxOf(t, s.tt, toolKinds[contract.ToolWebSearch].does))
+	s.onlyMoves("unfolded", s.beside(toolKinds[contract.ToolWebSearch].does))
 	s.litBy(motionBash)
 	s.tt.ClickAt(chevron)
 	s.oneMark("folding")
-	s.onlyMoves("folded again", boxOf(t, s.tt, "Running"))
+	s.onlyMoves("folded again", s.beside("Wait a little"))
 	s.ends("ca")
 	s.onlyMoves("the call of the line ended", s.header())
 	if now := boxOf(t, s.tt, "for 9s"); now != at {
@@ -337,7 +395,7 @@ func TestFoldingBriefWorkMovesOneMark(t *testing.T) {
 	}
 	s.tt.ClickAt(chevron)
 	settle(s.tt)
-	s.onlyMoves("unfolded by the same chevron", boxOf(t, s.tt, toolKinds[contract.ToolWebSearch].does))
+	s.onlyMoves("unfolded by the same chevron", s.beside(toolKinds[contract.ToolWebSearch].does))
 }
 
 // A text the model goes on after takes in the work over it, which folds away with
@@ -361,8 +419,8 @@ func TestARowThatLeavesDoesNotMove(t *testing.T) {
 	s.onlyMoves("the row left", s.header())
 }
 
-// Dots move after a thought that shows until it is over, and nothing shifts as
-// they go. Folded away, the thought leaves the mark to the header.
+// Dots move beside a thought that shows until it is over, and go out with nothing
+// shifted. Folded away, the thought leaves the mark to the header.
 func TestAThoughtMovesWhileItIsWritten(t *testing.T) {
 	for _, detail := range []string{detailDefault, detailBrief} {
 		s := newLiveScene(t, detail)
@@ -375,14 +433,33 @@ func TestAThoughtMovesWhileItIsWritten(t *testing.T) {
 			}
 			settle(s.tt)
 		}
-		thinking := boxOf(t, s.tt, "Thinking")
-		s.onlyMoves(detail+" thinking", s.slotBeside("Thinking", gapTight))
+		thinking, slot := boxOf(t, s.tt, "Thinking"), s.beside("Thinking")
+		s.onlyMoves(detail+" thinking", slot)
 		s.hears(core.ToolCallOpened{Header: s.head(), MessageID: "m2", CallID: "c", ToolID: contract.ToolRead})
+		if s.ink(slot) == 0 || s.ink(s.header()) != 0 {
+			t.Errorf("%s: the dots do not go out before the header moves", detail)
+		}
 		settle(s.tt)
+		if s.ink(slot) != 0 {
+			t.Errorf("%s: the dots stay beside a thought that is over", detail)
+		}
 		if thought := boxOf(t, s.tt, "Thought"); thought.X != thinking.X || thought.Y != thinking.Y {
 			t.Errorf("%s: the line went from %v to %v", detail, thinking, thought)
 		}
 		s.onlyMoves(detail+" thought", s.header())
+	}
+	// A reply right after it leaves the thought on its own, with no header.
+	s := newLiveScene(t, detailDefault)
+	s.hears(core.ReasoningDelta{Header: s.head(), MessageID: "m2", Text: "Which file?"})
+	settle(s.tt)
+	s.hears(core.TextDelta{Header: s.head(), MessageID: "m2", Text: "This one."})
+	slot := s.beside("Thought")
+	if s.ink(slot) == 0 {
+		t.Error("the dots vanish as the reply starts")
+	}
+	settle(s.tt)
+	if s.ink(slot) != 0 {
+		t.Error("the dots stay beside the thought over a reply")
 	}
 }
 
@@ -405,8 +482,8 @@ func TestTheHeaderRestsUnlessItSaysWorking(t *testing.T) {
 	}
 }
 
-// Less motion leaves the still icons and the words, and asks for no frame. A
-// change of the setting takes hold at once.
+// Less motion leaves the words alone, with no mark to go out, and asks for no
+// frame. A change of the setting takes hold at once.
 func TestReduceMotionLeavesLiveWorkStill(t *testing.T) {
 	for _, detail := range []string{detailBrief, detailDefault} {
 		s := newLiveScene(t, detail)
@@ -415,20 +492,21 @@ func TestReduceMotionLeavesLiveWorkStill(t *testing.T) {
 		s.hears(core.ReasoningDelta{Header: s.head(), MessageID: "m1", Text: "Which file?"})
 		s.rests(detail + " thinking")
 		s = newLiveScene(t, detail, runningCase(contract.ToolBash))
-		slot := boxOf(t, s.tt, "Running")
+		slot := s.beside("Running")
 		s.tt.SetReduceMotion(true)
 		s.rests(detail + " running a call")
-		s.ends("ca")
-		ended := s.look(slot)
-		s = newLiveScene(t, detail, runningCase(contract.ToolBash))
-		s.tt.SetReduceMotion(true)
-		settle(s.tt)
-		if !same(s.look(slot), ended) {
-			t.Errorf("%s: with less motion a running call has another icon than an ended one", detail)
+		if s.ink(slot) != 0 {
+			t.Errorf("%s: with less motion a running call has a mark", detail)
 		}
 		s.tt.SetReduceMotion(false)
 		settle(s.tt)
 		s.onlyMoves(detail+" with motion again", slot)
+		s.tt.SetReduceMotion(true)
+		s.hears(s.ended("ca"))
+		if s.ink(slot) != 0 || s.ink(s.header()) != 0 {
+			t.Errorf("%s: with less motion an ended call has a mark to go out", detail)
+		}
+		s.rests(detail + " after a call")
 	}
 }
 
@@ -482,6 +560,27 @@ func TestAMarkOutOfViewDrawsNothing(t *testing.T) {
 				t.Errorf("calls %s, scrolled to %v: %d frames in a second, the mark shows at %v", c.state, edge, n, c.shown)
 			}
 		}
+	}
+}
+
+// A mark that goes out where the person scrolled away from it draws nothing.
+func TestAMarkGoesOutOfViewUnseen(t *testing.T) {
+	calls := make([]toolCase, 26)
+	for i := range calls {
+		calls[i] = runningCase(contract.ToolWebSearch)
+	}
+	s := newLiveScene(t, detailDefault, calls...)
+	s.tt.Scroll(ui.Point{X: liveWidth / 2, Y: liveHeight / 2}, 0, -liveHeight/3)
+	settle(s.tt)
+	ends := make([]core.Event, len(calls))
+	for i := range ends {
+		ends[i] = s.ended("c" + string(rune('a'+i)))
+	}
+	s.hears(ends...)
+	before := s.tt.Stats()
+	s.tt.Advance(markFade / 2)
+	if n := s.tt.Stats().Frames - before.Frames; n != 0 || s.cv.view.fading.Peek() == (fadingMark{}) {
+		t.Errorf("a mark that goes out of view drew %d frames", n)
 	}
 }
 

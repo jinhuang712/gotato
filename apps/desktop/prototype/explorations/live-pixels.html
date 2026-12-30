@@ -21,7 +21,7 @@
         margin: 6px 0 0;
         min-height: 22px;
       }
-      canvas {
+      canvas, .finish svg {
         width: 14px;
         height: 14px;
         color: var(--text);
@@ -42,8 +42,7 @@
       <details class="proto-notes">
         <summary>Notes</summary>
         <div class="notes">
-          Compare the same edit. The last study gives each tool its own motion. The active Run page shows all nine
-          tools.
+          Compare three ways to animate an edit, then three ways to leave its history.
         </div>
       </details>
     </nav>
@@ -61,6 +60,14 @@
             </div>
           </section>
         </template>
+        <section class="specimen finish" id="history">
+          <div class="caption"><b>After editing</b></div>
+          <div class="sample">
+            <p>A <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-label="Pencil"><path d="M10 3l3 3-7 7H3v-3zM9 5l2 2"/></svg>Update startup instructions <code>README.md</code> +4 −2</p>
+            <p>B <svg viewBox="0 0 14 14" fill="currentColor" aria-label="Four still squares"><path d="M1 2h4v4H1zM1 8h4v4H1zM6 5h3v3H6zM10 5h3v3h-3z"/></svg>Update startup instructions <code>README.md</code> +4 −2</p>
+            <p>C <span>Update startup instructions</span> <code>README.md</code> +4 −2</p>
+          </div>
+        </section>
       </div>
     </main>
     <script>
@@ -73,7 +80,7 @@
         const row = sample.content.cloneNode(true);
         row.querySelector("b").textContent = name;
         row.querySelector("canvas").dataset.pixels = key;
-        sample.parentElement.append(row);
+        document.querySelector("#history").before(row);
       }
     </script>
     <script src="../assets/proto.js"></script>

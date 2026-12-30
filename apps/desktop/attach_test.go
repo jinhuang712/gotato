@@ -83,7 +83,7 @@ func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 		result := d.asked()
 		result.wantHolds(t, picture+": PNG, 60×30 pixels", "The rent is 1,450.")
 		// Check the labels on the tool rows before the reply folds them away.
-		d.until("Viewed\nImage 1", "Read\nFile 2", "Image 1, pasted", "lease.txt")
+		d.until("View\nImage 1", "Read\nFile 2", "Image 1, pasted", "lease.txt")
 		if d.shows(filepath.Base(picture)) {
 			t.Errorf("the window shows the stored image name: %q", d.tt.Texts())
 		}

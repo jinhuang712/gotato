@@ -73,8 +73,7 @@ func editorBlock(cv *conversation, it *timeline.Item) {
 		return editorViewOf(it.Tool, toolOutput(it))
 	}
 	edge := s.Of(s.Radius(radiusPanel), s.BorderWidth(1), s.BorderColor(colors.line2))
-	// The block starts under the recap, after the icon of the line.
-	ui.Box().Style(s.Width(s.Fill), s.Padding(gapTight, 0, gapLoose, toolIconSize+gapLoose)).Children(func() {
+	ui.Box().Style(s.Width(s.Fill), s.Padding(gapTight, 0, gapLoose, 0)).Children(func() {
 		editorFrame(view, edge)
 	})
 }
