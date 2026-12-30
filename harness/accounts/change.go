@@ -221,16 +221,29 @@ func (a *Accounts) SetDefault(model string) error {
 				return err
 			}
 		}
-		if err := doc.Set(found.ID, keyDefault, keyModel); err != nil {
-			return err
-		}
-		effort := found.EffortOr(now.chosen.Effort)
-		if effort == "" {
-			doc.Delete(keyDefault, keyEffort)
-			return nil
-		}
-		return doc.Set(effort, keyDefault, keyEffort)
+		return writeDefault(doc, choice{Model: found.ID, Effort: found.EffortOr(now.chosen.Effort)})
 	})
+}
+
+// writeDefault changes the two fields in place and checks what the next read will use.
+func writeDefault(doc *settingsfile.Document, want choice) error {
+	if err := doc.Set(want.Model, keyDefault, keyModel); err != nil {
+		return err
+	}
+	if want.Effort == "" {
+		doc.Delete(keyDefault, keyEffort)
+	} else if err := doc.Set(want.Effort, keyDefault, keyEffort); err != nil {
+		return err
+	}
+	edited, err := settingsOf(doc)
+	if err != nil {
+		return err
+	}
+	// [DATA-LOSS] JSON reads field names without regard to case, so a later spelling can hide the edit.
+	if edited.Default != want {
+		return invalid("conflicting default model or effort keys in %s. Keep one spelling of each", contract.ModelsFile)
+	}
+	return nil
 }
 
 // SetSoftCeiling states the soft ceiling of a model in the models file, and

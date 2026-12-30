@@ -244,6 +244,25 @@ func TestSetDefaultKeepsTheKeysBesideIt(t *testing.T) {
 	}
 }
 
+func TestSetDefaultRejectsAShadowedEdit(t *testing.T) {
+	for _, raw := range []string{
+		`{"default":{"model":"anthropic/a5","Model":"anthropic/a3"}}`,
+		`{"default":{"model":"anthropic/a5"},"Default":{"model":"anthropic/a3"}}`,
+		`{"default":{"model":"anthropic/a5","Effort":"low"}}`,
+	} {
+		dir := t.TempDir()
+		a := accountsIn(t, dir)
+		write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\nDEEPSEEK_API_KEY=k\n")
+		write(t, dir, contract.ModelsFile, raw)
+		if err := a.SetDefault("deepseek/deepseek-flash"); !models.IsCode(err, models.CodeInvalidArgument) {
+			t.Errorf("setting a shadowed default in %s returned %v", raw, err)
+		}
+		if got := read(t, dir, contract.ModelsFile); got != raw {
+			t.Errorf("refused edit changed %s to %s", raw, got)
+		}
+	}
+}
+
 // A models file that does not parse is never written over.
 func TestABrokenModelsFileIsKept(t *testing.T) {
 	dir := t.TempDir()
