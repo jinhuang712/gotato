@@ -3,6 +3,7 @@ package pdf
 import (
 	"fmt"
 	"image"
+	"math"
 	"runtime"
 	"sync"
 	"unsafe"
@@ -26,6 +27,11 @@ const (
 	pixelLayout = 1 | 4<<12
 	halfTurn    = 180
 )
+
+// drawable reports whether a page has a size to draw it at.
+func (s Size) drawable() bool {
+	return s.Width > 0 && s.Height > 0 && !math.IsInf(s.Width, 0) && !math.IsInf(s.Height, 0)
+}
 
 // rect is a CGRect.
 type rect struct{ X, Y, Width, Height float64 }

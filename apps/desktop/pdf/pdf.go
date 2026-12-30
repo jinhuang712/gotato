@@ -25,11 +25,6 @@ const mostPixels = 24_000_000
 // Size is the size of a page in points, as it is read.
 type Size struct{ Width, Height float64 }
 
-// drawable reports whether a page has a size to draw it at.
-func (s Size) drawable() bool {
-	return s.Width > 0 && s.Height > 0 && !math.IsInf(s.Width, 0) && !math.IsInf(s.Height, 0)
-}
-
 // pixels is the picture of the page at a width.
 func (s Size) pixels(width int) image.Rectangle {
 	across := float64(max(width, 1))
