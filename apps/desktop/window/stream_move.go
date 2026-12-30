@@ -14,7 +14,8 @@ import (
 // work folds, the message is at the top again and the text is written under
 // it; a text longer than the view runs on below it, so that a person reads it
 // from its start. Once the person scrolls, nothing moves until they come back
-// or send a message.
+// to the end, or to the message while the text is written under it, or send a
+// message.
 
 // spot is a message and how far it is under the top of the view.
 type spot struct {
@@ -31,6 +32,7 @@ func (v *streamView) followRows() {
 	var fold pause
 	ui.OnCleanup(fold.end)
 	v.onceFolded = func(fn func()) { fold.after(c, foldTime, fn) }
+	ui.Watch(v.cv.place.scroll.Y, func(_, _ float32) { v.noteLeft() })
 	ui.WatchFunc(v.index.Get, func(ix, _ streamIndex) {
 		// The rows of a history that is read anew say nothing until it is whole.
 		if v.cv.read.Peek() {
@@ -47,9 +49,10 @@ func (v *streamView) rowsChanged(ix streamIndex) {
 	was, stood, place := v.text, v.follows(), v.cv.place
 	came := v.noteArrival(ix)
 	v.text = lastText(ix.rows)
+	v.noteLeft()
 	switch {
 	case came && (stood || place.sending):
-		place.sending = false
+		place.sending, place.stands = false, true
 		v.glideTo(place.newest)
 	case !stood:
 	case v.text != "" && v.text != was:
@@ -74,6 +77,7 @@ func (v *streamView) standAsWorkFolds() {
 	v.onceFolded(func() {
 		v.list.FollowAnimation(ui.Smooth)
 		if v.text == text && v.follows() {
+			v.cv.place.stands = true
 			v.jumpTo(v.cv.place.top.Peek())
 		}
 	})
@@ -127,23 +131,34 @@ func (v *streamView) noteArrival(ix streamIndex) bool {
 	place.newest, place.seen = newest, true
 	if came {
 		place.top.Set(newest)
+		place.stands = false
 	}
 	return came
 }
 
-// follows reports whether the stream moves by itself: it shows its end, or
-// the message at the top, or is on its way there.
-func (v *streamView) follows() bool {
-	if v.on.Peek() {
-		return v.to == v.cv.place.top.Peek()
+// noteLeft notes that the stream stands at its message no more, once the model
+// works and the message is not at the top of the view.
+func (v *streamView) noteLeft() {
+	if lastText(v.index.Peek().rows) == "" && !v.on.Peek() && len(v.made) > 0 && !v.atTop() {
+		v.cv.place.stands = false
 	}
-	return ui.Untrack(v.list.AtEnd) || v.atTop()
 }
 
-// goTo glides to a message, as the person asked. The newest message gets the
-// room, so that it can stand at the top as any other.
+// follows reports whether the stream moves by itself: it shows its end, or
+// the message it stands at, or is on its way there.
+func (v *streamView) follows() bool {
+	stands := v.cv.place.stands
+	if v.on.Peek() {
+		return stands
+	}
+	return ui.Untrack(v.list.AtEnd) || stands && v.atTop()
+}
+
+// goTo glides to a message, as the person asked, who reads there from then on.
+// The newest message gets the room, so that it can stand at the top as any other.
 func (v *streamView) goTo(message string) {
 	v.cv.place.top.Set(v.index.Peek().newest())
+	v.cv.place.stands = false
 	v.glideTo(message)
 }
 

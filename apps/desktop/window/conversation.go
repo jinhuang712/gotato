@@ -88,6 +88,10 @@ type streamPlace struct {
 	atEnd  bool
 	// top is the message that has the room to stand at the top of the view.
 	top *ui.Signal[string]
+	// stands says the stream stands at that message, or is on its way there: it
+	// put it at the top, and did not follow work past the view since. Else the
+	// stream is at its end, and one who scrolls up to the message reads there.
+	stands bool
 	// newest is the last message of the person that was seen, and seen says the
 	// stream showed before, so that another one arrived since.
 	newest string

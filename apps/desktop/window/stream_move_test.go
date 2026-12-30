@@ -180,6 +180,111 @@ func TestTheViewLeavesAReaderAlone(t *testing.T) {
 	}
 }
 
+// readsUp scrolls from the end of the work up to the message it answers.
+func (k *talk) readsUp(text string) {
+	k.t.Helper()
+	k.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -5*shortHeight)
+	k.rest()
+	k.wantTop("scrolled up", text)
+	if k.app.convs.byID["s1"].view.list.AtEnd() {
+		k.t.Fatal("the work does not reach past the view")
+	}
+}
+
+// A person who reads up to the message stays there while the work under it goes
+// on, also once the conversation was left and opened again. The view follows the
+// work again once they are back at its end.
+func TestTheViewLeavesAReaderAtTheMessageAlone(t *testing.T) {
+	k := newTalk(t)
+	k.asks("A question")
+	k.works(20)
+	k.readsUp("A question")
+	k.works(3)
+	k.wantTop("work that goes on", "A question")
+	k.leaveAndReturn()
+	k.works(3)
+	k.wantTop("work that goes on after a return", "A question")
+	k.app.convs.byID["s1"].scrollToEnd()
+	k.rest()
+	k.works(3)
+	if !k.seen("call-29") {
+		t.Errorf("the view did not follow the work from its end: %q", k.tt.Texts())
+	}
+}
+
+// The answer to one who reads the message is written under it, with the message
+// in its place while the work folds away and as the answer outgrows the view.
+func TestAnAnswerLeavesAReaderAtTheMessage(t *testing.T) {
+	k := newTalk(t)
+	k.asks("A question")
+	k.works(20)
+	k.readsUp("A question")
+	k.feed(core.TextDelta{Header: k.head(), MessageID: "answer", Text: "The answer"})
+	for range 2 * foldTime / frameStep {
+		k.feed(core.TextDelta{Header: k.head(), MessageID: "answer", Text: "\n\nA line of the text."})
+		k.tt.Advance(frameStep)
+		k.wantTop("while the work folds and the answer grows", "A question")
+	}
+	k.rest()
+	k.wantTop("a long answer", "A question")
+}
+
+// A text that stands under its message goes on to be followed by the work, also
+// once the conversation was left and opened again.
+func TestATextThatStandsIsFollowedAfterAReturn(t *testing.T) {
+	k := newTalk(t)
+	k.asks("A question")
+	k.works(20)
+	k.says("A long word on the way", 30)
+	k.wantTop("a long text", "A question")
+	k.leaveAndReturn()
+	k.wantTop("a long text after a return", "A question")
+	k.goesOn()
+	k.works(1)
+	if !k.seen("call-21") {
+		t.Errorf("the view did not go on with the work: %q", k.tt.Texts())
+	}
+}
+
+// A person who scrolled in a text and comes back to its message goes on with the
+// view. One who comes back once the model works again reads there.
+func TestTheViewGoesOnWithOneWhoComesBackToTheText(t *testing.T) {
+	over := ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}
+	for _, late := range []bool{false, true} {
+		k := newTalk(t)
+		k.asks("A question")
+		k.says("A long word on the way", 30)
+		k.tt.Scroll(over, 0, scrollUp)
+		k.rest()
+		if late {
+			k.goesOn()
+		}
+		k.tt.Scroll(over, 0, -scrollUp)
+		k.rest()
+		k.wantTop("back at the message", "A question")
+		if !late {
+			k.goesOn()
+		}
+		k.works(20)
+		if follows := k.seen("call-20"); follows == late {
+			t.Errorf("back after the work began %v: the view follows the work: %v", late, follows)
+		}
+	}
+}
+
+// A person whom the outline takes to the message stays there as well.
+func TestTheViewStaysWhereTheOutlineLeads(t *testing.T) {
+	k := newTalk(t)
+	k.asks("A question")
+	k.works(20)
+	v := k.app.convs.byID["s1"].view
+	v.goTo(v.index.Peek().newest())
+	k.rest()
+	k.wantTop("led to the message", "A question")
+	k.works(3)
+	k.wantTop("work that goes on", "A question")
+}
+
 // A message glides up to the top as it arrives, and nothing offers to jump to
 // the end on the way. What the model said on the way and the work under it
 // fold away over the same time as a fold, with the new text in view.
