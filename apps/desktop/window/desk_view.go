@@ -48,6 +48,16 @@ type deskWay struct {
 	off func() bool
 }
 
+// tip is the name of the choice, and nothing while named says that the name shows.
+func (w deskWay) tip(named func() bool) func() string {
+	return func() string {
+		if named() {
+			return ""
+		}
+		return w.name
+	}
+}
+
 // page builds the page: the files, the controls, and what is open.
 func (d *fileDesk) page() {
 	d.follow()
@@ -172,7 +182,7 @@ func (d *fileDesk) heading(title func()) {
 func (d *fileDesk) fileLine(path string) {
 	file := handed{Path: path}
 	iconIn(referenceIcon(file), colors.text2, iconSize)
-	ui.Text(filepath.Base(path)).Tooltip(path).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
+	ui.Text(filepath.Base(path)).Tooltip(d.a.short(path)).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 	label(d.a.files.folderOf(path)).Style(s.MinWidth(0), s.Shrink(folderYields)).TruncateMiddle()
 	ui.DynamicOn(func() changeCount { f, _ := d.change(path); return linesOf(f) }, func(lines changeCount) {
 		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
@@ -200,7 +210,7 @@ func (d *fileDesk) previewButton() {
 			textButton("session-edits", "Session edits", iconChevronBack, nil).Label("Session edits").OnClick(func() { d.head.Set(false) })
 		}, func() {
 			textButton("compare-head", "Compare with HEAD", iconCompare, nil).Label("Compare with HEAD").
-				Tooltip("Compare the local working tree with HEAD, including changes outside this session").OnClick(func() {
+				Tooltip("Includes changes outside this session").OnClick(func() {
 				d.head.Set(true)
 				d.atCode.Set(false)
 				if d.look.way.Peek() == wayCode {
@@ -346,7 +356,7 @@ func (of deskControl) build(named func() bool) {
 					ui.Show(named, func() { ui.Text(w.name).Style(s.SingleLine(true)) })
 				})
 			})
-			way.Label(w.name).Tooltip(w.name)
+			way.Label(w.name).Tooltip(w.tip(named))
 			if w.off != nil {
 				way.Disabled(w.off).Style(s.Disabled(s.Opacity(alphaMuted)))
 			}

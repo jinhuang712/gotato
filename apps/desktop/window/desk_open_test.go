@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -95,4 +97,27 @@ func TestFilesThatAreNoText(t *testing.T) {
 	d.until("the change", "Comment on old line 18")
 	d.saysAll(texts...)
 	d.saysNone("First page", "Open in default app")
+}
+
+// A tip says what the page does not show: the path of a file from the home folder, and
+// the name of a choice that has room for its icon alone.
+func TestTipsOfTheFilesPage(t *testing.T) {
+	d := newDeskRig(t)
+	d.app.cfg.Home = filepath.Dir(d.root)
+	d.app.panes.close()
+	d.k.rest()
+	d.app.viewChange(filepath.Join(d.root, "server/handler.go"))
+	d.until("the change", "Comment on old line 18")
+	for on, want := range map[string]string{"config.go, changed": "~/harbor/config.go", "Inline": ""} {
+		if says, _ := tipOn(t, d.tt, on); says != want {
+			t.Errorf("the tip of %q says %q, want %q", on, says, want)
+		}
+	}
+	d.app.edge.rest(edgeUsual)
+	d.tt.Resize(1200, 860)
+	d.tt.MoveTo(ui.Point{X: 1, Y: 1})
+	d.k.rest()
+	if says, _ := tipOn(t, d.tt, "Inline"); says != "Inline" {
+		t.Errorf("a choice with its icon alone has the tip %q", says)
+	}
 }

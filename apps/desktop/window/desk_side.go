@@ -164,7 +164,7 @@ func (d *fileDesk) groupHead(it deskItem) {
 
 // fileRow builds the row of a file, which a click opens.
 func (d *fileDesk) fileRow(key, path, word string, inside func()) ui.Element {
-	row := ui.ButtonBase().Key(key+path).Label(filepath.Base(path)+", "+word).Tooltip(path).
+	row := ui.ButtonBase().Key(key+path).Label(filepath.Base(path)+", "+word).Tooltip(d.a.short(path)).
 		Style(s.Height(fileLineTall), s.Width(s.Fill), s.Padding(0, listPad), s.Gap(gapTight), s.Radius(radiusControl-cardPadX/2), s.Justify(s.Start), ground,
 			s.When(func() bool { return d.path.Get() == path }, s.Background(colors.fill2))).
 		OnClick(func() { d.pick(path) })
