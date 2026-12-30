@@ -84,12 +84,6 @@ func (b *sessionBook) runOf(id string) (run models.RunID) {
 	return run
 }
 
-// lastEndedOf is the last Run of the Session that ended here, or empty.
-func (b *sessionBook) lastEndedOf(id string) (run models.RunID) {
-	b.read(id, func(e *sessionEntry) { run = e.left.ended })
-	return run
-}
-
 // untilChange returns a channel closed when what is in flight of the Session
 // changes state or goes, and nil when that is nothing.
 func (b *sessionBook) untilChange(id string) (changed <-chan struct{}) {

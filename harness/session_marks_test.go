@@ -74,8 +74,8 @@ func TestSessionBookKeepsWhatAPastRunLeft(t *testing.T) {
 	l.runEnded("s", "r1")
 	l.runStarted("s", "r2")
 	l.runEnded("s", "r1")
-	if got := l.runOf("s"); got != "r2" || l.lastEndedOf("s") != "r1" {
-		t.Errorf("in flight %q after %q ended, want r2 after r1", got, l.lastEndedOf("s"))
+	if got := l.runOf("s"); got != "r2" {
+		t.Errorf("in flight %q after r1 ended late, want r2", got)
 	}
 	l.runEnded("s", "r2")
 	l.endAdmission("s")
@@ -95,7 +95,7 @@ func TestSessionBookKeepsWhatAPastRunLeft(t *testing.T) {
 	l.keepClosed("s", core.Segment{Number: 3})
 	l.keepClosed("other", core.Segment{Number: 4})
 	l.forget("s")
-	if _, claimed := l.claimStop("s", "r2"); !claimed || l.lastEndedOf("s") != models.RunID("") || len(l.takeClosed("s")) != 0 {
+	if _, claimed := l.claimStop("s", "r2"); !claimed || len(l.takeClosed("s")) != 0 {
 		t.Error("the forgotten Session has marks of its past Runs")
 	}
 	if len(l.takeClosed("other")) != 1 {

@@ -78,13 +78,13 @@ func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun) (ve
 func (h *Harness) noteWhatCameBefore(ctx context.Context, id string, run plannedRun) (given string, err error) {
 	closed := h.sessions.takeClosed(id)
 	if run.message.Before != "" || run.message.After != "" {
-		return h.goBack(ctx, id, run.model, run.message)
+		return h.goBack(ctx, id, run)
 	}
 	for _, segment := range closed {
 		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
 		_ = h.sendClosed(ctx, id, segment)
 	}
-	h.noteLostStop(ctx, id, run.facts)
+	h.noteLostStop(ctx, id, run.facts.lostStop)
 	if run.facts.forked {
 		return h.noteFork(ctx, id, run.model, run.message.said())
 	}
@@ -99,15 +99,19 @@ func (h *Harness) noteWhatCameBefore(ctx context.Context, id string, run planned
 	return h.lastVersions(id), nil
 }
 
-// noteLostStop writes the notice of a stopped Run that the Daemon which ended
-// the Run did not write, because it stopped first. A Run that ended here is
-// the watch's to tell. The caller holds the Session's reservation.
-func (h *Harness) noteLostStop(ctx context.Context, id string, f facts) {
-	here := h.sessions.lastEndedOf(id)
-	if f.lostStop == "" || f.lostStop == here {
+// noteLostStop writes the notice of a stopped Run that the Record lacks, as when
+// the Daemon that ended the Run stopped first. One that the watch has claimed is
+// the watch's to write. The caller holds the Session's reservation.
+func (h *Harness) noteLostStop(ctx context.Context, id string, stopped models.RunID) {
+	if stopped == "" {
 		return
 	}
-	letter, _ := postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(id), f.lostStop, 0), Status: core.RunStatusCanceled})
+	done, claimed := h.sessions.claimStop(id, stopped)
+	if !claimed {
+		return
+	}
+	defer close(done)
+	letter, _ := postoffice.RunStopped(core.RunEnded{Header: core.NewHeader(models.SessionID(id), stopped, 0), Status: core.RunStatusCanceled})
 	// [LIMITATION] a letter the runtime refuses is dropped: it is not worth refusing the prompt for.
 	_ = h.office.Send(ctx, letter)
 }

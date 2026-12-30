@@ -11,14 +11,15 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// goBack takes the Session back to before the message that p takes the place of,
-// or to the end of the part that p goes on with, and writes the notices of the
-// Run about to start on model: another model wrote the replies above it, and what
+// goBack takes the Session back to before the message that run's takes the place
+// of, or to the end of the part that it goes on with, and writes the notices of
+// run, which is about to start: another model wrote the replies above it, and what
 // the tools changed since stays changed. It returns the encoded versions the
 // Messages above were written with (writtenAbove). The caller holds the
 // Session's reservation.
-func (h *Harness) goBack(ctx context.Context, id, model string, p *spoken) (given string, err error) {
-	if err := h.closeStop(ctx, id); err != nil {
+func (h *Harness) goBack(ctx context.Context, id string, run plannedRun) (given string, err error) {
+	p := run.message
+	if err := h.closeStop(ctx, id, run.facts.lostStop); err != nil {
 		return "", err
 	}
 	rewound, err := h.runner.Rewind(ctx, host.RewindRequest{
@@ -36,7 +37,7 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p *spoken) (give
 		h.retitle(id, wording.Read(sentAs(events, rewound.Before).Message), p.said())
 	}
 	wrote, given := writtenAbove(rewound.Messages, events)
-	if err := h.noteModelChange(ctx, id, wrote, model); err != nil {
+	if err := h.noteModelChange(ctx, id, wrote, run.model); err != nil {
 		return "", err
 	}
 	if letter, changed := postoffice.SessionRewound(id, rewound.Kept, rewound.Notices, events); changed {
@@ -57,15 +58,15 @@ func sentAs(events []core.Event, id models.MessageID) core.MessageCommitted {
 	return core.MessageCommitted{}
 }
 
-// closeStop makes sure that no letter about the Session's last Run comes
-// later: it waits for one on its way, and claims one the watch has not found.
+// closeStop makes sure that no letter about the stopped Run comes later, when the
+// Record lacks it: it waits for one on its way, and claims one that the watch has
+// not come to.
 // [CONCURRENCY] the watch may read a Run's end after the Session went back past that Run, and the letter would tell of a Run the model cannot see.
-func (h *Harness) closeStop(ctx context.Context, id string) error {
-	last := h.sessions.lastEndedOf(id)
-	if last == "" {
+func (h *Harness) closeStop(ctx context.Context, id string, stopped models.RunID) error {
+	if stopped == "" {
 		return nil
 	}
-	done, claimed := h.sessions.claimStop(id, last)
+	done, claimed := h.sessions.claimStop(id, stopped)
 	if claimed {
 		close(done)
 		return nil
