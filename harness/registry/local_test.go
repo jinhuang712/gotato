@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -22,6 +23,31 @@ func TestFolderRulesAreListedWithinTheirLimits(t *testing.T) {
 	section := "<folder_instructions>\nRead the file before you work in its folder:\n- a/AGENTS.md\n- a/b/c/AGENTS.md\n- z/AGENTS.md\n</folder_instructions>"
 	if !strings.Contains(rendered(snap), section) || strings.Contains(rendered(snap), "folder\n") {
 		t.Errorf("instruction lacks the folder list or holds a folder file:\n%s", rendered(snap))
+	}
+}
+
+// The folders of the last level are looked into for the one name, and not
+// listed, which no answer may show: a name that differs in case, which macOS
+// takes for the same, and a folder that cannot be read.
+func TestALastFolderIsReadAsTheOthers(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every folder")
+	}
+	l := newLayout(t)
+	writeFile(t, filepath.Join(l.workspace, "a/b/small", "agents.md"), "another name")
+	writeFile(t, filepath.Join(l.workspace, "a/b/theirs", "AGENTS.md"), "folder")
+	closed := filepath.Join(l.workspace, "a/b/closed")
+	writeFile(t, filepath.Join(closed, "AGENTS.md"), "folder")
+	if err := os.Chmod(closed, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
+	snap := current(t, l.registry(), l.workspace)
+	if want := []string{"a/b/theirs/AGENTS.md"}; !slices.Equal(snap.Folders, want) {
+		t.Errorf("folders = %v, want %v", snap.Folders, want)
+	}
+	if len(snap.Problems) != 1 || snap.Problems[0].Path != closed {
+		t.Errorf("problems = %v, want one of %s", snap.Problems, closed)
 	}
 }
 

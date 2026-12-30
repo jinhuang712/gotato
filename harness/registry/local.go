@@ -199,7 +199,7 @@ func (d *WorkspaceData) filesBelow(root string) []string {
 		}
 		depth := strings.Count(filepath.ToSlash(rel), "/")
 		if entry.IsDir() {
-			return enterDir(rel, entry.Name(), depth)
+			return enterDir(path, rel, depth)
 		}
 		if entry.Name() != contract.InstructionsFile || depth == 0 {
 			return nil
@@ -223,10 +223,21 @@ func (d *WorkspaceData) noteFull(root string) {
 	}
 }
 
-// enterDir says whether the walk goes into a directory, which is depth folders
-// below the one directly under the root.
-func enterDir(rel, name string, depth int) error {
-	if rel != "." && (depth >= maxFolderDepth || strings.HasPrefix(name, ".") || skippedDirs[name]) {
+// enterDir says whether the walk goes into the directory at path, which is rel
+// from the root and depth folders below the one directly under it.
+func enterDir(path, rel string, depth int) error {
+	if rel == "." {
+		return nil
+	}
+	name := filepath.Base(path)
+	if depth >= maxFolderDepth || strings.HasPrefix(name, ".") || skippedDirs[name] {
+		return fs.SkipDir
+	}
+	if depth < maxFolderDepth-1 {
+		return nil
+	}
+	// Nothing below the last level counts, and most folders are there, so one is listed only when it has the file, which costs a look.
+	if _, err := os.Lstat(filepath.Join(path, contract.InstructionsFile)); errors.Is(err, fs.ErrNotExist) {
 		return fs.SkipDir
 	}
 	return nil
