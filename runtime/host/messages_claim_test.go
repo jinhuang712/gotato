@@ -158,10 +158,12 @@ func TestAMessageThatWaitsNoMoreIsNotDelivered(t *testing.T) {
 					t.Errorf("%d message_dropped for %d messages", drops, len(got.dropped))
 				}
 				// Whoever follows this Instance alone learns that no Run took it here.
-				told := rig.ended.OfKind(core.EventKindMessageDropped)
-				if len(told) == 0 {
+				if !rig.ended.Wait(testkit.HangLimit, func(e core.Event) bool {
+					return e.Kind() == core.EventKindMessageDropped
+				}) {
 					t.Fatal("the Instance's stream does not say that the message was dropped")
 				}
+				told := rig.ended.OfKind(core.EventKindMessageDropped)
 				if first, ok := told[0].(core.MessageDropped); !ok || first.MessageID != id || first.Why != core.DropWhyRunFailed {
 					t.Errorf("the Instance's stream says %+v, want %s dropped as run_failed", told[0], id)
 				}
