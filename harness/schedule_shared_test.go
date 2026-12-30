@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -287,6 +288,50 @@ func TestTheSchedulerReadsTheClockAgain(t *testing.T) {
 	if errMsg != "" || next.String() != next.Round(0).String() {
 		t.Errorf("the schedule is due at %v %s, want a time of the wall clock alone", next, errMsg)
 	}
+}
+
+// While the Mac sleeps, nine hours pass on the wall clock alone. On wake
+// the next poll must pick up both schedules without replaying missed ticks.
+func TestTheFirstPollAfterSleepClaimsOverdueSchedulesOnce(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, testkit.NewFakeModel(), nil)
+	synctest.Test(t, func(t *testing.T) {
+		// Use the live Runner with a separate, in-memory schedule book.
+		s := newScheduler(&Harness{ctx: t.Context(), runner: r.h.runner})
+		start := time.Now()
+		s.clock = func() time.Time {
+			now := time.Now().Round(0)
+			if time.Since(start) >= time.Second {
+				return now.Add(9 * time.Hour)
+			}
+			return now
+		}
+		due := s.now().Add(8 * time.Hour)
+		err := s.book.Change(func(items schedule.Items) bool {
+			items["once"] = &schedule.Entry{ID: "once", Enabled: true, Kind: contract.ScheduleKindOnce, NextRunAt: due}
+			items["repeat"] = &schedule.Entry{ID: "repeat", Enabled: true, Kind: contract.ScheduleKindInterval, Expr: "10m", NextRunAt: due}
+			return true
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !s.rest() || time.Since(start) > time.Minute {
+			t.Fatalf("scheduler rested for %v, want at most a minute", time.Since(start))
+		}
+		if got := s.claimDue(); len(got) != 2 {
+			t.Fatalf("claimed %d schedules after wake, want 2", len(got))
+		}
+		items, err := s.book.Read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if once := items["once"]; once.Enabled || once.RunCount != 1 {
+			t.Errorf("once after wake = %+v, want one firing and no next tick", once)
+		}
+		if repeat := items["repeat"]; !repeat.Enabled || !repeat.NextRunAt.After(s.now()) || repeat.RunCount != 1 {
+			t.Errorf("repeat after wake = %+v, want one firing and a future tick", repeat)
+		}
+	})
 }
 
 // A schedule that comes due while every slot is taken runs once one is free.
