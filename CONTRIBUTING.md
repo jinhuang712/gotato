@@ -35,7 +35,7 @@ The repository holds nine Go modules: `models`, `.` (the root), `adapters/http`,
 
 `scripts/check.sh` runs every check: gofmt, build, vet, tests with the race detector, and the linter where it is installed, in every module. `scripts/check.sh adapters/http` runs one module. A change is ready when the modules it touched pass.
 
-CI must finish within a minute. Its jobs run at the same time, so the slowest one decides. When a job grows, first look for work its tests repeat, then deal its tests out again in `.github/workflows/ci.yml`. The jobs only read the build caches. `.github/workflows/ci-cache.yml` refreshes them after each run on `main`.
+CI must finish within a minute. Its jobs run at the same time, so the slowest one decides. When a job grows, first look for work its tests repeat, then deal its tests out again in `.github/workflows/ci.yml`. In CI the race detector leaves out two packages of the standard library that read and write the bytes of JSON; a landing leaves nothing out. The jobs only read the build caches. `.github/workflows/ci-cache.yml` refreshes them after each run on `main`.
 
 <a id="contributing-cut-a-release"></a>
 ## Cut a release
