@@ -17,14 +17,31 @@ type sideValues struct {
 	created time.Time
 }
 
+// sidePart is how a value stands in its row: what it says, and the icons before
+// it.
+type sidePart struct{ kind, icons sideDetail }
+
 type sideValue struct {
-	kind  sideDetail
+	sidePart
+
 	text  string
 	at    time.Time
 	share float64
 }
 
-func (v *sideValues) add(value sideValue) {
+// with is the value that says a detail, and none when no value does. Two dates
+// that read the same are one value.
+func (v *sideValues) with(detail sideDetail) sideValue {
+	for _, value := range v.items[:v.n] {
+		if value.kind&detail != 0 {
+			return value
+		}
+	}
+	return sideValue{}
+}
+
+func (v *sideValues) add(kind sideDetail, value sideValue) {
+	value.sidePart = sidePart{kind: kind, icons: kind}
 	v.items[v.n] = value
 	v.n++
 }
@@ -32,17 +49,27 @@ func (v *sideValues) add(value sideValue) {
 func (c cardSource) values(size string) sideValues {
 	var v sideValues
 	if c.details&showElapsed != 0 && c.state == cardRunning && c.session.Pause != contract.PausePaused && !c.live.since.IsZero() {
-		v.add(sideValue{kind: showElapsed, text: runDuration(c.now.Sub(c.live.since)), at: c.live.since.In(c.now.Location())})
+		v.add(showElapsed, sideValue{text: runDuration(c.now.Sub(c.live.since)), at: c.live.since.In(c.now.Location())})
 	}
 	v.date(c, size, showUpdated, c.session.UpdatedAt)
 	v.date(c, size, showCreated, c.session.CreatedAt)
+	v.bareUpdate(size)
 	if c.details&showExchanges != 0 && c.known {
-		v.add(sideValue{kind: showExchanges, text: grouped(c.exchanges)})
+		v.add(showExchanges, sideValue{text: grouped(c.exchanges)})
 	}
 	if c.details&showContext != 0 && c.share > 0 {
-		v.add(sideValue{kind: showContext, text: shareText(c.share), share: c.share})
+		v.add(showContext, sideValue{text: shareText(c.share), share: c.share})
 	}
 	return v
+}
+
+// bareUpdate takes the icon from a last update that is the only time a card
+// shows. It is called with the times alone, and a card of the smallest size shows
+// one value.
+func (v *sideValues) bareUpdate(size string) {
+	if first := &v.items[0]; first.kind == showUpdated && (v.n == 1 || size == sideMinimal) {
+		first.icons = 0
+	}
 }
 
 // Dates that would read the same share one label and keep both times on hover.
@@ -56,11 +83,11 @@ func (v *sideValues) date(c cardSource, size string, kind sideDetail, at time.Ti
 		prev := &v.items[v.n-1]
 		if prev.kind == showUpdated && prev.text == label {
 			v.created = at
-			prev.kind |= showCreated
+			prev.sidePart = sidePart{kind: showUpdated | showCreated, icons: showUpdated | showCreated}
 			return
 		}
 	}
-	v.add(sideValue{kind: kind, text: label, at: at})
+	v.add(kind, sideValue{text: label, at: at})
 }
 
 func sideDate(at, now time.Time, size string) string {
@@ -118,6 +145,9 @@ func (f cardFacts) tip() string {
 	}
 	if f.activity != "" {
 		lines = append(lines, f.activity)
+	}
+	if f.steps.all > 0 {
+		lines = append(lines, stepsSaid(f.steps))
 	}
 	for _, v := range f.values.items[:f.values.n] {
 		lines = append(lines, v.tip(f.values.created))

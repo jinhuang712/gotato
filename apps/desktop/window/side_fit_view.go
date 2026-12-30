@@ -33,13 +33,13 @@ type fitting struct {
 	// may change by then to settle them, and rest is the wait for it.
 	wake *ui.Signal[int]
 	rest pause
-	// shaped is how tall each line of a card came out, by what it shows.
-	shaped map[cardLine]float32
+	// shaped is how tall each text of two lines or fewer came out.
+	shaped map[string]float32
 }
 
 // newFitting returns a fit that has settled nothing.
 func newFitting(prefs *preferences, side *sidebar) fitting {
-	return fitting{prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), shaped: map[cardLine]float32{}}
+	return fitting{prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), shaped: map[string]float32{}}
 }
 
 // folds are the folds the cards are drawn at: every card at the chosen size,
@@ -178,51 +178,48 @@ func headTall(it sideItem) float32 {
 // cardTall is how tall the card of a line of the list is at a fold.
 func (f *fitting) cardTall(c *ui.Context, it sideItem, fold cardFold, tick *ui.Signal[int]) float32 {
 	src := f.side.cardSourceOf(it, tick)
-	tall := float32(cardBelow + 2*rowPadY + titleTall)
 	facts := src.facts(src.sizeIn(fold))
-	if !facts.minimal {
-		tall += facts.values.layout(c).height()
-	}
+	rows := facts.rows(c)
+	tall := cardBelow + 2*rowPadY + titleTall + rows.height()
 	for _, line := range facts.lines {
-		if line.kind != lineNone {
+		if line.underRows() {
 			tall += lineOver(line.kind) + f.lineTall(c, line)
 		}
 	}
 	return tall
 }
 
-// lineTall is how tall the text of a line under a card's title comes out.
+// lineTall is how tall a line under a card's rows comes out. Only the text of a
+// result can take more than one.
 func (f *fitting) lineTall(c *ui.Context, line cardLine) float32 {
-	if tall, ok := f.shaped[line]; ok {
+	if line.kind != lineText {
+		return sideCaptionHeight
+	}
+	if tall, ok := f.shaped[line.text]; ok {
 		return tall
 	}
 	if len(f.shaped) >= shapedMost {
 		clear(f.shaped)
 	}
 	tall := c.ShapeText(line.text, lineLook(line.kind, cardSigns[cardIdle].ground), cardTextWidth).Height
-	f.shaped[line] = tall
+	f.shaped[line.text] = tall
 	return tall
 }
 
-// lineOver is the room over a line under a card's title.
+// lineOver is the room over a line under a card's rows.
 func lineOver(kind lineKind) float32 {
-	switch kind {
-	case linePlace:
-		return underGap - placeRaise
-	case lineState:
+	if kind == lineState {
 		return underGap
 	}
 	return textOver
 }
 
-// lineLook is how the text of a line under a card's title looks. ink is the
+// lineLook is how the text of a line under a card's rows looks. ink is the
 // color of the card's state.
 func lineLook(kind lineKind, ink style.Color) style.Attr {
-	const placeLeading, textLeading = float32(folderLineHeight) / sizeUnder, float32(sideCaptionHeight) / sizeCaption
+	const textLeading = float32(sideCaptionHeight) / sizeCaption
 	caption := style.Of(style.FontSize(sizeCaption), style.LineHeight(textLeading))
 	switch kind {
-	case linePlace:
-		return style.Of(style.FontSize(sizeUnder), style.LineHeight(placeLeading), style.TextColor(colors.muted), style.SingleLine(true))
 	case lineState:
 		return style.Of(caption, style.TextColor(ink), style.FontWeight(weightMedium), style.SingleLine(true))
 	case lineText:

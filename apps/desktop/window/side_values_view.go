@@ -2,6 +2,7 @@ package window
 
 import (
 	"math"
+	"math/bits"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -9,73 +10,34 @@ import (
 
 const (
 	valueIcon = 13
-	valueGap  = 1
+	valueGap  = 3
 	// valueOutdent brings the ink of a row's first icon, which has some room
 	// around it, in line with the letters over and under it.
 	valueOutdent = 1
 )
 
-// Keep the break points for sizing and drawing together. A change to a
-// number that fits the same space need only update its text.
-type valueLayout struct {
-	kinds [5]sideDetail
-	row   [5]int
-	rows  int
-}
+// figureLook is how the text of a value looks.
+var figureLook = style.Of(style.FontSize(sizeCaption), style.FontFeatures("tnum"), style.SingleLine(true))
 
-func (v *sideValues) layout(ctx *ui.Context) valueLayout {
-	var l valueLayout
-	if v.n == 1 {
-		l.kinds[0], l.rows = v.items[0].kind, 1
-		return l
-	}
-	var used float32
-	for i, item := range v.items[:v.n] {
-		l.kinds[i] = item.kind
-		width := item.width(ctx)
-		need := width
-		// Reserve room for the gauge when it follows the exchange count.
-		if item.kind == showExchanges && i+1 < v.n {
-			need += gapTight + v.items[i+1].width(ctx)
-		}
-		if i == 0 || used+need > cardTextWidth+valueOutdent {
-			l.rows++
-			used = 0
-		}
-		l.row[i] = l.rows - 1
-		used += width + gapTight
-	}
-	return l
-}
-
-// Allow two tabular digits, with room for the percent sign on context.
-// Wider readings keep their natural width.
+// columnWidth keeps the gauges of the cards in one column: it allows the context
+// two tabular digits and the percent sign. Wider readings keep their natural
+// width.
 func (d sideDetail) columnWidth() float32 {
 	const digits, percentSign = 16, 11
-	switch d {
-	case showExchanges:
-		return digits
-	case showContext:
+	if d == showContext {
 		return digits + percentSign
 	}
 	return 0
 }
 
-func (item sideValue) width(ctx *ui.Context) float32 {
-	icons := 1
-	if item.kind == showUpdated|showCreated {
-		icons++
-	}
-	text := ctx.ShapeText(item.text, style.Of(style.FontSize(sizeCaption), style.FontFeatures("tnum")), 0)
-	width := max(item.kind.columnWidth(), float32(math.Ceil(float64(text.Width))))
-	return float32(icons*(valueIcon+valueGap)) + width
+// width is the room a value takes in its row.
+func (v sideValue) width(ctx *ui.Context) float32 {
+	return float32(bits.OnesCount8(uint8(v.icons))*(valueIcon+valueGap)) + max(v.kind.columnWidth(), shapedWidth(ctx, v.text, figureLook))
 }
 
-func (l valueLayout) height() float32 {
-	if l.rows == 0 {
-		return 0
-	}
-	return underGap + float32(l.rows*sideCaptionHeight+l.rows-1)
+// shapedWidth is the room a text needs to show whole.
+func shapedWidth(ctx *ui.Context, text string, look style.Attr) float32 {
+	return float32(math.Ceil(float64(ctx.ShapeText(text, look, 0).Width)))
 }
 
 func drawSideMark(mark sign) {
@@ -84,76 +46,44 @@ func drawSideMark(mark sign) {
 	}
 }
 
+// besideTitle builds the one value a card of the smallest size has room for.
 func (c sideCard) besideTitle() {
-	ui.DynamicOn(func() sideDetail {
+	ui.DynamicOn(func() sidePart {
 		f := c.facts.Get()
 		if f.minimal {
-			return f.values.items[0].kind
+			return f.values.items[0].sidePart
 		}
-		return 0
-	}, func(kind sideDetail) {
-		if kind != 0 {
-			c.value(0, kind)
+		return sidePart{}
+	}, func(part sidePart) {
+		if part.kind != 0 {
+			c.value(part, style.End)
 		}
 	})
 }
 
-func (c sideCard) belowTitle() {
-	ctx := ui.Current()
-	ui.DynamicOn(func() valueLayout {
+// value builds a value after its icons, with its text at side in its column.
+func (c sideCard) value(part sidePart, side style.Alignment) {
+	current := func() sideValue {
 		f := c.facts.Get()
-		if f.minimal {
-			return valueLayout{}
-		}
-		return f.values.layout(ctx)
-	}, func(l valueLayout) {
-		for row := range l.rows {
-			over := 1
-			if row == 0 {
-				over = underGap
-			}
-			ui.Row().Key(-row-1).Style(style.Height(sideCaptionHeight), style.NoShrink(true), style.Margin(float32(over), 0, 0, rowIndent-valueOutdent), style.Gap(gapTight), style.Align(style.Center)).Children(func() {
-				c.valueRow(l, row)
-			})
-		}
-	})
-}
-
-// Dates and durations stay to the left. The exchange count and context
-// gauge sit together on the right when they share a row with a time.
-func (c sideCard) valueRow(l valueLayout, row int) {
-	var hasTime bool
-	for i, kind := range l.kinds {
-		if kind == 0 || l.row[i] != row {
-			continue
-		}
-		value := c.value(i, kind)
-		clock := kind&(showExchanges|showContext) == 0
-		if hasTime && !clock {
-			value.Style(style.Grow(1), style.Justify(style.End))
-		}
-		hasTime = clock
+		return f.values.with(part.kind)
 	}
-}
-
-func (c sideCard) value(i int, kind sideDetail) ui.Element {
-	current := func() sideValue { return c.facts.Get().values.items[i] }
 	ink := colors.text2
-	if kind == showElapsed {
+	if part.kind == showElapsed {
 		ink = colors.running
 	}
 	row := ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Gap(valueGap), style.TextColor(ink))
-	return row.Tooltip(func() string { return current().tip(c.facts.Get().values.created) }).Children(func() {
-		switch kind {
+	row.Tooltip(func() string { return current().tip(c.facts.Get().values.created) }).Children(func() {
+		switch part.icons {
+		case 0:
 		case showContext:
 			ui.DynamicOn(func() float64 { return current().share }, sideGauge)
 		case showUpdated | showCreated:
 			iconIn(showUpdated.icon(), ink, valueIcon)
 			iconIn(showCreated.icon(), ink, valueIcon)
 		default:
-			iconIn(kind.icon(), ink, valueIcon)
+			iconIn(part.icons.icon(), ink, valueIcon)
 		}
-		ui.Text(func() string { return current().text }).Style(style.FontSize(sizeCaption), style.MinWidth(kind.columnWidth()), style.FontFeatures("tnum"), style.SingleLine(true), style.NoShrink(true))
+		ui.Text(func() string { return current().text }).Style(figureLook, style.MinWidth(part.kind.columnWidth()), style.TextAlign(side), style.NoShrink(true))
 	})
 }
 

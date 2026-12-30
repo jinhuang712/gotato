@@ -11,20 +11,18 @@ import (
 // header stand in the column of the icon of a sideAction, and rowIndent is how
 // far the text after them starts, as the label of a sideAction does.
 const (
-	rowPadY    = 7
-	titleTall  = 18
-	underGap   = 3
-	cardBelow  = 2
-	cardLeast  = titleTall + 2*rowPadY
-	headIcon   = 14
-	headGap    = gapLoose
-	rowIndent  = iconSize + headGap
-	placeRaise = 2
-	textLines  = 2
+	rowPadY   = 7
+	titleTall = 18
+	underGap  = 3
+	cardBelow = 2
+	cardLeast = titleTall + 2*rowPadY
+	headIcon  = 14
+	headGap   = gapLoose
+	rowIndent = iconSize + headGap
+	textLines = 2
 	// Keep line heights whole so marks and text round to the same pixels
 	// down the list. The preview sits a point farther from the details.
 	sideCaptionHeight = 17
-	folderLineHeight  = 15
 	textOver          = underGap + 1
 	// A top margin centers the mark half a point lower, at the letters' center.
 	markDrop = 1
@@ -203,7 +201,7 @@ func (b *sidebar) sideTitle(c sideCard) {
 		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.TextColor(colors.text), style.When(strong, style.FontWeight(weightMedium)))
 }
 
-// sideUnder builds the lines under a card's title, in line with it.
+// sideUnder builds the rows and the lines under a card's title, in line with it.
 func sideUnder(c sideCard) {
 	c.belowTitle()
 	type shown struct {
@@ -215,28 +213,24 @@ func sideUnder(c sideCard) {
 		return shown{f.state, f.lines}
 	}, func(now shown) {
 		for i, line := range now.lines {
-			if line.kind != lineNone {
+			if line.underRows() {
 				sideLine(i, line, cardSigns[now.state].ink)
 			}
 		}
 	})
 }
 
-// sideLine builds the line at a place under a card's title, with what stands at
-// its end. ink is the color of the card's state.
+// sideLine builds the line at a place under a card's rows, with the grid of its
+// steps at its end. ink is the color of the card's state.
 func sideLine(at int, line cardLine, ink style.Color) {
-	over, look := lineOver(line.kind), lineLook(line.kind, ink)
-	indent, gap := float32(rowIndent), float32(gapTight)
-	if line.icon.svg != nil {
-		indent, gap = 0, headGap
+	row := ui.Row().Key(at).Style(style.Margin(lineOver(line.kind), 0, 0, rowIndent), style.Gap(gapTight), style.NoShrink(true), style.Align(style.Center))
+	if line.kind != lineText {
+		row.Style(style.Height(sideCaptionHeight))
 	}
-	ui.Row().Key(at).Style(style.Margin(over, 0, 0, indent), style.Gap(gap), style.NoShrink(true)).Children(func() {
-		if line.icon.svg != nil {
-			sidePlaceMark(line.icon, iconSmall)
-		}
-		ui.Text(line.text).Style(look, style.Grow(1), style.MinWidth(0))
-		if line.end != "" {
-			ui.Text(line.end).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"))
+	row.Children(func() {
+		ui.Text(line.text).Style(lineLook(line.kind, ink), style.Grow(1), style.MinWidth(0))
+		if line.steps.all > 0 {
+			sideSteps(line.steps)
 		}
 	})
 }

@@ -95,11 +95,20 @@ const (
 )
 
 // cardLine is one line under a card's title. A place has its icon on the left.
+// steps is how far the plan is, which a grid at the end of the line shows.
 type cardLine struct {
-	kind      lineKind
-	text, end string
-	icon      symbol
+	kind  lineKind
+	text  string
+	icon  symbol
+	steps outOf
 }
+
+// empty says that the line has nothing to show.
+func (l cardLine) empty() bool { return l.text == "" && l.steps.all == 0 }
+
+// underRows says that the line stands under the rows of the card. The place
+// stands in the first of them.
+func (l cardLine) underRows() bool { return l.kind != lineNone && l.kind != linePlace }
 
 // cardLinesMost is the most lines a card has under its title.
 const cardLinesMost = 4
@@ -112,6 +121,7 @@ type cardFacts struct {
 	status   sign
 	values   sideValues
 	activity string
+	steps    outOf
 	lines    [cardLinesMost]cardLine
 	minimal  bool
 	paused   bool
@@ -156,15 +166,14 @@ func (c cardSource) facts(size string) cardFacts {
 	minimal := size == sideMinimal
 	f := cardFacts{
 		state: c.state, title: titleOf(c.session), status: c.statusMark(),
-		minimal: minimal, paused: c.session.Pause == contract.PausePaused, values: c.values(size),
+		minimal: minimal, paused: c.session.Pause == contract.PausePaused, values: c.values(size), steps: c.live.steps,
 	}
-
 	if c.state == cardRunning && !f.paused && (minimal || c.live.hasStep()) {
 		f.activity = c.live.doing
 	}
 	n := 0
 	for _, line := range c.lines(size) {
-		if line.text != "" {
+		if !line.empty() {
 			f.lines[n] = line
 			n++
 		}
@@ -172,13 +181,22 @@ func (c cardSource) facts(size string) cardFacts {
 	return f
 }
 
-// lines are the lines under the card's title at a size. One with no text is
-// left out of the card.
+// place is the line that names the card's place, and none on a card that stands
+// under the header of it.
+func (f cardFacts) place() cardLine {
+	if first := f.lines[0]; first.kind == linePlace {
+		return first
+	}
+	return cardLine{}
+}
+
+// lines are the lines under the card's title at a size, its place first. An empty
+// one is left out of the card.
 func (c cardSource) lines(size string) []cardLine {
-	place, tasks := cardLine{kind: linePlace, text: c.place, icon: c.placeIcon}, c.tasksLine()
 	if size == sideMinimal {
 		return nil
 	}
+	place, tasks := cardLine{kind: linePlace, text: c.place, icon: c.placeIcon}, c.tasksLine()
 	if c.state == cardRunning {
 		work := c.workLine()
 		if size == sideCompact {
@@ -199,16 +217,15 @@ func (c cardSource) lines(size string) []cardLine {
 	return []cardLine{place, tasks, result}
 }
 
+// workLine says what the Run does: the step under way, or its activity when no
+// step is left.
 func (c cardSource) workLine() cardLine {
-	work := cardLine{kind: lineState, text: c.live.doing, end: c.live.count()}
+	work := cardLine{kind: lineState, text: c.live.doing, steps: c.live.steps}
 	if c.session.Pause == contract.PausePaused {
 		work.text = ""
 	}
 	if c.live.hasStep() {
 		work.text = c.live.step
-	}
-	if work.text == "" && work.end != "" {
-		work.text, work.end = work.end, ""
 	}
 	return work
 }
@@ -285,11 +302,3 @@ func isWide(r rune) bool {
 }
 
 func (l liveFacts) hasStep() bool { return l.step != "" && l.steps.n < l.steps.all }
-
-// count is how far the plan is in a few characters, and "" without steps.
-func (l liveFacts) count() string {
-	if l.steps.all == 0 {
-		return ""
-	}
-	return l.steps.tight()
-}
