@@ -197,7 +197,7 @@ ul, ol { padding: 0; list-style: none; }
 .progress :where(.head) b { font-weight: 400; color: var(--text-2); }
 .progress .head .mono { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .progress .head .n { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.progress .head .icon { width: 12px; height: 12px; color: var(--muted); transform: rotate(180deg); }
+.progress :where(.head) .icon { width: 12px; height: 12px; color: var(--muted); transform: rotate(180deg); }
 .steps {
   --i-todo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5.6'/%3E%3C/svg%3E");
   --i-done: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='5.6'/%3E%3Cpath d='m5.6 8.2 1.7 1.7 3.2-3.5'/%3E%3C/svg%3E");

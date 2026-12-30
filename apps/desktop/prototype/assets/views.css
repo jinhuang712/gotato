@@ -13,7 +13,6 @@
 .side .wordmark::before { width: 15px; background-position: -.8px -2.2px; }
 .side .wordmark::after { width: 70px; background-position: -19px -2.2px; }
 .side .brand + .new { margin-block: 4px; }
-.side .list .row + .row { margin-top: 6px; }
 .side .active-run { width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 50%; display: grid; place-items: center; color: var(--part-2); }
 .side .active-run::before { content: ""; background: currentColor; width: 5px; height: 5px; border-radius: 50%; }
 .side .new .btn { width: 100%; height: 32px; justify-content: flex-start; background: transparent; }
@@ -27,6 +26,7 @@ td .dot { display: inline-block; margin-right: 8px; vertical-align: 1px; }
 .row .dot { width: 7px; height: 7px; }
 .row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .age { color: var(--muted); font-size: var(--size-caption); font-weight: 400; font-variant-numeric: tabular-nums; }
+.side :where(.list .row) + .row { margin-top: 6px; }
 .side footer { display: flex; align-items: center; gap: 8px; padding: 8px 10px 10px 14px; font-size: var(--size-caption); color: var(--text-2); }
 .side :where(footer) .grow { flex: 1; }
 

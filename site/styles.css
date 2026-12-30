@@ -128,7 +128,7 @@ section[id] { padding-top: clamp(64px, 9vw, 112px); }
   border-block: 1px solid var(--line); list-style: none; text-wrap: balance;
 }
 .sharing li { display: grid; align-content: start; gap: 6px; line-height: 1.3; }
-.sharing li + li { padding-left: clamp(10px, 3vw, 36px); border-left: 1px solid var(--line); }
+.sharing :where(li) + li { padding-left: clamp(10px, 3vw, 36px); border-left: 1px solid var(--line); }
 .sharing b { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 500; letter-spacing: -.04em; line-height: 1; }
 /* The picture is of a whole window, so it gets an edge and a shadow and no frame. */
 .window a { position: relative; display: block; line-height: 0; border-radius: 12px; box-shadow: var(--window-shadow, 0 0 0 1px rgb(0 0 0 / 0.12), 0 14px 30px rgb(0 0 0 / 0.13)); }
@@ -235,9 +235,8 @@ section[id] { padding-top: clamp(64px, 9vw, 112px); }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 24px; margin-top: 48px; }
 .stats button { padding: 16px 0 0; border: 0; border-top: 5px solid var(--empty); background: none; color: var(--second); font-size: 1rem; line-height: 1.4; text-align: left; text-wrap: balance; display: flex; align-items: flex-start; }
 .stats b { display: block; margin-bottom: 6px; color: var(--ink); font-size: clamp(1.9rem, 4.2vw, 3.1rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.1; white-space: nowrap; }
-.stats button:hover { border-top-color: var(--cell); color: var(--ink); }
+:where(.stats) button:hover { border-top-color: var(--cell); color: var(--ink); }
 .stats button[aria-selected="true"] { border-top-color: var(--own); color: var(--ink); }
-.stats ~ [role="tabpanel"] { margin-top: 40px; }
 
 /* Tabs */
 .tabs { display: flex; flex-wrap: wrap; gap: 8px 30px; margin-top: 44px; }
@@ -245,6 +244,7 @@ section[id] { padding-top: clamp(64px, 9vw, 112px); }
 .tabs button:hover { color: var(--ink); }
 .tabs button[aria-selected="true"] { border-bottom-color: var(--own); color: var(--ink); font-weight: 500; }
 [role="tabpanel"] { margin-top: 28px; }
+.stats ~ [role="tabpanel"] { margin-top: 40px; }
 [role="tabpanel"][hidden] { display: none; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
