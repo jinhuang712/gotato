@@ -1,4 +1,5 @@
 /* Sidebar studies use the window's 236 pt pane and 23 pt label inset. */
+.desk.sidebar-studies { flex-direction: column; gap: 28px; }
 .studies {
   --run: #4b6889;
   --success: #4b7041;
@@ -47,7 +48,16 @@
 .end, .squares { margin-left: auto; }
 .studies .quiet { color: var(--muted); }
 .studies .bold { font-size: var(--size-ui); font-weight: 600; color: var(--text); }
-.studies .line { border-top: 1px solid var(--border-strong); padding-top: 8px; }
+.studies .line { position: relative; margin-top: 10px; }
+.studies .line::before {
+  position: absolute;
+  inset: -7px var(--rule-inset, 18px) auto;
+  height: 1px;
+  background: var(--rule-ink, var(--border));
+  content: "";
+}
+.studies .strong-rules { --rule-ink: var(--border-strong); --rule-inset: 8px; }
+.studies .short-rules { --rule-inset: 42px; }
 .conversation { margin: 0 8px 2px; border-radius: var(--radius-control); padding: 7px 10px 7px 33px; }
 .conversation strong { font-weight: 500; }
 .detail, .step { flex-wrap: wrap; row-gap: 2px; min-height: 17px; margin-top: 3px; font-size: var(--size-caption); }
