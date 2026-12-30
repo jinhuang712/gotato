@@ -104,19 +104,25 @@ func TestTheActionsOfSettingsStandOnTheGuidesOfTheirPage(t *testing.T) {
 }
 
 // Every row of the sidebar starts its text where New conversation does: the
-// names of folders and Workspaces, the titles of conversations and the lines
-// under them, Pinned and Settings.
-func TestTheSidebarHasOneGuideForItsTexts(t *testing.T) {
+// titles of conversations and the lines under them, and Settings. The names of
+// folders and Workspaces and Pinned stand in one column of their own, after
+// their chevrons.
+func TestSidebarTextColumns(t *testing.T) {
 	for _, size := range sideSizes {
 		a := cardApp(t, Prefs{SideSize: size.value})
 		a.pin("a5")
 		tt := ui.NewTester(a.View, sideSnapWidth, snapHeight)
 		settle(tt)
-		inLine(t, tt, boxOf(t, tt, "New conversation").X, "Search", "Pinned", "升级依赖", "发票", "整理发票", "my-site", "修登录页的报错", "Settings")
+		guide := boxOf(t, tt, "New conversation").X
+		inLine(t, tt, guide, "Search", "升级依赖", "整理发票", "修登录页的报错", "Settings")
+		inLine(t, tt, nameStart, "Pinned", "发票")
+		if size.value == sideMinimal {
+			inLine(t, tt, nameStart, "my-site")
+		}
 	}
 	spaces := ui.NewTester(spaceSnapApp(Prefs{}).View, sideSnapWidth, snapHeight)
 	settle(spaces)
-	inLine(t, spaces, boxOf(t, spaces, "New conversation").X, "Taxes", "Passport")
+	inLine(t, spaces, nameStart, "Taxes", "Passport")
 }
 
 // A message that waits starts where the one being typed does, in a wide window

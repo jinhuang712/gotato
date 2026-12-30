@@ -3,6 +3,7 @@ package window
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -126,7 +127,7 @@ func TestAConversationNamesItsWorkspaceUnderItsTitle(t *testing.T) {
 // chevron folds the group, and unfolds it.
 func TestTheChevronFoldsAndTheNameOpens(t *testing.T) {
 	r := spaceSide(t)
-	if err := r.tt.Click("Fold"); err != nil {
+	if err := r.tt.Click("Fold Taxes"); err != nil {
 		t.Fatal(err)
 	}
 	settle(r.tt)
@@ -137,7 +138,7 @@ func TestTheChevronFoldsAndTheNameOpens(t *testing.T) {
 	if r.app.panes.shown() == paneWorkspace {
 		t.Error("the chevron opened the view")
 	}
-	if err := r.tt.Click("Unfold"); err != nil {
+	if err := r.tt.Click("Unfold Taxes"); err != nil {
 		t.Fatal(err)
 	}
 	settle(r.tt)
@@ -199,7 +200,7 @@ func TestNoWorkspaceChangesNothingInTheSidebar(t *testing.T) {
 	}
 	r, _ := sideRig(t)
 	r.wantOrder("with no Workspace", "beta", "Zebra", "Old news", "alpha", "Fix login", "Apple")
-	if _, ok := r.tt.Find("Fold"); ok {
+	if slices.ContainsFunc(r.tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "Fold ") }) {
 		t.Error("a chevron of a Workspace shows with none")
 	}
 }

@@ -82,21 +82,38 @@ func (t stateTally) words() string {
 // in points.
 const markGap = 3
 
+// countInk is the ink of the number of a run: that of the mark beside it, and
+// that of the group's name for idle conversations, which have no mark.
+func (r summaryRun) countInk() style.Color {
+	if r.state == cardIdle {
+		return colors.text2
+	}
+	return cardSigns[r.state].ink
+}
+
 // foldedEnd builds the end of a folded header: the states of its
 // conversations as their cards' own marks, and the number of the idle ones
-// when nothing else goes on.
+// when nothing else goes on. The header of an open group has none.
 func foldedEnd(it sideItem) {
+	if !it.folded {
+		return
+	}
 	ui.Row().Style(style.NoShrink(true), style.Gap(headGap), style.Align(style.Center)).Label(it.tally.words()).Children(func() {
 		for _, run := range it.tally.runs() {
-			ui.Row().Key(int(run.state)).Style(style.Gap(markGap), style.Align(style.Center)).Children(func() {
-				for i := range run.marks() {
-					ui.Box().Key(i).Children(func() { stateMark(run.state) })
-				}
-				if run.state == cardIdle || run.counted() {
-					ui.Text(grouped(run.count)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.FontFeatures("tnum"),
-						style.TextColor(cardSigns[run.state].ink))
-				}
-			})
+			run.draw()
+		}
+	})
+}
+
+// draw shows one state's marks and optional count.
+func (run summaryRun) draw() {
+	ui.Row().Key(int(run.state)).Style(style.Gap(markGap), style.Align(style.Center)).Children(func() {
+		for i := range run.marks() {
+			ui.Box().Key(i).Children(func() { stateMark(run.state) })
+		}
+		if run.state == cardIdle || run.counted() {
+			ui.Text(grouped(run.count)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.FontFeatures("tnum"),
+				style.TextColor(run.countInk()))
 		}
 	})
 }

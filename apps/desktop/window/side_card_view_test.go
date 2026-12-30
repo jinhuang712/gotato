@@ -115,8 +115,8 @@ func rename(t *testing.T, tt *ui.Tester, title string) {
 	}
 }
 
-// A title stands at one place whatever its card's state, in line with the name
-// of its folder, and the cards under it stay where they are as it is renamed.
+// A title stands at one place whatever its card's state, in line with Search,
+// and the cards under it stay where they are as it is renamed.
 func TestCardTitlesLineUp(t *testing.T) {
 	for _, size := range sideSizes {
 		a := cardApp(t, Prefs{SideSize: size.value})
@@ -129,10 +129,10 @@ func TestCardTitlesLineUp(t *testing.T) {
 			}
 			return r
 		}
-		x := find("发票").X
+		x := find("Search").X
 		for _, title := range []string{"整理发票", "做一份报销单模板", "修登录页的报错", "升级依赖"} {
 			if got := find(title).X; got != x {
-				t.Errorf("%s: %s stands at %v, the folder's name at %v", size.value, title, got, x)
+				t.Errorf("%s: %s stands at %v, Search at %v", size.value, title, got, x)
 			}
 		}
 		y := find("升级依赖").Y
