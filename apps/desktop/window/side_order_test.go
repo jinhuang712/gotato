@@ -152,6 +152,35 @@ func TestAWorkspaceStaysOverTheFolders(t *testing.T) {
 	r.wantSide("alpha to the top", "Boat", "Garden", "Taxes", "Sort the receipts", "Find the forms", "alpha", "Fix login", "beta", "Zebra", "Old news")
 }
 
+// Conversations stays under the folders: it is not picked up, and a folder let go
+// below it goes over it.
+func TestConversationsStaysUnderTheFolders(t *testing.T) {
+	r, path := sideRig(t)
+	r.app.convs.sessions.hear(append(sideList(), contract.SessionInfo{ID: "free", Title: "Loose end", UpdatedAt: fixedNow}))
+	settle(r.tt)
+	top := r.headAt("beta")
+	r.carryTo(r.hold(conversationsGroup), top, r.order)
+	if r.app.side.order.up.Peek() != nil {
+		t.Error("Conversations was picked up")
+	}
+	r.tt.Release(top)
+	settle(r.tt)
+	r.wantOrder("after a drag of Conversations", "beta", "Zebra", "Old news", "alpha", "Fix login", "Apple")
+
+	end := r.headAt("Loose end")
+	end.Y += 2 * cardLeast
+	r.carryTo(r.hold("beta"), end, r.order)
+	r.tt.Release(end)
+	settle(r.tt)
+	r.wantOrder("beta let go below Conversations", "alpha", "Fix login", "Apple", "beta", "Zebra", "Old news")
+	if loose, last := r.headAt(conversationsGroup).Y, r.headAt("Old news").Y; loose < last {
+		t.Errorf("Conversations stands at %v, over the last folder's card at %v", loose, last)
+	}
+	if got := loadPrefs(path).SideOrder; !slices.Equal(got, []string{alphaDir, betaDir}) {
+		t.Errorf("the file keeps %q", got)
+	}
+}
+
 // Escape takes a drag back, and a header let go beside the list goes where the
 // list showed it.
 func TestHowADragOfAFolderEnds(t *testing.T) {
@@ -237,7 +266,7 @@ func TestSnapshotDraggedFolder(t *testing.T) {
 	snapSide(t, "side-drag", sideApp(sideSample(), Prefs{}), func(tt *ui.Tester) {
 		r := &rig{t: t, tt: tt}
 		from := r.hold("my-site")
-		to := r.headAt("给奶奶写生日贺卡")
+		to := r.headAt("清理重复的照片")
 		r.carryTo(from, ui.Point{X: to.X + 20, Y: to.Y + 24}, tt.Texts)
 	})
 }

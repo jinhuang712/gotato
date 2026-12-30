@@ -37,7 +37,7 @@ type sideItem struct {
 	// under the header of it, and pinned says the row stands under Pinned.
 	sub    string
 	pinned bool
-	// path is the folder of an itemFolder.
+	// path identifies a draggable group on its header and all its rows.
 	path string
 	// space is the ID of the named Workspace an itemWorkspace heads.
 	space string
@@ -47,12 +47,8 @@ type sideItem struct {
 	day dayGroup
 	// count is the number of the hidden for an itemMore.
 	count int
-	// grouped says the conversation stands in the group of the folder path.
-	grouped bool
 	// aloft says the line is drawn on the pointer, with its group.
 	aloft bool
-	// afterWorkspaces marks the first plain group below the named Workspaces.
-	afterWorkspaces bool
 	// first says that a header is the list's first line, which has less room
 	// over it.
 	first bool
@@ -69,8 +65,10 @@ type groupFold struct {
 func (it sideItem) heads() bool { return it.kind != itemRow && it.kind != itemMore }
 
 // headsFolder says the line heads the group of a folder, a named Workspace's or
-// a plain one.
-func (it sideItem) headsFolder() bool { return it.kind == itemFolder || it.kind == itemWorkspace }
+// a plain one, which a drag can move. Conversations has no folder and stays last.
+func (it sideItem) headsFolder() bool {
+	return it.path != "" && (it.kind == itemFolder || it.kind == itemWorkspace)
+}
 
 // headTop is the room over a header.
 func (it sideItem) headTop() float32 {

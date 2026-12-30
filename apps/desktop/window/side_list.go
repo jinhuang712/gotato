@@ -27,14 +27,13 @@ func (b *sidebar) conversations() {
 		}
 		return lines
 	}, slices.Equal)
+	starts := ui.NewMemoFunc(func() []string { return sectionStarts(items.Get()) }, slices.Equal)
+	toolbarLine(starts)
 	c := ui.Current()
 	list := ui.List(lines, func(it sideItem) string { return it.key }, func(it sideItem, r ui.ListRow) {
 		b.order.takeGroups(r.Element(), it)
-		if it.afterWorkspaces {
-			// Keep the divider in the gap when the header is lifted.
-			ui.Box().IgnoreInput(true).Style(style.Position(style.Absolute), style.Top(headTopUsual/2),
-				style.Left(rowPad), style.Right(rowPad), style.Height(1), style.Background(colors.line2))
-		}
+		// The header of a lifted group hides alone, so the line stays in the gap.
+		sectionLine(it.lineTop()).Hidden(func() bool { return slices.Index(starts.Get(), it.key) <= 0 })
 		if !it.heads() {
 			b.sideRow(it, tick)
 			return

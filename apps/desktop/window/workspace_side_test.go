@@ -205,35 +205,39 @@ func TestNoWorkspaceChangesNothingInTheSidebar(t *testing.T) {
 	}
 }
 
-// The separator belongs to the first plain group only when Workspaces are
-// visible above it. Sorting, folding and filtering can all move that boundary.
-func TestWorkspaceAndFolderBoundary(t *testing.T) {
+// A line stands over the first group of each section that shows, and only there.
+// The first of them is the toolbar's. Sorting, folding, dragging and filtering can
+// all move the others.
+func TestSectionBoundaries(t *testing.T) {
+	const pinned, taxes, alpha, beta, loose = "pinned", "workspace:" + taxesDir, "folder:" + alphaDir, "folder:" + betaDir, "folder:"
+	pins := map[string]time.Time{"s2": fixedNow}
+	everywhere := append(spaceSessions(), at("free", "", 0, 0))
 	l := listing{places: places{spaces: spaceSpaces()}, now: fixedNow}
 	for _, c := range []struct {
+		name  string
+		list  []contract.SessionInfo
 		prefs Prefs
-		first string
+		want  []string
 	}{
-		{Prefs{}, betaDir},
-		{Prefs{SideSort: sortName, Folded: []string{taxesDir, alphaDir}}, alphaDir},
-		{Prefs{SideOrder: []string{alphaDir, betaDir}}, alphaDir},
-		{Prefs{SideShow: showRunning}, ""},
-		{Prefs{SideGroup: groupDate}, ""},
-		{Prefs{SideGroup: groupNone}, ""},
+		{"every section", everywhere, Prefs{Pinned: pins}, []string{pinned, taxes, alpha, loose}},
+		{"no Conversations", spaceSessions(), Prefs{}, []string{taxes, beta}},
+		{"all folded, by name", everywhere, Prefs{Pinned: pins, PinnedFolded: true, SideSort: sortName, Folded: []string{taxesDir, alphaDir, betaDir, ""}}, []string{pinned, taxes, alpha, loose}},
+		{"dragged", everywhere, Prefs{SideOrder: []string{"", alphaDir, betaDir}}, []string{taxes, alpha, loose}},
+		{"Conversations under the Workspaces", everywhere[len(everywhere)-1:], Prefs{}, []string{"workspace:" + boatDir, loose}},
+		{"by date", everywhere, Prefs{SideGroup: groupDate}, []string{"day:today"}},
+		{"by date, under Pinned", everywhere, Prefs{SideGroup: groupDate, Pinned: pins}, []string{pinned, "day:today"}},
+		{"no groups", everywhere, Prefs{SideGroup: groupNone}, []string{"free"}},
+		{"no groups, under a folded Pinned", everywhere, Prefs{SideGroup: groupNone, Pinned: pins, PinnedFolded: true}, []string{pinned, "free"}},
+		{"Pinned over what the filter hides", everywhere, Prefs{Pinned: pins, SideShow: showRunning}, []string{pinned}},
+		{"all hidden", everywhere, Prefs{SideShow: showRunning}, nil},
 	} {
 		l.prefs = c.prefs
-		var boundaries []string
-		for _, it := range arrange(spaceSessions(), l) {
-			if it.afterWorkspaces {
-				boundaries = append(boundaries, it.key)
-			}
+		if got := sectionStarts(arrange(c.list, l)); !slices.Equal(got, c.want) {
+			t.Errorf("%s: the sections start at %q, want %q", c.name, got, c.want)
 		}
-		var want []string
-		if c.first != "" {
-			want = []string{"folder:" + c.first}
-		}
-		if !slices.Equal(boundaries, want) {
-			t.Errorf("boundary at %v, want %v", boundaries, want)
-		}
+	}
+	if got := sectionStarts(nil); got != nil {
+		t.Errorf("an empty list has sections at %q", got)
 	}
 }
 

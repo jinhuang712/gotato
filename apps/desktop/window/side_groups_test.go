@@ -55,24 +55,26 @@ func at(id, dir string, created, updated time.Duration) contract.SessionInfo {
 	return contract.SessionInfo{ID: id, Title: id, Workspace: dir, CreatedAt: fixedNow.Add(-created), UpdatedAt: fixedNow.Add(-updated)}
 }
 
-// The Sessions are made into groups by their folder, which follow the sort,
-// and a Session with no folder works in the home folder.
+// The Sessions are made into groups by their folder, which follow the sort. The
+// group of no folder stays last, also in an order that an older window kept.
 func TestSideGroupsByFolder(t *testing.T) {
 	list := []contract.SessionInfo{
 		at("a", "/h/zeta", 9*day, time.Hour),
 		at("b", "/h/alpha", 2*day, 2*time.Hour),
 		at("c", "/h/zeta", 1*day, 3*time.Hour),
-		at("d", "", 5*day, 4*time.Hour),
+		at("d", "", 0, 0),
 		at("e", "/h/alpha", 8*day, 5*time.Hour),
 	}
 	for _, c := range []struct {
 		name, sort, want string
+		order            []string
 	}{
-		{"recent: the group with the latest activity first", sortRecent, "[zeta] a c [alpha] b e [Conversations] d"},
-		{"created: the group with the newest conversation first", sortCreated, "[zeta] c a [alpha] b e [Conversations] d"},
-		{"name: the folders in name order", sortName, "[alpha] b e [Conversations] d [zeta] a c"},
+		{"recent: the group with the latest activity first", sortRecent, "[zeta] a c [alpha] b e [Conversations] d", nil},
+		{"created: the group with the newest conversation first", sortCreated, "[zeta] c a [alpha] b e [Conversations] d", nil},
+		{"name: the folders in name order", sortName, "[alpha] b e [zeta] a c [Conversations] d", nil},
+		{"dragged: the order given", sortRecent, "[alpha] b e [zeta] a c [Conversations] d", []string{"", "/h/alpha", "/h/zeta"}},
 	} {
-		got := linesAs(arrange(list, listingOf(Prefs{SideSort: c.sort})))
+		got := linesAs(arrange(list, listingOf(Prefs{SideSort: c.sort, SideOrder: c.order})))
 		if got != c.want {
 			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
 		}
@@ -88,10 +90,10 @@ func TestSideGroupsOfNamesThatMeet(t *testing.T) {
 		want string
 	}{
 		{"an empty list has no lines", nil, ""},
-		{"a Session with no folder is not in Home", []contract.SessionInfo{at("a", "", day, time.Hour), at("b", "/h", day, 2*time.Hour)}, "[Conversations] a [Home] b"},
+		{"a Session with no folder is not in Home", []contract.SessionInfo{at("a", "", day, time.Hour), at("b", "/h", day, 2*time.Hour)}, "[Home] b [Conversations] a"},
 		{"a folder named Conversations shows its parent", []contract.SessionInfo{
 			at("a", "", day, time.Hour), at("b", "/h/dev/Conversations", day, 2*time.Hour),
-		}, "[Conversations] a [Conversations dev] b"},
+		}, "[Conversations dev] b [Conversations] a"},
 		{"the home folder is Home", []contract.SessionInfo{at("a", "/h", day, time.Hour)}, "[Home] a"},
 		{"equal titles keep the most recent first", []contract.SessionInfo{
 			{ID: "old", Title: "Same", Workspace: "/h/x", UpdatedAt: fixedNow.Add(-2 * time.Hour)},

@@ -79,14 +79,15 @@ func (o *ordering) lifted(it sideItem) bool {
 
 // dragged reports whether a line goes with its group as that is dragged.
 func (it sideItem) dragged() bool {
-	return !it.aloft && (it.headsFolder() || it.kind == itemRow && it.grouped)
+	return !it.aloft && it.path != ""
 }
 
 // dragHead lets a group be dragged by its header to another place. The group
 // goes with the pointer while the list keeps room for it where it would go.
 // Let go beside the list, it goes there too, and Escape takes it back.
+// Conversations is not dragged.
 func (o *ordering) dragHead(head ui.Element, it sideItem) {
-	if it.aloft {
+	if !it.dragged() {
 		return
 	}
 	// The toolkit draws a copy of what is dragged under the pointer: it is

@@ -24,13 +24,16 @@ type folderGroup struct {
 // the sort: the latest activity in them, the newest conversation in them, or
 // the folder's name; those the person dragged come before them, in the order
 // they were given. The groups of named Workspaces come first, and a Workspace
-// with no conversation after them, which the filter hides.
+// with no conversation after them, which the filter hides. The conversations of
+// no folder come last, whatever the sort and the order given.
 func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
-	var named, plain []*folderGroup
+	var named, plain, loose []*folderGroup
 	var dirs []string
 	for _, g := range l.collect(list) {
 		dirs = append(dirs, g.dir)
-		if _, ok := l.places.byDir(g.dir); ok {
+		if g.dir == "" {
+			loose = append(loose, g)
+		} else if _, ok := l.places.byDir(g.dir); ok {
 			named = append(named, g)
 		} else {
 			plain = append(plain, g)
@@ -43,10 +46,8 @@ func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
 	l.sortGroups(named, names)
 	l.sortGroups(plain, names)
 	var items []sideItem
-	for i, g := range slices.Concat(named, plain) {
-		lines := l.groupLines(g, names[g.dir])
-		lines[0].afterWorkspaces = i > 0 && i == len(named)
-		items = append(items, lines...)
+	for _, g := range slices.Concat(named, plain, loose) {
+		items = append(items, l.groupLines(g, names[g.dir])...)
 	}
 	return items
 }
@@ -127,7 +128,7 @@ func (l listing) groupLines(g *folderGroup, n placeName) []sideItem {
 	}
 	lines := []sideItem{head}
 	for _, s := range g.rows {
-		lines = append(lines, sideItem{kind: itemRow, key: s.ID, session: s.ID, path: g.dir, grouped: true})
+		lines = append(lines, sideItem{kind: itemRow, key: s.ID, session: s.ID, path: g.dir})
 	}
 	return lines
 }
