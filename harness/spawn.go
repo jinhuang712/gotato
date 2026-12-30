@@ -184,6 +184,9 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 	if req.callID != "" {
 		meta[contract.SessionSpawnCall] = req.callID
 	}
+	if req.plan.title != "" {
+		meta[contract.SessionTitle] = req.plan.title
+	}
 	if req.workspace != "" {
 		meta[contract.SessionWorkspace] = req.workspace
 	}
@@ -219,6 +222,9 @@ func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta 
 		SessionID: req.callerID,
 		Clone:     req.plan.mode == contract.SpawnModeDetach,
 		Metadata:  joined(startOfFork(req.callerID, req.caller), meta),
+	}
+	if req.plan.title != "" {
+		forkReq.Metadata[contract.SessionTitleBy] = ""
 	}
 	if forkReq.Clone {
 		doc, err := h.runner.Record(ctx, req.callerID)

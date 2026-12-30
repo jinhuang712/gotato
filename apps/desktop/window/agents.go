@@ -304,8 +304,9 @@ func (cv *conversation) reportsDue() int {
 	return info.Helpers
 }
 
-// agentName is what the card of a spawn call calls its sub-agent: the recap that
-// the Agent gave the call, or the start of its task.
+// agentName is what the card of a spawn call calls its sub-agent: the title that the
+// Agent gave it, or the start of its task. An Agent that wrote a recap instead, which
+// every tool takes, named it by that.
 func agentName(t *timeline.ToolCall) string { return cmp.Or(toolRecap(t), t.Summary, "Sub-agent") }
 
 // agentFacts is what the card of a spawn call says. A binding that calls it follows

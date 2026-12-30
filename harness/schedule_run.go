@@ -20,6 +20,7 @@ func (h *Harness) scheduleSpawn(req spawnLaunch) models.ToolResult {
 		Kind:          req.plan.timing.Kind,
 		Expr:          req.plan.timing.Expr,
 		NextRunAt:     req.plan.first,
+		Title:         req.plan.title,
 		Prompt:        req.plan.prompt,
 		Mode:          req.plan.mode,
 		Context:       req.plan.ctxMode,
@@ -143,6 +144,7 @@ func (h *Harness) scheduledLaunch(entry schedule.Entry) (spawnLaunch, error) {
 		effort:    entry.Effort,
 		workspace: entry.Workspace,
 		plan: validatedSpawn{
+			title:   entry.Title,
 			prompt:  entry.Prompt,
 			mode:    entry.Mode,
 			ctxMode: ctxMode,

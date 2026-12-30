@@ -115,10 +115,9 @@ const (
 
 // SpawnArgs are the arguments of ToolSpawn.
 type SpawnArgs struct {
-	// ToolCallRecap is what the person knows the Session by, where that of other tools
-	// is left out of a call that shares its purpose with the one before.
-	ToolCallRecap string `json:"tool_call_recap,omitempty" description:"Name of the Session, which the person sees: its task in 2 to 5 words. On every call"`
-
+	// Title stands in the place of a tool call recap, which a model leaves out of a
+	// call that shares its purpose with the one before.
+	Title     string `json:"title,omitempty" description:"Title of the new Session, which the person sees: its task in 2 to 5 words. On every call"`
 	Prompt    string `json:"prompt" description:"The task, and what you need back"`
 	Scenario  string `json:"scenario,omitempty" description:"Kind of work, a name from <scenarios>. Its preset fills the context, model and effort you leave out"`
 	Mode      string `json:"mode,omitempty" enum:"wait,notify,detach" description:"Default: wait, or notify when scheduled, which excludes wait. wait returns the reply; notify runs in the background and reports back when done; detach starts an independent Session that does not report back"`

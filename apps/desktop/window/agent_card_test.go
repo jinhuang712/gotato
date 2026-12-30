@@ -77,7 +77,7 @@ func (l *eventsOf) open(a *App) *conversation {
 // spawnCall is a call that starts a sub-agent named name.
 func spawnCall(t *testing.T, id, name, mode string) models.ToolCall {
 	t.Helper()
-	return call(t, id, contract.ToolSpawn, map[string]string{"tool_call_recap": name, "prompt": "Do it.", "mode": mode})
+	return call(t, id, contract.ToolSpawn, map[string]string{"title": name, "prompt": "Do it.", "mode": mode})
 }
 
 // anAgent is one sub-agent of a sheet: what the list says of it, its own Events, and

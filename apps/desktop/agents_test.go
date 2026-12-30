@@ -16,7 +16,7 @@ import (
 // spawns is a call that starts a sub-agent named name.
 func spawns(t *testing.T, id, name, mode string) models.ToolCall {
 	t.Helper()
-	return toolCall(t, id, contract.ToolSpawn, contract.SpawnArgs{ToolCallRecap: name, Prompt: "Task: " + name, Mode: mode})
+	return toolCall(t, id, contract.ToolSpawn, contract.SpawnArgs{Title: name, Prompt: "Task: " + name, Mode: mode})
 }
 
 // askedOf is the next requests of the sub-agents named names, in that order,

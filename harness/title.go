@@ -141,12 +141,17 @@ func (h *Harness) titleUpdate(id string, message wording.Said) map[string]string
 	return out
 }
 
-// titleOf is the title a message gives: its first line that holds anything, cut between
-// two words to fit titleRunes, or at titleRunes when no space fits, with
-// titleMore after it when anything was left out. A file is named in it
-// as a person reads its mark, such as "Image 1".
+// titleOf is the title a message gives. A file is named in it as a person reads its
+// mark, such as "Image 1".
 func titleOf(message wording.Said) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(contract.PlainMarks(message.Words, message.Files)), "\n")
+	return titleFrom(contract.PlainMarks(message.Words, message.Files))
+}
+
+// titleFrom is the title that text gives: its first line that holds anything, cut
+// between two words to fit titleRunes, or at titleRunes when no space fits, with
+// titleMore after it when anything was left out.
+func titleFrom(text string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
 	line = strings.TrimSpace(line)
 	runes := []rune(line)
 	if len(runes) <= titleRunes {

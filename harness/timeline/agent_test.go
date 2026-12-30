@@ -51,6 +51,23 @@ func TestTimelineSpawnActivityAndSummaries(t *testing.T) {
 	}
 }
 
+// A spawn is summed up by the title it gives, and by its task where that is blank.
+func TestASpawnIsSummedUpByItsTitle(t *testing.T) {
+	for title, want := range map[string]string{"Find the login": "Find the login", " ": "find auth handler"} {
+		q := newSeq()
+		spawn := call(t, "c1", contract.ToolSpawn, contract.SpawnArgs{Title: title, Prompt: "find auth handler\nsecond line"})
+		s := fold([]core.Event{
+			core.RunStarted{Header: q.stored()},
+			core.ReplyEnded{Header: q.stored(), Message: replyMsg("m1", "", "", spawn)},
+		})
+		for _, it := range s.Items() {
+			if it.Kind == timeline.ItemTool && it.Tool.Summary != want {
+				t.Errorf("title %q: summary = %q, want %q", title, it.Tool.Summary, want)
+			}
+		}
+	}
+}
+
 func TestTimelinePeekSummaryNamesTheSession(t *testing.T) {
 	q := newSeq()
 	peek := call(t, "c-peek", contract.ToolPeek, contract.PeekArgs{SessionID: "sess-2", Follow: true})

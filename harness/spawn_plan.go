@@ -12,6 +12,8 @@ import (
 )
 
 type validatedSpawn struct {
+	// title is empty where the call gives none, and the prompt names the Session.
+	title   string
 	prompt  string
 	mode    string
 	ctxMode string
@@ -53,7 +55,7 @@ func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string
 		output = contract.SpawnOutputNone
 	}
 	return validatedSpawn{
-		prompt: prompt, mode: mode, ctxMode: ctxMode,
+		title: titleFrom(args.Title), prompt: prompt, mode: mode, ctxMode: ctxMode,
 		model: strings.TrimSpace(args.Model), effort: strings.TrimSpace(args.Effort), workspace: strings.TrimSpace(args.Workspace),
 		presetModel: presetModel,
 		output:      output, timing: timing, first: first,

@@ -14,6 +14,7 @@ type ScheduleInfo struct {
 	ID            string    `json:"id"`
 	Kind          string    `json:"kind"`
 	Expr          string    `json:"expr"`
+	Title         string    `json:"title,omitempty"`
 	Prompt        string    `json:"prompt"`
 	Mode          string    `json:"mode"`
 	Context       string    `json:"context,omitempty"`

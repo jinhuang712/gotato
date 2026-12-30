@@ -7,7 +7,7 @@
 <a id="harness-changelog-unreleased"></a>
 ## Unreleased
 
-A `Helper` now says which `spawn` call started it (`spawn_call`) and how long its finished Runs took together (`worked_ms`), so a Client can show a sub-agent at its call while it works. The `spawn` tool asks the model to name each Session it starts, in `tool_call_recap`.
+A `Helper` now says which `spawn` call started it (`spawn_call`) and how long its finished Runs took together (`worked_ms`), so a Client can show a sub-agent at its call while it works. The `spawn` tool takes a `title` in the place of a `tool_call_recap`: the Agent names each Session it starts, and the Session, its card and the schedules carry that name. Before, a Session was named by the first line of its task.
 
 Stored conversations can reuse their system instructions and tool declarations after a local upgrade until compaction. Tool execution still uses the current Daemon.
 

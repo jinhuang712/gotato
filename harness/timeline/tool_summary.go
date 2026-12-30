@@ -27,6 +27,7 @@ func summary(toolID string, args []byte) string {
 		Command string `json:"command"`
 		Query   string `json:"query"`
 		URL     string `json:"url"`
+		Title   string `json:"title"`
 		Prompt  string `json:"prompt"`
 		To      string `json:"to"`
 		Message string `json:"message"`
@@ -48,7 +49,7 @@ func summary(toolID string, args []byte) string {
 	case contract.ToolWebFetch:
 		return firstLine(a.URL)
 	case contract.ToolSpawn:
-		return firstLine(a.Prompt)
+		return firstLine(cmp.Or(strings.TrimSpace(a.Title), a.Prompt))
 	case contract.ToolSend:
 		if a.To != "" {
 			return firstLine(a.To + ": " + a.Message)
