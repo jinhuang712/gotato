@@ -32,9 +32,9 @@ type markAt struct {
 func (v *streamView) moves(at markAt) bool { return at != markAt{} && v.moving.Get() == at }
 
 // movingMark is where the one moving mark of the stream is: at the last call
-// that runs of those that show, or else at a thought being written, or else at
-// the header while it says no more than Working. A row that leaves still shows its
-// header and its items while the next one is live, so a place names its row too.
+// that runs of those that show, or at a thought being written. The header
+// moves only at the start of a Run. A row that leaves still shows its header
+// and its items while the next one is live, so a place names its row too.
 func (a *App) movingMark(v *streamView) markAt {
 	rows := v.index.Get().rows
 	live := slices.IndexFunc(rows, func(r streamRow) bool { return r.live })
@@ -51,10 +51,11 @@ func (a *App) movingMark(v *streamView) markAt {
 	if at < 0 && !rolls {
 		at = lastFunc(work, thinks)
 	}
-	switch {
-	case at >= 0:
+	if at >= 0 {
 		return markAt{row: key, item: work[at].ID, rolled: rolls}
-	case v.cv.doing() == wordWorking:
+	}
+	// The list alone can say a Run is in flight before its history arrives.
+	if id := v.cv.run().ID; id != "" && id != v.cv.lastModelRun && v.cv.doing() == wordWorking {
 		return markAt{row: key}
 	}
 	return markAt{}
@@ -110,8 +111,8 @@ func besideLine(v *streamView, at markAt, m *markMotion) {
 	})
 }
 
-// headerMark builds the mark after the words of the header of the live work of
-// row. It waits for the mark of a line to go out.
+// headerMark puts the opening mark after the timer and any chevron. A last
+// line of the preceding Run can still be fading out.
 func headerMark(v *streamView, row string) {
 	ui.Show(func() bool { return v.moves(markAt{row: row}) && v.fading.Get() == fadingMark{} }, func() {
 		ui.Box().Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Center)).Draw(motionWorking.draw)

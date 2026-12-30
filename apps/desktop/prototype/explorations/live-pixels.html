@@ -21,6 +21,10 @@
         margin: 6px 0 0;
         min-height: 22px;
       }
+      #handoff canvas { margin-left: 8px; vertical-align: middle; }
+      #handoff .delayed { animation: return 3s steps(1) infinite; }
+      @keyframes return { 0% { opacity: 0; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { #handoff canvas { display: none; } }
       canvas, .finish svg {
         width: 14px;
         height: 14px;
@@ -42,7 +46,7 @@
       <details class="proto-notes">
         <summary>Notes</summary>
         <div class="notes">
-          Compare three ways to animate an edit, then three ways to leave its history.
+          Compare the motion, the end of a call and the pause before the next one.
         </div>
       </details>
     </nav>
@@ -66,6 +70,18 @@
             <p>A <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-label="Pencil"><path d="M10 3l3 3-7 7H3v-3zM9 5l2 2"/></svg>Update startup instructions <code>README.md</code> +4 −2</p>
             <p>B <svg viewBox="0 0 14 14" fill="currentColor" aria-label="Four still squares"><path d="M1 2h4v4H1zM1 8h4v4H1zM6 5h3v3H6zM10 5h3v3h-3z"/></svg>Update startup instructions <code>README.md</code> +4 −2</p>
             <p>C <span>Update startup instructions</span> <code>README.md</code> +4 −2</p>
+          </div>
+        </section>
+        <section class="specimen" id="handoff">
+          <div class="caption"><b>Between calls</b></div>
+          <div class="sample">
+            <p>A · Return immediately</p>
+            <header>Working for 8s<canvas data-pixels="working" width="56" height="56" aria-hidden="true"></canvas></header>
+            <p>B · Return after a pause</p>
+            <header>Working for 8s<canvas class="delayed" data-pixels="working" width="56" height="56" aria-hidden="true"></canvas></header>
+            <p>C · Opening only</p>
+            <header>Working for 8s</header>
+            <p>Update startup instructions <code>README.md</code> +4 −2</p>
           </div>
         </section>
       </div>

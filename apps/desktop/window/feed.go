@@ -11,6 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/harness/wording"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // feed is what one follow of a conversation read and the UI thread has not
@@ -123,14 +124,23 @@ func (cv *conversation) drain(f *feed) {
 	cv.read.Set(true)
 }
 
-// foldEvents remembers the original folder. Timeline marks only subsequent
-// changes on the messages, and the sidebar lists today's folder.
+// foldEvents remembers the original folder and which Run last showed model
+// work. The same path handles live events and a history read on reconnect.
 func (cv *conversation) foldEvents(state *timeline.State, events []core.Event) {
+	var modelRun models.RunID
 	for _, e := range events {
 		if notice, ok := e.(core.NoticeCommitted); ok && cv.firstFolder == nil {
 			cv.noteFolder(notice)
 		}
+		before := len(state.Items())
 		state.Apply(e)
+		if items := state.Items(); len(items) > before && items[before].OfModel() {
+			modelRun = state.Run().ID
+		}
+	}
+	// A replay may omit a live delta. Older Runs must not reopen this one.
+	if modelRun != "" && modelRun == state.Run().ID {
+		cv.lastModelRun = modelRun
 	}
 }
 

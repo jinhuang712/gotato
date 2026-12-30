@@ -36,6 +36,9 @@ type conversation struct {
 	// live holds the state the Events fold into. The state changes in place,
 	// so what changes it tells the signal, and a view reads it with state.
 	live *ui.Signal[*timeline.State]
+	// lastModelRun is the last Run to show a thought, call or reply.
+	// Its opening mark stays off even if the item later goes away.
+	lastModelRun models.RunID
 	// contextMessages is the last inspection that the Context view loaded.
 	contextMessages *requestMessages
 	// budget is the segment budget the Context view read last.

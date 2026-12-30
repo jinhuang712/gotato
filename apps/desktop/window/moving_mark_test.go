@@ -6,6 +6,7 @@ import (
 	"image/draw"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,6 +26,7 @@ type liveScene struct {
 	cv     *conversation
 	tt     *ui.Tester
 	number uint64
+	run    models.RunID
 }
 
 const (
@@ -48,7 +50,7 @@ func sceneOf(t *testing.T, a *App, cv *conversation, detail string) *liveScene {
 	t.Helper()
 	setDetail(a, detail)
 	a.room.sidebarHidden.Set(true)
-	s := &liveScene{t: t, a: a, cv: cv, number: 1000}
+	s := &liveScene{t: t, a: a, cv: cv, number: 1000, run: "run-1"}
 	s.tt = ui.NewTesterWith(a.View, liveWidth, liveHeight, ui.TesterOptions{Now: time.Unix(0, 0)})
 	s.tt.SetScale(liveScale)
 	s.tt.SetFocused(false)
@@ -59,18 +61,33 @@ func sceneOf(t *testing.T, a *App, cv *conversation, detail string) *liveScene {
 // head is the header of the next Event of the Run.
 func (s *liveScene) head() core.Header {
 	s.number++
-	h := core.NewHeader("s1", "run-1", 1)
+	h := core.NewHeader("s1", s.run, 1)
 	h.Number, h.Time = s.number, fixedNow.Add(time.Minute)
 	return h
 }
 
 // hears applies Events to the conversation and draws one frame of them.
 func (s *liveScene) hears(events ...core.Event) {
-	for _, e := range events {
-		s.cv.live.Peek().Apply(e)
-	}
-	s.cv.live.Notify()
+	s.cv.goOn(events)
 	s.tt.Frame()
+}
+
+// replied is the Event of a reply that says text, if any, and calls the tool under
+// id, if any.
+func (s *liveScene) replied(message models.MessageID, text, id, tool string) core.Event {
+	m := models.Message{ID: message, Role: models.RoleAssistant}
+	if text != "" {
+		m.Parts = []models.ContentPart{{Kind: models.ContentKindText, Text: text}}
+	}
+	if id != "" {
+		m.ToolCalls = []models.ToolCall{call(s.t, id, tool, runningCase(tool).args)}
+	}
+	return core.ReplyEnded{Header: s.head(), Message: m}
+}
+
+// started is the Event that starts the call id of a reply.
+func (s *liveScene) started(message models.MessageID, id, tool string) core.Event {
+	return core.ToolStarted{Header: s.head(), MessageID: message, CallID: models.ToolCallID(id), ToolID: tool}
 }
 
 // ended is the Event that ends the call id.
@@ -177,6 +194,28 @@ func (s *liveScene) rests(when string) {
 	}
 }
 
+// headerRests checks that the header is its words and its time alone, over work of
+// which nothing moves.
+func (s *liveScene) headerRests(when string) {
+	s.t.Helper()
+	settle(s.tt)
+	if ink := s.ink(s.header()); ink != 0 {
+		s.t.Errorf("%s: the header has a mark of ink %d", when, ink)
+	}
+	s.rests(when)
+}
+
+// liveRow is the key of the row of the live work, wherever the mark is.
+func (s *liveScene) liveRow() string {
+	s.t.Helper()
+	rows := s.cv.view.index.Peek().rows
+	at := slices.IndexFunc(rows, func(r streamRow) bool { return r.live })
+	if at < 0 {
+		s.t.Fatalf("no work is live: %q", s.tt.Texts())
+	}
+	return rows[at].key()
+}
+
 // beside is the slot of the mark that hangs beside a line that starts with text.
 func (s *liveScene) beside(text string) ui.Rect {
 	s.t.Helper()
@@ -200,10 +239,11 @@ func (s *liveScene) ink(slot ui.Rect) int {
 	return ink
 }
 
-// header is the slot of the mark of the line that says Working.
+// header is the slot that the opening mark has in the header of live work, whether
+// it shows there or not.
 func (s *liveScene) header() ui.Rect {
 	s.t.Helper()
-	at := slices.IndexFunc(s.tt.Texts(), func(text string) bool { return len(text) > 4 && text[:4] == "for " })
+	at := slices.IndexFunc(s.tt.Texts(), func(text string) bool { return strings.HasPrefix(text, "for ") || strings.HasPrefix(text, "· ") })
 	if at < 0 {
 		s.t.Fatalf("the header shows no time: %q", s.tt.Texts())
 	}
@@ -275,7 +315,7 @@ func TestAMarkHangsBesideTheText(t *testing.T) {
 }
 
 // The mark of the last line that moves goes out where it is, frame by frame, over
-// text that holds still. The header has its mark only after, and the line none.
+// text that holds still. No mark comes to the header for it, then or after.
 func TestTheLastMarkGoesOutInPlace(t *testing.T) {
 	const frame = 16 * time.Millisecond
 	whole := map[string]int{}
@@ -310,7 +350,7 @@ func TestTheLastMarkGoesOutInPlace(t *testing.T) {
 			if s.ink(slot) != 0 || boxOf(t, s.tt, kind.did) != words || !same(text, s.look(words)) {
 				t.Errorf("%s, %s: the ended line is not its text alone, where it was: %q", detail, id, s.tt.Texts())
 			}
-			s.onlyMoves(detail+" "+id+" ended", header)
+			s.headerRests(detail + " " + id + " ended")
 		}
 	}
 }
@@ -330,9 +370,9 @@ func TestTheEndOfTheRunLeavesNoMark(t *testing.T) {
 	}
 }
 
-// Of the calls that run at once the last one moves, then the ones that remain,
-// and the header once none does. The next mark takes over at once, with nothing
-// left of the one before. A call that still waits to run never moves.
+// Of the calls that run at once the last one moves, then the ones that remain, and
+// nothing once none does. The next mark takes over at once, with nothing left of
+// the one before. A call that still waits to run never moves.
 func TestOneMarkMovesAmongParallelCalls(t *testing.T) {
 	const tall = 760 // all of the unfolded calls
 	for _, detail := range []string{detailDefault, detailVerbose} {
@@ -349,12 +389,12 @@ func TestOneMarkMovesAmongParallelCalls(t *testing.T) {
 			}
 			settle(s.tt)
 		}
-		s.onlyMoves(detail+" with none running", s.header())
+		s.headerRests(detail + " with none running")
 	}
 }
 
-// The line of brief work moves only while its own call runs, and the header
-// over it otherwise. The line that a roll leaves does not move with the next.
+// The line of brief work moves only while its own call runs, and nothing does
+// otherwise. The line that a roll leaves does not move with the next.
 func TestBriefWorkMovesOneMark(t *testing.T) {
 	r := newBriefRun(t, startedCall("c2"), ui.TesterOptions{Now: time.Unix(0, 0)})
 	r.tt.SetFocused(false)
@@ -363,8 +403,7 @@ func TestBriefWorkMovesOneMark(t *testing.T) {
 	s := &liveScene{t: t, a: r.a, cv: r.cv, tt: r.tt}
 	s.onlyMoves("the call of the line runs", s.beside(sampleRecaps["c2"]))
 	r.playUntil(c2Done)
-	settle(s.tt)
-	s.onlyMoves("the call of the line ended", s.header())
+	s.headerRests("the call of the line ended")
 	s.litBy(motionEdit)
 	r.playUntil(startedCall("c4"))
 	s.oneMark("the roll")
@@ -373,7 +412,8 @@ func TestBriefWorkMovesOneMark(t *testing.T) {
 
 // The chevron of brief work unfolds the lines, of which the last running one then
 // moves, and folds them to the line that has a recap, which moves alone while its
-// copy in the fold goes away.
+// copy in the fold goes away. Calls that run out of sight in the fold bring no mark
+// to the header.
 func TestFoldingBriefWorkMovesOneMark(t *testing.T) {
 	first := toolCase{contract.ToolBash, map[string]string{"command": "sleep 9", "tool_call_recap": "Wait a little"}, "running"}
 	s := newLiveScene(t, detailBrief, first, runningCase(contract.ToolRead), runningCase(contract.ToolWebSearch))
@@ -389,9 +429,9 @@ func TestFoldingBriefWorkMovesOneMark(t *testing.T) {
 	s.oneMark("folding")
 	s.onlyMoves("folded again", s.beside("Wait a little"))
 	s.ends("ca")
-	s.onlyMoves("the call of the line ended", s.header())
+	s.headerRests("the call of the line ended")
 	if now := boxOf(t, s.tt, "for 9s"); now != at {
-		t.Errorf("the time went from %v to %v as the mark came to the header", at, now)
+		t.Errorf("the time went from %v to %v as the mark of the line went out", at, now)
 	}
 	s.tt.ClickAt(chevron)
 	settle(s.tt)
@@ -399,35 +439,44 @@ func TestFoldingBriefWorkMovesOneMark(t *testing.T) {
 }
 
 // A text the model goes on after takes in the work over it, which folds away with
-// its header still in view while the next work starts: only the next one moves.
+// its header still in view while the next work starts. Neither header has a mark,
+// and only the next call moves.
 func TestARowThatLeavesDoesNotMove(t *testing.T) {
+	const bash = contract.ToolBash
 	s := newLiveScene(t, detailDefault, toolCase{contract.ToolRead, map[string]string{"path": "a.md"}, "done"})
-	says := func(message, text, id string) core.Event {
-		return core.ReplyEnded{Header: s.head(), Message: models.Message{ID: models.MessageID(message), Role: models.RoleAssistant,
-			Parts:     []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-			ToolCalls: []models.ToolCall{call(t, id, contract.ToolBash, contract.BashArgs{Command: "sleep " + id})}}}
-	}
-	s.hears(says("m2", "I run it.", "1"), core.ToolStarted{Header: s.head(), MessageID: "m2", CallID: "1", ToolID: contract.ToolBash})
+	s.hears(s.replied("m2", "I run it.", "1", bash), s.started("m2", "1", bash))
 	s.ends("1")
-	s.onlyMoves("the first work", s.header())
-	leaves := s.cv.view.moving.Peek().row
-	s.hears(says("m3", "I run another.", "2"))
-	if _, stays := s.cv.view.index.Peek().at[leaves]; stays {
+	s.headerRests("the first work")
+	leaves := s.liveRow()
+	s.hears(s.replied("m3", "I run another.", "2", bash))
+	if _, stays := s.cv.view.index.Peek().at[leaves]; stays || s.liveRow() == leaves {
 		t.Fatalf("the row %q does not leave", leaves)
 	}
-	s.oneMark("the row leaves")
-	s.onlyMoves("the row left", s.header())
+	for range 6 {
+		if blue := s.blue(); !s.tt.Animating() || !blue.Empty() {
+			t.Errorf("the row leaves for a call that waits: blue in %v, on its way %v", blue, s.tt.Animating())
+		}
+		s.tt.Frame()
+	}
+	s.headerRests("the row left")
+	s.hears(s.started("m3", "2", bash))
+	settle(s.tt)
+	s.onlyMoves("the next call", s.beside(toolKinds[bash].does))
 }
 
 // Dots move beside a thought that shows until it is over, and go out with nothing
-// shifted. Folded away, the thought leaves the mark to the header.
+// shifted. Folded away, the thought still ends the opening mark of the header.
 func TestAThoughtMovesWhileItIsWritten(t *testing.T) {
 	for _, detail := range []string{detailDefault, detailBrief} {
 		s := newLiveScene(t, detail)
+		s.onlyMoves(detail+" before the thought", s.header())
 		s.hears(core.ReasoningDelta{Header: s.head(), MessageID: "m2", Text: "Which file?"})
+		if s.ink(s.header()) != 0 {
+			t.Errorf("%s: the opening mark stays as the thought starts", detail)
+		}
 		settle(s.tt)
 		if detail == detailBrief {
-			s.onlyMoves("a folded thought", s.header())
+			s.headerRests("a folded thought")
 			if err := s.tt.Click(wordWorking); err != nil {
 				t.Fatal(err)
 			}
@@ -437,7 +486,7 @@ func TestAThoughtMovesWhileItIsWritten(t *testing.T) {
 		s.onlyMoves(detail+" thinking", slot)
 		s.hears(core.ToolCallOpened{Header: s.head(), MessageID: "m2", CallID: "c", ToolID: contract.ToolRead})
 		if s.ink(slot) == 0 || s.ink(s.header()) != 0 {
-			t.Errorf("%s: the dots do not go out before the header moves", detail)
+			t.Errorf("%s: the dots do not go out alone, under a header at rest", detail)
 		}
 		settle(s.tt)
 		if s.ink(slot) != 0 {
@@ -446,7 +495,7 @@ func TestAThoughtMovesWhileItIsWritten(t *testing.T) {
 		if thought := boxOf(t, s.tt, "Thought"); thought.X != thinking.X || thought.Y != thinking.Y {
 			t.Errorf("%s: the line went from %v to %v", detail, thinking, thought)
 		}
-		s.onlyMoves(detail+" thought", s.header())
+		s.headerRests(detail + " thought")
 	}
 	// A reply right after it leaves the thought on its own, with no header.
 	s := newLiveScene(t, detailDefault)
@@ -463,7 +512,7 @@ func TestAThoughtMovesWhileItIsWritten(t *testing.T) {
 	}
 }
 
-// The header moves only while it says no more than Working.
+// At the opening of a Run the header moves only while it says no more than Working.
 func TestTheHeaderRestsUnlessItSaysWorking(t *testing.T) {
 	for _, detail := range []string{detailBrief, detailDefault} {
 		s := newLiveScene(t, detail)
@@ -480,6 +529,101 @@ func TestTheHeaderRestsUnlessItSaysWorking(t *testing.T) {
 		s.hears(core.RunEnded{Header: s.head(), Status: core.RunStatusCanceled})
 		s.rests(detail + " stopped")
 	}
+}
+
+// The first call ends the opening mark for the rest of the Run: the gaps between
+// calls, a wait for the provider, a new row of work and a message of the person on
+// the way leave the header its words and its time, while a later call moves beside
+// its own line. The next Run of the Session opens with the mark again.
+func TestTheOpeningMarkComesOncePerRun(t *testing.T) {
+	const bash, read = contract.ToolBash, contract.ToolRead
+	for _, detail := range []string{detailBrief, detailDefault} {
+		s := newLiveScene(t, detail)
+		opening := s.header()
+		s.onlyMoves(detail+" opening", opening)
+		s.hears(s.replied("m2", "", "1", bash))
+		s.headerRests(detail + " a call waits to run")
+		s.hears(s.started("m2", "1", bash))
+		settle(s.tt)
+		s.onlyMoves(detail+" the first call", s.beside(toolKinds[bash].does))
+		s.ends("1")
+		s.headerRests(detail + " between two calls")
+		if now := s.header(); now != opening {
+			t.Errorf("%s: the time went with the mark, which was at %v and would be at %v", detail, opening, now)
+		}
+		s.hears(core.CompactionStarted{Header: s.head()})
+		s.headerRests(detail + " compacting")
+		s.hears(core.CompactionFailed{Header: s.head()}, core.ModelRetried{Header: s.head(), Attempt: 1, WaitMS: 43_000})
+		s.headerRests(detail + " waiting for the provider")
+		s.hears(core.TurnStarted{Header: s.head()})
+		s.headerRests(detail + " working again")
+		s.hears(s.replied("m3", "It ran.", "", ""))
+		if key := s.liveRow(); key != workingKey {
+			t.Fatalf("%s: the live work after a text is the row %q, want one with nothing in it", detail, key)
+		}
+		s.headerRests(detail + " a new row of work")
+		s.hears(core.MessageCommitted{Header: s.head(), Message: models.UserMessage("Read the notes too."), Source: contract.MessageSteer})
+		s.headerRests(detail + " a message on the way")
+		s.hears(s.replied("m4", "", "2", read), s.started("m4", "2", read))
+		settle(s.tt)
+		s.onlyMoves(detail+" a later call", s.beside(toolKinds[read].does))
+		s.ends("2")
+		s.headerRests(detail + " after the later call")
+		s.hears(s.replied("m5", "All done.", "", ""), core.RunEnded{Header: s.head(), Status: core.RunStatusCompleted})
+		s.rests(detail + " the Run ended")
+		s.run = "run-2"
+		s.hears(core.RunStarted{Header: s.head()}, core.MessageCommitted{Header: s.head(), Message: models.UserMessage("Once more."), Source: "prompt"})
+		settle(s.tt)
+		s.onlyMoves(detail+" the next Run", s.header())
+	}
+}
+
+// A continuation can start without a new prompt. Its first message from the
+// person may arrive after a call. Neither that message nor a clock change
+// starts another Run.
+func TestTheOpeningMarkFollowsTheRun(t *testing.T) {
+	s := newLiveScene(t, detailDefault, runningCase(contract.ToolRead))
+	s.ends("ca")
+	s.hears(core.RunEnded{Header: s.head(), Status: core.RunStatusCompleted})
+	// The list knows another Run is in flight before its history arrives.
+	s.cv.listed = func() bool { return true }
+	s.cv.unread.Set("lost the stream")
+	s.rests("only the list knows about the Run")
+	s.cv.unread.Set("")
+	s.run = "run-2"
+	start := s.head()
+	start.Time = start.Time.Add(time.Minute)
+	s.hears(core.RunStarted{Header: start})
+	settle(s.tt)
+	s.onlyMoves("continuation", s.header())
+	s.hears(s.replied("m2", "", "cb", contract.ToolRead), s.started("m2", "cb", contract.ToolRead))
+	s.ends("cb")
+	s.headerRests("after a call with an earlier timestamp")
+	s.hears(core.MessageCommitted{Header: s.head(), Message: models.UserMessage("More."), Source: contract.MessageSteer})
+	s.headerRests("after the first message of the continuation")
+}
+
+// A provider can omit streamed words from its final reply. The line goes,
+// but the Run has already shown activity.
+func TestWithdrawnTextDoesNotRestartTheMark(t *testing.T) {
+	s := newLiveScene(t, detailDefault)
+	history := []core.Event{
+		core.RunStarted{Header: s.head()},
+		s.replied("m2", "Done.", "", ""),
+		core.RunEnded{Header: s.head(), Status: core.RunStatusCompleted},
+	}
+	s.run = "run-2"
+	history = append(history, core.RunStarted{Header: s.head()})
+	s.cv.startOver(history)
+	settle(s.tt)
+	s.onlyMoves("before the text", s.header())
+	s.hears(core.TextDelta{Header: s.head(), MessageID: "m3", Text: "Checking."})
+	end := s.replied("m3", "", "", "")
+	s.hears(end)
+	s.headerRests("after the text was withdrawn")
+	// The stored history has the final reply but no transient delta.
+	s.cv.startOver(append(history, end))
+	s.headerRests("after reconnecting")
 }
 
 // Less motion leaves the words alone, with no mark to go out, and asks for no
@@ -538,26 +682,34 @@ func TestAMovingMarkOnlyPaints(t *testing.T) {
 }
 
 // A mark scrolled out of view asks for no frame, and moves again once it is back:
-// that of the last call at the end of long work, and that of the header at its
-// start.
+// that of the last call at the end of long work, and that of the header under a long
+// message at the opening of a Run. Long work with no call running draws nothing at
+// either end.
 func TestAMarkOutOfViewDrawsNothing(t *testing.T) {
-	for _, c := range []struct {
-		state string
-		shown style.Alignment
-	}{{"running", style.End}, {"done", style.Start}} {
+	long := func(state string) *liveScene {
 		calls := make([]toolCase, 26)
 		for i := range calls {
 			calls[i] = runningCase(contract.ToolWebSearch)
-			calls[i].state = c.state
+			calls[i].state = state
 		}
-		s := newLiveScene(t, detailDefault, calls...)
+		return newLiveScene(t, detailDefault, calls...)
+	}
+	opening := newLiveScene(t, detailDefault)
+	opening.hears(core.MessageCommitted{Header: opening.head(), Message: models.UserMessage(strings.Repeat("One more line.\n", 60)), Source: contract.MessageSteer})
+	for _, c := range []struct {
+		when  string
+		s     *liveScene
+		atEnd bool
+	}{{"calls that run", long("running"), true}, {"calls that are done", long("done"), false}, {"the opening of a Run", opening, true}} {
+		view := c.s.cv.view
+		last := len(view.index.Peek().messages) - 1
 		for _, edge := range []style.Alignment{style.End, style.Start, style.End, style.Start} {
-			s.cv.view.list.ScrollTo(0, edge)
-			settle(s.tt)
-			before := s.tt.Stats()
-			s.tt.Advance(time.Second)
-			if n := s.tt.Stats().Frames - before.Frames; (n > 0) != (edge == c.shown) {
-				t.Errorf("calls %s, scrolled to %v: %d frames in a second, the mark shows at %v", c.state, edge, n, c.shown)
+			view.list.ScrollTo(last, edge)
+			settle(c.s.tt)
+			before := c.s.tt.Stats()
+			c.s.tt.Advance(time.Second)
+			if n := c.s.tt.Stats().Frames - before.Frames; (n > 0) != (c.atEnd && edge == style.End) {
+				t.Errorf("%s, scrolled to %v: %d frames in a second, a mark at the end is %v", c.when, edge, n, c.atEnd)
 			}
 		}
 	}

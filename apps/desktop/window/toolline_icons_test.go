@@ -59,9 +59,7 @@ func toolsConversation(t *testing.T, cases []toolCase) (*App, *conversation) {
 			core.ToolEnded{Header: head(), CallID: id, ToolID: c.toolID, Status: status, Executed: true, ElapsedMS: 400},
 			core.ToolResultCommitted{Header: head(), CallID: id, Status: status})
 	}
-	for _, e := range events {
-		state.Apply(e)
-	}
+	cv.foldEvents(state, events)
 	a.convs.byID["s1"] = cv
 	a.convs.selected.Set("s1")
 	now := fixedNow.Add(time.Duration(number+4) * time.Second)

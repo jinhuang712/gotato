@@ -48,16 +48,14 @@ func newBriefRun(t *testing.T, stop func(e core.Event) bool, opts ui.TesterOptio
 // playUntil plays the Events up to the first one stop says, and draws a
 // frame of them.
 func (r *briefRun) playUntil(stop func(e core.Event) bool) {
-	state := r.cv.live.Peek()
+	from := r.at
 	for r.at < len(r.events) {
-		e := r.events[r.at]
 		r.at++
-		state.Apply(e)
-		if stop(e) {
+		if stop(r.events[r.at-1]) {
 			break
 		}
 	}
-	r.cv.live.Notify()
+	r.cv.goOn(r.events[from:r.at])
 	r.tt.Frame()
 }
 

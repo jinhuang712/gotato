@@ -289,7 +289,7 @@
     }
     if (!reduced.matches && !done) frame = requestAnimationFrame(paint);
   }
-  const liveState = {working: "waiting_model", thinking: "streaming_reply"};
+  const liveState = {working: "waiting_model", gap: "waiting_model", thinking: "streaming_reply"};
   function showState() {
     const state = done ? "idle" : liveState[choice.value] ?? "running_tool";
     for (const label of document.querySelectorAll(".chain .state"))
@@ -300,6 +300,7 @@
     finish.textContent = done ? "Replay" : "Finish";
     mark.classList.toggle("finished", done);
     document.querySelector("#elapsed").textContent = done ? "Worked for 8s" : "Working for 8s";
+    mark.hidden = choice.value === "gap";
     mark.dataset.pixels = choice.value;
     const [recap, target = ""] = choice.selectedOptions[0].dataset.target.split(" · ");
     document.querySelector("#recap").textContent = done && choice.value === "thinking" ? "Thought for 2s" : recap;
@@ -313,7 +314,7 @@
   }
   function update() {
     if (choice) showAction();
-    if (done) cancelAnimationFrame(frame);
+    if (done || choice?.value === "gap") cancelAnimationFrame(frame);
     else paint(performance.now());
   }
   choice?.addEventListener("change", () => {

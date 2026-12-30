@@ -643,7 +643,7 @@ Keep the [live header](prototype/states/3-live-activity.html) free of the logo, 
 
 Omit the elapsed time until the start time is available. Keep the brief view’s chevron and its click target.
 
-On 2026-12-30 the maintainer asked to implement the four moving squares. Keep the header text flush left. When no active detail line shows, put the Working mark after the status and its elapsed time.
+On 2026-12-30 the maintainer asked to implement the four moving squares. Keep the header text flush left. Open each Run with the Working mark after the status and its elapsed time. Once the first thought, call or reply arrives, keep the header still through the rest of the Run.
 
 | [Live marks](prototype/explorations/live-pixels.html) | Verdict |
 | --- | --- |
@@ -659,7 +659,15 @@ On 2026-12-30 the maintainer chose C for [the end of a call](prototype/explorati
 | B, still squares | Leaves a field of marks after a long Run. |
 | C, text alone | Chosen. Fade the mark in the margin over 140 ms and leave the words where they were. |
 
-**Proof**: On 2026-12-30 TestTheLastMarkGoesOutInPlace verified the 140 ms fade frame by frame. TestTheEndOfTheRunLeavesNoMark, TestAThoughtMovesWhileItIsWritten, TestReduceMotionLeavesLiveWorkStill and TestAMarkGoesOutOfViewUnseen passed. The native window was exercised offscreen. Live motion still needs a visible Mac.
+The maintainer chose C after comparing the same sequence with and without the returning header mark.
+
+| [Between calls](prototype/explorations/live-pixels.html#handoff) | Verdict |
+| --- | --- |
+| A, return at once | Pulls the eye back to the header after every action. |
+| B, return after a pause | Longer pauses still send the mark back up. |
+| C, opening only | Chosen. The timer continues. The next active line gets its own motion. |
+
+**Proof**: On 2026-12-30 the native window replayed a scripted Run in light and dark appearances. The Working mark appeared once, then stayed absent through all four tool gaps while elapsed time continued. TestTheOpeningMarkComesOncePerRun, TestTheOpeningMarkFollowsTheRun and TestWithdrawnTextDoesNotRestartTheMark check handoff, continuation, a change of clock and a withdrawn reply. TestTheLastMarkGoesOutInPlace, TestAThoughtMovesWhileItIsWritten and TestReduceMotionLeavesLiveWorkStill also passed.
 
 **Files** (3):
 

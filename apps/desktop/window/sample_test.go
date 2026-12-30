@@ -125,12 +125,12 @@ func conversationOf(events []core.Event, stop func(e core.Event) bool) (*App, *c
 	a := sampleApp()
 	cv := newConversation("s1", func() {})
 	state := cv.live.Peek()
-	for _, e := range events {
-		state.Apply(e)
-		if stop != nil && stop(e) {
-			break
+	if stop != nil {
+		if i := slices.IndexFunc(events, stop); i >= 0 {
+			events = events[:i+1]
 		}
 	}
+	cv.foldEvents(state, events)
 	a.convs.byID["s1"] = cv
 	a.convs.selected.Set("s1")
 	now := state.Run().StartedAt.Add(14 * time.Second)
