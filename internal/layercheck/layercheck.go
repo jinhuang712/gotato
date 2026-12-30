@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -112,12 +113,20 @@ func Files(fset *token.FileSet, dir string) ([]File, error) {
 }
 
 // TypeCheck checks files, which are those of dir, as one package whose path is
-// path, with what the caller wants in info.
+// path, with what the caller wants in info. It leaves out the files of another
+// system, which declare again what those of this one do.
 func TypeCheck(dir, path string, fset *token.FileSet, files []File, info *types.Info) (*types.Package, error) {
-	parsed := make([]*ast.File, len(files))
+	var parsed []*ast.File
 	var imports []string
-	for i, file := range files {
-		parsed[i] = file.File
+	for _, file := range files {
+		ours, err := build.Default.MatchFile(dir, file.Name)
+		if err != nil {
+			return nil, err
+		}
+		if !ours {
+			continue
+		}
+		parsed = append(parsed, file.File)
 		for _, spec := range file.Imports {
 			name, err := strconv.Unquote(spec.Path.Value)
 			if err != nil {

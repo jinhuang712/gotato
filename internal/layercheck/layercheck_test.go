@@ -75,3 +75,23 @@ func TestAKnownUpwardUseIsNoProblem(t *testing.T) {
 		t.Fatalf("problems = %v, err = %v; want none", got, err)
 	}
 }
+
+// A declaration that each system has its own file for is no second one, and the
+// files of the other systems need a layer too.
+func TestAFileOfAnotherSystemIsListedAndNotChecked(t *testing.T) {
+	dir := twoFiles(t, "")
+	for name, text := range map[string]string{
+		"here.go":  "//go:build !plan9\n\npackage p\n\nfunc each() {}\n",
+		"there.go": "//go:build plan9\n\npackage p\n\nfunc each() {}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	layers := map[string]int{"low.go": 1, "high.go": 2, "here.go": 1}
+	got, err := Problems(Check{Dir: dir, Package: "p", Layers: layers})
+	want := []string{"there.go has no layer; add it to fileLayer"}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatalf("problems = %v, err = %v; want %v", got, err, want)
+	}
+}

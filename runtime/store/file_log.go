@@ -128,8 +128,8 @@ func (l recordLog) write(batch fileBatch) error {
 	if err != nil {
 		return err
 	}
-	// [DATA-LOSS] the file is whole on disk before it has its name, so a power cut leaves no torn write in the log.
-	tmp, err := writeTemp(l.dir, data, (*os.File).Sync)
+	// [DATA-LOSS] the file is whole on disk before it has its name, so a power cut leaves no torn write in the log. The syncDir below makes it last.
+	tmp, err := writeTemp(l.dir, data, syncOrdered)
 	if errors.Is(err, os.ErrNotExist) {
 		return record.ErrNotFound
 	}
