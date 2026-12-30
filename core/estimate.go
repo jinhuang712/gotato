@@ -29,7 +29,11 @@ const (
 // size.
 func estimateContext(built ModelContext, request models.ModelRequest) []ContextPart {
 	var parts partSizes
-	parts.addInstruction(built.System, len(request.SystemInstructions))
+	blocks := built.System
+	if built.Prefix != nil {
+		blocks = nil // the request holds none of them
+	}
+	parts.addInstruction(blocks, len(request.SystemInstructions))
 	for _, spec := range request.Tools {
 		parts.add(ContextPartKindTools, toolPartName(spec.ID), toolBytes(spec))
 	}

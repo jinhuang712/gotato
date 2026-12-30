@@ -146,10 +146,25 @@ type ModelContext struct {
 	SystemInstructions string           `json:"system_instructions,omitempty"`
 	System             []ContextBlock   `json:"system,omitempty"`
 	Messages           []models.Message `json:"messages"`
+	// Prefix, when a builder sets it, is what the request opens with, word for
+	// word, in place of SystemInstructions, System and the definitions of the
+	// Session's Tools. It is not in the JSON: the request built from it shows it.
+	Prefix *ContextPrefix `json:"-"`
 	// Metadata describes how the Context was built so the decision can be
 	// inspected. Builders set at least "strategy", "source_messages",
 	// "selected_messages", and "dropped_messages".
 	Metadata map[string]string `json:"metadata,omitempty"`
+}
+
+// ContextPrefix is the system prompt and the tool definitions of a request, in
+// its order, as an earlier request had them (ModelRequest.SystemInstructions and
+// Tools): a host whose own changed goes on with what the provider has cached. It
+// is what the Model reads and gives the Model nothing: a call is resolved, checked
+// and run by the Tools the Session has now, and one of a Tool it has no more
+// fails as any unknown Tool does.
+type ContextPrefix struct {
+	SystemInstructions string            `json:"system_instructions"`
+	Tools              []models.ToolSpec `json:"tools,omitempty"`
 }
 
 // ContextSnapshot is the read-only view a ContextTransformer receives. It

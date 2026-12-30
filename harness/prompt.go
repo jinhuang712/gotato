@@ -130,6 +130,7 @@ func (h *Harness) refreshPlan(ctx context.Context, id string, run plannedRun) (p
 // all of it. On failure it holds nothing.
 func (h *Harness) pinRun(ctx context.Context, id string, run plannedRun) (release func(), err error) {
 	h.setRunWorkspace(id, run.facts.workspace)
+	h.pinPrefix(id, run)
 	// [DATA-LOSS] a /remember that this Run cannot carry out is refused before noteBefore takes the Session back.
 	if on := h.pinRemember(id); run.rememberSlash && !on {
 		return nil, errRememberDisabled

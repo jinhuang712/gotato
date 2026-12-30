@@ -1,6 +1,7 @@
 package core
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -51,6 +52,35 @@ func TestAssembleRequestLayout(t *testing.T) {
 	// The original Context is untouched.
 	if len(built.Messages[2].Parts) != 1 {
 		t.Fatal("assembleRequest mutated the built Context")
+	}
+}
+
+// A Prefix opens the request word for word, in its own order, and the estimate
+// counts what the request holds.
+func TestAssembleRequestOpensWithThePrefix(t *testing.T) {
+	t.Parallel()
+	kept := &ContextPrefix{SystemInstructions: "as it was", Tools: []models.ToolSpec{{ID: "b", InputSchema: []byte(`{}`)}, {ID: "a"}}}
+	built := ModelContext{
+		SystemInstructions: "as it is", System: []ContextBlock{{Tag: "rules", Text: "one"}}, Prefix: kept,
+		Messages: []models.Message{models.UserMessage("hi")},
+	}
+	request, hash := assembleRequest(built, []models.ToolSpec{{ID: "now"}})
+	if request.SystemInstructions != "as it was" || !reflect.DeepEqual(request.Tools, kept.Tools) {
+		t.Errorf("the request opens with %q and %+v, want the prefix", request.SystemInstructions, request.Tools)
+	}
+	if own := (models.ModelRequest{SystemInstructions: kept.SystemInstructions, Tools: kept.Tools}); hash != prefixHash(own) {
+		t.Errorf("hash = %q, want that of the prefix", hash)
+	}
+	request.Tools[0].InputSchema[0] = '['
+	if string(kept.Tools[0].InputSchema) != `{}` {
+		t.Error("the request shares its tools with the prefix")
+	}
+	want := []ContextPart{
+		{Kind: ContextPartKindInstruction, Tokens: overFour(len("as it was"))}, {Kind: ContextPartKindTools, Name: "b", Tokens: 1},
+		{Kind: ContextPartKindTools, Name: "a", Tokens: 1}, {Kind: ContextPartKindUser, Tokens: 1},
+	}
+	if got := estimateContext(built, request); !slices.Equal(got, want) {
+		t.Errorf("parts = %+v, want %+v", got, want)
 	}
 }
 

@@ -169,7 +169,7 @@ func (h *Harness) registerProfile(name, model string, reg registeredProfile, too
 		ModelName:      model,
 		Tools:          tools,
 		PickSources:    []core.ToolSource{offeredSource{h: h}},
-		Extensions:     append(extensionsFor(reg.facts), rejectedLoopPreparer{}, holdPreparer{h: h}, segmentLetterPreparer{h: h}, offerPreparer{h: h}, pathRulePreparer{h: h}),
+		Extensions:     append(extensionsFor(reg.facts), rejectedLoopPreparer{}, holdPreparer{h: h}, segmentLetterPreparer{h: h}, prefixPreparer{h: h}, offerPreparer{h: h}, pathRulePreparer{h: h}),
 		ContextBuilder: h.contexts,
 		Compact: compaction.Compactor{
 			CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: reg.softCeiling},

@@ -117,6 +117,10 @@ const (
 	// SessionVersions is what tells the next Run which rules and skills
 	// changed since this one, as the harness encodes it.
 	SessionVersions = "versions"
+	// SessionPrefixes names what the requests of the Session opened with since
+	// its last compaction, which it keeps over an upgrade of the Daemon, as the
+	// harness encodes it.
+	SessionPrefixes = "sent_prefixes"
 	// SessionForked is set from the fork of a Session to its first Run.
 	SessionForked = "forked"
 	// SessionFiles names the folder of the files the Session's messages

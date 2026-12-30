@@ -167,7 +167,6 @@ func newHarness(cfg Config) (*Harness, error) {
 		cfg:          cfg,
 		shared:       shared,
 		models:       cfg.Models,
-		contexts:     cfg.Registry.ContextBuilder(),
 		admit:        newAdmitGate(cfg.Admitter),
 		started:      time.Now(),
 		profiles:     profile.NewRegistry(nil),
@@ -183,6 +182,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		labels:       newFileLabels(),
 		pauses:       newPauses(),
 	}
+	h.contexts = h.contextBuilder()
 	if err := h.admit.validate(); err != nil {
 		return nil, err
 	}

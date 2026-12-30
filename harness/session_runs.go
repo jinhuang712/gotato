@@ -37,6 +37,8 @@ type inFlight struct {
 	// toldSegment is the number of the last Segment the model was told of, or
 	// that the Record held when the Run was admitted (segmentLetterPreparer).
 	toldSegment int
+	// prefix is what the requests of the Run open with, or nil until pinPrefix.
+	prefix *runPrefix
 }
 
 // rememberPin says whether the Run has the remember tool. run is empty until the

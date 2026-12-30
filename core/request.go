@@ -20,6 +20,7 @@ import (
 //   - Messages are reduced to what a provider needs (ForModel).
 //   - The system part ends with TagsSentence in every request, so it stays the
 //     same when a Message first holds a tagged Part.
+//   - A ModelContext.Prefix takes the place of the system part and the tools.
 //   - Cache breakpoints are placed after the system prompt, after the tools,
 //     and on the last Message, so the whole request is cached for the next
 //     Turn; a provider finds the previous Turn's entry by looking back from
@@ -46,6 +47,9 @@ func assembleRequestOrdered(built ModelContext, tools []models.ToolSpec) (models
 	// reasoning and its cache to the system part, so no later Message may
 	// change it.
 	system += TagsSentence
+	if built.Prefix != nil {
+		system, tools = built.Prefix.SystemInstructions, built.Prefix.Tools
+	}
 	request := models.ModelRequest{
 		SystemInstructions: system,
 		Messages:           messages,

@@ -190,6 +190,7 @@ var harnessKeys = map[string]bool{
 	contract.SessionTitleBy:      false,
 	contract.SessionWorkspace:    false,
 	contract.SessionVersions:     false,
+	contract.SessionPrefixes:     false,
 	contract.SessionForked:       false,
 	contract.SessionFiles:        false,
 	contract.SessionNoSubagents:  false,
