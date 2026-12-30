@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>Gotato · 子 Agent 放在窗口的哪个位置</title>
+<meta name="claude:search" content="A design sheet that compares three places for sub-agents in a desktop chat window: in the conversation, on a card over the composer, and in the left sidebar. Each is drawn in two situations. Tap a window to see it at its own size. Also known as a mockup or wireframe comparison.">
 <style>
 /* Colors, sizes and icons are those of window/look.go and window/icons.go. */
 :root{color-scheme:light;--canvas:#fff;--raised:#fff;--ink:26 26 27;--second:.64;--quiet:.42;
@@ -35,7 +36,8 @@ main{max-width:1640px;margin:auto;padding:24px 28px 60px}
 .shot{display:block;width:100%;aspect-ratio:960/620;border-radius:12px;overflow:hidden;position:relative;box-shadow:0 0 0 1px var(--line2),var(--shadow);cursor:zoom-in}
 .shot .window{position:absolute;left:0;top:0;transform-origin:0 0}
 .under{margin-top:7px;color:var(--text2);min-height:18px}
-dialog{border:0;padding:0;margin:auto;background:none;max-width:none;max-height:none;border-radius:12px;box-shadow:0 0 0 1px var(--line2),0 30px 80px #0007;cursor:zoom-out;overflow:hidden;outline:0}
+.under b{display:none;color:var(--text);font-weight:600}
+dialog{border:0;padding:0;margin:auto;background:none;max-width:100vw;max-height:100dvh;border-radius:12px;box-shadow:0 0 0 1px var(--line2),0 30px 80px #0007;cursor:zoom-out;overflow:auto;outline:0}
 dialog::backdrop{background:#0008}
 .spot{outline:2.5px solid var(--spot);outline-offset:2px;border-radius:12px}
 
@@ -88,7 +90,7 @@ dialog::backdrop{background:#0008}
 .nest .agent b{overflow:hidden;text-overflow:ellipsis}
 .nest .agent span{grid-column:2/4;grid-row:2}
 .nest .agent time{grid-column:3;grid-row:1}
-@media(max-width:900px){.columns{display:none}.option .pair{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.columns{display:none}.under b{display:block}main{padding:20px 14px 40px}.option .pair{grid-template-columns:minmax(0,1fr)}}
 </style>
 
 <main>
@@ -163,9 +165,10 @@ const options = [
   {place: 'B', name: '输入框上方的卡片', note: '和 Progress 一样，可以拖到右侧栏', under: ['始终看得见，占输入框上方约 150 点高', '始终看得见']},
   {place: 'C', name: '左侧栏，主对话下面', note: '和对话列表在一起', under: ['看得见，但列窄，文字容易截断', '看得见，但收起侧栏后就没有了']},
 ]
+const situations = ['1️⃣ 主对话在等它们', '2️⃣ 它们在后台，你接着聊别的']
 document.querySelector('#options').innerHTML = options.map(o => `<section class="option" id="${o.place}">
   <h2><b>${o.place}</b>${o.name}<span>${o.note}</span></h2><div class="pair">${[false, true].map((isLater, i) =>
-    `<div><button class="shot" aria-label="${o.place} ${i + 1}，看原尺寸">${draw(o.place, isLater)}</button><p class="under">${o.under[i]}</p></div>`).join('')}</div></section>`).join('')
+    `<div><button class="shot" aria-label="${o.place} ${i + 1}，看原尺寸">${draw(o.place, isLater)}</button><p class="under"><b>${situations[i]}</b>${o.under[i]}</p></div>`).join('')}</div></section>`).join('')
 
 const shots = document.querySelectorAll('.shot')
 const fit = () => shots.forEach(shot => { shot.firstElementChild.style.transform = `scale(${shot.clientWidth / 960})` })
@@ -176,11 +179,12 @@ shots.forEach(shot => shot.addEventListener('click', () => {
   full.innerHTML = shot.innerHTML
   full.firstElementChild.style.transform = ''
   full.showModal()
+  full.querySelector('.spot')?.scrollIntoView({block: 'center', inline: 'start'})
 }))
 full.addEventListener('click', () => full.close())
 const root = document.documentElement
 const asked = new URLSearchParams(location.search).get('theme')
-root.dataset.theme = asked || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+root.dataset.theme = asked || root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 document.querySelector('#theme').addEventListener('click', () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark' })
 </script>
 </html>
