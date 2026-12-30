@@ -444,7 +444,7 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 // that claims a huge image is refused before it is decoded.
 func TestMakeThumb(t *testing.T) {
 	ctx, dir := context.Background(), t.TempDir()
-	img, err := makeThumb(ctx, handed{Data: pngOf(t, 1600, 400, teal)}, nil)
+	img, _, err := attachmentThumb.makeThumb(ctx, handed{Data: pngOf(t, 1600, 400, teal)}, nil)
 	if err != nil || img.Bounds().Dx() != thumbPixels || img.Bounds().Dy() != thumbPixels/4 {
 		t.Errorf("a wide image gives %v, %v", img, err)
 	}
@@ -455,16 +455,16 @@ func TestMakeThumb(t *testing.T) {
 		return page, nil
 	}
 	pdf := filepath.Join(dir, "a.pdf")
-	if img, err := makeThumb(ctx, handed{Path: pdf}, preview); err != nil || img != image.Image(page) || asked != pdf {
+	if img, _, err := attachmentThumb.makeThumb(ctx, handed{Path: pdf}, preview); err != nil || img != image.Image(page) || asked != pdf {
 		t.Errorf("a document gives %v, %v", img, err)
 	}
 	failing := func(context.Context, string, int) (image.Image, error) { return nil, errors.New("no") }
-	if _, err := makeThumb(ctx, handed{Path: pdf}, failing); err == nil {
+	if _, _, err := attachmentThumb.makeThumb(ctx, handed{Path: pdf}, failing); err == nil {
 		t.Error("a document the system cannot draw gave a picture")
 	}
 	huge := pngOf(t, 1, 1, teal)
 	copy(huge[16:24], []byte{0, 1, 0, 0, 0, 1, 0, 0})
-	if _, err := makeThumb(ctx, handed{Data: huge}, nil); err == nil {
+	if _, _, err := attachmentThumb.makeThumb(ctx, handed{Data: huge}, nil); err == nil {
 		t.Error("an image of 65536 by 65536 was decoded")
 	}
 }

@@ -99,7 +99,7 @@ func (h *handing) sentFiles(files []handed, viewport ui.Reader[ui.Size]) {
 // shot uses the stored dimensions before the picture is ready. The bitmap
 // supplies them when an older message has no dimensions.
 func (h *handing) shot(f handed, available func() float32) {
-	picture := h.thumbs.picture(f)
+	picture := h.thumbs.picture(f, attachmentThumb)
 	height := float32(shotHeight)
 	if f.alone {
 		height = shotAlone
@@ -126,7 +126,7 @@ func (h *handing) shot(f handed, available func() float32) {
 		}, func() {
 			h.opens(f, f.displayName).Style(filling, s.Radius(radiusShot)).Children(func() {
 				ui.Show(func() bool { return picture.source.Get() != nil }, func() {
-					pictureOf(picture.source, radiusShot)
+					pictureOf(picture.source, ui.Contain)
 				}, func() {
 					shown := ui.NewAnimated(0, ui.Animation{Duration: fadeTime, Delay: nameWait, NonMotion: true})
 					shown.Set(1)
@@ -139,10 +139,14 @@ func (h *handing) shot(f handed, available func() float32) {
 	})
 }
 
-// pictureOf shows the whole picture in its rounded frame.
-func pictureOf(src *ui.Signal[ui.ImageSource], radius float32) {
-	ui.Image(src).Fit(ui.Contain).Style(filling)
-	ui.Box().Style(filling, s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: colors.line2, Inset: true}))
+// pictureOf keeps the top visible when a reply crops the picture.
+func pictureOf(src *ui.Signal[ui.ImageSource], fit ui.Fit) {
+	img := ui.Image(src).Fit(fit)
+	if fit == ui.Cover {
+		img.ObjectPosition(0, 0)
+	}
+	img.Style(filling)
+	ui.Box().Style(filling, s.Radius(radiusShot), s.Shadow(s.BoxShadow{Spread: hairline, Color: colors.line2, Inset: true}))
 }
 
 // fileLine keeps a name available when there is no sentence to carry it.

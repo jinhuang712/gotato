@@ -20,9 +20,9 @@ import (
 )
 
 const (
-	// thumbPixels is the longest edge of a file's picture: what the largest
-	// one shows at two pixels to a point.
+	// Keep two pixels per point for an attachment or a full reply column.
 	thumbPixels = 800
+	replyPixels = 2 * columnWidth
 	// thumbsKept is how many pictures are kept for the next time they show,
 	// and thumbsAtOnce how many are made at a time.
 	thumbsKept   = 60
@@ -71,11 +71,22 @@ func (t *thumbs) pictured(f handed) bool {
 	return f.Path == "" || contract.IsImage(f.Path) || (t.preview != nil && slices.Contains(previewEndings, strings.ToLower(filepath.Ext(f.Path))))
 }
 
+// A reply can show just the top. The same file in the draft and sent
+// message must keep its full proportions.
+type thumbUse int
+
+const (
+	attachmentThumb thumbUse = iota
+	replyThumb
+)
+
 // A thumbnail survives the transition from a pasted image to a saved file.
 // Loading and failure are distinct so a failed read can be retried in place.
 type thumbnail struct {
-	source *ui.Signal[ui.ImageSource]
-	failed *ui.Signal[bool]
+	use        thumbUse
+	cropHeight float32 // maximum visible height in points, zero for a whole picture
+	source     *ui.Signal[ui.ImageSource]
+	failed     *ui.Signal[bool]
 }
 
 func newThumbnail(src ui.ImageSource) *thumbnail {
@@ -83,14 +94,19 @@ func newThumbnail(src ui.ImageSource) *thumbnail {
 }
 
 func (t *thumbs) of(f handed) *ui.Signal[ui.ImageSource] {
-	return t.picture(f).source
+	return t.picture(f, attachmentThumb).source
 }
 
-func (t *thumbs) picture(f handed) *thumbnail {
-	if held, ok := t.made[f.key]; ok {
+func (t *thumbs) picture(f handed, use thumbUse) *thumbnail {
+	key := f.key
+	if use == replyThumb {
+		key = "reply:" + key
+	}
+	if held, ok := t.made[key]; ok {
 		return held
 	}
 	picture := newThumbnail(nil)
+	picture.use = use
 	if !t.pictured(f) {
 		return picture
 	}
@@ -99,7 +115,7 @@ func (t *thumbs) picture(f handed) *thumbnail {
 		delete(t.made, t.order[0])
 		t.order = t.order[1:]
 	}
-	t.made[f.key], t.order = picture, append(t.order, f.key)
+	t.made[key], t.order = picture, append(t.order, key)
 	t.load(f, picture)
 	return picture
 }
@@ -109,14 +125,17 @@ func (t *thumbs) load(f handed, picture *thumbnail) {
 	picture.failed.Set(false)
 	go func() {
 		t.slots <- struct{}{}
-		img, err := makeThumb(t.ctx, f, t.preview)
+		img, crop, err := picture.use.makeThumb(t.ctx, f, t.preview)
 		<-t.slots
 		if err != nil {
 			t.post(func() { picture.failed.Set(true) })
 			return
 		}
 		src := ui.NewBitmap(img)
-		t.post(func() { picture.source.Set(src) })
+		t.post(func() {
+			picture.cropHeight = crop
+			picture.source.Set(src)
+		})
 	}()
 }
 
@@ -130,16 +149,40 @@ func (t *thumbs) rename(from, to string) {
 	delete(t.made, from)
 }
 
-// makeThumb makes the picture of a file. The system draws what it can, which
+// makeThumb bounds the stored bitmap before it reaches the window. A long
+// screenshot scaled to fit the old square would be too narrow to read.
+func (use thumbUse) makeThumb(ctx context.Context, f handed, preview previewer) (image.Image, float32, error) {
+	edge := thumbPixels
+	if use == replyThumb {
+		edge = replyPixels
+	}
+	img, err := readThumb(ctx, f, preview, edge)
+	if err != nil {
+		return nil, 0, err
+	}
+	b := img.Bounds()
+	var crop float32
+	if use == replyThumb {
+		crop = replyCropHeight(b.Dx(), b.Dy())
+		if crop > 0 {
+			// Retain enough rows for the narrowest column without
+			// scaling a whole log down to the thumbnail height.
+			b.Max.Y = b.Min.Y + min(max(b.Dx(), int(crop)), b.Dy())
+		}
+	}
+	return shrunk(img, b, edge), crop, nil
+}
+
+// readThumb reads the file. The system draws what it can, which
 // turns a photo upright and knows the first page of a document; a PNG and a
 // GIF need no help.
-func makeThumb(ctx context.Context, f handed, preview previewer) (image.Image, error) {
+func readThumb(ctx context.Context, f handed, preview previewer, edge int) (image.Image, error) {
 	ending := strings.ToLower(filepath.Ext(f.Path))
 	plain := f.Path == "" || ending == ".png" || ending == ".gif"
 	if !plain && preview != nil {
-		img, err := preview(ctx, f.Path, thumbPixels)
+		img, err := preview(ctx, f.Path, edge)
 		if err == nil {
-			return shrunk(img), nil
+			return img, nil
 		}
 	}
 	data, err := imageData(f)
@@ -160,7 +203,7 @@ func imageData(f handed) ([]byte, error) {
 	return os.ReadFile(f.Path)
 }
 
-// decoded is the image in data, shrunk.
+// decoded is the image in data.
 func decoded(data []byte) (image.Image, error) {
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
@@ -171,20 +214,17 @@ func decoded(data []byte) (image.Image, error) {
 		return nil, errNoPicture
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	return shrunk(img), nil
+	return img, err
 }
 
-// shrunk is img with its longest edge no longer than thumbPixels.
-func shrunk(img image.Image) image.Image {
-	b := img.Bounds()
+// shrunk copies just the requested area, with neither edge longer than limit.
+func shrunk(img image.Image, b image.Rectangle, limit int) image.Image {
 	long := max(b.Dx(), b.Dy())
-	if long <= thumbPixels {
+	if long <= limit && b == img.Bounds() {
 		return img
 	}
-	out := image.NewRGBA(image.Rect(0, 0, max(1, b.Dx()*thumbPixels/long), max(1, b.Dy()*thumbPixels/long)))
+	edge := min(limit, long)
+	out := image.NewRGBA(image.Rect(0, 0, max(1, b.Dx()*edge/long), max(1, b.Dy()*edge/long)))
 	draw.BiLinear.Scale(out, out.Bounds(), img, b, draw.Src, nil)
 	return out
 }

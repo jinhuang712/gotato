@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pictures in replies and the queue · Gotato</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<style>
+body { max-width:660px; margin:24px auto; padding:0 16px; font:14px/1.5 var(--font-ui); background:var(--canvas); color:var(--text) }
+nav,header,.row { display:flex; align-items:center; gap:8px }
+nav { justify-content:space-between; margin-bottom:32px }
+button { display:block; border:none; padding:0; background:none; cursor:pointer }
+img { display:block; width:100%; object-fit:cover; object-position:top; border-radius:10px }
+.reply { width:100%; margin:10px 0 }
+.reply img { max-height:190px; outline:1px solid var(--border); outline-offset:-1px }
+.reply:hover img { outline-color:var(--text-2) }
+section { margin:32px 16px 12px; font-size:13px }
+header { color:var(--text-2); height:30px }
+header:after { content:""; flex:1; height:1px; background:var(--border-strong) }
+.row { min-height:26px }
+.row:has(img) { min-height:49px }
+.row img { width:74px; height:42px; object-fit:cover; border-radius:6px }
+.row span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+footer { color:var(--text-2); padding:14px 16px 42px; background:var(--raised); border-radius:16px; box-shadow:0 2px 15px var(--border-strong) }
+dialog { max-width:min(92vw,900px); padding:0; border:none; max-height:85vh }
+</style>
+<nav><a href="../explorations/picture-queue.html">Compare queues</a><label><input type="checkbox" onchange="document.documentElement.dataset.theme=this.checked?'dark':'light'"> Dark</label></nav>
+Five checks failed in the nightly build.
+<button class="reply" onclick="document.querySelector('dialog').showModal()"><img alt="Open the full build log" src="../../../../eval/tasks/long-list-failures/files/page.png"></button>
+<section>
+<header><svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11M3 9l3 3-3 3"/></svg>Queued</header>
+<div class="row"><img src="../assets/winter-before.png" alt="before/cover.png"><img src="../assets/winter-after.png" alt="after/cover.png"></div>
+<div class="row"><img src="../assets/winter-after.png" alt="cover.png"><span>Check the release date once more.</span></div>
+</section>
+<footer>Add a message</footer>
+<dialog onclick="this.close()"><img alt="Full build log" src="../../../../eval/tasks/long-list-failures/files/page.png"></dialog>

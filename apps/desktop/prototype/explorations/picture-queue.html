@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pictures in the queue · Gotato</title>
+<link rel="stylesheet" href="../assets/tokens.css">
+<style>
+body { max-width:660px; margin:32px auto; padding:0 16px; font:13px/1.5 var(--font-ui); background:var(--canvas); color:var(--text) }
+nav,header,.row { display:flex; align-items:center; gap:8px }
+header { color:var(--text-2); height:30px }
+section { padding:0 16px 6px; border-radius:14px; background:var(--fill) }
+.row { min-height:32px }
+.row span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+img { width:36px; height:21px; object-fit:cover; border-radius:4px }
+h2 { font-size:14px; margin:24px 0 8px }
+#compact { display:grid; grid-template-columns:auto minmax(0,1fr); gap:12px; padding-block:5px }
+#strip { background:none }
+#strip header:after { content:""; flex:1; height:1px; background:var(--border-strong) }
+#strip img { width:74px; height:42px; border-radius:6px }
+#strip .row { min-height:49px }
+body:has(#empty:checked) section { display:none!important }
+body:not(:has(#extra:checked)) small { display:none }
+</style>
+<nav><a href="../parts/picture-queue.html">Chosen layout</a><label><input type="checkbox" id="empty"> Empty</label>
+<label><input type="checkbox" id="extra"> Five pictures</label>
+<label><input type="checkbox" onchange="document.documentElement.dataset.theme=this.checked?'dark':'light'"> Dark</label></nav>
+<h2>A · Names beside pictures</h2>
+<section><header>Queued</header><div class="row"><img src="../assets/winter-before.png" alt="First"><span>before/cover.png</span><img src="../assets/winter-after.png" alt="Final"><span>after/cover.png</span><small>+3</small></div></section>
+<h2>B · One line</h2>
+<section id="compact"><header>Queued</header><div class="row"><img src="../assets/winter-before.png" alt="First"><img src="../assets/winter-after.png" alt="Final"><small>+3</small><span>Release covers</span></div></section>
+<h2>C · Larger thumbnails</h2>
+<section id="strip"><header>Queued</header><div class="row"><img src="../assets/winter-before.png" alt="First"><img src="../assets/winter-after.png" alt="Final"><small>+3</small></div></section>

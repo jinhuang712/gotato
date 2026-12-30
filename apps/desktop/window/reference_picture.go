@@ -20,6 +20,10 @@ const (
 	// least one of two side by side is wide, in points.
 	pictureTall   = 320
 	pictureNarrow = 200
+	// Treat a large screenshot as a preview even if it is not a long log.
+	largePictureEdge   = 1200
+	logPreviewHeight   = 190
+	largePreviewHeight = 212
 	// pictureBytes is the largest file that a reply shows without being asked.
 	pictureBytes = 64 << 20
 	// pictureWidth and pictureHeight stand for the size of one that says none.
@@ -92,7 +96,7 @@ func (r *replyReferences) pictures(doc *parser.Document, i int) bool {
 	// [IMPORTANT] each is asked for once: the cache may let one go meanwhile, and would load it again.
 	made := make([]*thumbnail, len(shots))
 	for n, shot := range shots {
-		made[n] = r.h.thumbs.picture(shot.file)
+		made[n] = r.h.thumbs.picture(shot.file, replyThumb)
 	}
 	grid := ui.Box()
 	size := grid.Size()
@@ -124,37 +128,61 @@ func pictureRoom(row float32, count int) float32 {
 	return row
 }
 
-// pictureSize is how large the nth picture of a row that wide shows. One that is
-// not there is as high as the picture beside it, so that the words under the two
-// line up, and as wide as its column.
+// replyCropHeight leaves small pictures whole. A long log and a large
+// desktop capture show the top of the file, at most this many points high.
+func replyCropHeight(width, height int) float32 {
+	switch {
+	case height > pictureTall && height >= longPicture*width:
+		return logPreviewHeight
+	case max(width, height) >= largePictureEdge:
+		if height >= width {
+			return logPreviewHeight
+		}
+		return largePreviewHeight
+	}
+	return 0
+}
+
+// pictureSize aligns a pair without stretching a small picture. A failed
+// or loading picture takes the height of its neighbor, with room for Reload.
 func pictureSize(row float32, made []*thumbnail, n int) (float32, float32) {
-	room, source := pictureRoom(row, len(made)), made[n].source.Get()
-	if source == nil {
-		if beside := pictureBeside(row, made, n); beside > 0 {
+	room := pictureRoom(row, len(made))
+	p := made[n]
+	width, height := p.fit(room)
+	beside := pictureBeside(row, made, n)
+	if p.source.Get() == nil {
+		if beside > 0 {
 			return room, max(beside, reloadHeight)
 		}
-	}
-	width, height := pictureFit(room, pictureWidth, pictureHeight, source)
-	if source == nil && made[n].failed.Get() {
-		height = reloadHeight
+		if p.failed.Get() {
+			height = reloadHeight
+		}
+	} else if beside >= reloadHeight && height > beside {
+		// Shrink a whole picture proportionally. Only a preview can be cut.
+		if p.cropHeight == 0 {
+			width *= beside / height
+		}
+		height = beside
 	}
 	return width, height
 }
 
-// pictureBeside is how high the picture that shares a row with the nth shows, or
-// 0 when there is none, or none yet.
+// pictureBeside returns zero for an unpaired picture or a neighbor not yet loaded.
 func pictureBeside(row float32, made []*thumbnail, n int) float32 {
-	// The two of a row are an even one and the odd one after it.
 	other := n ^ 1
-	if pictureColumns(row, len(made)) == 1 || other >= len(made) {
+	if pictureColumns(row, len(made)) == 1 || other >= len(made) || made[other].source.Get() == nil {
 		return 0
 	}
-	source := made[other].source.Get()
-	if source == nil {
-		return 0
-	}
-	_, height := pictureFit(pictureRoom(row, len(made)), pictureWidth, pictureHeight, source)
+	_, height := made[other].fit(pictureRoom(row, len(made)))
 	return height
+}
+
+func (p *thumbnail) fit(room float32) (float32, float32) {
+	if bitmap, ok := p.source.Get().(*ui.Bitmap); ok {
+		w, h := bitmap.Size()
+		return pictureFit(room, float32(w), float32(h), p.cropHeight)
+	}
+	return pictureFit(room, pictureWidth, pictureHeight, 0)
 }
 
 // picture builds one picture of a reply at size, with its words under it no wider
@@ -189,7 +217,7 @@ func (r *replyReferences) picture(shot reference, picture *thumbnail, room func(
 				OnClick(func() { r.h.preview(shot.file, 0) }).
 				ContextMenu(func(m *ui.Menu) { r.h.referenceMenu(r.c, m, shot, timeline.ItemReply) }).
 				Children(func() {
-					ui.Show(func() bool { return thumb.Get() != nil }, func() { pictureOf(thumb, radiusShot) }, func() {
+					ui.Show(func() bool { return thumb.Get() != nil }, func() { pictureOf(thumb, ui.Cover) }, func() {
 						ui.Row().Style(filling, s.Justify(s.Center), s.Align(s.Center)).Children(func() { iconIn(shot.icon(), referenceInk, iconSize) })
 					})
 				})
@@ -200,12 +228,11 @@ func (r *replyReferences) picture(shot reference, picture *thumbnail, room func(
 	})
 }
 
-// pictureFit scales the decoded bitmap to the column, leaving the file read
-// and any orientation correction off the window thread.
-func pictureFit(room, width, height float32, made ui.ImageSource) (float32, float32) {
-	if bitmap, ok := made.(*ui.Bitmap); ok {
-		w, h := bitmap.Size()
-		width, height = float32(w), float32(h)
+// pictureFit limits height by shrinking a whole picture or cropping a preview.
+func pictureFit(room, width, height, crop float32) (float32, float32) {
+	if crop > 0 {
+		scale := min(1, room/width)
+		return width * scale, min(crop, height*scale)
 	}
 	scale := min(1, room/width, pictureTall/height)
 	return width * scale, height * scale

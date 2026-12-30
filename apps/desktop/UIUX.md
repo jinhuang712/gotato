@@ -114,14 +114,17 @@ On 2026-12-30 the maintainer chose [files in messages and drafts](prototype/part
 | B. References in place | Keep the name in the sentence with a blue-gray icon. Keep sent pictures above the question. |
 | C. Numbered group | Looking up the name interrupts reading. |
 
-**Proof**: 2026-12-13, offscreen in apps/desktop/window: its features verified offscreen (see their proofs); what a lit screen shows is the macOS v0.1.0 release's first run. On 2026-12-29, TestExchangesStandApart checked the spacing after a reply, a stopped Run and the final exchange. Light and dark offscreen snapshots showed the same gaps with the message bar visible. 2026-12-30. Offscreen light and dark windows showed the sent screenshot and local comparisons. TestAReferenceHasNoUnderline, TestADragOverAReferenceSelects, TestTheKeyboardOpensAReference, TestPicturesInListsAndTables and TestReferencesBeforeTheFirstMove checked links and pictures.
+On 2026-12-30 the maintainer chose the [top of large pictures](prototype/parts/picture-queue.html) for the conversation. A whole long log shrank to a narrow strip in the native window. The picture itself opens the complete file. Align the lower edges of a pair by shortening the cropped preview.
 
-**Files** (5):
+**Proof**: 2026-12-13, offscreen in apps/desktop/window: its features verified offscreen (see their proofs); what a lit screen shows is the macOS v0.1.0 release's first run. On 2026-12-29, TestExchangesStandApart checked the spacing after a reply, a stopped Run and the final exchange. Light and dark offscreen snapshots showed the same gaps with the message bar visible. 2026-12-30. Offscreen light and dark windows showed the sent screenshot and local comparisons. TestAReferenceHasNoUnderline, TestADragOverAReferenceSelects, TestTheKeyboardOpensAReference, TestPicturesInListsAndTables and TestReferencesBeforeTheFirstMove checked links and pictures. 2026-12-30. TestLongReplyPictureStartsAtTheTop, TestWideReplyPictureUsesTheColumn, TestLongReplyPictureLinesUpWithItsNeighbor and TestReplyCropIsLocalToTheReply cover top pixels, direct opening, two widths and the separate attachment cache. The native trial displayed the same two real replies about a 120-row log and a desktop screenshot, with direct access to the complete files.
+
+**Files** (6):
 
 - [conversation-gaps.html](<prototype/explorations/conversation-gaps.html>) (exploration)
 - [grid-motion.html](<prototype/explorations/grid-motion.html>) (prototype)
 - [message-files.html](<prototype/explorations/message-files.html>) (exploration)
 - [message-files.html](<prototype/parts/message-files.html>) (prototype)
+- [picture-queue.html](<prototype/parts/picture-queue.html>) (prototype)
 - [s2-conversation.html](<prototype/screens/s2-conversation.html>) (prototype)
 
 **Delivered by** (1):
@@ -606,11 +609,21 @@ The maintainer chose B on 2026-12-20. Compare the same draft in the three layout
 | B · Next step | Chosen | The label says when the message arrives and Stop stays in place. |
 | C · Three actions | Passed over | The extra row takes space from the conversation. |
 
+On 2026-12-30 the maintainer chose [larger queued thumbnails](prototype/parts/picture-queue.html) after comparing the [queue layouts](prototype/explorations/picture-queue.html) and two native window trials.
+
+| Layout | Verdict |
+| --- | --- |
+| A · Names | Repeating file names leaves less space for the message. |
+| B · Compact | The small pictures make similar covers hard to distinguish. |
+| C · Larger thumbnails | Chosen. Show the pictures in order under a quiet heading and rule. Keep names in tooltips. |
+
 **Proof**: 2026-12-22, offscreen window against a real Daemon with a played model, three times with -race. The four tests of a Run in flight drive the queue, Edit, Remove, Stop and Restore draft. Offscreen, TestStopStaysPutWhileTyping, TestNextStepAndItsMenu, TestTabMovesThroughTheComposer, TestNextStepLeavesRoomForThePlanModel and TestEveryDroppedMessageComesBack.
 
-**Files** (2):
+**Files** (4):
 
 - [composer-send.html](<prototype/explorations/composer-send.html>) (exploration)
+- [picture-queue.html](<prototype/explorations/picture-queue.html>) (exploration)
+- [picture-queue.html](<prototype/parts/picture-queue.html>) (prototype)
 - [queue-and-send-menu.html](<prototype/parts/queue-and-send-menu.html>) (prototype)
 
 **Draws** (2):

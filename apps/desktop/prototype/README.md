@@ -12,14 +12,14 @@ The window and [UIUX.md](../specs/UIUX.md) are ahead of these pages since 2026-1
 <a id="desktop-prototype-readme-layout"></a>
 ## Layout
 
-37 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
+38 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
 
 ```text
 prototype/
 ├── index.html    the directory: one link per page
 ├── assets/       tokens.css (colors and sizes), app.css and views.css (components), proto.css and proto.js (the page around them)
 ├── screens/      20 pages, including Progress, Changed files, Background tasks, Cost, Cache, Speed and the standalone request ledger
-├── parts/        7 pages, one component or group of components per page, in every state it has
+├── parts/        8 pages, one component or group of components per page, in every state it has
 ├── menus/        3 pages: the OS menu bar, the popovers, the right-click menus
 └── states/       7 pages, one state machine per page
 ```
@@ -74,6 +74,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [parts/code-colors.html](parts/code-colors.html) | Code colors | Reply and expanded read in both themes. [Compare palettes](explorations/code-colors.html) | `CP10` | wireframe |
 | [parts/stream-notices.html](parts/stream-notices.html) | Stream notices | Thinking, a cut-off reply, notices, compaction, how a Run ends | `CP5, CP8` | wireframe |
 | [parts/progress-view.html](parts/progress-view.html) | ProgressView | Active, blocked, reconciled and [completed](parts/progress-view.html#finished) | `CP8` | wireframe |
+| [parts/picture-queue.html](parts/picture-queue.html) | Pictures in replies and the queue | Cropped previews and [three queue layouts](explorations/picture-queue.html) | `CP8` | wireframe |
 | [parts/queue-and-send-menu.html](parts/queue-and-send-menu.html) | QueueBar, RunControls and SendModeMenu | Queued, full, dropped, and the controls of a Run ([compare layouts](explorations/composer-send.html)) | `CP8` | wireframe |
 
 <a id="desktop-prototype-readme-menus"></a>

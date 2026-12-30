@@ -55,7 +55,7 @@ func TestThePlaceOfAPicture(t *testing.T) {
 		t.Errorf("the room is %v, %v and %v", two, narrow, one)
 	}
 	for _, c := range [][5]float32{{660, 80, 40, 80, 40}, {300, 1200, 600, 300, 150}, {660, 400, 640, 200, pictureTall}} {
-		if w, h := pictureFit(c[0], c[1], c[2], nil); w != c[3] || h != c[4] {
+		if w, h := pictureFit(c[0], c[1], c[2], 0); w != c[3] || h != c[4] {
 			t.Errorf("%v by %v in %v shows at %v by %v", c[1], c[2], c[0], w, h)
 		}
 	}
@@ -355,5 +355,80 @@ func TestPicturesOfOneNameShowTheirFolders(t *testing.T) {
 		if got := k.tt.Clipboard(); got != path {
 			t.Errorf("Copy path gave %q, want %q", got, path)
 		}
+	}
+}
+
+// A log still opens the original file. Its thumbnail shows the beginning,
+// without a second link for the same picture after a hard line break.
+func TestLongReplyPictureStartsAtTheTop(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "logs.png")
+	if err := os.WriteFile(path, []byte(bandedPNG(t, 720, 2400, 180)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	k := newReferenceTalk(t, dir)
+	k.asks("Read the report")
+	k.answers("Report:  \n![logs.png](logs.png)")
+	k.untilPictured()
+	at := k.pictured("logs.png")
+	if at.W != columnWidth || math.Round(float64(at.H)) != 190 || k.isLink("logs.png") {
+		t.Errorf("log at %v, duplicate link: %t", at, k.isLink("logs.png"))
+	}
+	if got := k.tt.Image().RGBAAt(int(at.X+at.W/2), int(at.Y+15)); got != teal {
+		t.Errorf("start of log shows %v, want %v", got, teal)
+	}
+	k.tt.ClickAt(middle(at))
+	k.wantPreviewed("on the log", "logs.png:0")
+}
+
+func TestWideReplyPictureUsesTheColumn(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"desk.png": {X: 1440, Y: 900}})
+	k.answers("![Desktop](desk.png)")
+	k.untilPictured()
+	at := k.pictured("desk.png")
+	if at.W != columnWidth || math.Round(float64(at.H)) != 212 || !k.tt.HasExactText("Desktop") {
+		t.Errorf("large screenshot at %v", at)
+	}
+}
+
+func TestLongReplyPictureLinesUpWithItsNeighbor(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"log.png": {X: 450, Y: 1500}, "cover.png": {X: 840, Y: 474}})
+	k.answers("![Log](log.png) ![Cover](cover.png)")
+	k.untilPictured()
+	for _, width := range []float32{rigWidth, 560} {
+		k.tt.Resize(width, rigHeight)
+		k.rest()
+		log, cover := k.pictured("log.png"), k.pictured("cover.png")
+		if log.Y != cover.Y || log.W != cover.W || log.H != cover.H || math.Abs(float64(cover.H-cover.W*474/840)) > 1 {
+			t.Errorf("at %g, log %v and cover %v", width, log, cover)
+		}
+	}
+}
+
+func TestPictureLinksInProseRemain(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"cover.png": {X: 120, Y: 80}})
+	k.answers("Check ![cover.png](cover.png) before release.")
+	k.untilPictured()
+	if !k.isLink("cover.png") {
+		t.Error("inline name lost its link")
+	}
+	k.pictured("cover.png")
+}
+
+// Adding a cropped log to a follow-up must not give the draft or the sent
+// picture a cropped bitmap, even when the reply has already filled the cache.
+func TestReplyCropIsLocalToTheReply(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"log.png": {X: 400, Y: 2000}})
+	k.answers("![](log.png)")
+	k.untilPictured()
+	file := contract.Attachment{Label: "Image #1", Path: filepath.Join(k.dir, "log.png")}
+	f := handed{Attachment: file, key: keyOf(file)}
+	full := k.app.thumbs.of(f)
+	k.until("the attachment thumbnail", func() bool { return full.Peek() != nil })
+	if w, h := ui.ImageSize(full.Peek()); h != 5*w {
+		t.Errorf("attachment lost its proportions: %g by %g", w, h)
+	}
+	if got := k.pictured("log.png"); got.W != 400 || math.Round(float64(got.H)) != 190 {
+		t.Errorf("reply changed to %v", got)
 	}
 }

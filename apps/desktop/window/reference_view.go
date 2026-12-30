@@ -213,7 +213,9 @@ func (w *referenceWriter) write(r reference, name string) {
 		w.out.WriteString("![" + r.label + "](<" + r.dest() + ">)")
 		return
 	}
-	w.out.WriteString(r.link(name))
+	if r.under == 0 || r.label != "" || !w.imageLine(r) {
+		w.out.WriteString(r.link(name))
+	}
 	if r.under > 0 {
 		picture := "![](<" + r.dest() + ">)"
 		w.underAt = r.under
@@ -221,6 +223,14 @@ func (w *referenceWriter) write(r reference, name string) {
 			w.under = append(w.under, picture)
 		}
 	}
+}
+
+// A picture on its own line after a hard or soft break already opens
+// the file. Keep links in prose, but don't repeat the filename above it.
+func (w *referenceWriter) imageLine(r reference) bool {
+	start := strings.LastIndexByte(w.src[:r.start], '\n') + 1
+	after, _, _ := strings.Cut(w.src[r.end:], "\n")
+	return strings.TrimSpace(w.src[start:r.start]) == "" && strings.TrimSpace(after) == ""
 }
 
 func (w *referenceWriter) flush() {
