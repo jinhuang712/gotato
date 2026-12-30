@@ -79,7 +79,13 @@ jobs:
           - name: runtime-core
             run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
           - name: runtime-host
-            run: go test -race ./runtime/host/...
+            # Many of these tests wait, so more of them run at once than there are
+            # cores. The one of large images reads megabytes in one goroutine,
+            # which only the race detector makes slow.
+            run: >-
+              scripts/at-once.sh
+              "go test -race -parallel 8 ./runtime/host/... -skip '^TestARunThatViewsManyLargeImagesGoesOn$'"
+              "go test ./runtime/host -run '^TestARunThatViewsManyLargeImagesGoesOn$'"
           - name: runtime-workload-a
             run: go test -race ./internal/workload -run '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep)$'
           - name: runtime-workload-b

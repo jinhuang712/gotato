@@ -28,10 +28,15 @@ jobs:
         include:
           - name: race
             # Compiles the packages and their tests, and links and runs none.
+            # The rest is what a test job builds without the race detector.
             run: |
               for module in models . adapters/http adapters/mcp bench/refservice eval harness harness/cmd; do
                 go -C "$module" list -race -export -test -deps ./... >/dev/null
               done
+              go list -export -test -deps ./runtime/host >/dev/null
+              go -C harness list -export -deps ./client/testdata/daemon >/dev/null
+              go -C harness/cmd list -export -deps ./gotato >/dev/null
+              go -C bench/refservice list -export -deps -trimpath . >/dev/null
           - name: lint
             run: scripts/check.sh --lint-only
     steps:

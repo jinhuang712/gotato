@@ -70,10 +70,10 @@ failed=0
 
 # step NAME CMD...: run CMD, and print its output only when it fails.
 step() {
-  local name=$1 out
+  local name=$1 out began=$SECONDS
   shift
   if out=$("$@" 2>&1); then
-    echo "ok    $name"
+    echo "ok    $name  $((SECONDS - began))s"
   else
     echo "FAIL  $name"
     sed 's/^/      /' <<<"$out"
@@ -123,14 +123,14 @@ skip() {
 
 # lint NAME: golangci-lint, skipped when missing or too old for the module.
 lint() {
-  local out
+  local out began=$SECONDS
   if ! command -v golangci-lint >/dev/null 2>&1; then
     skip "$1" "not installed"
     return
   fi
   # Each checkout lints with a cache of its own, so two may lint at once.
   if out=$(golangci-lint run --allow-parallel-runners ./... 2>&1); then
-    echo "ok    $1 golangci-lint"
+    echo "ok    $1 golangci-lint  $((SECONDS - began))s"
   elif grep -q 'used to build golangci-lint is lower than the targeted Go version' <<<"$out"; then
     skip "$1" "built with an older Go than the module targets"
   else
