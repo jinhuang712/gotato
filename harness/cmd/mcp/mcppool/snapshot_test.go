@@ -126,7 +126,10 @@ func TestPinIsOneSnapshotWhileServersChange(t *testing.T) {
 	for range rounds {
 		sets, release := p.Pin()
 		for _, set := range sets {
-			held := set.(*toolSet)
+			held, ok := set.(*toolSet)
+			if !ok {
+				t.Fatalf("a Run holds a %T, want a *toolSet", set)
+			}
 			if (held.def.Command == "one") != slices.Equal(held.disabled, []string{"x"}) {
 				t.Errorf("a Run holds %q with the tools %q turned off", held.def.Command, held.disabled)
 			}

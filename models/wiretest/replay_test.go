@@ -188,8 +188,11 @@ func TestGeminiThoughtSignaturesMustBeReplayedInTheToolLoop(t *testing.T) {
 	if thoughtPart == nil || callPart == nil || callPart["thoughtSignature"] == nil {
 		t.Fatalf("stream: %s", first.body)
 	}
+	call, ok := callPart["functionCall"].(map[string]any)
+	if !ok {
+		t.Fatalf("the call is %v", callPart["functionCall"])
+	}
 	next := func(parts ...any) reply {
-		call := callPart["functionCall"].(map[string]any)
 		response := map[string]any{"id": call["id"], "name": "echo", "response": map[string]any{"output": "from-tool"}}
 		return post(t, srv, apis[3].path, nil, apis[3].body("x", map[string]any{
 			"tools": tool,

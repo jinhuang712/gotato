@@ -22,8 +22,14 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// newDetachDesk is two Daemons on one data directory that know each other.
-func newDetachDesk(t *testing.T) (a, b *detachRig) {
+// deskDir is a data directory that a few Daemons share, each on a socket of its
+// own in run.
+type deskDir struct {
+	t         *testing.T
+	data, run string
+}
+
+func newDeskDir(t *testing.T) deskDir {
 	t.Helper()
 	// A socket's path has a limit that t.TempDir passes.
 	run, err := os.MkdirTemp("/tmp", "gd")
@@ -31,23 +37,30 @@ func newDetachDesk(t *testing.T) (a, b *detachRig) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(run) })
-	dir := t.TempDir()
-	return newDeskDaemon(t, dir, run, "a", nil, "b"), newDeskDaemon(t, dir, run, "b", nil, "a")
+	return deskDir{t: t, data: t.TempDir(), run: run}
 }
 
-// newDeskDaemon is a Daemon on the data directory dir, on the socket own in run,
-// that knows the others there.
-func newDeskDaemon(t *testing.T, dir, run, own string, pins Registry, others ...string) *detachRig {
+// newDetachDesk is two Daemons on one data directory that know each other.
+func newDetachDesk(t *testing.T) (a, b *detachRig) {
+	t.Helper()
+	dir := newDeskDir(t)
+	return dir.daemon("a", nil, "b"), dir.daemon("b", nil, "a")
+}
+
+// daemon is a Daemon of the directory, on the socket own, that knows the others
+// there.
+func (dir deskDir) daemon(own string, pins Registry, others ...string) *detachRig {
+	t := dir.t
 	t.Helper()
 	for i, other := range others {
-		others[i] = filepath.Join(run, other)
+		others[i] = filepath.Join(dir.run, other)
 	}
 	tasks := &fakeTasks{}
 	d := newDetachRig(t, func(c *testConfig) {
-		c.DataDir, c.Tasks, c.Registry = dir, tasks, pins
+		c.DataDir, c.Tasks, c.Registry = dir.data, tasks, pins
 		c.Peers = func() []string { return others }
 	})
-	listener, err := net.Listen("unix", filepath.Join(run, own))
+	listener, err := net.Listen("unix", filepath.Join(dir.run, own))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,13 +243,7 @@ func TestTwoDaemonsThatStayGiveAReportOnce(t *testing.T) {
 	for name, failure := range map[string]error{"the first gives it": nil, "the first cannot": errors.New("no pin")} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			// A socket's path has a limit that t.TempDir passes.
-			run, err := os.MkdirTemp("/tmp", "gt")
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = os.RemoveAll(run) })
-			dir := t.TempDir()
+			dir := newDeskDir(t)
 			var parent atomic.Pointer[string]
 			var held atomic.Bool
 			giving, proceed := make(chan string, 1), make(chan struct{})
@@ -252,10 +259,10 @@ func TestTwoDaemonsThatStayGiveAReportOnce(t *testing.T) {
 				})
 			}
 			stay := map[string]*detachRig{
-				"a": newDeskDaemon(t, dir, run, "a", holds("a"), "b", "went"),
-				"b": newDeskDaemon(t, dir, run, "b", holds("b"), "a", "went"),
+				"a": dir.daemon("a", holds("a"), "b", "went"),
+				"b": dir.daemon("b", holds("b"), "a", "went"),
 			}
-			went := newDeskDaemon(t, dir, run, "went", nil, "a", "b")
+			went := dir.daemon("went", nil, "a", "b")
 			goOn := sync.OnceFunc(func() { close(proceed) })
 			t.Cleanup(goOn)
 			id := went.create(t.TempDir()).ID
@@ -294,7 +301,7 @@ func TestTwoDaemonsThatStayGiveAReportOnce(t *testing.T) {
 			if got := stay[other].callbacks(id); !slices.Equal(got, []string{child}) {
 				t.Errorf("the parent read the reports of %q, want that of %s once", got, child)
 			}
-			if _, err := os.Stat(filepath.Join(dir, scopeLockDir, "report-"+fsname.Encode(child)+".lock")); err != nil {
+			if _, err := os.Stat(filepath.Join(dir.data, scopeLockDir, "report-"+fsname.Encode(child)+".lock")); err != nil {
 				t.Errorf("the lock of the report: %v", err)
 			}
 		})

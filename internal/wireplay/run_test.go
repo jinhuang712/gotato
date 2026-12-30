@@ -207,7 +207,7 @@ func TestTheUsageOfAReplySentAgainCountsForTheRun(t *testing.T) {
 				t.Errorf("the second reply says it used %+v, and its provider said nothing", own)
 			}
 			for _, event := range recorder.OfKind(core.EventKindTurnEnded) {
-				if turn := event.(core.TurnEnded); turn.Usage != used {
+				if turn, ok := event.(core.TurnEnded); !ok || turn.Usage != used {
 					t.Errorf("the Turn says it used %+v, want %+v", turn.Usage, used)
 				}
 			}

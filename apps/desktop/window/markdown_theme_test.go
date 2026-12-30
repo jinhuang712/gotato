@@ -36,19 +36,15 @@ var approvedInks = []struct {
 	{"#a33943", "#f29498", []syntax.TokenKind{syntax.TokenDeleted, syntax.TokenInvalid}},
 }
 
-// inksOf are the approved colors of one appearance, by the kind of token.
-func inksOf(dark bool) map[syntax.TokenKind]s.Color {
-	inks := map[syntax.TokenKind]s.Color{}
+// inksByKind are the approved colors by the kind of token, in Light and in Dark.
+func inksByKind() (light, dark map[syntax.TokenKind]s.Color) {
+	light, dark = map[syntax.TokenKind]s.Color{}, map[syntax.TokenKind]s.Color{}
 	for _, ink := range approvedInks {
-		hex := ink.light
-		if dark {
-			hex = ink.dark
-		}
 		for _, kind := range ink.kinds {
-			inks[kind] = s.Hex(hex)
+			light[kind], dark[kind] = s.Hex(ink.light), s.Hex(ink.dark)
 		}
 	}
-	return inks
+	return light, dark
 }
 
 // Every kind of token has its approved color in both appearances, a keyword
@@ -87,10 +83,14 @@ func TestCodeHasTheApprovedColors(t *testing.T) {
 // unfolded read shows it, and on the ground of a reply's code block, also under
 // the marks of the find field.
 func TestTheColorsOfCodeAreReadable(t *testing.T) {
-	for name, l := range map[string]*look{"light": lightColors, "dark": darkColors} {
+	light, dark := inksByKind()
+	for name, l := range map[string]struct {
+		*look
+		inks map[syntax.TokenKind]s.Color
+	}{"light": {lightColors, light}, "dark": {darkColors, dark}} {
 		for on, ground := range map[string]s.Color{"the canvas": l.canvas, "a code block": l.fill.Over(l.canvas)} {
 			for under, mark := range map[string]s.Color{"no mark": ground, "a match": l.found.Over(ground), "the current match": l.foundNow.Over(ground)} {
-				for kind, ink := range inksOf(l == darkColors) {
+				for kind, ink := range l.inks {
 					if got := contrast(ink, mark); got < readable {
 						t.Errorf("%s: kind %d on %s under %s has a contrast of %.2f", name, kind, on, under, got)
 					}
@@ -183,7 +183,10 @@ func codeBoxes(t *testing.T, tt *ui.Tester, lang, code string) map[string]*image
 		if !ok {
 			t.Fatalf("no code of the %s in %q", path, tt.Texts())
 		}
-		boxes[path] = img.SubImage(image.Rect(int(box.X)*snapScale, int(box.Y)*snapScale, int(box.X+box.W)*snapScale, int(box.Y+box.H)*snapScale)).(*image.RGBA)
+		part := img.SubImage(image.Rect(int(box.X)*snapScale, int(box.Y)*snapScale, int(box.X+box.W)*snapScale, int(box.Y+box.H)*snapScale))
+		if boxes[path], ok = part.(*image.RGBA); !ok {
+			t.Fatalf("the code of the %s is a %T", path, part)
+		}
 	}
 	return boxes
 }
@@ -215,8 +218,8 @@ func TestCodeIsDrawnInTheApprovedColors(t *testing.T) {
 	if len(kinds) < 10 {
 		t.Fatalf("the sample has only %d kinds of tokens", len(kinds))
 	}
-	for _, dark := range []bool{false, true} {
-		approved := inksOf(dark)
+	inLight, inDark := inksByKind()
+	for dark, approved := range map[bool]map[syntax.TokenKind]s.Color{false: inLight, true: inDark} {
 		for path, img := range codeBoxes(t, codeTester(t, file, "go", codeSample, dark), "go", codeSample) {
 			drawn := inksIn(img)
 			for kind := range kinds {

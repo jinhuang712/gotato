@@ -109,13 +109,13 @@ func TestHeartbeatCommentsResetIdleTimeout(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.WriteHeader(http.StatusOK)
-		flusher := w.(http.Flusher)
-		flusher.Flush()
+		out := http.NewResponseController(w)
+		_ = out.Flush()
 		// Send keepalive comments every 40ms across 240ms (> 120ms idle limit).
 		for range 6 {
 			time.Sleep(40 * time.Millisecond)
 			_, _ = io.WriteString(w, ": ping\n\n")
-			flusher.Flush()
+			_ = out.Flush()
 		}
 		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"alive\"}}]}\n\n")
 		_, _ = io.WriteString(w, "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n")

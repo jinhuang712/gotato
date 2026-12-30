@@ -97,7 +97,10 @@ func TestATaskThatDoesNotEndKeepsItsScratchpad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shell := s.backend.background.(*localShell)
+	shell, ok := s.backend.background.(*localShell)
+	if !ok {
+		t.Fatalf("the background tasks run in a %T, want a *localShell", s.backend.background)
+	}
 	info, log, err := shell.newTask(testSession, "sleep 60", scratch)
 	if err != nil {
 		t.Fatal(err)
