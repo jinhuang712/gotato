@@ -197,10 +197,11 @@ func (h *Harness) deleteHelper(ctx context.Context, from http.Header, parent, he
 		}
 	}
 	err := h.runner.DeleteSession(ctx, helper)
+	removed := err == nil
 	if models.IsCode(err, host.CodeNotWriter) {
-		err = h.deleteElsewhere(ctx, from, parent, helper)
+		removed, err = h.deleteElsewhere(ctx, from, parent, helper)
 	}
-	if err == nil {
+	if removed {
 		h.sched.cancelForParent(helper)
 	}
 	return err

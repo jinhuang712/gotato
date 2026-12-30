@@ -31,7 +31,7 @@ type downLiveness struct {
 
 	down atomic.Pointer[error]
 	// asked is told of each answer about an Instance before it is given.
-	asked atomic.Pointer[func()]
+	asked atomic.Pointer[func(context.Context)]
 }
 
 func (l *downLiveness) Instance(ctx context.Context, id string) (store.InstanceState, error) {
@@ -40,7 +40,7 @@ func (l *downLiveness) Instance(ctx context.Context, id string) (store.InstanceS
 	}
 	state, err := l.splitLiveness.Instance(ctx, id)
 	if told := l.asked.Load(); told != nil {
-		(*told)()
+		(*told)(ctx)
 	}
 	return state, err
 }

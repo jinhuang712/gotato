@@ -280,6 +280,46 @@ func (c *deleteCluster) holdHelper(t *testing.T, id string) *store.Writer {
 	return writer
 }
 
+// A helper can be released and detached after the parent was listed but
+// before the deleting Daemon finds the new writer.
+func TestCleanupSkipsAHelperDetachedDuringLookup(t *testing.T) {
+	t.Parallel()
+	c, _ := newHookedCluster(t, true)
+	id := c.writer.stores(t, map[string]string{contract.SessionParent: c.parent, contract.SessionSpawnMode: contract.SpawnModeNotify})
+	planned, err := c.other.h.sched.add(&schedule.Entry{
+		Kind: contract.ScheduleKindOnce, Prompt: "later", Mode: contract.SpawnModeNotify, ParentSession: id, NextRunAt: time.Now().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The writer commits a detach while the first delete looks it up.
+	writer := c.holdHelper(t, id)
+	// Ignore background liveness checks from either Daemon.
+	type cleanupKey struct{}
+	ctx := context.WithValue(t.Context(), cleanupKey{}, true)
+	detach := func(lookup context.Context) {
+		if lookup.Value(cleanupKey{}) == nil {
+			return
+		}
+		c.liveness.asked.Store(nil)
+		writer.Record().Set(contract.SessionSpawnMode, contract.SpawnModeDetach)
+		if err := writer.Release(t.Context()); err != nil {
+			t.Error(err)
+		}
+	}
+	c.liveness.asked.Store(&detach)
+	if err := c.other.h.deleteHelper(ctx, nil, c.parent, id); err != nil {
+		t.Fatal(err)
+	}
+	if still, err := c.writer.h.isStillHelperOf(t.Context(), c.parent, id); err != nil || still {
+		t.Fatalf("want an independent Session, got helper=%v, err=%v", still, err)
+	}
+	items, err := c.other.h.sched.book.Read()
+	if err != nil || items[planned.ID] == nil {
+		t.Fatalf("missing schedule of the detached Session: %v", err)
+	}
+}
+
 // An Instance may refuse to delete the helper it stopped since it has it no more, or
 // is at work on it once again. The helper goes all the same.
 func TestAHelperThatIsHeldForAMomentElsewhereGoes(t *testing.T) {
@@ -304,7 +344,7 @@ func TestAHelperThatIsHeldForAMomentElsewhereGoes(t *testing.T) {
 		writer := c.holdHelper(t, helper)
 		// The Runner asks who holds the helper, and the Harness where that one is.
 		var asks atomic.Int32
-		told := func() {
+		told := func(context.Context) {
 			if asks.Add(1) == 2 {
 				_ = writer.Release(context.Background())
 			}

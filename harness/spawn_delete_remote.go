@@ -43,30 +43,36 @@ func (h *Harness) helperPlace(ctx context.Context, id string, look *instanceLook
 }
 
 // deleteElsewhere has the Instance that holds the helper id of the deleted Session
-// parent stop and delete it.
-func (h *Harness) deleteElsewhere(ctx context.Context, from http.Header, parent, id string) error {
+// parent stop and delete it. It reports whether the helper was deleted.
+func (h *Harness) deleteElsewhere(ctx context.Context, from http.Header, parent, id string) (bool, error) {
 	// [OWNERSHIP] another Daemon may have begun to run it since the last look, and only a look tells its socket.
 	h.lookFresh(ctx)
 	to, err := h.helperPlace(ctx, id, h.newInstanceLook())
 	if err != nil {
-		return err
+		return false, err
+	}
+	// [OWNERSHIP] the previous writer may have detached it during the lookup.
+	if still, err := h.isStillHelperOf(ctx, parent, id); err != nil || !still {
+		return false, err
 	}
 	if to.isHere() {
 		// It was let go meanwhile.
-		return h.runner.DeleteSession(ctx, id)
+		err = h.runner.DeleteSession(ctx, id)
+		return err == nil, err
 	}
 	if err := askFor(ctx, to, http.MethodPost, routeOf(contract.RuntimeRouteAbort, id), from); err != nil && !isEnding(err) {
 		// [DATA-LOSS] it may go on there, and is not deleted at work.
-		return fmt.Errorf("harness: stop a helper: %w", err)
+		return false, fmt.Errorf("harness: stop a helper: %w", err)
 	}
 	if err := h.awaitRest(ctx, id); err != nil {
-		return err
+		return false, err
 	}
 	if still, err := h.isStillHelperOf(ctx, parent, id); err != nil || !still {
-		return err
+		return false, err
 	}
 	// [DATA-LOSS] asked once: an answer that is lost may hide that it was done, and somebody may have made the ID anew since.
-	return askFor(ctx, to, http.MethodDelete, routeOf(contract.RuntimeRouteSession, id), from)
+	err = askFor(ctx, to, http.MethodDelete, routeOf(contract.RuntimeRouteSession, id), from)
+	return err == nil, err
 }
 
 // isEnding reports whether the refusal err of a stop leaves no Run that goes on:
