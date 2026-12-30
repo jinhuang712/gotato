@@ -1,7 +1,10 @@
 package window
 
 import (
+	"context"
+	"image"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -46,8 +49,7 @@ func TestEveryWayToAFile(t *testing.T) {
 	d.until("the change", "Comment on old line 18")
 }
 
-// A file outside the conversation's folder shows alone, and what is no text opens in
-// the app the system picks for it.
+// A file outside the conversation's folder shows alone.
 func TestAFileOutsideTheFolder(t *testing.T) {
 	d := newDeskRig(t)
 	d.app.panes.close()
@@ -56,11 +58,41 @@ func TestAFileOutsideTheFolder(t *testing.T) {
 	d.app.previewFile(fileAt(other), 0)
 	d.until("the file", "package other")
 	d.saysNone("Folder", "Toggle files")
+}
+
+// A picture shows on the page with its size, and none of the controls over a text. An
+// office document opens in its app from a card, and from the tree the system draws its
+// first page.
+func TestFilesThatAreNoText(t *testing.T) {
+	d := newDeskRig(t)
 	var opened []string
 	d.app.opener.open = func(path string) { opened = append(opened, path) }
-	picture := filepath.Join(d.root, "shot.png")
-	d.app.viewChange(picture)
-	if len(opened) != 1 || opened[0] != picture {
-		t.Errorf("a picture opened %q", opened)
+	d.app.cfg.Preview = func(context.Context, string, int) (image.Image, error) {
+		return image.NewRGBA(image.Rect(0, 0, 60, 80)), nil
 	}
+	d.app.thumbs.preview = d.app.cfg.Preview
+	texts := []string{"Code", "Inline", "Below line", "Compare with HEAD"}
+	picture := writeVersion(t, d.root, "shot.png", string(pngOf(t, 1200, 300, teal)))
+	d.app.previewFile(fileAt(picture), 0)
+	d.until("the size of the picture", "1,200 × 300")
+	d.saysAll("Toggle files", "Folder", "Actual size", "shot.png, file")
+	d.saysNone(texts...)
+	report := writeVersion(t, d.root, "report.docx", "x")
+	d.app.viewChange(report)
+	d.until("the picture stays", "1,200 × 300")
+	if !slices.Equal(opened, []string{report}) {
+		t.Errorf("the system opened %q", opened)
+	}
+	d.app.panes.close()
+	d.app.viewCode(picture, 0)
+	d.until("the new file in the tree", "report.docx, file")
+	d.k.click("report.docx, file")
+	d.until("the first page", "First page")
+	d.saysNone(texts...)
+	d.k.click("Open in default app")
+	d.k.until("the app", func() bool { return len(opened) == 2 })
+	d.k.click("handler.go, changed")
+	d.until("the change", "Comment on old line 18")
+	d.saysAll(texts...)
+	d.saysNone("First page", "Open in default app")
 }

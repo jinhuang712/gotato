@@ -79,17 +79,35 @@ func TestTheFilesHide(t *testing.T) {
 	d.saysNone("Changed")
 }
 
-// A page of Markdown shows as it is written, for a comment on a line, and laid out.
+// A page of Markdown shows laid out, and as it is written with Code and at
+// a line.
 func TestMarkdownOnThePage(t *testing.T) {
 	d := newDeskRig(t)
+	written, laidOut := func() bool { return d.shows("# Harbor") }, func() bool { return !d.shows("# Harbor") && d.shows("Takes the orders of a shop.") }
 	d.k.click("README.md, read")
-	d.until("the source", "# Harbor")
-	d.k.click("View rendered")
-	d.k.until("the page laid out", func() bool { return !d.shows("# Harbor") && d.shows("Takes the orders of a shop.") })
-	d.k.click("View source")
-	d.until("the source", "# Harbor")
-	d.k.click("View rendered")
+	d.k.until("the page laid out", laidOut)
+	d.wantWay("a page of Markdown", "Preview")
+	d.k.click("Code")
+	d.k.until("the source", written)
+	d.wantWay("its source", "Code")
+	d.k.click("Preview")
+	d.k.until("the page laid out again", laidOut)
 	d.k.click("go.mod, file")
 	d.until("the next file", "module harbor")
-	d.saysNone("View rendered", "View source")
+	d.saysNone("Preview")
+	d.app.viewCode(filepath.Join(d.root, "README.md"), 3)
+	d.k.until("the line in the source", written)
+	d.saysAll("Line 3")
+	notes := filepath.Join(d.root, "NOTES.md")
+	d.k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: notes, Content: "# Notes\n"}, map[string]string{contract.MetaPath: writeVersion(t, d.root, "NOTES.md", "# Notes\n"), contract.MetaAdded: "1", contract.MetaCreated: "true"})
+	d.k.rest()
+	d.k.click("NOTES.md, new")
+	d.until("what changed", "# Notes")
+	d.wantWay("a page that changed, after the source of another", "Inline")
+	d.k.click("Preview")
+	d.k.until("the changed page laid out", func() bool { return !d.shows("# Notes") && d.shows("Notes") })
+	d.wantWay("a changed page as it reads", "Preview")
+	d.k.click("Code")
+	d.until("its source", "# Notes")
+	d.wantWay("the source of a changed page", "Code")
 }

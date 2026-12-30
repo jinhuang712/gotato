@@ -30,6 +30,7 @@ const (
 var (
 	iconCompare = icon(`<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="3.5" r="1.7"/><path d="M4 5.2v5.6M12 5.2V7c0 3-2 5.5-6.3 5.5"/>`)
 	iconTree    = icon(`<path d="M2.8 3.2h4M4.8 3.2v8.6h2.7M4.8 7.6h2.7"/><path d="M10 7.6h3.2M10 11.8h3.2"/>`)
+	iconLaidOut = icon(`<rect x="2.8" y="2.3" width="10.4" height="11.4" rx="2.2"/><path d="M5.6 5.4h2.6M5.6 8h4.8M5.6 10.6h4.8"/>`)
 	iconWayCode = icon(`<path d="M5.4 4.4 2 8l3.4 3.6M10.6 4.4 14 8l-3.4 3.6"/>`)
 	iconInline  = icon(`<rect x="2.8" y="2.3" width="10.4" height="11.4" rx="2.2"/><path d="M8 4.6v3M6.5 6.1h3M6.5 10.8h3"/>`)
 	iconPair    = icon(`<rect x="1.8" y="3" width="12.4" height="10" rx="2.2"/><path d="M8 3v10M4 8h1.8M10.2 8H12M11.1 7.1v1.8"/>`)
@@ -123,15 +124,23 @@ func (d *fileDesk) open(shown deskShown) {
 }
 
 // code builds the open file as it is on disk, with the lines that the conversation
-// changed marked. A picture or a page of Markdown shows as it does from a message.
+// changed marked. What is no text shows as it does from a message.
 func (d *fileDesk) code(shown deskShown) {
 	file := handed{Path: shown.path}
 	view := d.a.newFileView(&fileTarget{handed: file, line: d.seek.no})
-	view.source.Set(!d.rendered.Peek())
-	ui.Watch(d.rendered.Get, func(rendered, _ bool) { view.source.Set(!rendered) })
+	view.source = d.source
 	view.lines = &codeList{wraps: shown.wraps, notes: d.notes, place: d.placeOf(shown)}
+	if view.kind == filePDF {
+		view.place = view.lines.place
+	}
 	view.marked = func() map[int]bool { return d.texts.Get()[shown.path].markedLines() }
 	d.seek = lineSpot{}
+	d.file.Set(view)
+	ui.OnCleanup(func() {
+		if d.file.Peek() == view {
+			d.file.Set(nil)
+		}
+	})
 	view.page()
 }
 
@@ -173,15 +182,18 @@ func (d *fileDesk) fileLine(path string) {
 	})
 }
 
-// previewButton builds what the header offers for the open file: a page of Markdown
-// laid out, and the comparison with HEAD, which holds what changed outside the
-// conversation too.
+// previewButton builds what the header offers for the open file: what it does for any
+// file, and the comparison with HEAD, which holds what changed outside the conversation
+// too.
 func (d *fileDesk) previewButton() {
-	ui.Show(func() bool { return d.way() == wayCode && kindOfPath(d.path.Get()) == fileMarkdown }, func() {
-		swapButton(d.rendered, "View rendered", "View source")
+	ui.DynamicOn(d.file.Get, func(view *fileView) {
+		// The controls have the two ways to look at a page of Markdown.
+		if view != nil && view.kind != fileMarkdown {
+			view.previewButton()
+		}
 	})
 	ui.DynamicOn(d.path.Get, func(path string) {
-		if path == "" || reviewPath(d.root(path), path) == "" {
+		if path == "" || !ui.Untrack(d.written) || reviewPath(d.root(path), path) == "" {
 			return
 		}
 		ui.Show(d.head.Get, func() {
@@ -220,39 +232,82 @@ func (d *fileDesk) deskControls() []deskControl {
 			return 0
 		}
 	}
+	way := deskControl{"way", "How the file shows", []deskWay{
+		{"Code", iconWayCode, nil},
+		{"Inline", iconInline, func() bool { return !d.compares() }},
+		{"Side by side", iconPair, func() bool { return !d.compares() || !d.pairFits() }},
+	}, d.way, d.chooseWay}
+	if ui.Untrack(d.marked) {
+		way = d.withPreview(way)
+	}
 	return []deskControl{
-		{"way", "How the file shows", []deskWay{
-			{"Code", iconWayCode, nil},
-			{"Inline", iconInline, func() bool { return !d.compares() }},
-			{"Side by side", iconPair, func() bool { return !d.compares() || !d.pairFits() }},
-		}, d.way, d.chooseWay},
+		way,
 		{"all", "Which changes show", []deskWay{{"One file", iconOne, code}, {"All files", iconAll, code}}, flag(d.allShown), d.look.all.Set},
 		{"margin", "Where comments stand", []deskWay{
-			{"Below line", iconUnder, nil},
-			{"In margin", iconAside, func() bool { return !d.marginFits() }},
+			{"Below line", iconUnder, d.laidOut},
+			{"In margin", iconAside, func() bool { return d.laidOut() || !d.marginFits() }},
 		}, flag(d.notes.margin), d.look.margin.Set},
 	}
 }
 
-// controls builds the line over the code: the button of the files, and the controls. As
-// many of them as fit have the names of their choices, and the first keeps them the
-// longest.
+// withPreview puts the page of Markdown as it reads before the other ways. Only its own
+// code takes its place, so the choice says nothing of how other files show.
+func (d *fileDesk) withPreview(way deskControl) deskControl {
+	way.ways = append([]deskWay{{"Preview", iconLaidOut, nil}}, way.ways...)
+	way.now = func() int {
+		if d.laidOut() {
+			return 0
+		}
+		return d.way() + 1
+	}
+	way.choose = func(at int) {
+		switch {
+		case at == 0:
+			d.source.Set(false)
+			d.atCode.Set(true)
+		case at-1 == wayCode && !ui.Untrack(d.compares):
+			d.source.Set(true)
+		default:
+			d.chooseWay(at - 1)
+		}
+	}
+	return way
+}
+
+// controls builds the line over the code: the button of the files, and the controls, or
+// what there is to say of a file that is no text.
 func (d *fileDesk) controls() {
 	bar := ui.Row().Style(s.Height(deskBar), s.NoShrink(true), s.Padding(0, inspectionPad/2, gapTight, inspectionPad-gapTight), s.Gap(gapLoose+gapTight))
 	size := bar.Size()
+	bar.Children(func() {
+		iconButton("toggle-files", iconTree, "Toggle files").OnClick(d.toggleSide)
+		ui.Show(d.written, func() {
+			ui.DynamicOn(d.marked, func(bool) { d.controlsIn(size) })
+		}, func() { labelOf(d.facts) })
+	})
+}
+
+// controlsIn builds the controls. As many of them as fit have the names of their choices,
+// and the first keeps them the longest.
+func (d *fileDesk) controlsIn(size ui.Reader[ui.Size]) {
 	all := d.deskControls()
 	total := float32(controlHeight + 2*inspectionPad)
 	for _, of := range all {
 		total += float32(len(of.ways))*(iconSize+2*wayPad) + gapLoose + gapTight
 	}
-	bar.Children(func() {
-		iconButton("toggle-files", iconTree, "Toggle files").OnClick(d.toggleSide)
-		for _, of := range all {
-			total += float32(len(of.ways)) * (wayWidth(of.ways) - iconSize - 2*wayPad)
-			needs := total
-			of.build(func() bool { return !under(size.Get().Width, needs) })
-		}
-	})
+	for _, of := range all {
+		total += float32(len(of.ways)) * (wayWidth(of.ways) - iconSize - 2*wayPad)
+		needs := total
+		of.build(func() bool { return !under(size.Get().Width, needs) })
+	}
+}
+
+// facts says how much there is of an open file that is no text.
+func (d *fileDesk) facts() string {
+	if view := d.file.Get(); view != nil {
+		return view.facts()
+	}
+	return ""
 }
 
 // wayWidth is how wide each choice of a control is with its name.

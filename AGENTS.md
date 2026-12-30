@@ -76,7 +76,7 @@ The module root holds the monorepo entry docs, `project.pmo`, and Go module file
 | `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), what a Client shows of a Session (`harness/timeline`), a person's providers and keys (`harness/accounts`), and the tools of a machine |
 | `harness/cmd/` | A separate Go module with the headless command `gotato` and the optional harness MCP adapter used by the command and Desktop |
 | `bench/refservice/` | The reference service that Runtime goals (`pmo list --kind eval --in runtime`) measure, a Go module of its own |
-| `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `cmd/gotato-desktop`), and the product docs of the app, a Go module of its own |
+| `apps/desktop/` | Gotato Desktop: the native window over the harness (`window`, `cmd/gotato-desktop`), the drawing of PDF pages by the system (`pdf`), and the product docs of the app, a Go module of its own |
 | `eval/` | The evaluation pipeline, a Go module of its own and a test tool with no contract: the tasks, the adapter of the harness's headless command, the trace, the metrics and the command `gotato-eval` (`docs/harness/specs/eval.md`); its first part is built |
 | `skills/` | Coding-agent skills shipped in the repo (`skills/gotato/SKILL.md`) |
 | `notes/` | Work notes, ignored by Git and never committed |

@@ -103,26 +103,23 @@ func (r *pathRig) clickAt(p ui.Point) {
 	settle(r.tt)
 }
 
-// A click on the path of a tool line opens a picture in its app and any other
-// file on the page of the files, against the conversation's folder or as the result
-// names it, and leaves the line folded.
+// A click on the path of a tool line opens the file on the page of the files, against
+// the conversation's folder or as the result names it, and leaves the line folded.
 func TestAClickOnAToolPathOpensTheFile(t *testing.T) {
 	cases := []struct {
-		path, call string
-		opened     []string
-		viewed     string
+		path, call, viewed string
 	}{
-		{"notes.md", "c1", nil, "/work/app/notes.md"},
-		{"/work/app/shot.png", "c2", []string{"/work/app/shot.png"}, ""},
-		{"src/main.go", "c3", nil, "/elsewhere/src/main.go"},
+		{"notes.md", "c1", "/work/app/notes.md"},
+		{"/work/app/shot.png", "c2", "/work/app/shot.png"},
+		{"src/main.go", "c3", "/elsewhere/src/main.go"},
 	}
 	for _, c := range cases {
 		t.Run(c.call, func(t *testing.T) {
 			r := newPathRig(t)
 			b := r.boundsOf(c.path)
 			r.clickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
-			if viewed := r.app.panes.now.Peek().target.item; !slices.Equal(r.opened, c.opened) || viewed != c.viewed || len(r.revealed) > 0 {
-				t.Errorf("the click opened %q, showed %q and revealed %q, want %q and %q", r.opened, viewed, r.revealed, c.opened, c.viewed)
+			if viewed := r.app.panes.now.Peek().target.item; viewed != c.viewed || len(r.opened)+len(r.revealed) > 0 {
+				t.Errorf("the click opened %q, showed %q and revealed %q, want %q", r.opened, viewed, r.revealed, c.viewed)
 			}
 			if r.cv.open.Has(r.itemOf(models.ToolCallID(c.call))) {
 				t.Error("the click on the path unfolded the line")

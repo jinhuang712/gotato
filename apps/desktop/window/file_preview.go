@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/syntax"
 
+	"github.com/jinhuang712/gotato/apps/desktop/pdf"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -43,6 +44,7 @@ const (
 	// fileOutside is a document that opens in the app the system picks for it.
 	fileOutside
 	filePicture
+	filePDF
 	fileMarkdown
 	fileHTML
 	fileText
@@ -77,6 +79,8 @@ func kindOfPath(path string) fileKind {
 	switch {
 	case contract.IsImage(path):
 		return filePicture
+	case pdf.Supported && ending == ".pdf":
+		return filePDF
 	case slices.Contains(previewEndings, ending):
 		return fileOutside
 	case slices.Contains(htmlEndings, ending):
@@ -103,6 +107,8 @@ const (
 	errFileSpecial   fileProblem = "it is not an ordinary file"
 	errFileBinary    fileProblem = "it is not text"
 	errFileUndrawn   fileProblem = "it is not a picture that can be shown here"
+	errFileNoPDF     fileProblem = "it is not a PDF that can be shown here"
+	errFileLocked    fileProblem = "it needs a password"
 	errFileUnopened  fileProblem = "nothing here can open it"
 )
 
@@ -131,20 +137,15 @@ type fileTarget struct {
 	problem error
 }
 
-// previewFile shows a file. A picture, a page of Markdown and any other text show
-// over the conversation, the text at a line of its source when line is one, and that
-// of the conversation's own folder on the page of its files. A document opens in its
-// app, and Finder shows a folder and what is not known.
+// previewFile shows a file over the conversation, a text at a line of its source when
+// line is one. A file of the conversation's own folder shows on the page of its files.
+// An office document opens in its app, and Finder shows a folder and what is not known.
 func (a *App) previewFile(f handed, line int) {
-	switch kindOfFile(f) {
-	case fileUnknown, fileOutside:
+	switch kind := kindOfFile(f); {
+	case kind == fileUnknown, kind == fileOutside:
 		a.handOver(f)
-	case fileText:
-		if a.ownFile(f.Path) {
-			a.viewCode(f.Path, max(line, 0))
-			return
-		}
-		a.showFile(&fileTarget{handed: f, line: max(line, 0)})
+	case f.Path != "" && a.ownFile(f.Path):
+		a.viewCode(f.Path, max(line, 0))
 	default:
 		a.showFile(&fileTarget{handed: f, line: max(line, 0)})
 	}
@@ -194,7 +195,7 @@ func opensOutside(path string) (bool, error) {
 	}
 	kind := kindOfPath(path)
 	// [SECURITY] opening a script or an app would run it, and a link named as a document may lead to one.
-	return (kind == fileOutside || kind == fileHTML) && kindOfPath(behind) == kind, nil
+	return (kind == fileOutside || kind == fileHTML || kind == filePDF) && kindOfPath(behind) == kind, nil
 }
 
 // statFile is what is at path, following links.
@@ -211,6 +212,8 @@ type fileContent struct {
 	// problem is why there is nothing to show.
 	problem error
 	picture *ui.Bitmap
+	// pages are the sizes of the pages of a PDF.
+	pages []pdf.Size
 	// text is the whole text and lines are its lines. widest is the one that takes
 	// the most room, and size the bytes of a file of which only the start was read.
 	text   string
@@ -232,9 +235,14 @@ type sourceLine struct {
 func readFile(ctx context.Context, f handed, draw previewer) *fileContent {
 	var got fileContent
 	var err error
-	if kindOfFile(f) == filePicture {
+	switch kindOfFile(f) {
+	case filePicture:
 		got.picture, err = readPicture(ctx, f, draw)
-	} else {
+	case fileOutside:
+		got.picture, err = readOutside(ctx, f.Path, draw)
+	case filePDF:
+		got.pages, err = readPages(f.Path)
+	default:
 		err = got.readText(f.Path)
 	}
 	if err != nil {
@@ -337,10 +345,27 @@ func readPicture(ctx context.Context, f handed, draw previewer) (*ui.Bitmap, err
 			return picture, nil
 		}
 	}
-	if f.Path == "" || draw == nil {
+	if f.Path == "" {
 		return nil, errFileUndrawn
 	}
-	img, err := draw(ctx, f.Path, pictureEdge)
+	return drawnBySystem(ctx, f.Path, draw)
+}
+
+// readOutside is the first page of a document, or the first frame of a film, which the
+// system draws.
+func readOutside(ctx context.Context, path string, draw previewer) (*ui.Bitmap, error) {
+	if _, _, err := readStart(path, 1); err != nil {
+		return nil, err
+	}
+	return drawnBySystem(ctx, path, draw)
+}
+
+// drawnBySystem is the picture that the system makes of a file.
+func drawnBySystem(ctx context.Context, path string, draw previewer) (*ui.Bitmap, error) {
+	if draw == nil {
+		return nil, errFileUndrawn
+	}
+	img, err := draw(ctx, path, pictureEdge)
 	if err != nil {
 		return nil, errFileUndrawn
 	}

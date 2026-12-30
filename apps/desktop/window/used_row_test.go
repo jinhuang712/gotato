@@ -7,9 +7,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// A click on a file does what a click on a changed file does: an image is
-// opened, and any other file is shown in Finder, since opening a script or an
-// app would run it. It is no click on the card.
+// A click on a file does what a click on a changed file does: a document shows in
+// Finder where nothing can open it, and a picture on the page of the files.
 func TestAClickOnAUsedFile(t *testing.T) {
 	r := usedRig(t, cardFiles)
 	for _, label := range []string{"costs.csv, spreadsheets", "shot.png, images"} {
@@ -21,11 +20,8 @@ func TestAClickOnAUsedFile(t *testing.T) {
 	if want := []string{"/Users/sam/dev/gotato/data/costs.csv"}; !slices.Equal(r.revealed, want) {
 		t.Errorf("shown in Finder: %q, want %q", r.revealed, want)
 	}
-	if want := []string{"/Users/sam/dev/gotato/docs/shot.png"}; !slices.Equal(r.opened, want) {
-		t.Errorf("opened: %q, want %q", r.opened, want)
-	}
-	if r.shows("Collapse to card") {
-		t.Error("the details opened")
+	if got, want := r.app.panes.now.Peek().target.item, "/Users/sam/dev/gotato/docs/shot.png"; got != want || len(r.opened) > 0 {
+		t.Errorf("the page is at %q, want %q, and the system opened %q", got, want, r.opened)
 	}
 }
 

@@ -91,7 +91,7 @@ func (p *previewed) drawn(name string) ui.AccessInfo {
 func TestTheKindOfAFile(t *testing.T) {
 	for kind, names := range map[fileKind][]string{
 		fileUnknown:  {"a.bin", "a.app", "a.zip", "a", "a.dmg", "a.pkg", "https", ""},
-		fileOutside:  {"a.pdf", "a.PDF", "a.docx", "a.xlsx", "a.pptx", "a.csv"},
+		fileOutside:  {"a.docx", "a.DOCX", "a.xlsx", "a.pptx", "a.csv"},
 		filePicture:  {"a.png", "a.JPG", "a.heic", "a.webp"},
 		fileMarkdown: {"a.md", "A.MD", "README"},
 		fileHTML:     {"a.html", "a.HTM"},
@@ -124,7 +124,7 @@ func TestWhatAPreviewGivesTheSystem(t *testing.T) {
 		}
 		return fileAt(path)
 	}
-	document, script := p.file("lease.pdf", "%PDF"), p.file("run.command", "#!/bin/sh")
+	document, script := p.file("lease.docx", "x"), p.file("run.command", "#!/bin/sh")
 	marked := folder("drafts.md")
 	marked.Label = "Folder #2"
 	for _, c := range []struct {
@@ -134,11 +134,11 @@ func TestWhatAPreviewGivesTheSystem(t *testing.T) {
 	}{
 		{"a document", document, true},
 		{"an office document", p.file("rent.xlsx", "x"), true},
-		{"a link to a document", link("copy.pdf", document), true},
-		{"a link to a script", link("invoice.pdf", script), false},
+		{"a link to a document", link("copy.docx", document), true},
+		{"a link to a script", link("invoice.docx", script), false},
 		{"a file of no known kind", p.file("run.bin", "x"), false},
 		{"a folder", folder("work"), false},
-		{"an app named as a document", folder("evil.pdf"), false},
+		{"an app named as a document", folder("evil.docx"), false},
 		{"a folder that says so", marked, false},
 		{"a folder named as a text", folder("chart.js"), false},
 	} {
@@ -159,7 +159,7 @@ func TestWhatAPreviewGivesTheSystem(t *testing.T) {
 	p.until("Finder", func() bool { return len(p.revealed) > 0 })
 	p.app.opener.reveal = nil
 	p.app.previewFile(document, 0)
-	p.until("the problem", func() bool { return p.shows("Could not open lease.pdf: nothing here can open it.") })
+	p.until("the problem", func() bool { return p.shows("Could not open lease.docx: nothing here can open it.") })
 }
 
 // A file that cannot be shown is named with the reason, whatever kind it is, and no
@@ -455,7 +455,7 @@ func TestAPreviewThatClosedShowsNothing(t *testing.T) {
 // elsewhere.
 func TestADocumentThatComesLateOpensNothing(t *testing.T) {
 	p := newPreviewed(t)
-	p.app.previewFile(p.file("lease.pdf", "%PDF"), 0)
+	p.app.previewFile(p.file("lease.docx", "x"), 0)
 	p.app.OpenSearch()
 	p.passes()
 	p.wantPane("the search", paneSearch)

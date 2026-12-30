@@ -24,12 +24,12 @@ func (a *App) viewCode(path string, line int) {
 	a.viewAt(inspectionTarget{card: cardFiles, item: path, spot: lineSpot{path: path, no: line}, code: true})
 }
 
-// viewAt opens the page at a file. A picture and a document have nothing to comment on
-// and open in the app the system picks for them.
+// viewAt opens the page at a file. An office document, of which the window shows the
+// first page alone, opens in the app the system picks for it.
 func (a *App) viewAt(target inspectionTarget) {
-	switch kind := kindOfPath(target.item); {
+	switch {
 	case target.item == "":
-	case kind == filePicture, kind == fileOutside:
+	case kindOfPath(target.item) == fileOutside:
 		a.opener.openFile(target.item)
 	default:
 		a.panes.showInspection(target)

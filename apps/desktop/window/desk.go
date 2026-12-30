@@ -88,8 +88,11 @@ type fileDesk struct {
 	path *ui.Signal[string]
 	seek lineSpot
 	// atCode shows the code of the open file, however the person looks at files, for
-	// one that was asked for at a line. rendered shows a page of Markdown laid out.
-	atCode, rendered *ui.Signal[bool]
+	// one that was asked for at a line. source shows a page of Markdown as it is written,
+	// and not laid out.
+	atCode, source *ui.Signal[bool]
+	// file is the file that shows as it is on disk, nil while its changes do.
+	file *ui.Signal[*fileView]
 	// list is what shows of the changes.
 	list *codeList
 	// head compares with HEAD in place of what the conversation did.
@@ -124,7 +127,7 @@ func (a *App) newFileDesk(cv *conversation, target inspectionTarget) *fileDesk {
 	known := a.files.changes.Peek()
 	d := &fileDesk{
 		a: a, c: ui.Current(), cv: cv, ctx: ctx, look: &a.files.look, seek: target.spot,
-		atCode: ui.NewSignal(target.code), rendered: ui.NewSignal(false),
+		atCode: ui.NewSignal(target.code), source: ui.NewSignal(target.spot.no > 0), file: ui.NewSignal[*fileView](nil),
 		path: ui.NewSignal(cmp.Or(target.item, deskStart(cv.live.Peek(), known))), head: ui.NewSignal(false),
 		asked: map[string]deskWant{}, texts: ui.NewSignalFunc(map[string]deskText{}, nil),
 		places: map[deskShown]*ui.ScrollState{}, picking: ui.NewSignal(false),
@@ -219,8 +222,21 @@ func (d *fileDesk) change(path string) (timeline.FileChange, bool) {
 
 func (d *fileDesk) changed(path string) bool { _, ok := d.change(path); return ok }
 
+// written reports whether the open file is a text, which has lines to compare and to
+// comment on.
+func (d *fileDesk) written() bool {
+	switch kindOfPath(d.path.Get()) {
+	case filePicture, filePDF, fileOutside:
+		return false
+	default:
+		return true
+	}
+}
+
 // compares reports whether the open file has a comparison to show.
-func (d *fileDesk) compares() bool { return d.head.Get() || d.changed(d.path.Get()) }
+func (d *fileDesk) compares() bool {
+	return d.written() && (d.head.Get() || d.changed(d.path.Get()))
+}
 
 // way is how the open file shows: as the person chose, but a file that did not
 // change, or that was asked for at a line, as its code, and two columns only where
@@ -239,8 +255,15 @@ func (d *fileDesk) way() int {
 // chooseWay takes the way the person picked, which holds for the next files too.
 func (d *fileDesk) chooseWay(way int) {
 	d.atCode.Set(false)
+	d.source.Set(true)
 	d.look.way.Set(way)
 }
+
+// laidOut reports whether the open file is a page of Markdown that shows as it reads.
+func (d *fileDesk) laidOut() bool { return d.way() == wayCode && d.marked() && !d.source.Get() }
+
+// marked reports whether the open file is a page of Markdown.
+func (d *fileDesk) marked() bool { return kindOfPath(d.path.Get()) == fileMarkdown }
 
 // allShown reports whether every changed file shows in one list.
 func (d *fileDesk) allShown() bool { return d.way() != wayCode && d.look.all.Get() == 1 }
@@ -274,7 +297,7 @@ func (d *fileDesk) placeOf(shown deskShown) *ui.ScrollState {
 func (d *fileDesk) pick(path string) {
 	d.seek = lineSpot{}
 	d.atCode.Set(false)
-	d.rendered.Set(false)
+	d.source.Set(false)
 	d.picking.Set(false)
 	d.path.Set(path)
 	if d.list != nil {

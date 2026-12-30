@@ -99,20 +99,47 @@ func (v *fileView) heading(func()) {
 const folderYields = 8
 
 // previewButton builds what the header offers once the file is read: the other way to look
-// at it, or for HTML, which the window does not run, the browser.
+// at it, or the app that shows more of it: the browser for HTML, which the window does not
+// run, and the system's choice for a document.
 func (v *fileView) previewButton() {
 	ui.DynamicOn(v.read.Get, func(got *fileContent) {
 		switch {
-		case got == nil || got.problem != nil:
+		case got == nil || errors.Is(got.problem, errFileGone):
+		case v.kind == filePDF, v.kind == fileOutside:
+			v.launchButton("Open in default app")
+		case got.problem != nil:
 		case v.kind == filePicture:
 			swapButton(v.actual, "Actual size", "Fit to window").
 				Disabled(func() bool { return v.sameSize.Get() && !v.actual.Get() }).Style(s.Disabled(s.Opacity(alphaMuted)))
 		case v.kind == fileMarkdown && !got.sourceOnly():
 			swapButton(v.source, "View source", "View rendered")
-		case v.kind == fileHTML && v.a.opener.open != nil:
-			textButton("file-browser", "Open in browser", iconLaunch, nil).Label("Open in browser").OnClick(func() { v.a.handOver(v.target.handed) })
+		case v.kind == fileHTML:
+			v.launchButton("Open in browser")
 		}
 	})
+}
+
+// launchButton builds the button that gives the file to another app.
+func (v *fileView) launchButton(words string) {
+	if v.a.opener.open != nil {
+		textButton("file-launch", words, iconLaunch, nil).Label(words).OnClick(func() { v.a.handOver(v.target.handed) })
+	}
+}
+
+// facts says how much there is of a file that is no text.
+func (v *fileView) facts() string {
+	switch got := v.read.Get(); {
+	case got == nil || got.problem != nil:
+		return ""
+	case v.kind == filePDF:
+		return plural(len(got.pages), "page")
+	case v.kind == fileOutside:
+		return "First page"
+	case got.picture != nil:
+		width, height := ui.ImageSize(got.picture)
+		return grouped(int(width)) + " × " + grouped(int(height))
+	}
+	return ""
 }
 
 // swapButton builds the button between two ways to look at a file. It says where a
@@ -134,7 +161,9 @@ func (v *fileView) page() {
 			v.waiting()
 		case got.problem != nil:
 			v.failed(got.problem)
-		case v.kind == filePicture:
+		case got.pages != nil:
+			v.paper(got.pages)
+		case got.picture != nil:
 			v.picture(got.picture)
 		case v.kind == fileMarkdown && !got.sourceOnly():
 			ui.Show(v.source.Get, func() { v.sourcePage(got) }, func() { v.renderedPage(got) })
@@ -253,13 +282,15 @@ func (l sourceLine) spans(lang *syntax.Language, inks *markdown.CodeColors) []ui
 // from the top. Fitting the entire page can make its text unreadable.
 const longPicture = 3
 
+// density is how many pixels of the screen a point takes.
+func (v *fileView) density() float32 { return v.c.Scale().Get() * v.c.Zoom() }
+
 // picture fits up to one layout point per image pixel, as in the conversation.
 // Actual size uses one display pixel per image pixel, even on a Retina screen.
 func (v *fileView) picture(of *ui.Bitmap) {
 	width, height := ui.ImageSize(of)
-	density := func() float32 { return v.c.Scale().Get() * v.c.Zoom() }
-	wide := func() float32 { return width / density() }
-	tall := func() float32 { return height / density() }
+	wide := func() float32 { return width / v.density() }
+	tall := func() float32 { return height / v.density() }
 	middle := s.Of(s.Align(s.Center), s.Justify(s.Center), s.Padding(inspectionPad))
 	room := ui.Column().Style(s.Grow(1), s.MinHeight(0))
 	size := room.Size()
@@ -274,7 +305,7 @@ func (v *fileView) picture(of *ui.Bitmap) {
 	})
 	whole := func() {
 		ui.Watch(func() bool {
-			return min(float32(1), across()/width, down()/height)*density() == 1
+			return min(float32(1), across()/width, down()/height)*v.density() == 1
 		}, func(same, _ bool) { v.sameSize.Set(same) })
 		ui.Column().Style(middle, s.Grow(1), s.MinHeight(0)).Children(func() {
 			ui.Image(of).Fit(ui.Contain).Label(v.name).Style(s.Width(s.Fill), s.Height(s.Fill), s.MaxWidth(width), s.MaxHeight(height))

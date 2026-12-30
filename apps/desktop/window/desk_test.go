@@ -215,7 +215,7 @@ func (d *deskRig) chosen(names ...string) string {
 // wantWay fails unless the control says that the file shows in a way.
 func (d *deskRig) wantWay(when, way string) {
 	d.t.Helper()
-	if got := d.chosen("Code", "Inline", "Side by side"); got != way {
+	if got := d.chosen("Preview", "Code", "Inline", "Side by side"); got != way {
 		d.t.Errorf("%s the file shows as %q, want %q", when, got, way)
 	}
 }
@@ -250,9 +250,8 @@ func TestAllFilesInOneList(t *testing.T) {
 	d := newDeskRig(t)
 	d.tt.Resize(1280, 1000)
 	d.k.click("All files")
-	d.until("the last file", "const Port = 8080")
+	d.k.until("every file", func() bool { return d.shows("const Port = 8080") && !d.shows("Comparing…") })
 	d.saysAll("Files", "\tsave(order)", "func TestInvalidOrder(t *testing.T) {}")
-	d.saysNone("Comparing…")
 	d.tt.Resize(1280, 420)
 	d.k.rest()
 	d.saysNone("const Port = 8080")

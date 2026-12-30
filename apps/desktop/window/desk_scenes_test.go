@@ -1,7 +1,10 @@
 package window
 
 import (
+	"bytes"
 	"image"
+	"image/draw"
+	"image/png"
 	"path/filepath"
 	"testing"
 
@@ -45,30 +48,87 @@ func deskScenes() []deskScene {
 			d.comments(16, "Say which field is wrong, so that the shop can fix it.")
 			d.app.edge.rest(edgeUsual)
 		}},
+		{"desk-markdown", wide, func(d *deskRig) {
+			d.shown("GUIDE.md", deskGuide)
+			d.until("the page laid out", "How an order travels")
+		}},
+		{"desk-picture", wide, func(d *deskRig) {
+			d.shown("web/chart.png", chartOf(d.t))
+			d.until("the picture", "1,200 × 640")
+		}},
 		{"desk-narrow", narrow, func(*deskRig) {}},
 		{"desk-narrow-files", narrow, func(d *deskRig) { d.k.click("Toggle files") }},
 	}
 }
 
+// chartOf is a picture of some bars.
+func chartOf(t *testing.T) string {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 1200, 640))
+	draw.Draw(img, img.Rect, image.White, image.Point{}, draw.Src)
+	for i, tall := range []int{180, 260, 220, 340, 300, 430, 480} {
+		left := 120 + i*145
+		draw.Draw(img, image.Rect(left, 560-tall, left+90, 560), image.NewUniform(teal), image.Point{}, draw.Src)
+	}
+	draw.Draw(img, image.Rect(80, 560, 1120, 563), image.Black, image.Point{}, draw.Src)
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+const deskGuide = `# Harbor
+
+Harbor takes the orders of a shop and passes them to the warehouse.
+
+## How an order travels
+
+1. The shop sends it to ` + "`/orders`" + `.
+2. The server checks it and answers **201**.
+3. The warehouse picks it up within a minute.
+
+| Answer | Meaning |
+|---|---|
+| 201 | The order was taken |
+| 400 | A field is wrong |
+
+> An order that was refused is not kept.
+`
+
+// shown writes a file into the folder and opens it.
+func (d *deskRig) shown(name, text string) {
+	d.app.previewFile(fileAt(writeVersion(d.t, d.root, name, text)), 0)
+	d.k.rest()
+}
+
 // The page as a person sees it.
 func TestSnapshotDesk(t *testing.T) {
 	for _, scene := range deskScenes() {
-		d := newDeskRig(t)
-		snapEach(t, scene.name, scene.size, func() {
-			d.app.panes.showInspection(inspectionTarget{card: cardFiles, item: filepath.Join(d.root, "server/handler.go")})
-			d.app.View()
-		}, func(tt *ui.Tester) {
-			d.tt, d.k.tt = tt, tt
-			d.until("the changes", `"invalid order"`)
-			d.app.draft.notes.Set(nil)
-			d.app.files.look = newDeskLook()
-			d.app.panes.close()
-			d.k.rest()
-			d.app.viewChange(filepath.Join(d.root, "server/handler.go"))
-			d.k.rest()
-			d.until("the changes", `"invalid order"`)
-			scene.does(d)
-			d.k.rest()
-		})
+		scene.draw(t)
 	}
+}
+
+// draw draws the scene in light and dark.
+func (scene deskScene) draw(t *testing.T) {
+	t.Helper()
+	d := newDeskRig(t)
+	d.app.opener.open = func(string) {}
+	snapEach(t, scene.name, scene.size, func() {
+		d.app.panes.showInspection(inspectionTarget{card: cardFiles, item: filepath.Join(d.root, "server/handler.go")})
+		d.app.View()
+	}, func(tt *ui.Tester) {
+		d.tt, d.k.tt = tt, tt
+		tt.SetScale(snapScale)
+		d.until("the changes", `"invalid order"`)
+		d.app.draft.notes.Set(nil)
+		d.app.files.look = newDeskLook()
+		d.app.panes.close()
+		d.k.rest()
+		d.app.viewChange(filepath.Join(d.root, "server/handler.go"))
+		d.k.rest()
+		d.until("the changes", `"invalid order"`)
+		scene.does(d)
+		d.k.rest()
+	})
 }

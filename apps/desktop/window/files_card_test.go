@@ -1,8 +1,10 @@
 package window
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"image"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -171,19 +173,20 @@ func TestFilesCardTotal(t *testing.T) {
 	}
 }
 
-// A click on a file opens a picture in its app, and any other on the page of the files,
-// one that is gone too.
+// A click on a file opens an office document in its app, and any other on the page of the
+// files, one that is gone too.
 func TestAClickOnAChangedFile(t *testing.T) {
-	r, _ := filesRig(t, append(slices.Clone(workFiles), timeline.FileChange{Path: workFolder + "/chart.png", Created: true})...)
+	r, _ := filesRig(t, append(slices.Clone(workFiles), timeline.FileChange{Path: workFolder + "/costs.xlsx", Created: true})...)
+	r.app.thumbs.preview = func(context.Context, string, int) (image.Image, error) { return nil, errNoPicture }
 	var opened []string
 	r.app.opener.open = func(p string) { opened = append(opened, p) }
-	for _, label := range []string{"chart.png, new", "match.py, new"} {
+	for _, label := range []string{"costs.xlsx, new", "match.py, new"} {
 		if err := r.tt.Click(label); err != nil {
 			t.Fatalf("%v: %q", err, r.tt.Texts())
 		}
 		settle(r.tt)
 	}
-	if want := []string{workFolder + "/chart.png"}; !reflect.DeepEqual(opened, want) {
+	if want := []string{workFolder + "/costs.xlsx"}; !reflect.DeepEqual(opened, want) {
 		t.Errorf("opened %q, want %q", opened, want)
 	}
 	r.saysAll("Collapse to card", "match.py", "work/tools", "Changed")
