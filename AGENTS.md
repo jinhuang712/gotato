@@ -21,7 +21,7 @@ When a window is new or was compacted, follow this fast path before touching any
 
 A Go program can call Models directly or embed Runtime and keep conversations across restarts with a persistent Store. For an agent that works on a machine, the Harness runs in the background. Desktop and its bundled CLI use the same Daemon to follow and control a Session. The first Desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
 
-The immediate focus is **closing Desktop v0.1.0 and Go libraries v0.4.0**. Inspection, Run control, Settings, Sessions and search, the unified Gotato CLI, and the positioning review for Headless harness MVP are verified. The daily scenario checks and comparison setup are ready. Final UI polish is verified offscreen. The Go libraries still need release pins, candidate CI, tags and clean installs from the public proxy. Then run the macOS release checks on an unlocked Mac.
+The immediate focus is **closing Desktop v0.1.0 and Go libraries v0.4.0**. Inspection, Run control, Settings, Sessions and search, the unified Gotato CLI, and the positioning review for Headless harness MVP are verified. The daily scenario checks and comparison setup are ready. Final UI polish is verified offscreen. The Go library versions are pinned locally. They still need candidate CI, tags and clean installs from the public proxy. Then run the macOS release checks on an unlocked Mac.
 
 | Area | Work that can proceed now | What the release needs |
 |---|---|---|

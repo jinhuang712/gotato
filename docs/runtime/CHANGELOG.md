@@ -7,6 +7,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-unreleased"></a>
 ## Unreleased
 
+The local v0.4.0 candidate pairs Runtime with v0.2.0 of Models, the HTTP and MCP adapters, and the Harness. The tags are pending.
+
 A ContextBuilder can reuse the system text and tool declarations from a previous request with `ModelContext.Prefix`.
 
 The next writer now records queued messages abandoned before a follow-on Run could open a warm Session. Previously those messages could survive later Checkpoints.
