@@ -13,6 +13,7 @@ import (
 // Two Sessions that change one file at the same time both have their change in
 // it, whichever path each names it by.
 func TestTwoSessionsChangeOneFile(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	if err := os.Symlink("f", filepath.Join(ws, "link")); err != nil {
 		t.Fatal(err)
@@ -41,6 +42,7 @@ func TestTwoSessionsChangeOneFile(t *testing.T) {
 // A file that a person or a command changed, made or removed while a tool worked
 // on it stays as they left it, and the call says so.
 func TestAFileThatChangedMeanwhileIsLeft(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "f")
 	for name, c := range map[string]struct {
@@ -79,6 +81,7 @@ func TestAFileThatChangedMeanwhileIsLeft(t *testing.T) {
 
 // A file the person made read-only is not changed.
 func TestAReadOnlyFileIsNotChanged(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root writes every file")
 	}
@@ -126,6 +129,7 @@ func TestAPathInTheHomeFolder(t *testing.T) {
 // A file too large to hold that changed while it was replaced stays as well:
 // what it is tells that, and not its text.
 func TestAFileTooLargeToHoldThatChangedMeanwhileIsLeft(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "big.log")
 	writeFile(t, path, "")

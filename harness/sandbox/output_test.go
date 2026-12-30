@@ -12,6 +12,7 @@ import (
 
 // Progress never cuts a rune and stops quietly past the runtime's bounds.
 func TestOutputProgressBounds(t *testing.T) {
+	t.Parallel()
 	var pieces []string
 	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, func(text string) { pieces = append(pieces, text) })
 	_, _ = o.Write([]byte("x" + strings.Repeat("é", progressPieceBytes)))
@@ -35,6 +36,7 @@ func TestOutputProgressBounds(t *testing.T) {
 
 // A short output comes back whole and keeps no file.
 func TestOutputShortIsWhole(t *testing.T) {
+	t.Parallel()
 	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	_, _ = o.Write([]byte("a\nb"))
 	if got := o.settle(); got != "a\nb" {
@@ -47,6 +49,7 @@ func TestOutputShortIsWhole(t *testing.T) {
 
 // An output past the memory bound goes to a file that holds all of it.
 func TestOutputSpillsToFile(t *testing.T) {
+	t.Parallel()
 	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	line := []byte(strings.Repeat("z", 1023) + "\n")
 	for range 2 * memoryOutputBytes / len(line) {
@@ -61,6 +64,7 @@ func TestOutputSpillsToFile(t *testing.T) {
 // One line longer than the caps is cut inside the line, at whole runes, and
 // the note gives the bytes it left out and no read, which goes by lines.
 func TestOutputCutsInsideOneLongLine(t *testing.T) {
+	t.Parallel()
 	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	_, _ = o.Write([]byte("x" + strings.Repeat("é", maxOutputBytes) + "\n"))
 	text := o.settle()
@@ -83,6 +87,7 @@ func TestOutputCutsInsideOneLongLine(t *testing.T) {
 
 // An output at the caps comes back whole.
 func TestOutputAtTheCapsIsWhole(t *testing.T) {
+	t.Parallel()
 	for name, whole := range map[string]string{
 		"bytes": strings.Repeat("y", maxOutputBytes),
 		"lines": strings.Repeat("\n", maxResultLines),
@@ -97,6 +102,7 @@ func TestOutputAtTheCapsIsWhole(t *testing.T) {
 
 // Identical cut outputs reuse one saved file instead of storing a second copy.
 func TestOutputDeduplicatesIdenticalSavedOutputs(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	small := strings.Repeat("line of output\n", maxResultLines+50)
 	o1 := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
@@ -137,6 +143,7 @@ func TestOutputDeduplicatesIdenticalSavedOutputs(t *testing.T) {
 // A single output past maxSaved caps the file on disk while keeping the tail
 // and true totals in the cut note.
 func TestOutputCapsSingleSavedFile(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	o := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
 	defer o.discard()
@@ -175,6 +182,7 @@ func TestOutputCapsSingleSavedFile(t *testing.T) {
 // Saving outputs past maxDir evicts oldest saved outputs while keeping the
 // newest output and leaving agent-owned files untouched.
 func TestOutputPrunesOldestSavedFilesPastSessionBudget(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	keepUser := filepath.Join(dir, "draft.txt")
 	writeFile(t, keepUser, "keep me")
@@ -210,6 +218,7 @@ func TestOutputPrunesOldestSavedFilesPastSessionBudget(t *testing.T) {
 
 // A partial or failed save must not send the model to a missing middle.
 func TestOutputWithNoCompleteFileKeepsTheLongerPreview(t *testing.T) {
+	t.Parallel()
 	for _, capped := range []bool{false, true} {
 		dir := t.TempDir()
 		o := newOutput(keeper{dir: dir, budget: maxKeptBytes}, nil)
@@ -229,6 +238,7 @@ func TestOutputWithNoCompleteFileKeepsTheLongerPreview(t *testing.T) {
 }
 
 func TestOutputCutWithInvalidUTF8Tail(t *testing.T) {
+	t.Parallel()
 	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	line := strings.Repeat("x", maxOutputBytes) + strings.Repeat("\x80", outputPartBytes)
 	_, _ = o.Write([]byte(line))

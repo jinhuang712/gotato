@@ -14,6 +14,7 @@ import (
 // Every built-in tool offers the argument a Segment keeps as a call's tool call
 // recap, under the name the runtime reads, and none requires it.
 func TestEveryBuiltInToolTakesAToolCallRecap(t *testing.T) {
+	t.Parallel()
 	schemas := map[string]func() (models.Tool, error){
 		contract.ToolRead:      funcTool[contract.ReadArgs],
 		contract.ToolWrite:     funcTool[contract.WriteArgs],
@@ -51,6 +52,7 @@ func funcTool[In any]() (models.Tool, error) {
 
 // A call that carries a tool call recap runs as one without.
 func TestACallWithAToolCallRecapRunsAsBefore(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	args := contract.BashArgs{ToolCallRecap: "say hello", Command: "echo hello"}
 	r := call(t, s, contract.ToolBash, args)

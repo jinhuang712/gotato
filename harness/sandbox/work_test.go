@@ -36,6 +36,7 @@ func atHome(t *testing.T, home, ws string) (s *Sandbox, data string) {
 // changes it, also when the workspace is the home folder that holds the data
 // directory.
 func TestWhatTheDaemonKeepsIsNoWork(t *testing.T) {
+	t.Parallel()
 	home := realDir(t)
 	s, data := atHome(t, home, home)
 	writeFile(t, filepath.Join(data, "sessions", "s.jsonl"), "x\n")
@@ -63,6 +64,7 @@ func TestWhatTheDaemonKeepsIsNoWork(t *testing.T) {
 // A folder inside the data directory that a Session works in holds its work:
 // the one made for the Sessions without a folder, and any other.
 func TestAWorkspaceInTheDataDirectoryIsWork(t *testing.T) {
+	t.Parallel()
 	home := realDir(t)
 	for name, ws := range map[string]string{
 		"workspace": "",
@@ -83,6 +85,7 @@ func TestAWorkspaceInTheDataDirectoryIsWork(t *testing.T) {
 
 // A link does not take a file out of the work or into it: where it lies decides.
 func TestALinkMakesNoWork(t *testing.T) {
+	t.Parallel()
 	home := realDir(t)
 	s, _ := atHome(t, home, home)
 	outside := realDir(t)

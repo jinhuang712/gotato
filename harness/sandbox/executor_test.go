@@ -113,6 +113,7 @@ func (f *fakeSpillExecutor) ForgetSession(session models.SessionID) error {
 // Desktop tool specs and ordering remain byte-identical so provider prompt
 // caches do not drift across refactors.
 func TestDefaultDesktopToolSpecsGolden(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	tools := s.Tools()
 	wantIDs := []string{contract.ToolRead, contract.ToolWrite, contract.ToolEdit, contract.ToolBash}
@@ -135,6 +136,7 @@ func TestDefaultDesktopToolSpecsGolden(t *testing.T) {
 // subprocesses, keeps remote workspace identifiers opaque, streams progress,
 // reports changed files, and closes on Sandbox.Close.
 func TestCustomExecutorRemoteFlow(t *testing.T) {
+	t.Parallel()
 	exec := &fakeRemoteExecutor{
 		run: func(_ context.Context, req ExecRequest, out io.Writer) (ExecResult, error) {
 			if req.Workspace != "microvm://tenant-1/repo" {
@@ -199,6 +201,7 @@ func TestCustomExecutorRemoteFlow(t *testing.T) {
 // Custom Executor error, timeout, cancellation, and oversized output without
 // OutputSpiller degrade cleanly with no local disk writes.
 func TestCustomExecutorFailureModesAndNoSpill(t *testing.T) {
+	t.Parallel()
 	mode := ""
 	exec := &fakeRemoteExecutor{
 		run: func(ctx context.Context, _ ExecRequest, out io.Writer) (ExecResult, error) {
@@ -259,6 +262,7 @@ func TestCustomExecutorFailureModesAndNoSpill(t *testing.T) {
 // $GOTATO_SCRATCHPAD references, and BackgroundExecutor delegates lifecycle
 // without host PIDs or kill -- -pid hints.
 func TestCustomExecutorSpillAndBackground(t *testing.T) {
+	t.Parallel()
 	exec := &fakeSpillExecutor{}
 	exec.run = func(_ context.Context, _ ExecRequest, out io.Writer) (ExecResult, error) {
 		for i := range 2500 {
@@ -314,6 +318,7 @@ func TestCustomExecutorSpillAndBackground(t *testing.T) {
 // DisableShell omits bash from Tools(), requires no ScratchDir, drops bash
 // hints from read and view errors, and disables host sips subprocess conversion.
 func TestDisableShellMode(t *testing.T) {
+	t.Parallel()
 	ws := t.TempDir()
 	s, err := New(Config{
 		Workspace:    func(models.SessionID) (string, error) { return ws, nil },
@@ -381,6 +386,7 @@ func TestDisableShellMode(t *testing.T) {
 // resolving relative paths against the Daemon's working directory, and
 // DisableShell rejects a conflicting Executor.
 func TestCustomExecutorRemoteWorkspaceRefusesHostFileTools(t *testing.T) {
+	t.Parallel()
 	_, err := New(Config{
 		Workspace:    func(models.SessionID) (string, error) { return t.TempDir(), nil },
 		Executor:     &fakeRemoteExecutor{},
@@ -416,6 +422,7 @@ func TestCustomExecutorRemoteWorkspaceRefusesHostFileTools(t *testing.T) {
 // Where the commands work on the files of another machine, the model gets bash
 // alone, and a cut output is read on with bash, since read would look here.
 func TestFilesOfAnotherMachineAreLeftToBash(t *testing.T) {
+	t.Parallel()
 	exec := &fakeSpillExecutor{}
 	exec.run = func(_ context.Context, _ ExecRequest, out io.Writer) (ExecResult, error) {
 		for i := range 2500 {

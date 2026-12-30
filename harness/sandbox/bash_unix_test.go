@@ -28,6 +28,7 @@ func waitGone(t *testing.T, pid int) {
 
 // A timeout stops the whole group, a child process too, and keeps the output.
 func TestBashTimeoutKillsChild(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "echo started; sleep 60 & echo $! > child.pid; wait", Timeout: 1})
 	wantStatus(t, r, models.ToolResultStatusFailed)
@@ -37,6 +38,7 @@ func TestBashTimeoutKillsChild(t *testing.T) {
 
 // A canceled context stops the group and the call returns the context error.
 func TestBashCancelKillsGroup(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -55,6 +57,7 @@ func TestBashCancelKillsGroup(t *testing.T) {
 // A canceled command that ignores SIGTERM gives back what it printed before
 // its group is killed, and Close returns only once the group is gone.
 func TestBashCancelReturnsOutputBeforeTheKill(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -84,6 +87,7 @@ func TestBashCancelReturnsOutputBeforeTheKill(t *testing.T) {
 // other: the result names it, its log takes what it prints from then on, and it
 // ends with the Session.
 func TestWhatAForegroundCommandLeavesIsATask(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{
 		Command: "sh -c 'echo $$ > child.pid; until [ -e go ]; do sleep 0.05; done; echo later; sleep 60' & echo first",
@@ -111,6 +115,7 @@ func TestWhatAForegroundCommandLeavesIsATask(t *testing.T) {
 
 // A process that prints elsewhere is a task too, whose result names no output.
 func TestALeftProcessThatPrintsElsewhere(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "sleep 60 >/dev/null 2>&1 & echo $! > child.pid"})
 	wantContains(t, r, "[Still running as background task ")
@@ -126,6 +131,7 @@ func TestALeftProcessThatPrintsElsewhere(t *testing.T) {
 // A process that left the group of the command on purpose is nobody's task, and it
 // goes on: what it prints later does not end it.
 func TestAProcessOutsideTheCommandGoesOn(t *testing.T) {
+	t.Parallel()
 	const line = "[A process outside this command goes on, and nobody watches it.]"
 	// With job control each job of the shell gets a group of its own.
 	const server = "set -m; (echo started; : > ready; until [ -e go ]; do sleep 0.05; done; echo later; echo last; : > done) &" +
@@ -147,6 +153,7 @@ func TestAProcessOutsideTheCommandGoesOn(t *testing.T) {
 // What ends with its shell, or right after it, is nobody's task, and all it
 // prints is in the result.
 func TestWhatEndsWithItsCommandIsNoTask(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	for command, want := range map[string]string{
 		"yes | head -n 1":                        "y\n",
@@ -163,6 +170,7 @@ func TestWhatEndsWithItsCommandIsNoTask(t *testing.T) {
 // Running the exact "Stop it with:" command from a background bash call kills
 // both the wrapper shell and any child process it spawned.
 func TestBackgroundTaskStopHintKillsChildProcessGroup(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "sleep 60 & echo $! > child.pid; wait", Background: true})
 	wantStatus(t, r, models.ToolResultStatusOK)
@@ -180,6 +188,7 @@ func TestBackgroundTaskStopHintKillsChildProcessGroup(t *testing.T) {
 // A background task whose wrapper shell exits immediately stays running while
 // its spawned descendant occupies the process group, and StopTask kills it.
 func TestBackgroundTaskDetachedDescendantStops(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{
 		Command:    "sleep 60 >/dev/null 2>&1 & echo $! > child.pid",
@@ -203,6 +212,7 @@ func TestBackgroundTaskDetachedDescendantStops(t *testing.T) {
 // A background task whose wrapper shell dies on SIGTERM while its descendant
 // ignores SIGTERM still escalates to SIGKILL and cleans up the descendant.
 func TestBackgroundTaskStubbornDescendantKilled(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{
 		Command:    "sh -c 'trap \"\" TERM; echo $$ > child.pid; while :; do sleep 0.1; done' & wait",
@@ -232,6 +242,7 @@ func TestBackgroundTaskStubbornDescendantKilled(t *testing.T) {
 // A foreground timeout kills a descendant that ignores SIGTERM even if the
 // wrapper shell exits immediately on SIGTERM.
 func TestBashTimeoutKillsStubbornDescendant(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{
 		Command: "sh -c 'trap \"\" TERM; echo $$ > child.pid; while :; do sleep 0.1; done' & wait",
@@ -267,6 +278,7 @@ func TestBashFindsTheCommandDir(t *testing.T) {
 // output, whose last line then says so, and goes on: both one started as a task
 // and one that a command left behind.
 func TestATaskThatPrintsWithoutEndFillsNoDisk(t *testing.T) {
+	t.Parallel()
 	const limit = 1000
 	const printing = "i=0; while [ $i -lt 300 ]; do echo 0123456789; i=$((i+1)); done; : > done; sleep 60"
 	for name, args := range map[string]contract.BashArgs{
@@ -295,6 +307,7 @@ func TestATaskThatPrintsWithoutEndFillsNoDisk(t *testing.T) {
 
 // What a task that ended printed is whole in its log.
 func TestTheLogOfATaskThatEndedIsWhole(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	wantStatus(t, call(t, s, contract.ToolBash, contract.BashArgs{Command: "head -c 3000000 /dev/zero; echo last", Background: true}), models.ToolResultStatusOK)
 	testkit.Eventually(t, "the task to end", func() bool { return s.Running() == 0 })

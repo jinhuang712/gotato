@@ -16,6 +16,7 @@ import (
 
 // Stdout and stderr arrive together in order, and a zero exit adds no line.
 func TestBashOutputOrder(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "echo one; echo two >&2; echo three"})
 	wantStatus(t, r, models.ToolResultStatusOK)
@@ -29,6 +30,7 @@ func TestBashOutputOrder(t *testing.T) {
 
 // A non-zero exit is still status ok, with a last line naming the code.
 func TestBashExitCode(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "pwd; exit 3"})
 	wantStatus(t, r, models.ToolResultStatusOK)
@@ -45,6 +47,7 @@ func TestBashExitCode(t *testing.T) {
 // file. The read that line names returns the lines left out and no other, so
 // the three parts together are the whole output.
 func TestBashCutsLongOutput(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "seq 1 3000"})
 	text := textOf(r)
@@ -69,6 +72,7 @@ func TestBashCutsLongOutput(t *testing.T) {
 // An output of wide lines keeps up to 2 KiB of whole lines from its start and from
 // its end.
 func TestBashCutsWideOutput(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "for i in $(seq 1 1000); do printf '%099d\\n' $i; done"})
 	text := textOf(r)
@@ -107,6 +111,7 @@ func childPID(t *testing.T, path string) int {
 
 // Progress reaches the caller while the command still runs.
 func TestBashProgressBeforeEnd(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	var mu sync.Mutex
 	var pieces []string
@@ -133,6 +138,7 @@ func TestBashProgressBeforeEnd(t *testing.T) {
 
 // Progress pieces are at most 4 KiB each.
 func TestBashProgressPieceSize(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	var pieces []string
 	progress := func(text string) { pieces = append(pieces, text) }
@@ -155,6 +161,7 @@ func TestBashProgressPieceSize(t *testing.T) {
 // A call may ask for any number of seconds, and one far past the bound does not
 // wrap round to a command that is stopped at once.
 func TestTimeoutOfStaysWithinItsBounds(t *testing.T) {
+	t.Parallel()
 	for seconds, want := range map[int]time.Duration{
 		-1: defaultTimeout, 0: defaultTimeout, 5: 5 * time.Second, 3601: maxTimeout, 10_000_000_000: maxTimeout,
 	} {

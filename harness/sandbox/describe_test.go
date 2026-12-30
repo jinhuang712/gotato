@@ -10,6 +10,7 @@ import (
 
 // A file handed over is described by its format and the size a person sees.
 func TestDescribeFile(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	turned := encodeJPEG(t, picturetest.Gradient(30, 20), exifOf(map[uint16]uint16{orientationTag: 6}))
 	for name, c := range map[string]struct {

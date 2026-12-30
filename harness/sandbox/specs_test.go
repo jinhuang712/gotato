@@ -9,6 +9,7 @@ import (
 
 // The limits a description names are the ones the code holds to.
 func TestTheDescriptionsNameTheLimits(t *testing.T) {
+	t.Parallel()
 	const kib = 1024
 	// thousands is n with a comma, as a description writes it.
 	thousands := func(n int) string { return fmt.Sprintf("%d,%03d", n/1000, n%1000) }

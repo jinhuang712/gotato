@@ -29,6 +29,7 @@ func readOutput(t *testing.T, s *Sandbox, id string, from int64, limit int) cont
 // A range covers whole runes, its offsets count bytes, and a rune that is not
 // written to its end is left for the next read while the task runs.
 func TestTaskBytesText(t *testing.T) {
+	t.Parallel()
 	const log = "ab你好\xff\n🙂z" // a b 你=2..4 好=5..7 ff=8 \n=9 🙂=10..13 z=14
 	for _, c := range []struct {
 		name       string
@@ -85,6 +86,7 @@ func closedChan() chan struct{} {
 // A Client that asks again from Next reads all of what a task writes while it
 // writes, and learns how it ended.
 func TestTaskOutputPagesWhileTheTaskWrites(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	id := startTask(t, s, `printf 'one \344\275'; until [ -e go ]; do sleep 0.02; done; printf '\240 two\n'; exit 3`)
 	testkit.Eventually(t, "the first half", func() bool { return readOutput(t, s, id, 0, 100).Size == 6 })
@@ -112,6 +114,7 @@ func TestTaskOutputPagesWhileTheTaskWrites(t *testing.T) {
 // An unknown task, a log that was removed and a log that became a link each
 // answer an error of their own kind.
 func TestTaskOutputErrors(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	id := startTask(t, s, "echo hi")
 	ctx := context.Background()
@@ -155,6 +158,7 @@ func (e *readableExecutor) ReadTaskOutput(_ context.Context, id string, from int
 // The output of a custom backend is read through its TaskOutputReader, and is
 // unavailable without one.
 func TestTaskOutputOfAnExecutor(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, c := range []struct {
 		name string

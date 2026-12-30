@@ -15,6 +15,7 @@ const editOriginal = "alpha\nbeta\ngamma\nbeta\ndelta\n"
 // An edit replaces old_text where it is found once, keeps the mode, and the
 // result counts the changed lines.
 func TestEditApplies(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "f.txt")
 	writeFile(t, path, editOriginal)
@@ -40,6 +41,7 @@ func TestEditApplies(t *testing.T) {
 // With replace_all an edit replaces every place old_text is found, and the
 // result says how many.
 func TestEditReplacesAll(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "f.txt")
 	writeFile(t, path, editOriginal)
@@ -56,6 +58,7 @@ func TestEditReplacesAll(t *testing.T) {
 // An edit that replaces more than half the lines of a file says so, and
 // names write; one that replaces half or less says nothing more.
 func TestEditNotesALargeChange(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "f.txt")
 	writeFile(t, path, editOriginal)
@@ -72,6 +75,7 @@ func TestEditNotesALargeChange(t *testing.T) {
 // Every refusal is a failed result that says what to give, and leaves the
 // file untouched.
 func TestEditRefusals(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		args contract.EditArgs
@@ -102,6 +106,7 @@ func TestEditRefusals(t *testing.T) {
 // An edit of a missing file is refused, and one of a file outside the
 // workspace is applied.
 func TestEditMissingAndOutside(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolEdit, contract.EditArgs{Path: "nope.txt", OldText: "a", NewText: "b"})
 	wantStatus(t, r, models.ToolResultStatusFailed)

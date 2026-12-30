@@ -11,6 +11,7 @@ import (
 )
 
 func TestEditHandlesCRLFWithoutMixingLineEndings(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "win.txt")
 	writeFile(t, path, "one\r\ntwo\r\nthree\r\n")
@@ -120,6 +121,7 @@ func TestEditHandlesCRLFWithoutMixingLineEndings(t *testing.T) {
 }
 
 func TestReadQuotesUnsafePathsInShellHints(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	dir := filepath.Join(ws, "dir with spaces & 'quotes'")
 	if err := os.Mkdir(dir, 0o755); err != nil {
@@ -137,6 +139,7 @@ func TestReadQuotesUnsafePathsInShellHints(t *testing.T) {
 }
 
 func TestOutputSanitizesANSIProgressAndNUL(t *testing.T) {
+	t.Parallel()
 	o := newOutput(keeper{dir: t.TempDir(), budget: maxKeptBytes}, nil)
 	raw := "\x1b[32mgreen\x1b(B\x1b[0m\n\x1b]0;title\x07downloading 10%\rdownloading 50%\rdownloading 100%\r\r\npath1\x00path2\n\x1b]0;unterminated\nkept\n"
 	_, _ = o.Write([]byte(raw))

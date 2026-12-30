@@ -29,6 +29,7 @@ func startTask(t *testing.T, s *Sandbox, command string) string {
 
 // A background task shows in Tasks, writes its log, and stops on StopTask.
 func TestBackgroundTaskStops(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	id := startTask(t, s, "echo hello; sleep 60")
 	tasks := s.Tasks()
@@ -57,6 +58,7 @@ func TestBackgroundTaskStops(t *testing.T) {
 // Tasks lists the newest first, a task that exits records its code, and
 // Close stops the rest.
 func TestBackgroundTasksClose(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	first := startTask(t, s, "exit 4")
 	second := startTask(t, s, "sleep 60")
@@ -92,6 +94,7 @@ func (l *lasting) Stop() bool { return !l.held.Load() && l.Group.Stop() }
 // A task that does not end is not said to have: it stays in the list, and the
 // Scratchpad it writes to stays with it.
 func TestATaskThatDoesNotEndKeepsItsScratchpad(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	scratch, err := s.MakeScratchpad(testSession)
 	if err != nil {

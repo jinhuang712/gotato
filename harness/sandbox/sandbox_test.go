@@ -12,6 +12,7 @@ import (
 
 // One Sandbox serves two Sessions, each in its own workspace.
 func TestTwoSessionsTwoWorkspaces(t *testing.T) {
+	t.Parallel()
 	spaces := map[models.SessionID]string{"a": t.TempDir(), "b": t.TempDir()}
 	s, err := New(Config{
 		Workspace: func(id models.SessionID) (string, error) {
@@ -49,6 +50,7 @@ func TestTwoSessionsTwoWorkspaces(t *testing.T) {
 
 // The tools come in order, with their effects and schemas from the contract.
 func TestToolSpecs(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	want := []struct {
 		id         string
@@ -78,6 +80,7 @@ func TestToolSpecs(t *testing.T) {
 
 // New refuses a Config without a workspace or a scratch directory.
 func TestNewRefusesIncompleteConfig(t *testing.T) {
+	t.Parallel()
 	if _, err := New(Config{ScratchDir: t.TempDir()}); err == nil {
 		t.Error("New without Workspace succeeded")
 	}

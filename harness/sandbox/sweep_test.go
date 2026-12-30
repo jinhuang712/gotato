@@ -15,6 +15,7 @@ import (
 // after the sweep snapshot, and Forget keeps local Scratchpads intact if remote
 // teardown fails.
 func TestSweepAndForgetWithBackgroundExecutor(t *testing.T) {
+	t.Parallel()
 	exec := &fakeSpillExecutor{}
 	scratchRoot := t.TempDir()
 	s, err := New(Config{
@@ -113,6 +114,7 @@ func callWithSession(t *testing.T, s *Sandbox, session models.SessionID, id stri
 
 // A scratch directory that cannot be read is an error, not a clean sweep.
 func TestSweepSaysThatItCouldNotRead(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	if err := os.RemoveAll(s.cfg.ScratchDir); err != nil {
 		t.Fatal(err)

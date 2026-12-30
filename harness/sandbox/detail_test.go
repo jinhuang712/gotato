@@ -282,6 +282,7 @@ func TestViewSendsALargePlaceAtItsOwnSize(t *testing.T) {
 // their own size while they take no more than an image, and 0 when they take
 // more.
 func TestEnlargeFor(t *testing.T) {
+	t.Parallel()
 	l := picture.Limits{Edge: 100, Pixels: 10_000}
 	square := func(side int) image.Rectangle { return image.Rect(0, 0, side, side) }
 	for _, c := range []struct {
@@ -337,6 +338,7 @@ func TestViewSendsNoCopyOfAnImageThatIsAllFineDetail(t *testing.T) {
 
 // A place longer than the longest edge a model reads is not sent as it is.
 func TestEnlargeForRefusesAPlacePastTheEdge(t *testing.T) {
+	t.Parallel()
 	l := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	if got := enlargeFor([]image.Rectangle{image.Rect(0, 0, 3000, 100)}, l); got != 0 {
 		t.Errorf("a place 3000 pixels long is enlarged %d times, want 0: it passes the edge of %d", got, l.Edge)

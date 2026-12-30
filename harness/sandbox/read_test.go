@@ -24,6 +24,7 @@ func numbered(n int) string {
 // A read returns the window it was asked for, raw, and a continuation line
 // when lines remain.
 func TestReadWindowsAndContinues(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "a.txt"), numbered(10))
 
@@ -45,6 +46,7 @@ func TestReadWindowsAndContinues(t *testing.T) {
 
 // A read past 2,000 lines stops at the default limit.
 func TestReadDefaultLimit(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "big.txt"), numbered(2500))
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: filepath.Join(ws, "big.txt")})
@@ -60,6 +62,7 @@ const pageBytes = 32 * 1024
 
 // A read stops at 30 KiB on a line end, and cuts a single long line with a note.
 func TestReadByteCap(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	line := strings.Repeat("x", 99) + "\n"
 	writeFile(t, filepath.Join(ws, "wide.txt"), strings.Repeat(line, 1000))
@@ -78,6 +81,7 @@ func TestReadByteCap(t *testing.T) {
 // A read result, closing note included, stays within one page for a file of
 // many lines and for a file whose first line is longer than the bound.
 func TestReadResultStaysWithinOnePage(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "many.txt"), strings.Repeat(strings.Repeat("x", 99)+"\n", 3000))
 	writeFile(t, filepath.Join(ws, "long.txt"), strings.Repeat("y", 1<<20)+"\nend\n")
@@ -95,6 +99,7 @@ func TestReadResultStaysWithinOnePage(t *testing.T) {
 // Binary files, images, directories and missing files are failed results
 // that say what to do instead.
 func TestReadRefusals(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "bin.dat"), "abc\x00def")
 	writeImage(t, ws, "pic.png", picturetest.PNG(t, picturetest.Gradient(2, 2)))
@@ -116,6 +121,7 @@ func TestReadRefusals(t *testing.T) {
 
 // A read outside the workspace is allowed.
 func TestReadOutsideWorkspace(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	other := filepath.Join(t.TempDir(), "o.txt")
 	writeFile(t, other, "hi\n")
@@ -129,6 +135,7 @@ func TestReadOutsideWorkspace(t *testing.T) {
 // A read of the missing middle of a log stops at the last requested line,
 // even when it takes more than one page to get there.
 func TestReadKeepsTheRangeAcrossPages(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	line := strings.Repeat("x", 99) + "\n"
 	writeFile(t, filepath.Join(ws, "log"), strings.Repeat(line, 400))
@@ -144,6 +151,7 @@ func TestReadKeepsTheRangeAcrossPages(t *testing.T) {
 }
 
 func TestReadAtByteBoundaryAndUnalignedText(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	read := func(line string) string {
 		writeFile(t, filepath.Join(ws, "input.txt"), line+"\nend\n")

@@ -29,6 +29,7 @@ func changedOf(t *testing.T, meta map[string]string) []contract.ChangedFile {
 // deleted, in the order of their paths, and leaves out the folder of Git and
 // the files it did not touch.
 func TestBashNamesTheFilesItChanged(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	for _, name := range []string{"keep.txt", "old.txt", "grow.txt", ".git/HEAD"} {
 		writeFile(t, filepath.Join(ws, name), "x\n")
@@ -53,6 +54,7 @@ func TestBashNamesTheFilesItChanged(t *testing.T) {
 
 // Past changedListMax files a result lists the first and counts the rest.
 func TestBashCountsTheChangesPastTheList(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "i=0; while [ $i -lt 105 ]; do : > f$i; i=$((i+1)); done"})
 	if got := changedOf(t, r.Metadata); len(got) != changedListMax {
@@ -66,6 +68,7 @@ func TestBashCountsTheChangesPastTheList(t *testing.T) {
 // A Workspace past the limit is not walked to its end, and its changes are
 // not named.
 func TestBashTracksNoWorkspacePastTheLimit(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	localShellOf(t, s).trackLimit = 2
 	for _, name := range []string{"a", "b", "c"} {
@@ -124,6 +127,7 @@ func (b *bound) changed(t *testing.T, command string) []string {
 // Workspace's directory and in each folder, in the order of their paths; a
 // folder bound after one command counts at the next.
 func TestBashNamesTheFilesItChangedInTheBoundFolders(t *testing.T) {
+	t.Parallel()
 	one, two := realDir(t), realDir(t)
 	b := newBound(t, one)
 	got := b.changed(t, "echo a > '"+b.ws+"/own'; echo b > '"+one+"/new'; echo c > '"+two+"/untracked'")
@@ -144,6 +148,7 @@ func TestBashNamesTheFilesItChangedInTheBoundFolders(t *testing.T) {
 // A folder inside the Workspace's directory or inside another bound folder,
 // and a folder named twice, are walked once, so a file is named once.
 func TestBashWalksAFolderOnce(t *testing.T) {
+	t.Parallel()
 	outer := realDir(t)
 	inner := filepath.Join(outer, "inner")
 	writeFile(t, filepath.Join(inner, "keep"), "x")
@@ -160,6 +165,7 @@ func TestBashWalksAFolderOnce(t *testing.T) {
 // Each folder has a limit of its own: one past it is not tracked, and the
 // others still are.
 func TestBashLimitsEachFolderOnItsOwn(t *testing.T) {
+	t.Parallel()
 	huge, small := realDir(t), realDir(t)
 	for _, name := range []string{"a", "b", "c"} {
 		writeFile(t, filepath.Join(huge, name), "x")
@@ -177,6 +183,7 @@ func TestBashLimitsEachFolderOnItsOwn(t *testing.T) {
 // Generated Python bytecode/cache directories and mtime-only no-op rewrites
 // are excluded from changed files, while true same-length edits are reported.
 func TestBashIgnoresPythonCacheAndNoOpEdits(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "keep.txt"), "unchanged\n")
 	writeFile(t, filepath.Join(ws, "same.txt"), "bar\n")
@@ -194,6 +201,7 @@ func TestBashIgnoresPythonCacheAndNoOpEdits(t *testing.T) {
 // A folder reached through a link is walked like any other, and its files are
 // named by where they are. One bound by its own path as well counts once.
 func TestBashNamesTheFilesOfAFolderBehindALink(t *testing.T) {
+	t.Parallel()
 	kept := realDir(t)
 	b := newBound(t, kept)
 	link := filepath.Join(t.TempDir(), "link")

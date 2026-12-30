@@ -10,6 +10,7 @@ import (
 // Equal content is one file, whose name says its kind and type. An ending that
 // tells no type is left out, and a kind no eviction knows is refused.
 func TestKeepNamesAFileByItsContent(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	kept, err := s.Keep(t.Context(), testSession, "page", ".md", []byte("# A page\n"))
 	if err != nil {
@@ -36,6 +37,7 @@ func TestKeepNamesAFileByItsContent(t *testing.T) {
 
 // A file the Agent named like an output, but not as one is named, is its own.
 func TestEvictionLeavesWhatTheAgentWrote(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mine := filepath.Join(dir, "output-build.log")
 	writeFile(t, mine, "0123456789")

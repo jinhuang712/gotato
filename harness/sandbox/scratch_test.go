@@ -41,6 +41,7 @@ func background(t *testing.T, s *Sandbox, session models.SessionID) string {
 // The whole of a cut output and the log of a background task are kept in the
 // Scratchpad of the Session whose call made them, and nowhere else.
 func TestACallKeepsItsFilesInItsSessionsScratchpad(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	whole, log := cutOutput(t, s, "a"), background(t, s, "b")
 	if got, want := filepath.Dir(whole), filepath.Join(s.cfg.ScratchDir, "a"); got != want {
@@ -64,6 +65,7 @@ func TestACallKeepsItsFilesInItsSessionsScratchpad(t *testing.T) {
 // Forget stops the tasks of one Session and removes its Scratchpad, and
 // leaves another Session's task running with its files.
 func TestForgetRemovesOneSessionsScratchpadAndStopsItsTasks(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	gone := []string{cutOutput(t, s, "a"), background(t, s, "a")}
 	kept := []string{cutOutput(t, s, "b"), background(t, s, "b")}
@@ -90,6 +92,7 @@ func TestForgetRemovesOneSessionsScratchpadAndStopsItsTasks(t *testing.T) {
 // A Session ID that is not one name gets no Scratchpad, so nothing is written
 // or removed outside the scratch directory.
 func TestAScratchpadTakesOnlyAnIDThatIsOneName(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	outside := filepath.Join(filepath.Dir(s.cfg.ScratchDir), "outside")
 	writeFile(t, filepath.Join(outside, "keep.txt"), "kept")
@@ -115,6 +118,7 @@ func TestAScratchpadTakesOnlyAnIDThatIsOneName(t *testing.T) {
 // Scratchpad in the variable the contract names, and the folder exists when
 // the command starts.
 func TestACommandSeesItsSessionsScratchpadInItsEnvironment(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	probe := `printf '%s' "$` + contract.ScratchpadEnv + `"; test -d "$` + contract.ScratchpadEnv + `" && printf ' exists'`
 	for _, session := range []models.SessionID{"a", "b"} {
@@ -141,6 +145,7 @@ func TestACommandSeesItsSessionsScratchpadInItsEnvironment(t *testing.T) {
 // TestWriteAndEditAcceptThePathOfTheCallersScratchpad checks that write creates
 // the Scratchpad and all three tools tag its paths, even under the workspace.
 func TestWriteAndEditAcceptThePathOfTheCallersScratchpad(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	s.cfg.ScratchDir = filepath.Join(ws, "scratch")
 	s.work = workOf(s.cfg)
@@ -176,6 +181,7 @@ func TestWriteAndEditAcceptThePathOfTheCallersScratchpad(t *testing.T) {
 // TestTheFileToolsTakeTheScratchpadsVariableInAPath checks both spellings
 // of the Scratchpad variable and verifies that the workspace stays empty.
 func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	plain, braced := "$"+contract.ScratchpadEnv+"/n.txt", "${"+contract.ScratchpadEnv+"}/n.txt"
 	calls := []toolCall{
@@ -210,6 +216,7 @@ func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
 // another Session's paths by their absolute paths, and that such a file is of
 // nobody's work either.
 func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	other := filepath.Join(s.cfg.ScratchDir, "b", "x.txt")
 	writeFile(t, other, "kept\n")
@@ -243,6 +250,7 @@ func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
 
 // TestWorkspaceFileToolsLeaveScratchpadMetadataUnset checks workspace paths.
 func TestWorkspaceFileToolsLeaveScratchpadMetadataUnset(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	const name = "draft.txt"
 	for _, c := range []toolCall{
@@ -272,6 +280,7 @@ func wantPathMetadata(t *testing.T, r models.ToolResult, path, scratch string) {
 // A symbolic link inside the Scratchpad that points elsewhere is written and
 // edited through.
 func TestWriteAndEditFollowALinkOutOfTheScratchpad(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	outside := t.TempDir()
 	writeFile(t, filepath.Join(outside, "x.txt"), "kept\n")
@@ -304,6 +313,7 @@ func TestWriteAndEditFollowALinkOutOfTheScratchpad(t *testing.T) {
 // Printing a saved cut output whole reuses its saved file instead of keeping a
 // second copy in the Scratchpad.
 func TestPrintingASavedOutputWholeSavesNoSecondCopy(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	first := cutOutput(t, s, "a")
 	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolBash, args: contract.BashArgs{Command: "cat " + first}})
@@ -328,6 +338,7 @@ func TestPrintingASavedOutputWholeSavesNoSecondCopy(t *testing.T) {
 // untouched past maxAge, while keeping fresh Sessions, active Runs, and
 // Sessions with running background tasks.
 func TestSweepRemovesOrphanAndStaleScratchpads(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return now }
@@ -396,6 +407,7 @@ func TestSweepRemovesOrphanAndStaleScratchpads(t *testing.T) {
 // Mixed-case custom Session IDs get distinct Scratchpad directories so Forget
 // and Sweep for one never remove the other's files on case-insensitive disks.
 func TestMixedCaseSessionScratchpadsAreIsolated(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	upperDir, err := s.MakeScratchpad("Project")
 	if err != nil {

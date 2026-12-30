@@ -1,9 +1,9 @@
 package sandbox
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -15,6 +15,7 @@ import (
 // A write through a link to a file that is not there yet makes that file, and
 // the link stays.
 func TestWriteThroughALinkToNoFileYet(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	link := filepath.Join(ws, "link.txt")
 	if err := os.Symlink(filepath.Join("kept", "new.txt"), link); err != nil {
@@ -32,6 +33,7 @@ func TestWriteThroughALinkToNoFileYet(t *testing.T) {
 
 // Without a shell a folder is refused in words that hold for each tool.
 func TestAFolderIsNoFile(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	s.backend = backend{}
 	want := ws + " is a directory."
@@ -47,6 +49,7 @@ func TestAFolderIsNoFile(t *testing.T) {
 // show, is not sent there, a text named like an image is read, and an image
 // with no ending is not.
 func TestReadTellsAnImageByItsBytes(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "favicon.ico"), "\x00\x00\x01\x00\x01\x00\x10\x10")
 	writeFile(t, filepath.Join(ws, "words.png"), "words\n")
@@ -66,6 +69,7 @@ func TestReadTellsAnImageByItsBytes(t *testing.T) {
 // A tool that holds a file in memory refuses one past its limit, and leaves it
 // as it is. Read, which holds a window alone, reads it.
 func TestAFileTooLargeToHoldIsRefused(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	big := filepath.Join(ws, "big.log")
 	writeFile(t, big, "first\n")
@@ -83,7 +87,8 @@ func TestAFileTooLargeToHoldIsRefused(t *testing.T) {
 	if info, err := os.Stat(big); err != nil || info.Size() != maxFileBytes+1 {
 		t.Errorf("the file has %v bytes, %v", info.Size(), err)
 	}
-	writeFile(t, big, string(bytes.Repeat([]byte("x\n"), maxFileBytes/2+1)))
+	line := strings.Repeat("x", 63) + "\n"
+	writeFile(t, big, strings.Repeat(line, maxFileBytes/len(line)+1))
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "big.log", Limit: 1})
 	wantStatus(t, r, models.ToolResultStatusOK)
 }
@@ -91,6 +96,7 @@ func TestAFileTooLargeToHoldIsRefused(t *testing.T) {
 // Whatever name a call has for a file, its result gives the one path that a
 // command gives it too, and speaks of the file in the words of the call.
 func TestAFileHasOnePathBehindEveryName(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	kept := realDir(t)
 	for name, end := range map[string]string{"link": kept, "later": filepath.Join(kept, "later")} {

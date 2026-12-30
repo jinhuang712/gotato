@@ -138,6 +138,7 @@ func writeImage(t *testing.T, ws, name string, data []byte) {
 
 // A small PNG goes as it is, without its text chunks.
 func TestViewSmallPNGWithoutMetadata(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	clean := picturetest.PNG(t, picturetest.Gradient(10, 6))
 	writeImage(t, ws, "small.png", withPNGChunk(clean, pngChunk("tEXt", []byte("Author\x00someone"))))
@@ -181,6 +182,7 @@ func wantUprightHalves(t *testing.T, r models.ToolResult) {
 
 // A JPEG of EXIF orientation 6 is sent turned upright: its left half on top.
 func TestViewTurnsJPEGUpright(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "turned.jpg", encodeJPEG(t, sidewaysHalves(), exifOf(map[uint16]uint16{orientationTag: 6})))
 	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "turned.jpg"})
@@ -194,6 +196,7 @@ func TestViewTurnsJPEGUpright(t *testing.T) {
 // A PNG whose eXIf chunk states orientation 6, as macOS's sips writes one
 // converted from a phone's HEIC, is sent turned upright too.
 func TestViewTurnsPNGUpright(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	stored := picturetest.PNG(t, sidewaysHalves())
 	writeImage(t, ws, "turned.png", withPNGChunk(stored, pngChunk("eXIf", exifTIFF(map[uint16]uint16{orientationTag: 6}))))
@@ -221,6 +224,7 @@ func sendsSegment(t *testing.T, data []byte, marker byte) bool {
 // A JPEG whose Exif holds GPS goes as it is stored, without its Exif and
 // comment, and with its ICC profile.
 func TestViewDropsJPEGExif(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	const gpsIFD = 0x8825
 	icc := jpegSegmentOf(iccMarker, []byte("ICC_PROFILE\x00\x01\x01profile"))
@@ -242,6 +246,7 @@ func TestViewDropsJPEGExif(t *testing.T) {
 
 // A large image is shrunk to fit both limits, whichever binds.
 func TestViewShrinksToTheLimits(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name          string
 		limits        picture.Limits
@@ -265,6 +270,7 @@ func TestViewShrinksToTheLimits(t *testing.T) {
 
 // An image of more pixels than view decodes is refused before decoding.
 func TestViewRefusesHugeImage(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	data := picturetest.PNG(t, picturetest.Gradient(1, 1))
 	const ihdr = 8 + 8 // the signature, then the IHDR chunk's length and type
@@ -292,6 +298,7 @@ func sentBytes(r models.ToolResult) (int, []string) {
 // A PNG that takes more bytes than a result holds, as a photograph saved as
 // a PNG does, is sent as a JPEG; a PNG within them stays a PNG.
 func TestViewSendsAPNGTooLargeAsAJPEG(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000, Bytes: 400_000}
 	writeImage(t, ws, "photo.png", picturetest.PNG(t, picturetest.Noise(500, 400)))
@@ -313,6 +320,7 @@ func TestViewSendsAPNGTooLargeAsAJPEG(t *testing.T) {
 // A JPEG within the model's pixels and over a result's bytes is encoded
 // again, not sent as it is stored.
 func TestViewEncodesAJPEGTooLargeAgain(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	var stored bytes.Buffer
 	if err := jpeg.Encode(&stored, picturetest.Noise(500, 400), &jpeg.Options{Quality: 100}); err != nil {
@@ -330,6 +338,7 @@ func TestViewEncodesAJPEGTooLargeAgain(t *testing.T) {
 // An image that takes more bytes than a result holds even as a JPEG is
 // refused.
 func TestViewRefusesTooManyBytes(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "noise.png", picturetest.PNG(t, picturetest.Noise(500, 400)))
 	r := view(t, s, picture.Limits{Edge: 2576, Pixels: 3_750_000, Bytes: 20_000}, contract.ViewArgs{Path: "noise.png"})
@@ -340,6 +349,7 @@ func TestViewRefusesTooManyBytes(t *testing.T) {
 // The bytes a result holds of images fit one Message of the runtime, which
 // holds each image once, in base64.
 func TestViewResultFitsOneMessage(t *testing.T) {
+	t.Parallel()
 	image := models.ContentPart{Kind: models.ContentKindImage, MIMEType: picture.MIMEJPEG, Data: make([]byte, picture.MaxResultBytes)}
 	text := models.ContentPart{Kind: models.ContentKindText, Text: strings.Repeat("x", 4096)}
 	result := models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{text, image}}
@@ -356,6 +366,7 @@ func TestViewResultFitsOneMessage(t *testing.T) {
 
 // A file that is no image is refused from its head, not read whole.
 func TestViewReadsOnlyTheHeadOfAFileThatIsNoImage(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	const size = 256 << 20
 	path := filepath.Join(ws, "disk.img")
@@ -378,6 +389,7 @@ func TestViewReadsOnlyTheHeadOfAFileThatIsNoImage(t *testing.T) {
 
 // The description names the formats view converts only where it converts them.
 func TestViewDescriptionNamesConversionOnlyOnMacOS(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	for system, want := range map[string]bool{"darwin": true, "linux": false, "windows": false} {
 		s.system = system
@@ -389,6 +401,7 @@ func TestViewDescriptionNamesConversionOnlyOnMacOS(t *testing.T) {
 
 // A file that is no image is refused.
 func TestViewRefusesText(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "cars.txt"), "BMW and others\n")
 	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "cars.txt"})
@@ -398,6 +411,7 @@ func TestViewRefusesText(t *testing.T) {
 
 // read refuses an image and points to view.
 func TestReadPointsToView(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "pic.png", picturetest.PNG(t, picturetest.Gradient(2, 2)))
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "pic.png"})
@@ -406,6 +420,7 @@ func TestReadPointsToView(t *testing.T) {
 }
 
 func TestViewScratchpadSetsScratchpadMetadata(t *testing.T) {
+	t.Parallel()
 	s, _ := newTestSandbox(t)
 	scratch, err := s.MakeScratchpad(testSession)
 	if err != nil {

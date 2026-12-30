@@ -16,6 +16,7 @@ import (
 // Every file tool refuses a named pipe at once, since opening one waits for
 // someone at its other end.
 func TestAPipeIsRefused(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	if err := syscall.Mkfifo(filepath.Join(ws, "pipe"), 0o600); err != nil {
 		t.Fatal(err)

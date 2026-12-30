@@ -9,6 +9,7 @@ import (
 
 // A 4032×3024 photo at limits of 2576 and 3,750,000 takes 2×2 tiles.
 func TestPlanTilesOfAPhoto(t *testing.T) {
+	t.Parallel()
 	area := image.Rect(0, 0, 4032, 3024)
 	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	tiles := planTiles(area, limits)
@@ -39,6 +40,7 @@ func checkTiles(t *testing.T, area image.Rectangle, tiles []image.Rectangle, lim
 
 // An area within the limits is one tile.
 func TestPlanTilesOfASmallArea(t *testing.T) {
+	t.Parallel()
 	area := image.Rect(10, 20, 110, 70)
 	if tiles := planTiles(area, picture.LimitsOf(0, 0)); len(tiles) != 1 || tiles[0] != area {
 		t.Fatalf("tiles = %v, want the area itself", tiles)

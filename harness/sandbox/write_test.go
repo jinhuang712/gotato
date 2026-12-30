@@ -12,6 +12,7 @@ import (
 
 // A write creates missing directories and reports a new file.
 func TestWriteCreates(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: "a/b/c.txt", Content: "one\ntwo\n"})
 	wantStatus(t, r, models.ToolResultStatusOK)
@@ -37,6 +38,7 @@ func TestWriteCreates(t *testing.T) {
 // A write over a file keeps its mode and counts the changed lines; one that
 // keeps more than half the lines says so, and names edit.
 func TestWriteReplacesKeepingMode(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "run.sh")
 	writeFile(t, path, "a\nb\nc\n")
@@ -57,6 +59,7 @@ func TestWriteReplacesKeepingMode(t *testing.T) {
 }
 
 func TestWriteEditSuggestion(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	const path = "draft.txt"
 	for _, tc := range []struct {
@@ -83,6 +86,7 @@ func TestWriteEditSuggestion(t *testing.T) {
 // A write with append adds its content after the last byte of the file, says
 // so with no note, and creates a missing file.
 func TestWriteAppends(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "notes.md")
 	writeFile(t, path, "a\nb\nc\n")
@@ -105,6 +109,7 @@ func TestWriteAppends(t *testing.T) {
 // A write outside the workspace, by an absolute path, a relative path that
 // leaves it, or a symbolic link, succeeds and reports the absolute path.
 func TestWriteAnywhere(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	outside := realDir(t)
 	if err := os.Symlink(outside, filepath.Join(ws, "escape")); err != nil {
@@ -141,6 +146,7 @@ func TestWriteAnywhere(t *testing.T) {
 
 // A link inside the workspace to a file inside it is written through.
 func TestWriteThroughLinkInside(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	target := filepath.Join(ws, "real.txt")
 	writeFile(t, target, "old\n")
@@ -161,6 +167,7 @@ func TestWriteThroughLinkInside(t *testing.T) {
 // too large to hold is replaced like any other. Nobody counted its lines, and
 // the result says no counts.
 func TestWriteReplacesAFileTooLargeToHold(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "big.log")
 	writeFile(t, path, "first\n")

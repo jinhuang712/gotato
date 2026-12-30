@@ -7,6 +7,7 @@ import (
 
 // lineCounts counts a line diff, and gives up past the bound.
 func TestLineCounts(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		old, new       string
 		added, removed int

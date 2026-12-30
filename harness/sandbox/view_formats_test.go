@@ -21,6 +21,7 @@ const heicHead = "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"
 
 // Off macOS a HEIC file is refused, with how to convert it.
 func TestViewRefusesHEICOffMacOS(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	s.system = "linux"
 	writeFile(t, filepath.Join(ws, "photo.heic"), heicHead)
@@ -31,6 +32,7 @@ func TestViewRefusesHEICOffMacOS(t *testing.T) {
 
 // On macOS a HEIC file is converted with sips and sent as a JPEG.
 func TestViewConvertsHEIC(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("sips is macOS's")
 	}
@@ -61,6 +63,7 @@ func webpChunk(fourCC string, data []byte) []byte {
 
 // A WebP goes as it is, without its Exif chunk, its flags and size to match.
 func TestViewWebPWithoutExif(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	const metadataFlags = 0x08 | 0x04
 	vp8x := []byte{0x08, 0, 0, 0, 63, 1, 0, 199, 0, 0} // the Exif flag, then 320-1 and 200-1
@@ -86,6 +89,7 @@ func webpFile(fourCC string, data []byte) []byte {
 // Where view converts nothing, a WebP it cannot send as it is is refused in
 // words that do not say it is a format view shows.
 func TestViewSaysWhyAWebPIsNotSent(t *testing.T) {
+	t.Parallel()
 	large := webpFile("VP8X", []byte{0, 0, 0, 0, 0x9f, 0x0f, 0, 0x9f, 0x0f, 0}) // 4000-1 each way
 	for name, c := range map[string]struct {
 		system string
@@ -111,6 +115,7 @@ func TestViewSaysWhyAWebPIsNotSent(t *testing.T) {
 // A WebP whose header states no size is refused where it cannot be converted,
 // and not sent as an image of 0×0.
 func TestViewSendsNoWebPWithoutASize(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	s.system = "linux"
 	writeImage(t, ws, "broken.webp", webpFile("VP8 ", []byte{0, 0}))

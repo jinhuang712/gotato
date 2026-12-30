@@ -17,6 +17,7 @@ import (
 // A region in percent covers the pixels it touches: its near edges rounded
 // down, its far edges up, and at least one pixel each way.
 func TestPixelsOfRoundsOutward(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		region contract.ViewRegion
 		want   image.Rectangle
@@ -34,6 +35,7 @@ func TestPixelsOfRoundsOutward(t *testing.T) {
 
 // A part of an image given in tenths of a percent still covers it.
 func TestTenthsOfRoundsOutward(t *testing.T) {
+	t.Parallel()
 	r := image.Rect(3552, 2848, 3808, 2976)
 	got := tenthsOf(r, 4032, 3024)
 	if got.describe() != "left=88 top=94.1 right=94.5 bottom=98.5" {
@@ -61,6 +63,7 @@ func regionOf(t *testing.T, text string) contract.ViewRegion {
 // A small region is cut in percent of the image and sent enlarged 3 times,
 // each pixel a blend of the pixels of the image around it.
 func TestViewSendsASmallRegionEnlarged(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "grid.png", picturetest.PNG(t, picturetest.Gradient(100, 80)))
 	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &contract.ViewRegion{Left: 10, Top: 25, Right: 40, Bottom: 75}})
@@ -82,6 +85,7 @@ func TestViewSendsASmallRegionEnlarged(t *testing.T) {
 // A region whose enlargement 3 times would pass the longest edge is enlarged
 // as far as the edge allows.
 func TestViewEnlargesARegionWithinTheEdge(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "wide.png", picturetest.PNG(t, picturetest.Gradient(400, 200)))
 	r := view(t, s, picture.Limits{Edge: 100, Pixels: 1_000_000}, contract.ViewArgs{Path: "wide.png", Region: &contract.ViewRegion{Left: 0, Top: 0, Right: 10, Bottom: 5}})
@@ -94,6 +98,7 @@ func TestViewEnlargesARegionWithinTheEdge(t *testing.T) {
 // A region that is not a part of the image is refused with the rule and the
 // values given, not clipped.
 func TestViewRefusesAnInvalidRegion(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "grid.png", picturetest.PNG(t, picturetest.Gradient(100, 80)))
 	for _, c := range []struct {
@@ -114,6 +119,7 @@ func TestViewRefusesAnInvalidRegion(t *testing.T) {
 // A region within the limits, too large to enlarge, of an image that is not
 // is sent at scale 1, and the whole image shrunk.
 func TestViewSendsWhatFitsAtFullScale(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "wide.png", picturetest.PNG(t, picturetest.Gradient(400, 200)))
 	limits := picture.Limits{Edge: 100, Pixels: 10_000}
@@ -129,6 +135,7 @@ func TestViewSendsWhatFitsAtFullScale(t *testing.T) {
 // The description states the limit and the rule, and its examples are what a
 // call sends under that limit, the region's played on a photo of that size.
 func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "photo.png", picturetest.PNG(t, picturetest.Gradient(exampleWidth, exampleHeight)))
 	for _, c := range []struct {
@@ -164,6 +171,7 @@ func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
 // A model that takes no images is told the file's format and size, and that
 // it cannot see it, with no image.
 func TestBlindViewShowsNothing(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "photo.png", picturetest.PNG(t, picturetest.Gradient(40, 30)))
 	tool := s.BlindView()
@@ -190,6 +198,7 @@ func TestBlindViewShowsNothing(t *testing.T) {
 // does so for an image sent whole, a region sent enlarged, an image followed
 // by its fine detail, and an image sent in parts.
 func TestViewInspect(t *testing.T) {
+	t.Parallel()
 	s, ws := newTestSandbox(t)
 	writeImage(t, ws, "photo.jpg", encodeJPEG(t, picturetest.Gradient(4032, 3024)))
 	writeImage(t, ws, "fine.png", picturetest.PNG(t, picturetest.Page(1200, 900, finePatch)))
@@ -228,6 +237,7 @@ func TestViewInspect(t *testing.T) {
 // is the point's percent of the file: for a part at scale 1, for a part
 // enlarged, and for the whole image shrunk.
 func TestDescribePointPlacesAPointInTheFile(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		s    shot
 		want string
