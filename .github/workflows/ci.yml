@@ -21,7 +21,9 @@ jobs:
       matrix:
         include:
           - name: core
-            run: scripts/check.sh --lint-only models . adapters/http adapters/mcp bench/refservice eval
+            run: scripts/check.sh --lint-only models .
+          - name: adapters + eval
+            run: scripts/check.sh --lint-only adapters/http adapters/mcp bench/refservice eval
           - name: harness
             run: scripts/check.sh --lint-only harness harness/cmd
           - name: desktop
