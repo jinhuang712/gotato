@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gotato: Agent-as-a-Service in Pure Go</title>
-<meta name="description" content="AI native harness，极致高效、持久、并行，灵活且全能，纯 Go 编写。">
+<!-- made: brand-meta --><title>Gotato · Agent as a Service.</title>
+<meta property="og:title" content="Gotato · Agent as a Service.">
+<meta property="og:description" content="Shared Resources as a Service. Subagents as a Tool Call. Durable on Day One. One Harness, Every Platform. One Language. One Binary.">
+<meta property="og:image:alt" content="Gotato. Agent as a Service. Shared Resources as a Service. Subagents as a Tool Call. Durable on Day One. One Harness, Every Platform. One Language. One Binary."><!-- /made -->
+<meta name="description" content="从模型调用到原生桌面，一套轻量的纯 Go Agent 栈。">
 <link rel="canonical" href="https://project.huangjin.online/gotato/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://project.huangjin.online/gotato/">
-<meta property="og:title" content="Gotato: Agent-as-a-Service in Pure Go">
-<meta property="og:description" content="AI native harness，极致高效、持久、并行，灵活且全能，纯 Go 编写。">
 <meta property="og:image" content="https://project.huangjin.online/gotato/assets/social.png">
-<meta property="og:image:alt" content="The Gotato mark beside the words Agent-as-a-Service in Pure Go">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/gotato-icon.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
@@ -25,12 +25,16 @@
       try { return localStorage.getItem(name); } catch (e) { return null; /* storage may be off */ }
     };
     var root = document.documentElement;
-    root.dataset.theme = saved("gotato-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    root.dataset.l = saved("lang") || (/^zh/i.test(navigator.language) ? "zh" : "en");
+    var theme = saved("gotato-theme");
+    root.dataset.theme = theme === "dark" || theme === "light" ? theme : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    // Other pages can store a full locale such as zh-CN or en-US under this shared key.
+    root.dataset.l = /^zh\b/i.test(saved("lang") || navigator.language) ? "zh" : "en";
     root.lang = root.dataset.l === "zh" ? "zh-CN" : "en";
+    root.dataset.motion = saved("gotato-motion") === "off" ? "off" : "on";
   })();
 </script>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="cards.css">
 </head>
 <body>
 <a class="skip" href="#main"><span class="zh">跳到正文</span><span class="en">Skip to content</span></a>
@@ -42,11 +46,16 @@
   </a>
   <nav>
     <a href="https://huangjin.online/">huangjin.online</a>
+    <a href="#parallel"><span class="zh">子 Agent</span><span class="en">Subagents</span></a>
     <a href="https://github.com/jinhuang712/gotato">GitHub</a>
   </nav>
   <div class="lang" role="group" aria-label="Language">
     <button type="button" data-set="zh" lang="zh-CN">中文</button><button type="button" data-set="en" lang="en">EN</button>
   </div>
+  <button class="icon-button" id="motion" type="button">
+      <svg class="when-moving" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7 4.5v11M13 4.5v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="when-still" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6.5 4.2v11.6l9-5.8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  </button>
   <button class="icon-button" id="theme" type="button">
       <svg class="on-light" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       <svg class="on-dark" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="3.4"/><path d="M10 2v1.8M10 16.2V18M2 10h1.8M16.2 10H18M4.3 4.3l1.3 1.3M14.4 14.4l1.3 1.3M15.7 4.3l-1.3 1.3M5.6 14.4l-1.3 1.3"/></g></svg>
@@ -55,115 +64,746 @@
 
 <main id="main">
   <section class="hero wrap">
-    <h1><span>Agent-as-a-Service</span> <br>in Pure Go</h1>
-    <p class="lead"><span class="zh">AI native harness，极致高效、持久、并行，灵活且全能，纯 Go 编写。</span><span class="en">AI native harness for extreme efficiency, durability, and parallelism, with versatile flexibility and capability. Written in pure Go.</span></p>
-    <p class="intro"><span class="zh">任何 Go 服务都可以变成一个 agent，而 agent 运行起来就像一个轻量的服务。同一套 harness 既能放进云端服务，也能在自己的电脑上运行。</span><span class="en">Any Go service can become an agent, and the agent runs like a lightweight service. The same harness works inside a cloud service and at your desk.</span></p>
-    <p class="actions"><a class="button" href="#start"><span class="zh">开始使用</span><span class="en">Get started</span></a><a class="button plain" href="https://github.com/jinhuang712/gotato"><span class="zh">查看源码</span><span class="en">Source code</span></a></p>
-  </section>
-
-  <section id="efficient" class="wrap">
-    <h2><span class="zh">高效</span><span class="en">Efficient</span></h2>
-    <h3 class="claim"><span class="zh">12 个 agent 同时工作，共用 <!-- made: agents-memory -->265 MB<!-- /made --></span><span class="en">12 agents at work in <!-- made: agents-memory -->265 MB<!-- /made --></span></h3>
-    <p class="intro"><span class="zh">五个 agent 命令行工具完成同一项小任务：先运行一个，再同时运行 12 个，都用同一个模型。每一格 <i class="cell"></i> 是 10 MB 内存峰值。</span><span class="en">Five agent commands did the same small task, first alone and then 12 at once, all on one model. Every cell <i class="cell"></i> is 10 MB of memory at the peak.</span></p>
-    <div class="heads" aria-hidden="true"><span><span class="zh">1 个任务</span><span class="en">One task</span></span><span><span class="zh">同时 12 个任务</span><span class="en">12 tasks at once</span></span></div>
-    <div id="agents"><!-- made: agents --><ol class="rows two">
-<li class="own"><h4>Gotato<small>8575c00a</small></h4><div class="amount"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 16 80" aria-hidden="true" style="--columns:1;animation-duration:24ms;animation-timing-function:steps(1)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7z" stroke-width="7"/></svg><p><b>31 MB</b></p></div><div class="amount"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 96 80" aria-hidden="true" style="--columns:6;animation-duration:144ms;animation-timing-function:steps(6)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>265 MB</b></p></div></li>
-<li><h4>Codex CLI<small>0.179.0</small></h4><div class="amount"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 48 80" aria-hidden="true" style="--columns:3;animation-duration:72ms;animation-timing-function:steps(3)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7z" stroke-width="7"/></svg><p><b>121 MB</b></p></div><div class="amount"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 432 80" aria-hidden="true" style="--columns:27;animation-duration:648ms;animation-timing-function:steps(27)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7z" stroke-width="7"/></svg><p><b>1,309 MB</b><small>4.9×</small></p></div></li>
-<li><h4>Claude Code<small>2.1.357</small></h4><div class="amount"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 48 80" aria-hidden="true" style="--columns:3;animation-duration:72ms;animation-timing-function:steps(3)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>135 MB</b></p></div><div class="amount"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 528 80" aria-hidden="true" style="--columns:33;animation-duration:792ms;animation-timing-function:steps(33)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>1,616 MB</b><small>6.1×</small></p></div></li>
-<li><h4>OpenCode CLI<small>v2.6.7</small></h4><div class="amount"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 144 80" aria-hidden="true" style="--columns:9;animation-duration:216ms;animation-timing-function:steps(9)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v0h-7z" stroke-width="7"/></svg><p><b>426 MB</b></p></div><div class="amount"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 560 80" aria-hidden="true" style="--columns:35;animation-duration:840ms;animation-timing-function:steps(35)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v7h-7zM515.5 35.5h7v7h-7zM515.5 51.5h7v7h-7zM515.5 67.5h7v7h-7zM531.5 3.5h7v7h-7zM531.5 19.5h7v7h-7zM531.5 35.5h7v7h-7zM531.5 51.5h7v7h-7zM531.5 67.5h7v7h-7zM547.5 3.5h7v7h-7zM547.5 19.5h7v7h-7zM547.5 35.5h7v7h-7zM547.5 51.5h7v7h-7zM547.5 67.5h7v7h-7z" stroke-width="7"/></svg><p><b>1,748 MB</b><small>6.6×</small></p></div></li>
-<li><h4>Pi CLI<small>1.11.0</small></h4><div class="amount"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 48 80" aria-hidden="true" style="--columns:3;animation-duration:72ms;animation-timing-function:steps(3)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7z" stroke-width="7"/></svg><p><b>152 MB</b></p></div><div class="amount"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 592 80" aria-hidden="true" style="--columns:37;animation-duration:888ms;animation-timing-function:steps(37)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v7h-7zM515.5 35.5h7v7h-7zM515.5 51.5h7v7h-7zM515.5 67.5h7v7h-7zM531.5 3.5h7v7h-7zM531.5 19.5h7v7h-7zM531.5 35.5h7v7h-7zM531.5 51.5h7v7h-7zM531.5 67.5h7v7h-7zM547.5 3.5h7v7h-7zM547.5 19.5h7v7h-7zM547.5 35.5h7v7h-7zM547.5 51.5h7v7h-7zM547.5 67.5h7v7h-7zM563.5 3.5h7v7h-7zM563.5 19.5h7v7h-7zM563.5 35.5h7v7h-7zM563.5 51.5h7v7h-7zM563.5 67.5h7v7h-7zM579.5 3.5h7v7h-7zM579.5 19.5h7v7h-7zM579.5 35.5h7v7h-7zM579.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>1,834 MB</b><small>6.9×</small></p></div></li>
-</ol><!-- /made --></div>
-    <p class="note"><span class="zh">内存是所有进程之和，取三轮的中位数。<!-- made: passed -->195<!-- /made --> / <!-- made: total -->195<!-- /made --> 次任务的结果正确。每个工具都从空目录启动，不带个人设置。</span><span class="en">The memory is that of all processes together, and the median of three rounds. <!-- made: passed -->195<!-- /made --> of <!-- made: total -->195<!-- /made --> tasks ended with the right file. Each command started in an empty home, with no personal settings.</span></p>
-
-    <h3 class="claim"><span class="zh">桌面应用占用 <!-- made: app-memory -->89 MB<!-- /made --></span><span class="en">A desktop app in <!-- made: app-memory -->89 MB<!-- /made --></span></h3>
-    <p class="intro"><span class="zh">窗口用 Go 绘制，里面没有网页。这个数字包含窗口和后台的 Daemon。</span><span class="en">The window is drawn in Go, with no web page in it. The number holds the window and its Daemon.</span></p>
-    <p class="window">
-      <img class="on-light" src="assets/window.webp" alt="Gotato Desktop: the list of conversations on the left, one conversation in the middle, and the Context and the changed files on the right." width="2272" height="1197" loading="lazy">
-      <img class="on-dark" src="assets/window-dark.webp" alt="Gotato Desktop: the list of conversations on the left, one conversation in the middle, and the Context and the changed files on the right." width="2272" height="1197" loading="lazy">
-    </p>
-    <p class="state"><span class="zh">五个应用一起打开：目录是空的，没有登录，也没有对话</span><span class="en">Five apps opened together: empty homes, no account, no conversation</span></p>
-    <!-- made: desktop --><ol class="rows">
-<li class="own"><h4>Gotato Desktop<small>e40393c5</small></h4><div class="amount"><svg viewBox="0 0 32 80" aria-hidden="true" style="--columns:2;animation-duration:48ms;animation-timing-function:steps(2)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7z" stroke-width="7"/></svg><p><b>89 MB</b><small><span class="zh">2 个进程</span><span class="en">2 processes</span></small></p></div></li>
-<li><h4>OpenCode Desktop<small>v2.6.7</small></h4><div class="amount"><svg viewBox="0 0 96 80" aria-hidden="true" style="--columns:6;animation-duration:144ms;animation-timing-function:steps(6)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v0h-7z" stroke-width="7"/></svg><p><b>296 MB</b><small><span class="zh">3.3×，2 个进程</span><span class="en">3.3×, 2 processes</span></small></p></div></li>
-<li><h4>Claude Desktop<small>v20.1351.0</small></h4><div class="amount"><svg viewBox="0 0 144 80" aria-hidden="true" style="--columns:9;animation-duration:216ms;animation-timing-function:steps(9)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>414 MB</b><small><span class="zh">4.7×，10 个进程</span><span class="en">4.7×, 10 processes</span></small></p></div></li>
-<li><h4>Pi Roam<small>v1.10.0</small></h4><div class="amount"><svg viewBox="0 0 160 80" aria-hidden="true" style="--columns:10;animation-duration:240ms;animation-timing-function:steps(10)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v0h-7z" stroke-width="7"/></svg><p><b>497 MB</b><small><span class="zh">5.6×，6 个进程</span><span class="en">5.6×, 6 processes</span></small></p></div></li>
-<li><h4>Codex Desktop<small>v26.1218.51550</small></h4><div class="amount"><svg viewBox="0 0 176 80" aria-hidden="true" style="--columns:11;animation-duration:264ms;animation-timing-function:steps(11)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7z" stroke-width="7"/></svg><p><b>541 MB</b><small><span class="zh">6.1×，11 个进程</span><span class="en">6.1×, 11 processes</span></small></p></div></li>
-</ol><!-- /made -->
-    <p class="note"><span class="zh">在一台 <!-- made: machine -->Apple M5 Pro<!-- /made --> 上测量。任务很小，说明的是 harness 本身的开销，不说明长任务的质量。</span><span class="en">Read on one <!-- made: machine -->Apple M5 Pro<!-- /made -->. The task is small: it shows what a harness costs, and says nothing about the quality of long work.</span> <a href="https://github.com/jinhuang712/gotato#benchmarks"><span class="zh">全部读数和测量方法</span><span class="en">Every reading, and how it was taken</span></a></p>
-    <dl class="points">
-      <div><dt><span class="zh">复用提示词缓存</span><span class="en">The prompt cache is reused</span></dt><dd><span class="zh">请求只在末尾增长，前面的内容不变，模型服务商的缓存可以一轮接一轮地复用。</span><span class="en">A request only grows at its end, so the provider’s cache serves turn after turn.</span></dd></div>
-      <div><dt><span class="zh">长对话会压缩</span><span class="en">Long Sessions are compacted</span></dt><dd><span class="zh">对话太长时会压缩，原文仍然可以读回。</span><span class="en">The originals stay readable.</span></dd></div>
-    </dl>
-  </section>
-
-  <section id="how" class="wrap">
-    <h2><span class="zh">持久</span><span class="en">Durable on day 1</span></h2>
-    <p class="intro"><span class="zh">每一步都先写入存储，再开始下一步。实例中断后，另一个实例可以读取会话，继续运行。</span><span class="en">Every step is written to your store before the next begins. When an instance stops, another one loads the Session and goes on.</span></p>
-      <div class="scroll" tabindex="0" role="region" aria-labelledby="handover"><svg class="handover" viewBox="0 0 544 240" role="img" aria-labelledby="handover">
-        <text class="zh t" x="0" y="24">实例 A</text><text class="en t" x="0" y="24">Instance A</text>
-        <path class="gone" d="M92 19H212M206 13l12 12m0-12l-12 12"/><path class="late" d="M228 19H286V84"/>
-        <text class="zh" x="212" y="50" text-anchor="end">A 中断</text><text class="en" x="212" y="50" text-anchor="end">A stops</text>
-        <text class="zh" x="300" y="24">A 恢复后写第 48 步：被拒绝</text><text class="en" x="300" y="24">A comes back and writes 48: refused</text>
-        <g class="old"><rect x="0" y="92" width="52" height="52" rx="13"/><text x="26" y="124" text-anchor="middle">44</text></g>
-        <g class="old"><rect x="62" y="92" width="52" height="52" rx="13"/><text x="88" y="124" text-anchor="middle">45</text></g>
-        <g class="old"><rect x="124" y="92" width="52" height="52" rx="13"/><text x="150" y="124" text-anchor="middle">46</text></g>
-        <g class="old"><rect x="186" y="92" width="52" height="52" rx="13"/><text x="212" y="124" text-anchor="middle">47</text></g>
-        <g class="taken"><rect x="248" y="92" width="52" height="52" rx="13"/><text x="274" y="124" text-anchor="middle">48</text></g>
-        <g class="next"><rect x="310" y="92" width="52" height="52" rx="13"/><text x="336" y="124" text-anchor="middle">49</text></g>
-        <g class="next"><rect x="372" y="92" width="52" height="52" rx="13"/><text x="398" y="124" text-anchor="middle">50</text></g>
-        <g class="next"><rect x="434" y="92" width="52" height="52" rx="13"/><text x="460" y="124" text-anchor="middle">51</text></g>
-        <text class="zh" x="0" y="174">存储中的会话记录</text><text class="en" x="0" y="174">The Record in your store</text>
-        <path class="goes" d="M274 206V152M268 160l6-9 6 9M274 206H486"/>
-        <text class="zh t" x="260" y="211" text-anchor="end">实例 B</text><text class="en t" x="260" y="211" text-anchor="end">Instance B</text>
-        <text class="zh" x="288" y="230">B 认领会话，从第 48 步继续</text><text class="en" x="288" y="230">B claims the Session and goes on at 48</text>
-      </svg></div>
-      <p id="handover" class="unseen"><span class="zh">实例 A 写到第 47 步中断。实例 B 认领会话，从第 48 步继续。A 恢复后的写入被拒绝。</span><span class="en">Instance A stops after step 47. Instance B claims the Session and goes on at step 48. A late write of A is refused.</span></p>
-    <dl class="points">
-      <div><dt><span class="zh">只有一个写入者</span><span class="en">One writer at a time</span></dt><dd><span class="zh">同一个会话在所有实例中同时只有一个写入者，不需要锁服务。</span><span class="en">A Session has a single writer across all instances, with no lock service.</span></dd></div>
-      <div><dt><span class="zh">不盲目重放</span><span class="en">No blind replay</span></dt><dd><span class="zh">崩溃会如实记录，工具不会在情况不明时重新执行。</span><span class="en">A crash is recorded as it happened, and no tool is replayed blindly.</span></dd></div>
-      <div><dt><span class="zh">存储可以替换</span><span class="en">Your own store</span></dt><dd><span class="zh">会话可以保存在数据库、文件或内存中。</span><span class="en">Keep Sessions in a database, in files or in memory.</span></dd></div>
-      <div><dt><span class="zh">关掉窗口也不中断</span><span class="en">Close the window</span></dt><dd><span class="zh">任务在后台继续运行，重新打开窗口即可接上。</span><span class="en">The run goes on in the background, and the window reattaches to it.</span></dd></div>
-    </dl>
-  </section>
-
-  <section id="parallel" class="wrap">
-    <h2><span class="zh">并行</span><span class="en">Nearly free in parallel</span></h2>
-    <h3 class="claim">Sub-agent as a Tool Call</h3>
-    <p class="intro"><span class="zh">agent 可以创建另一个会话，与它通信，也可以安排定时任务。对 agent 来说，这只是一次工具调用。</span><span class="en">An agent can create another Session, talk to it, and put work on a schedule. To the agent, it is one tool call.</span></p>
-    <p class="intro"><span class="zh">多一个会话不会多一个进程：它工作时是一个 goroutine，等待时是一条记录。不经过命令，直接用 HTTP 让一个 Daemon 同时处理 12 个会话，内存峰值 <!-- made: daemon-twelve -->39 MB<!-- /made -->；再多一个空闲的会话，只多 <!-- made: further-session -->0.018 MB<!-- /made -->。</span><span class="en">One more Session starts no process: it is a goroutine while it works and a record while it waits. 12 Sessions sent to one Daemon over HTTP, with no command between, peak at <!-- made: daemon-twelve -->39 MB<!-- /made -->, and each further one at rest adds <!-- made: further-session -->0.018 MB<!-- /made -->.</span></p>
+    <div class="slogans" lang="en">
+      <h1><!-- made: service -->Agent as a Service.<!-- /made --></h1>
+      <a href="#resources"><!-- made: resources -->Shared Resources as a Service.<!-- /made --></a>
+      <a href="#parallel"><!-- made: subagents -->Subagents as a Tool Call.<!-- /made --></a>
+      <a href="#how"><!-- made: durable -->Durable on Day One.<!-- /made --></a>
+      <a href="#handoff"><!-- made: harness -->One Harness, Every Platform.<!-- /made --></a>
+      <a href="#desktop"><!-- made: binary -->One Language. One Binary.<!-- /made --></a>
+    </div>
+    <div class="pitch">
+      <p class="lead"><span class="zh">Gotato 是一套轻量的纯 Go Agent 栈，包含 Models、Runtime 核心、共享的 Harness 和基于 <a class="mygo" href="https://mygo.run/"><img src="assets/mygo.svg" alt="" width="20" height="20">MyGo</a> 的原生 macOS 桌面应用。</span><span class="en">Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a shared Harness and a native macOS Desktop built with <a class="mygo" href="https://mygo.run/"><img src="assets/mygo.svg" alt="" width="20" height="20">MyGo</a>.</span></p>
+      <p class="actions"><a class="button" href="#layers"><span class="zh">查看四层架构</span><span class="en">Explore the stack</span></a><a class="button plain" href="#efficient"><span class="zh">性能实测</span><span class="en">Benchmarks</span></a></p>
+    </div>
+    <div id="desktop">
+      <div class="window">
+        <a class="on-light" href="assets/window.webp">
+          <img src="assets/window.webp" alt="Gotato Desktop · Build testreport CLI" width="2360" height="1560">
+          <video muted loop playsinline preload="none" data-src="assets/window.mp4" aria-hidden="true"></video>
+        </a>
+        <a class="on-dark" href="assets/window-dark.webp">
+          <img src="assets/window-dark.webp" alt="Gotato Desktop · Build testreport CLI" width="2360" height="1560">
+          <video muted loop playsinline preload="none" data-src="assets/window-dark.mp4" aria-hidden="true"></video>
+        </a>
+      </div>
+      <div class="caption"><p><strong lang="en"><!-- made: binary -->One Language. One Binary.<!-- /made --></strong> <span class="separator" aria-hidden="true">·</span> <a href="#handoff"><span class="zh">桌面与 CLI 共用一个后台服务</span><span class="en">Desktop and its CLI share one daemon</span></a></p>
+        <button type="button" id="replay" hidden>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path class="pause" d="M4 2h3v12H4zM9 2h3v12H9z"/><path class="play" d="M3 2l11 6-11 6z"/></svg>
+          <span class="pause"><span class="zh">暂停回放</span><span class="en">Pause replay</span></span>
+          <span class="play"><span class="zh">播放会话</span><span class="en">Play session</span></span>
+        </button>
+      </div>
+    </div>
   </section>
 
   <section id="layers" class="wrap">
-    <h2><span class="zh">灵活，且全能</span><span class="en">Flexible and capable</span></h2>
-    <p class="intro"><span class="zh">需要哪一层，就用哪一层。每一列是一种用途，蓝色是它用到的层。每一层都不依赖它上面的部分。</span><span class="en">Take the part you need. Each column is something you can build, and its blue cells are the layers it takes. No layer depends on the one above it.</span></p>
-    <!-- made: layers --><table class="layers"><thead><tr><td></td><th scope="col"><span class="zh">调用<br>模型</span><span class="en">Model<br>calls</span></th><th scope="col"><span class="zh">单个<br>agent</span><span class="en">One<br>agent</span></th><th scope="col"><span class="zh">Go<br>服务</span><span class="en">Go<br>service</span></th><th scope="col"><span class="zh">命令行<br>与服务</span><span class="en">Command,<br>server</span></th><th scope="col"><span class="zh">桌面<br>应用</span><span class="en">Desktop<br>app</span></th></tr></thead><tbody>
-<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/apps/desktop/README.md"><span class="zh">桌面应用</span><span class="en">Desktop app</span></a><p><span class="zh">用 Go 绘制的 macOS 原生窗口</span><span class="en">A native macOS window, drawn in Go</span></p><code>apps/desktop</code></th><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td></tr>
-<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/README.md"><span class="zh">Harness</span><span class="en">Harness</span></a><p><span class="zh">Daemon 与 gotato 命令，自带工具和规则</span><span class="en">A Daemon and the gotato command, with tools and rules</span></p><code>harness</code></th><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td></tr>
-<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/specs/http.md"><span class="zh">适配器</span><span class="en">Adapters</span></a><p><span class="zh">HTTP 与 SSE 接口，以及 MCP 服务器的工具</span><span class="en">An HTTP and SSE API, and the tools of MCP servers</span></p><code>adapters/http, adapters/mcp</code></th><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td></tr>
-<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md"><span class="zh">运行时</span><span class="en">Runtime</span></a><p><span class="zh">会话保存在你的存储里，可在多个实例上运行</span><span class="en">Sessions kept in your store, on many instances</span></p><code>runtime</code></th><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td></tr>
-<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md"><span class="zh">Agent</span><span class="en">Agent</span></a><p><span class="zh">内存中的一个 agent：循环、工具和上下文</span><span class="en">One agent in memory: the loop, its tools, its Context</span></p><code>core</code></th><td class="off"><i class="unseen"><span class="zh">不用</span><span class="en">no</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td></tr>
-<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md"><span class="zh">模型层</span><span class="en">Models</span></a><p><span class="zh">四种模型接口，只依赖标准库</span><span class="en">Four provider APIs, on the standard library alone</span></p><code>models</code></th><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td><td class="on"><i class="unseen"><span class="zh">用到</span><span class="en">yes</span></i></td></tr>
-</tbody></table><!-- /made -->
-    <dl class="points">
-      <div><dt><span class="zh">自带工具</span><span class="en">Built-in tools</span></dt><dd><span class="zh">读写和编辑文件、运行命令、查看图片、搜索和阅读网页，并支持 MCP。</span><span class="en">Read, write and edit files, run commands, view images, search and read the web. MCP servers work too.</span></dd></div>
-      <div><dt><span class="zh">热更新</span><span class="en">Hot reload</span></dt><dd><span class="zh">修改规则、skill 或工具后，下一次运行立即生效，不用重启。</span><span class="en">A changed rule, skill or tool counts at the next run, with no restart.</span></dd></div>
-      <div><dt><span class="zh">处处可替换</span><span class="en">Pluggable</span></dt><dd><span class="zh">模型、存储、工具和上下文都是接口，自带默认实现。</span><span class="en">The model, the store, the tools and the Context are interfaces with defaults.</span></dd></div>
-      <div><dt><span class="zh">多种模型接口</span><span class="en">Many model APIs</span></dt><dd><span class="zh">支持的接口只需配置即可接入，也可以在仓库外编写新的接口。</span><span class="en">A provider on a supported API needs configuration alone. A new API is one type, written outside this repository.</span></dd></div>
-      <div><dt><span class="zh">纯 Go</span><span class="en">Pure Go</span></dt><dd><span class="zh">从模型调用到桌面窗口全部用 Go 编写，没有 cgo，也没有网页界面。</span><span class="en">Go all the way from the model call to the desktop window, with no cgo and no web page.</span></dd></div>
-      <div><dt><span class="zh">没有额外负担</span><span class="en">Nothing to carry</span></dt><dd><span class="zh">在程序里运行一个 agent，不需要服务器、后台进程或数据库。</span><span class="en">An agent inside your program needs no server, no daemon and no database.</span></dd></div>
-    </dl>
+    <h2><span class="zh">四层，按需使用</span><span class="en">Four layers of Gotato</span></h2>
+    <div class="map">
+      <!-- made: fit --><svg viewBox="0 0 880 494" aria-hidden="true">
+<path d="M60 85V217m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M198 85V105m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M440 85V105m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M742 85V105m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M198 197V217m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M591 197V217m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M289 309V329m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M742 309V329m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M289 421V441m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1" y="1" width="274" height="76" rx="13" fill="none" stroke="var(--second)" stroke-width="2"/>
+<text class="en" x="138" y="34" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">Your Go service</text>
+<text class="zh" x="138" y="34" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">你的 Go 服务</text>
+<text class="en" x="138" y="58" font-size="14" fill="var(--ink)" text-anchor="middle">Imports Runtime, no Daemon</text>
+<text class="zh" x="138" y="58" font-size="14" fill="var(--ink)" text-anchor="middle">直接引入运行时，不需要 Daemon</text>
+<rect x="302" y="0" width="276" height="78" rx="14" fill="var(--soft)"/>
+<text class="en" x="440" y="34" font-size="15" fill="#000000" font-weight="600" text-anchor="middle">gotato command</text>
+<text class="zh" x="440" y="34" font-size="15" fill="#000000" font-weight="600" text-anchor="middle">gotato 命令</text>
+<text class="en" x="440" y="58" font-size="14" fill="#000000" text-anchor="middle">The harness in a terminal</text>
+<text class="zh" x="440" y="58" font-size="14" fill="#000000" text-anchor="middle">在终端里使用 harness</text>
+<rect x="604" y="0" width="276" height="78" rx="14" fill="var(--faint)"/>
+<text class="en" x="742" y="34" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">Desktop</text>
+<text class="zh" x="742" y="34" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">桌面应用</text>
+<text class="en" x="742" y="58" font-size="14" fill="#000000" text-anchor="middle">The harness in an app window</text>
+<text class="zh" x="742" y="58" font-size="14" fill="#000000" text-anchor="middle">在应用窗口里使用 harness</text>
+<rect x="121" y="113" width="154" height="76" rx="13" fill="none" stroke="var(--own)" stroke-width="2" stroke-dasharray="6 5"/>
+<text class="en" x="198" y="146" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">Adapters</text>
+<text class="zh" x="198" y="146" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">适配器</text>
+<text class="en" x="198" y="170" font-size="13" fill="var(--ink)" text-anchor="middle">HTTP, MCP (optional)</text>
+<text class="zh" x="198" y="170" font-size="13" fill="var(--ink)" text-anchor="middle">HTTP、MCP（可选）</text>
+<rect x="302" y="112" width="578" height="78" rx="14" fill="var(--soft)"/>
+<text x="591" y="146" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">Harness</text>
+<text class="en" x="591" y="170" font-size="14" fill="#000000" text-anchor="middle">One daemon manages tools, rules, skills, MCP servers and subagents</text>
+<text class="zh" x="591" y="170" font-size="14" fill="#000000" text-anchor="middle">一个 Daemon 管理工具、规则、技能、MCP 服务器和子 Agent</text>
+<rect x="0" y="224" width="880" height="78" rx="14" fill="var(--own)"/>
+<text class="en" x="440" y="258" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">Runtime</text>
+<text class="zh" x="440" y="258" font-size="19" fill="#000000" font-weight="600" text-anchor="middle">运行时</text>
+<text class="en" x="440" y="282" font-size="14" fill="#000000" text-anchor="middle">core runs the agent loop. runtime saves sessions and compacts context.</text>
+<text class="zh" x="440" y="282" font-size="14" fill="#000000" text-anchor="middle">core 驱动 Agent 循环，runtime 保存会话、压缩上下文</text>
+<rect x="0" y="336" width="578" height="78" rx="14" fill="var(--deep)"/>
+<text class="en" x="289" y="370" font-size="19" fill="#ffffff" font-weight="600" text-anchor="middle">Models</text>
+<text class="zh" x="289" y="370" font-size="19" fill="#ffffff" font-weight="600" text-anchor="middle">模型层</text>
+<text class="en" x="289" y="394" font-size="14" fill="#ffffff" text-anchor="middle">An in-process API gateway with four protocols and backoff on rate limits</text>
+<text class="zh" x="289" y="394" font-size="14" fill="#ffffff" text-anchor="middle">进程内的模型 API 网关，支持四种协议，遇到限流时退避重试</text>
+<rect x="605" y="337" width="274" height="76" rx="13" fill="none" stroke="var(--second)" stroke-width="2"/>
+<text class="en" x="742" y="370" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">Your store</text>
+<text class="zh" x="742" y="370" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">你的存储</text>
+<text class="en" x="742" y="394" font-size="14" fill="var(--ink)" text-anchor="middle">A database, files or memory</text>
+<text class="zh" x="742" y="394" font-size="14" fill="var(--ink)" text-anchor="middle">数据库、文件或内存</text>
+<rect x="1" y="449" width="576" height="44" rx="13" fill="none" stroke="var(--second)" stroke-width="2"/>
+<text class="en" x="289" y="476" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">Model provider</text>
+<text class="zh" x="289" y="476" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">模型服务商</text>
+</svg>
+<p class="unseen"><span class="zh">Gotato 有四个部分。桌面应用是窗口里的 harness，gotato 命令是终端里的 harness。Harness 是一个 Daemon，建立在运行时上。运行时由 core 和 runtime 组成，负责运行 agent，并把每个会话保存在你的存储里。模型层是同一进程内的模型 API 网关，支持四种协议，遇到服务商限流时退避重试。你的 Go 服务不需要 Daemon，可以直接使用运行时，也可以通过可选的 HTTP 和 MCP 适配器使用。</span><span class="en">Gotato has four parts. Desktop is the harness in an app window, and the gotato command is the harness in a terminal. Harness is one Daemon that stands on Runtime. Runtime, made of core and runtime, runs the agent and keeps every Session in your store. Models is a gateway to model APIs inside the same process. It speaks four protocols and retries with backoff when a provider limits the rate. Your Go service can use Runtime with no Daemon, directly or through the optional HTTP and MCP adapters.</span></p><!-- /made -->
+      <nav class="layers" aria-label="Go modules">
+        <span class="embed"><span class="zh">Go 服务</span><span class="en">Go app</span></span>
+        <span class="terminal">CLI</span>
+        <a class="native" href="https://github.com/jinhuang712/gotato/blob/main/apps/desktop/README.md"><b>Desktop</b></a>
+        <a class="shared" href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/README.md"><b>Harness</b><span class="zh">工具、规则、MCP</span><span class="en">Tools, rules, MCP</span></a>
+        <a class="loop" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md"><b>Runtime</b><span class="zh">Agent 循环和会话恢复</span><span class="en">Agent loop and session recovery</span></a>
+        <a class="gateway" href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md"><b>Models</b><span class="zh">模型 API 网关</span><span class="en">Model API gateway</span></a>
+        <span class="database"><span class="zh">你的存储</span><span class="en">Your store</span></span>
+        <span class="provider"><span class="zh">模型服务商</span><span class="en">Model provider</span></span>
+      </nav>
+      <p class="note"><span class="zh">Go 服务可以直接引入 Runtime，按需接入 HTTP 和 MCP 适配器。</span><span class="en">Embed Runtime directly in a Go service. HTTP and MCP adapters are optional.</span></p>
+    </div>
+  </section>
+
+  <section id="how" class="wrap">
+    <h2 lang="en"><!-- made: durable -->Durable on Day One.<!-- /made --></h2>
+    <p class="intro"><span class="zh">Runtime 把每一步写进你的存储。实例 A 停在第 47 步，实例 B 从第 48 步接手。</span><span class="en">The Runtime saves each step to your store. If instance A stops after step 47, instance B can resume at step 48.</span></p>
+    <div class="scroll" role="region" aria-label="A Session on two instances">
+      <div class="handover" aria-hidden="true">
+        <b><span class="zh">实例 A 中断</span><span class="en">A stops</span></b>
+        <b><span class="zh">实例 B 接手</span><span class="en">B resumes</span></b>
+        <span>44</span><span>45</span><span>46</span><span>47</span>
+        <span>48</span><span>49</span><span>50</span><span>51</span><span>52</span><span>53</span>
+        <p><span class="zh">存储拒绝实例 A 迟到的写入，保留实例 B 的结果。</span><span class="en">The store rejects A’s late write and keeps B’s result.</span></p>
+      </div>
+      <!-- made: handover --><svg viewBox="0 0 880 236" class="moves" aria-hidden="true">
+<style>@media (prefers-reduced-motion:no-preference){@keyframes h0{0%,4%{fill:var(--empty)}5%,96.5%{fill:var(--own)}97.5%,100%{fill:var(--empty)}}@keyframes h0n{0%,4%{opacity:0}5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h1{0%,9.167%{fill:var(--empty)}10.17%,96.5%{fill:var(--own)}97.5%,100%{fill:var(--empty)}}@keyframes h1n{0%,9.167%{opacity:0}10.17%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h2{0%,14.33%{fill:var(--empty)}15.33%,96.5%{fill:var(--own)}97.5%,100%{fill:var(--empty)}}@keyframes h2n{0%,14.33%{opacity:0}15.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h3{0%,19.5%{fill:var(--empty)}20.5%,96.5%{fill:var(--own)}97.5%,100%{fill:var(--empty)}}@keyframes h3n{0%,19.5%{opacity:0}20.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h4{0%,37.33%{fill:var(--empty)}38.33%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h4n{0%,37.33%{opacity:0}38.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h5{0%,42.5%{fill:var(--empty)}43.5%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h5n{0%,42.5%{opacity:0}43.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h6{0%,47.67%{fill:var(--empty)}48.67%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h6n{0%,47.67%{opacity:0}48.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h7{0%,52.83%{fill:var(--empty)}53.83%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h7n{0%,52.83%{opacity:0}53.83%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h8{0%,58%{fill:var(--empty)}59%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h8n{0%,58%{opacity:0}59%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h9{0%,63.17%{fill:var(--empty)}64.17%,96.5%{fill:var(--deep)}97.5%,100%{fill:var(--empty)}}@keyframes h9n{0%,63.17%{opacity:0}64.17%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes ha{0%,24.67%{opacity:0}25.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hr{0%,57.33%{opacity:0}58.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hx{0%,61.5%{opacity:0}62.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hb{0%,30.67%{opacity:0}31.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}}</style>
+<text class="en" x="0" y="114" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">The Record</text>
+<text class="zh" x="0" y="114" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">会话记录</text>
+<text class="en" x="0" y="134" font-size="14" fill="var(--second)" text-anchor="start">in your store</text>
+<text class="zh" x="0" y="134" font-size="14" fill="var(--second)" text-anchor="start">在你的存储里</text>
+<rect x="176" y="88" width="58" height="58" rx="14.5" fill="var(--own)" style="animation:h0 12s linear infinite"/>
+<text x="205" y="122" font-size="16" fill="#000000" font-weight="600" text-anchor="middle" style="animation:h0n 12s linear infinite">44</text>
+<rect x="246" y="88" width="58" height="58" rx="14.5" fill="var(--own)" style="animation:h1 12s linear infinite"/>
+<text x="275" y="122" font-size="16" fill="#000000" font-weight="600" text-anchor="middle" style="animation:h1n 12s linear infinite">45</text>
+<rect x="316" y="88" width="58" height="58" rx="14.5" fill="var(--own)" style="animation:h2 12s linear infinite"/>
+<text x="345" y="122" font-size="16" fill="#000000" font-weight="600" text-anchor="middle" style="animation:h2n 12s linear infinite">46</text>
+<rect x="386" y="88" width="58" height="58" rx="14.5" fill="var(--own)" style="animation:h3 12s linear infinite"/>
+<text x="415" y="122" font-size="16" fill="#000000" font-weight="600" text-anchor="middle" style="animation:h3n 12s linear infinite">47</text>
+<rect x="456" y="88" width="58" height="58" rx="14.5" fill="var(--deep)" style="animation:h4 12s linear infinite"/>
+<text x="485" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h4n 12s linear infinite">48</text>
+<rect x="526" y="88" width="58" height="58" rx="14.5" fill="var(--deep)" style="animation:h5 12s linear infinite"/>
+<text x="555" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h5n 12s linear infinite">49</text>
+<rect x="596" y="88" width="58" height="58" rx="14.5" fill="var(--deep)" style="animation:h6 12s linear infinite"/>
+<text x="625" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h6n 12s linear infinite">50</text>
+<rect x="666" y="88" width="58" height="58" rx="14.5" fill="var(--deep)" style="animation:h7 12s linear infinite"/>
+<text x="695" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h7n 12s linear infinite">51</text>
+<rect x="736" y="88" width="58" height="58" rx="14.5" fill="var(--deep)" style="animation:h8 12s linear infinite"/>
+<text x="765" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h8n 12s linear infinite">52</text>
+<rect x="806" y="88" width="58" height="58" rx="14.5" fill="var(--deep)" style="animation:h9 12s linear infinite"/>
+<text x="835" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h9n 12s linear infinite">53</text>
+<text class="en" x="0" y="39" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">Instance A</text>
+<text class="zh" x="0" y="39" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">实例 A</text>
+<path d="M176 34H432" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M438 27l14 14m0-14l-14 14" fill="none" stroke="var(--stop)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:ha 12s linear infinite"/>
+<text class="en" x="444" y="18" font-size="14" fill="var(--stop)" text-anchor="middle" style="animation:ha 12s linear infinite">stops</text>
+<text class="zh" x="444" y="18" font-size="14" fill="var(--stop)" text-anchor="middle" style="animation:ha 12s linear infinite">中断</text>
+<path d="M460 34H485.0V68" fill="none" stroke="var(--stop)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 6" style="animation:hr 12s linear infinite"/>
+<path d="M479.0 72h12" fill="none" stroke="var(--stop)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:hx 12s linear infinite"/>
+<text class="en" x="501" y="39" font-size="14" fill="var(--stop)" text-anchor="start" style="animation:hx 12s linear infinite">A comes back to write 48: refused</text>
+<text class="zh" x="501" y="39" font-size="14" fill="var(--stop)" text-anchor="start" style="animation:hx 12s linear infinite">A 恢复后写第 48 步：被拒绝</text>
+<text class="en" x="0" y="211" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">Instance B</text>
+<text class="zh" x="0" y="211" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">实例 B</text>
+<path d="M176 206H485.0V158M478.0 166l7-8 7 8" fill="none" stroke="var(--deep)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:hb 12s linear infinite"/>
+<text class="en" x="501" y="211" font-size="14" fill="var(--second)" text-anchor="start" style="animation:hb 12s linear infinite">claims the Session and goes on at 48</text>
+<text class="zh" x="501" y="211" font-size="14" fill="var(--second)" text-anchor="start" style="animation:hb 12s linear infinite">认领会话，从第 48 步继续</text>
+</svg>
+<p class="unseen"><span class="zh">实例 A 写到第 47 步中断。实例 B 认领会话，从第 48 步继续。A 恢复后的写入被拒绝。</span><span class="en">Instance A stops after step 47. Instance B claims the Session and goes on at step 48. A late write of A is refused.</span></p><!-- /made -->
+    </div>
+  </section>
+
+  <section id="resources" class="wrap">
+    <h2 lang="en"><!-- made: resources -->Shared Resources as a Service.<!-- /made --></h2>
+    <p class="intro"><span class="zh">新会话直接在已有的守护进程里运行。每个会话有自己的历史、上下文和临时工作区，工具服务和沙箱由 Harness 统一管理。</span><span class="en">A new session runs inside the existing daemon. It gets its own history, context and scratchpad. The Harness manages tool services and the sandbox across sessions.</span></p>
+    <p class="intro"><span class="zh">以查询工单为例，使用相同 MCP 配置的会话可以复用连接。</span><span class="en">For example, sessions that use the same MCP configuration for an issue tracker can reuse its connection.</span></p>
+    <ul class="sharing">
+      <li><b>12</b><span class="en">independent sessions</span><span class="zh">个独立会话</span></li>
+      <li><b>1</b><span class="en">shared MCP connection</span><span class="zh">条共享 MCP 连接</span></li>
+      <li><b>0</b><span class="en">extra agent processes</span><span class="zh">个额外 Agent 进程</span></li>
+    </ul>
+    <p class="note"><span class="zh">节省的是启动进程、建立连接的开销。模型调用和工具执行仍有成本，Shell 命令也会启动自己的进程。</span><span class="en">Sharing saves process startup and connection setup. Model calls and tools still cost resources, and shell commands can start their own processes.</span></p>
+  </section>
+
+  <section id="parallel" class="wrap">
+    <h2 lang="en"><!-- made: subagents -->Subagents as a Tool Call.<!-- /made --></h2>
+    <p class="intro"><span class="zh">Agent 自己决定何时分工、怎么拆任务。每次调用 <code>spawn</code>，一个子 Agent 就在独立会话里接手任务。默认的 <code>wait</code> 模式会把它的最终回复作为工具结果返回。</span><span class="en">The agent decides when to delegate and how to split the work. Each <code>spawn</code> call starts one subagent in its own session. In the default <code>wait</code> mode, its final reply comes back as the tool result.</span></p>
+
+    <div class="scroll" tabindex="0" role="region" aria-label="An agent and its sub-agents">
+      <!-- made: spawn --><svg preserveAspectRatio="xMinYMin" viewBox="0 0 880 380" class="moves" aria-hidden="true">
+<style>@media (prefers-reduced-motion:no-preference){.spawn-cell{transform-box:fill-box;transform-origin:center}@keyframes spawn-wait{0%,2.5%{stroke-dashoffset:0}30.83%,100%{stroke-dashoffset:-72}}@keyframes spawn-wide-out{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(423px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(423px,0px)}}@keyframes spawn-wide-back{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(-345px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(-345px,0px)}}@keyframes spawn-tall-out{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in}4.753%{opacity:1;transform:translate(236px,0px);animation-timing-function:ease-out}6.667%{opacity:1;transform:translate(236px,95px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(236px,95px)}}@keyframes spawn-tall-back{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in}1.034%{opacity:1;transform:translate(0px,29px);animation-timing-function:ease-out}6.667%{opacity:1;transform:translate(-158px,29px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(-158px,29px)}}@keyframes spawn-call{0%,0.6667%{transform:none}1.667%,3.583%{transform:scale(1.35)}4.583%,100%{transform:none}}@keyframes spawn-fill110-170{0%,8.167%{fill:var(--cell);transform:none}9.167%,13.17%{fill:var(--own);transform:scale(1.2)}14.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill170-230{0%,13.17%{fill:var(--cell);transform:none}14.17%,18.17%{fill:var(--own);transform:scale(1.2)}19.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill230-290{0%,18.17%{fill:var(--cell);transform:none}19.17%,23.17%{fill:var(--own);transform:scale(1.2)}24.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-result{0%,29.83%{opacity:.25}30.83%,95.67%{opacity:1}96.67%,100%{opacity:.25}}@keyframes spawn-fill370-370{0%,29.83%{fill:var(--cell);transform:none}30.83%,95.67%{fill:var(--deep);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-call-out{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(36px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(36px,0px)}}@keyframes spawn-call-back{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(-36px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(-36px,0px)}}@keyframes spawn-fill110-290{0%,8.167%{fill:var(--cell);transform:none}9.167%,23.17%{fill:var(--own);transform:scale(1.2)}24.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill130-250{0%,9.833%{fill:var(--cell);transform:none}10.83%,19.83%{fill:var(--own);transform:scale(1.2)}20.83%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill150-290{0%,11.5%{fill:var(--cell);transform:none}12.5%,23.17%{fill:var(--own);transform:scale(1.2)}24.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill170-270{0%,13.17%{fill:var(--cell);transform:none}14.17%,21.5%{fill:var(--own);transform:scale(1.2)}22.5%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill470-590{0%,38.17%{fill:var(--cell);transform:none}39.17%,48.17%{fill:var(--own);transform:scale(1.2)}49.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill490-650{0%,39.83%{fill:var(--cell);transform:none}40.83%,53.17%{fill:var(--own);transform:scale(1.2)}54.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill510-610{0%,41.5%{fill:var(--cell);transform:none}42.5%,49.83%{fill:var(--own);transform:scale(1.2)}50.83%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill530-650{0%,43.17%{fill:var(--cell);transform:none}44.17%,53.17%{fill:var(--own);transform:scale(1.2)}54.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill830-1010{0%,68.17%{fill:var(--cell);transform:none}69.17%,83.17%{fill:var(--own);transform:scale(1.2)}84.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill850-950{0%,69.83%{fill:var(--cell);transform:none}70.83%,78.17%{fill:var(--own);transform:scale(1.2)}79.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill870-1010{0%,71.5%{fill:var(--cell);transform:none}72.5%,83.17%{fill:var(--own);transform:scale(1.2)}84.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill890-970{0%,73.17%{fill:var(--cell);transform:none}74.17%,79.83%{fill:var(--own);transform:scale(1.2)}80.83%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}}</style>
+<g class="spawn-all">
+<g class="spawn-wide">
+<path d="M8 28V39" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 69V146" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 8" style="animation:spawn-wait 12s linear infinite"/>
+<path d="M8 173V192" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M108 52L531 52M525 47L531 52L525 57" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="436" y="40" font-size="16" fill="var(--second)" text-anchor="middle">prompt</text>
+<rect x="101" y="45" width="14" height="14" rx="7" fill="var(--tool)" opacity="1" transform="translate(328 0)" style="animation:spawn-wide-out 12s linear -11.7s infinite"/>
+<path d="M531 160L186 160M192 165L186 160L192 155" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="en" x="436" y="148" font-size="16" fill="var(--second)" text-anchor="middle">reply</text>
+<text class="zh" x="436" y="148" font-size="16" fill="var(--second)" text-anchor="middle">回复</text>
+<rect x="524" y="153" width="14" height="14" rx="7" fill="var(--deep)" opacity="1" transform="translate(-95 0)" style="animation:spawn-wide-back 12s linear -9.1s infinite"/>
+</g>
+<g class="spawn-tall" display="none">
+<path d="M8 28V39" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 69V332" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 8" style="animation:spawn-wait 12s linear infinite"/>
+<path d="M8 359V378" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M108 52L344 52L344 147M339 141L344 147L349 141" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="226" y="40" font-size="16" fill="var(--second)" text-anchor="middle">prompt</text>
+<rect x="101" y="45" width="14" height="14" rx="7" fill="var(--tool)" opacity="1" transform="translate(118 0)" style="animation:spawn-tall-out 12s linear -11.7s infinite"/>
+<path d="M344 317L344 346L186 346M192 351L186 346L192 341" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="en" x="265" y="334" font-size="16" fill="var(--second)" text-anchor="middle">reply</text>
+<text class="zh" x="265" y="334" font-size="16" fill="var(--second)" text-anchor="middle">回复</text>
+<rect x="337" y="310" width="14" height="14" rx="7" fill="var(--deep)" opacity="1" transform="translate(-79 29)" style="animation:spawn-tall-back 12s linear -9.1s infinite"/>
+</g>
+<text class="en" x="0" y="16" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Main agent</text>
+<text class="zh" x="0" y="16" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">主 Agent</text>
+<text class="en" x="100" y="16" font-size="16" fill="var(--second)" text-anchor="start">Add passkey sign-in</text>
+<text class="zh" x="100" y="16" font-size="16" fill="var(--second)" text-anchor="start">添加通行密钥登录</text>
+<rect x="0" y="44" width="16" height="16" rx="4" fill="var(--tool)" class="spawn-cell" style="animation:spawn-call 12s linear infinite"/>
+<text x="30" y="58" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start" font-family="var(--mono)">spawn</text>
+<text x="30" y="84" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">prompt</text>
+<text class="en" x="102" y="84" font-size="16" fill="var(--ink)" text-anchor="start" font-family="var(--mono)">&quot;Find passkey callers&quot;</text>
+<text class="zh" x="102" y="84" font-size="16" fill="var(--ink)" text-anchor="start" font-family="var(--mono)">&quot;查找通行密钥的调用方&quot;</text>
+<text x="30" y="108" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">mode</text>
+<text x="102" y="108" font-size="16" fill="var(--ink)" text-anchor="start" font-family="var(--mono)">&quot;wait&quot;</text>
+<text class="en" x="170" y="108" font-size="16" fill="var(--second)" text-anchor="start">default</text>
+<text class="zh" x="170" y="108" font-size="16" fill="var(--second)" text-anchor="start">默认</text>
+<g class="spawn-sub">
+<text class="en" x="540" y="16" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Subagent</text>
+<text class="zh" x="540" y="16" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">子 Agent</text>
+<text class="en" x="638" y="16" font-size="16" fill="var(--second)" text-anchor="start">separate session</text>
+<text class="zh" x="638" y="16" font-size="16" fill="var(--second)" text-anchor="start">独立会话</text>
+<rect x="540" y="30" width="328" height="152" rx="14" fill="var(--empty)"/>
+<path d="M568 52V160" fill="none" stroke="var(--soft)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="560" y="44" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill110-170 12s linear infinite"/>
+<text class="en" x="592" y="58" font-size="17" fill="var(--ink)" text-anchor="start">Search the code</text>
+<text class="zh" x="592" y="58" font-size="17" fill="var(--ink)" text-anchor="start">搜索代码</text>
+<rect x="560" y="98" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill170-230 12s linear infinite"/>
+<text class="en" x="592" y="112" font-size="17" fill="var(--ink)" text-anchor="start">Read each match</text>
+<text class="zh" x="592" y="112" font-size="17" fill="var(--ink)" text-anchor="start">阅读每处匹配</text>
+<rect x="560" y="152" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill230-290 12s linear infinite"/>
+<text class="en" x="592" y="166" font-size="17" fill="var(--ink)" text-anchor="start">Write the reply</text>
+<text class="zh" x="592" y="166" font-size="17" fill="var(--ink)" text-anchor="start">写出回复</text>
+</g>
+<g class="spawn-back">
+<rect x="0" y="152" width="16" height="16" rx="4" fill="var(--deep)" class="spawn-cell" style="animation:spawn-fill370-370 12s linear infinite"/>
+<g style="animation:spawn-result 12s linear infinite">
+<text class="en" x="30" y="166" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Found 3 callers</text>
+<text class="zh" x="30" y="166" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">找到 3 个调用方</text>
+<text class="en" x="30" y="189" font-size="16" fill="var(--second)" text-anchor="start">what this spawn returned</text>
+<text class="zh" x="30" y="189" font-size="16" fill="var(--second)" text-anchor="start">这次 spawn 的返回结果</text>
+</g>
+</g>
+<g class="spawn-list">
+<text class="en" x="0" y="236" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">12 tasks, 12 spawn calls</text>
+<text class="zh" x="0" y="236" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">12 个任务，12 次 spawn</text>
+<text class="en" x="216" y="236" font-size="16" fill="var(--second)" text-anchor="start">one subagent each</text>
+<text class="zh" x="216" y="236" font-size="16" fill="var(--second)" text-anchor="start">每次一个子 Agent</text>
+</g>
+<g class="spawn-group spawn-group1">
+<g class="spawn-name">
+<text class="en" x="0" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Explore</text>
+<text class="zh" x="0" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">探索</text>
+</g>
+<text x="0" y="296" font-size="16" fill="var(--ink)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M58 290L94 290M88 285L94 290L88 295" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="285" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.7s infinite"/>
+<rect x="89" y="285" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.1s infinite"/>
+<rect x="101" y="282" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill110-290 12s linear infinite"/>
+<text class="en" x="125" y="296" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Passkey callers</text>
+<text class="zh" x="125" y="296" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">通行密钥调用方</text>
+<text x="0" y="322" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M58 316L94 316M88 311L94 316L88 321" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="311" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.5s infinite"/>
+<rect x="89" y="311" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.5s infinite"/>
+<rect x="101" y="308" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill130-250 12s linear infinite"/>
+<text class="en" x="125" y="322" font-size="17" fill="var(--ink)" text-anchor="start">Auth code</text>
+<text class="zh" x="125" y="322" font-size="17" fill="var(--ink)" text-anchor="start">登录代码</text>
+<text x="0" y="348" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M58 342L94 342M88 337L94 342L88 347" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="337" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.3s infinite"/>
+<rect x="89" y="337" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.1s infinite"/>
+<rect x="101" y="334" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill150-290 12s linear infinite"/>
+<text class="en" x="125" y="348" font-size="17" fill="var(--ink)" text-anchor="start">API docs</text>
+<text class="zh" x="125" y="348" font-size="17" fill="var(--ink)" text-anchor="start">接口文档</text>
+<text x="0" y="374" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M58 368L94 368M88 363L94 368L88 373" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="363" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.1s infinite"/>
+<rect x="89" y="363" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.3s infinite"/>
+<rect x="101" y="360" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill170-270 12s linear infinite"/>
+<text class="en" x="125" y="374" font-size="17" fill="var(--ink)" text-anchor="start">Past issues</text>
+<text class="zh" x="125" y="374" font-size="17" fill="var(--ink)" text-anchor="start">历史问题</text>
+</g>
+<g class="spawn-group spawn-group2">
+<g class="spawn-name">
+<text class="en" x="300" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Build</text>
+<text class="zh" x="300" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">实现</text>
+</g>
+<text x="300" y="296" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M358 290L394 290M388 285L394 290L388 295" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="285" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -8.1s infinite"/>
+<rect x="389" y="285" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -6.1s infinite"/>
+<rect x="401" y="282" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill470-590 12s linear infinite"/>
+<text class="en" x="425" y="296" font-size="17" fill="var(--ink)" text-anchor="start">Database</text>
+<text class="zh" x="425" y="296" font-size="17" fill="var(--ink)" text-anchor="start">数据库</text>
+<text x="300" y="322" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M358 316L394 316M388 311L394 316L388 321" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="311" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.9s infinite"/>
+<rect x="389" y="311" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.5s infinite"/>
+<rect x="401" y="308" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill490-650 12s linear infinite"/>
+<text class="en" x="425" y="322" font-size="17" fill="var(--ink)" text-anchor="start">Server</text>
+<text class="zh" x="425" y="322" font-size="17" fill="var(--ink)" text-anchor="start">服务端</text>
+<text x="300" y="348" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M358 342L394 342M388 337L394 342L388 347" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="337" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.7s infinite"/>
+<rect x="389" y="337" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.9s infinite"/>
+<rect x="401" y="334" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill510-610 12s linear infinite"/>
+<text class="en" x="425" y="348" font-size="17" fill="var(--ink)" text-anchor="start">Web page</text>
+<text class="zh" x="425" y="348" font-size="17" fill="var(--ink)" text-anchor="start">网页</text>
+<text x="300" y="374" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M358 368L394 368M388 363L394 368L388 373" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="363" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.5s infinite"/>
+<rect x="389" y="363" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.5s infinite"/>
+<rect x="401" y="360" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill530-650 12s linear infinite"/>
+<text class="en" x="425" y="374" font-size="17" fill="var(--ink)" text-anchor="start">Mobile app</text>
+<text class="zh" x="425" y="374" font-size="17" fill="var(--ink)" text-anchor="start">移动端</text>
+</g>
+<g class="spawn-group spawn-group3">
+<g class="spawn-name">
+<text class="en" x="600" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Check</text>
+<text class="zh" x="600" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">验证</text>
+</g>
+<text x="600" y="296" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M658 290L694 290M688 285L694 290L688 295" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="285" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.5s infinite"/>
+<rect x="689" y="285" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -1.9s infinite"/>
+<rect x="701" y="282" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill830-1010 12s linear infinite"/>
+<text class="en" x="725" y="296" font-size="17" fill="var(--ink)" text-anchor="start">Security</text>
+<text class="zh" x="725" y="296" font-size="17" fill="var(--ink)" text-anchor="start">安全审查</text>
+<text x="600" y="322" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M658 316L694 316M688 311L694 316L688 321" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="311" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.3s infinite"/>
+<rect x="689" y="311" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -2.5s infinite"/>
+<rect x="701" y="308" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill850-950 12s linear infinite"/>
+<text class="en" x="725" y="322" font-size="17" fill="var(--ink)" text-anchor="start">Unit tests</text>
+<text class="zh" x="725" y="322" font-size="17" fill="var(--ink)" text-anchor="start">单元测试</text>
+<text x="600" y="348" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M658 342L694 342M688 337L694 342L688 347" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="337" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.1s infinite"/>
+<rect x="689" y="337" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -1.9s infinite"/>
+<rect x="701" y="334" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill870-1010 12s linear infinite"/>
+<text class="en" x="725" y="348" font-size="17" fill="var(--ink)" text-anchor="start">UI tests</text>
+<text class="zh" x="725" y="348" font-size="17" fill="var(--ink)" text-anchor="start">界面测试</text>
+<text x="600" y="374" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M658 368L694 368M688 363L694 368L688 373" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="363" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -3.9s infinite"/>
+<rect x="689" y="363" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -2.3s infinite"/>
+<rect x="701" y="360" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill890-970 12s linear infinite"/>
+<text class="en" x="725" y="374" font-size="17" fill="var(--ink)" text-anchor="start">Docs</text>
+<text class="zh" x="725" y="374" font-size="17" fill="var(--ink)" text-anchor="start">文档</text>
+</g>
+</g>
+</svg>
+<p class="unseen"><span class="zh">以添加通行密钥登录为例，主 Agent 调用工具 spawn，prompt 是“查找通行密钥的调用方”，mode 为默认的 wait。子 Agent 在独立会话里完成任务，回复“找到 3 个调用方”作为这次调用的结果返回主 Agent。整个工作有十二个任务，所以要调用十二次 spawn，每次对应一个子 Agent。探索：通行密钥调用方、登录代码、接口文档、历史问题。实现：数据库、服务端、网页、移动端。验证：安全审查、单元测试、界面测试、文档。</span><span class="en">To add passkey sign-in, the main agent calls the tool spawn with the prompt “Find passkey callers”. The mode is wait, the default. A subagent does the job in a Session of its own, and its reply, “Found 3 callers”, comes back to the main agent as the result of that same call. The whole job has twelve tasks, so it takes twelve spawn calls, one for each subagent. Explore: Passkey callers, Auth code, API docs, Past issues. Build: Database, Server, Web page, Mobile app. Check: Security, Unit tests, UI tests, Docs.</span></p><!-- /made -->
+    </div>
+    <p class="note"><span class="zh">图中，主 Agent 把通行密钥登录拆成调研、实现和验证三批任务，每批四个子 Agent 并行工作。</span><span class="en">Here the agent splits passkey sign-in into three stages. Four subagents explore the code, four build the feature and four check it.</span></p>
+    <details>
+      <summary><span class="zh">查看第一次 <code>spawn</code> 调用</span><span class="en">See the first <code>spawn</code> call</span></summary>
+      <div class="code"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><pre><code>{
+  "name": "spawn",
+  "parameters": {
+    "prompt": "Find passkey callers",
+    "mode": "wait"
+  }
+}</code></pre></div>
+    </details>
+  </section>
+
+  <section id="handoff" class="wrap">
+    <h2 lang="en"><!-- made: harness -->One Harness, Every Platform.<!-- /made --></h2>
+    <p class="intro"><span class="zh">服务器上的命令行和 Mac 上的桌面应用都用同一套 Go Harness。在 Mac 上，从终端发起任务，重启桌面应用时任务照常运行。</span><span class="en">The same Go harness powers the CLI on a server and Desktop on macOS. On your Mac, start in the CLI, switch to Desktop and restart the app while the agent keeps working.</span></p>
+    <figure class="thread">
+      <figcaption>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 11.5a4 4 0 0 1-4 4H9l-5 3v-3.6a4 4 0 0 1-2-3.4V6.7a4 4 0 0 1 4-4h7.5a4 4 0 0 1 4 4Z"/></svg>
+        <b>Build testreport CLI</b>
+        <span class="zh">会话示例</span><span class="en">Example session</span>
+      </figcaption>
+      <ol class="moves">
+        <li>
+          <b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 5 5-5 5m7 0h7"/></svg>CLI</b>
+          <div class="shell-line"><code>gotato --desktop "Add a -slow flag to testreport"</code></div>
+        </li>
+        <li>
+          <b><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M7 3v14"/></svg>Desktop</b>
+          <p class="request">Sort ties by test name.</p>
+        </li>
+        <li class="ongoing">
+          <b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10h4l3-7 4 14 3-7h4"/></svg>Harness</b>
+          <p><span class="zh">桌面应用正在重启，后台仍在跑测试</span><span class="en">Tests keep running while Desktop restarts</span><code>go test ./...</code></p>
+        </li>
+        <li>
+          <b><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M7 3v14"/></svg>Desktop</b>
+          <p><span class="zh">重新打开原会话就能看到结果</span><span class="en">Reopen the conversation to see the result</span><code><span aria-hidden="true">✓</span> TestSlowSortsTiesByName</code></p>
+        </li>
+      </ol>
+    </figure>
+    <p class="note"><span class="zh">macOS 应用与自带的 CLI 连接同一个本地服务。它统一管理工具和规则，让多个会话复用 MCP 连接。</span><span class="en">The macOS app and its bundled CLI share a local daemon. It manages tools and rules and shares MCP connections across sessions.</span></p>
+    <details>
+      <summary><span class="zh">从终端找回并继续这个会话</span><span class="en">Continue this session from the CLI</span></summary>
+      <p class="note"><span class="zh">先列出当前目录的会话。将后两条命令中的 <code>ID</code> 替换为会话 ID。第二条只打开会话，任务完成后再用第三条发消息。</span><span class="en">Replace <code>ID</code> with the session ID from the list. The second command opens it in Desktop. Send the last prompt once the task finishes.</span></p>
+      <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session list --dir .</code></div>
+      <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session open ID</code></div>
+      <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato --resume ID "Add a test for empty input"</code></div>
+    </details>
+  </section>
+
+  <section class="wrap" id="gateway">
+    <h2><span class="zh">进程内的模型 API 网关</span><span class="en">A model gateway in your Go process</span></h2>
+    <p class="intro"><span class="zh">只需引入 <a href="https://github.com/jinhuang712/gotato/blob/main/models"><code>models</code></a>，就能用同一个 Go 接口调用四种模型 API。这个模块只依赖标准库。</span><span class="en">Use <a href="https://github.com/jinhuang712/gotato/blob/main/models"><code>models</code></a> on its own. One Go interface speaks four model APIs using only the standard library.</span></p>
+    <div class="wire moves">
+      <div class="wire-source">
+        <div class="endpoint"><strong><span class="zh">你的 Go 服务</span><span class="en">Your Go app</span></strong><code>model.Stream(…)</code></div>
+        <div class="wire-path" aria-hidden="true"><i></i></div>
+        <div class="endpoint model-hub"><strong>Models</strong><span class="zh">协议转换 · 重试</span><span class="en">Translate · Retry</span></div>
+      </div>
+      <svg class="fan" viewBox="0 0 120 240" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 120H40Q60 120 60 100V50Q60 30 80 30H120 M0 120H40Q60 120 60 105T80 90H120 M0 120H40Q60 120 60 135T80 150H120 M0 120H40Q60 120 60 140V190Q60 210 80 210H120"/>
+        <path class="selected" d="M0 120H40Q60 120 60 100V50Q60 30 80 30H120"/>
+        <path class="packet" pathLength="100" d="M0 120H40Q60 120 60 100V50Q60 30 80 30H120"/>
+      </svg>
+      <ul class="apis">
+        <li>Chat Completions</li><li>Responses</li><li>Anthropic Messages</li><li>Gemini</li>
+      </ul>
+    </div>
+    <div class="retry-example">
+      <div class="retry-choice">
+        <code>HTTP 429</code>
+        <div class="tabs" role="tablist" aria-label="HTTP 429">
+          <button type="button" role="tab" id="rate" aria-controls="rate-path" aria-selected="true"><span class="zh">临时限流</span><span class="en">Rate limit</span></button>
+          <button type="button" role="tab" id="quota" aria-controls="quota-path" aria-selected="false" tabindex="-1"><span class="zh">额度耗尽</span><span class="en">Quota exhausted</span></button>
+        </div>
+      </div>
+      <div class="policy moves" id="rate-path" role="tabpanel" aria-labelledby="rate">
+        <code>retry-after-ms: 50</code><span class="zh">至少等待 50 毫秒</span><span class="en">Wait at least 50 ms</span><strong><span class="zh">向原服务重试</span><span class="en">Retry the same API</span></strong>
+      </div>
+      <div class="policy moves" id="quota-path" role="tabpanel" aria-labelledby="quota" hidden>
+        <code>insufficient_quota</code><span class="zh">不再重试</span><span class="en">Skip retries</span><strong><span class="zh">返回错误</span><span class="en">Return the error</span></strong>
+      </div>
+    </div>
+    <p class="note"><a href="https://github.com/jinhuang712/gotato/blob/main/models/wire/http_test.go"><span class="zh">查看这两个用例的 Go 测试</span><span class="en">See both examples in the Go tests</span></a></p>
+  </section>
+
+  <section id="efficient" class="wrap">
+    <h2><span class="zh">内存、CPU 与命令耗时</span><span class="en">Memory, CPU and command latency</span></h2>
+    <p class="intro"><span class="zh">均在同一台 <!-- made: machine -->Apple M5 Pro<!-- /made --> 上测得。四项测试的负载和统计口径不同，不宜互相比较。</span><span class="en">All measured on one <!-- made: machine -->Apple M5 Pro<!-- /made -->. Compare results within each chart. The workload and method vary by test.</span></p>
+    <div class="stats" role="tablist" aria-label="Benchmarks">
+      <button type="button" role="tab" id="time" aria-controls="panel-time" aria-selected="true"><span class="zh"><b><!-- made: own-time -->33.5 ms<!-- /made --></b> 一次命令，从启动到退出</span><span class="en"><b><!-- made: own-time -->33.5 ms<!-- /made --></b> One command, launch to exit</span></button>
+      <button type="button" role="tab" id="streams" aria-controls="panel-streams" aria-selected="false" tabindex="-1"><span class="zh"><b><!-- made: many-memory -->42 MB<!-- /made --></b> <!-- made: many-sessions -->50<!-- /made --> 个并发会话的后台内存</span><span class="en"><b><!-- made: many-memory -->42 MB<!-- /made --></b> <!-- made: many-sessions -->50<!-- /made --> concurrent streams, no window</span></button>
+      <button type="button" role="tab" id="idle" aria-controls="panel-idle" aria-selected="false" tabindex="-1"><span class="zh"><b><!-- made: app-memory -->89 MB<!-- /made --></b> 桌面应用空闲时的内存</span><span class="en"><b><!-- made: app-memory -->89 MB<!-- /made --></b> Desktop at rest</span></button>
+      <button type="button" role="tab" id="tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1"><span class="zh"><b><!-- made: agents-memory -->265 MB<!-- /made --></b> 12 个命令行任务的内存峰值</span><span class="en"><b><!-- made: agents-memory -->265 MB<!-- /made --></b> 12 CLI tasks at their peak</span></button>
+    </div>
+    <div role="tabpanel" id="panel-time" aria-labelledby="time">
+    <p class="intro"><span class="zh">从启动进程到命令退出，包含本地模拟服务返回一条短回复的时间。预热一次后取 10 次的中位数，每格 10 毫秒。</span><span class="en">Elapsed time from launch to exit includes a short reply from a local test server. Median of 10 runs after one warm-up. Each square represents 10 ms.</span></p>
+    <!-- made: start --><ol class="rows times">
+<li class="own"><h4>Gotato<small>184a5bd1</small></h4><div class="amount" style="--columns:1;--grow:33.5ms"><svg viewBox="0 0 16 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>33.5 ms</b></p></div></li>
+<li><h4>Claude Code<small>2.1.357</small></h4><div class="amount" style="--columns:2;--grow:96.0ms"><svg viewBox="0 0 32 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v0h-7z" stroke-width="7"/></svg><p><b>96 ms</b></p></div></li>
+<li><h4>Pi CLI<small>1.11.0</small></h4><div class="amount" style="--columns:4;--grow:184.5ms"><svg viewBox="0 0 64 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>184.5 ms</b></p></div></li>
+<li><h4>Codex CLI<small>0.179.0</small></h4><div class="amount" style="--columns:15;--grow:714.0ms"><svg viewBox="0 0 240 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>714 ms</b></p></div></li>
+<li><h4>OpenCode CLI<small>v2.6.7</small></h4><div class="amount" style="--columns:49;--grow:2435.0ms"><svg viewBox="0 0 784 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v7h-7zM515.5 35.5h7v7h-7zM515.5 51.5h7v7h-7zM515.5 67.5h7v7h-7zM531.5 3.5h7v7h-7zM531.5 19.5h7v7h-7zM531.5 35.5h7v7h-7zM531.5 51.5h7v7h-7zM531.5 67.5h7v7h-7zM547.5 3.5h7v7h-7zM547.5 19.5h7v7h-7zM547.5 35.5h7v7h-7zM547.5 51.5h7v7h-7zM547.5 67.5h7v7h-7zM563.5 3.5h7v7h-7zM563.5 19.5h7v7h-7zM563.5 35.5h7v7h-7zM563.5 51.5h7v7h-7zM563.5 67.5h7v7h-7zM579.5 3.5h7v7h-7zM579.5 19.5h7v7h-7zM579.5 35.5h7v7h-7zM579.5 51.5h7v7h-7zM579.5 67.5h7v7h-7zM595.5 3.5h7v7h-7zM595.5 19.5h7v7h-7zM595.5 35.5h7v7h-7zM595.5 51.5h7v7h-7zM595.5 67.5h7v7h-7zM611.5 3.5h7v7h-7zM611.5 19.5h7v7h-7zM611.5 35.5h7v7h-7zM611.5 51.5h7v7h-7zM611.5 67.5h7v7h-7zM627.5 3.5h7v7h-7zM627.5 19.5h7v7h-7zM627.5 35.5h7v7h-7zM627.5 51.5h7v7h-7zM627.5 67.5h7v7h-7zM643.5 3.5h7v7h-7zM643.5 19.5h7v7h-7zM643.5 35.5h7v7h-7zM643.5 51.5h7v7h-7zM643.5 67.5h7v7h-7zM659.5 3.5h7v7h-7zM659.5 19.5h7v7h-7zM659.5 35.5h7v7h-7zM659.5 51.5h7v7h-7zM659.5 67.5h7v7h-7zM675.5 3.5h7v7h-7zM675.5 19.5h7v7h-7zM675.5 35.5h7v7h-7zM675.5 51.5h7v7h-7zM675.5 67.5h7v7h-7zM691.5 3.5h7v7h-7zM691.5 19.5h7v7h-7zM691.5 35.5h7v7h-7zM691.5 51.5h7v7h-7zM691.5 67.5h7v7h-7zM707.5 3.5h7v7h-7zM707.5 19.5h7v7h-7zM707.5 35.5h7v7h-7zM707.5 51.5h7v7h-7zM707.5 67.5h7v7h-7zM723.5 3.5h7v7h-7zM723.5 19.5h7v7h-7zM723.5 35.5h7v7h-7zM723.5 51.5h7v7h-7zM723.5 67.5h7v7h-7zM739.5 3.5h7v7h-7zM739.5 19.5h7v7h-7zM739.5 35.5h7v7h-7zM739.5 51.5h7v7h-7zM739.5 67.5h7v7h-7zM755.5 3.5h7v7h-7zM755.5 19.5h7v7h-7zM755.5 35.5h7v7h-7zM755.5 51.5h7v7h-7zM755.5 67.5h7v7h-7zM771.5 3.5h7v7h-7zM771.5 19.5h7v7h-7zM771.5 35.5h7v7h-7zM771.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>2,435 ms</b></p></div></li>
+</ol><!-- /made -->
+    <p class="note"><span class="zh">实际任务的耗时还取决于模型推理、网络和工具执行。</span><span class="en">Real task times depend on inference, network requests and tool calls.</span></p>
+    </div>
+    <div role="tabpanel" id="panel-streams" aria-labelledby="streams" hidden>
+    <p class="intro"><span class="zh">只测后台进程。模拟服务每秒向每个会话发送 50 段文本，不开窗口，不运行工具。每格代表 10 MB 内存。</span><span class="en">We measured the background processes with no window or tool calls. A local server streamed 50 text fragments per second to each session. Each square represents 10 MB.</span></p>
+    <div class="heads" aria-hidden="true"><span><span class="zh">1 个会话</span><span class="en">1 Session</span></span><span><span class="zh">同时 <!-- made: many-sessions -->50<!-- /made --> 个会话</span><span class="en"><!-- made: many-sessions -->50<!-- /made --> Sessions at once</span></span></div>
+    <!-- made: many --><ol class="rows two fine">
+<li class="own"><h4>Gotato<small>184a5bd1</small></h4><div class="amount" style="--columns:1;--grow:22ms"><span class="label"><span class="zh">1 个会话</span><span class="en">1 Session</span></span><svg viewBox="0 0 8 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>14 MB</b><small><span class="zh">占一个 CPU 核心的 1.4%</span><span class="en">1.4% of a CPU core</span></small></p></div><div class="amount" style="--columns:1;--grow:22ms"><span class="label"><span class="zh">同时 50 个</span><span class="en">50 at once</span></span><svg viewBox="0 0 8 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5z" stroke-width="3.5"/></svg><p><b>42 MB</b><small><span class="zh">占一个 CPU 核心的 31.6%</span><span class="en">31.6% of a CPU core</span></small></p></div></li>
+<li><h4>Codex CLI<small>0.179.0</small></h4><div class="amount" style="--columns:1;--grow:22ms"><span class="label"><span class="zh">1 个会话</span><span class="en">1 Session</span></span><svg viewBox="0 0 8 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5z" stroke-width="3.5"/></svg><p><b>32 MB</b><small><span class="zh">占一个 CPU 核心的 1.7%</span><span class="en">1.7% of a CPU core</span></small></p></div><div class="amount" style="--columns:1;--grow:22ms"><span class="label"><span class="zh">同时 50 个</span><span class="en">50 at once</span></span><svg viewBox="0 0 8 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v3.5h-3.5zM1.75 65.75h3.5v3.5h-3.5zM1.75 73.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>96 MB</b><small><span class="zh">占一个 CPU 核心的 46.0%</span><span class="en">46.0% of a CPU core</span></small></p></div></li>
+<li><h4>OpenCode CLI<small>v2.6.7</small></h4><div class="amount" style="--columns:3;--grow:67ms"><span class="label"><span class="zh">1 个会话</span><span class="en">1 Session</span></span><svg viewBox="0 0 24 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v3.5h-3.5zM1.75 65.75h3.5v3.5h-3.5zM1.75 73.75h3.5v3.5h-3.5zM9.75 1.75h3.5v3.5h-3.5zM9.75 9.75h3.5v3.5h-3.5zM9.75 17.75h3.5v3.5h-3.5zM9.75 25.75h3.5v3.5h-3.5zM9.75 33.75h3.5v3.5h-3.5zM9.75 41.75h3.5v3.5h-3.5zM9.75 49.75h3.5v3.5h-3.5zM9.75 57.75h3.5v3.5h-3.5zM9.75 65.75h3.5v3.5h-3.5zM9.75 73.75h3.5v3.5h-3.5zM17.75 1.75h3.5v3.5h-3.5zM17.75 9.75h3.5v3.5h-3.5zM17.75 17.75h3.5v3.5h-3.5zM17.75 25.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>237 MB</b><small><span class="zh">占一个 CPU 核心的 4.2%</span><span class="en">4.2% of a CPU core</span></small></p></div><div class="amount" style="--columns:3;--grow:67ms"><span class="label"><span class="zh">同时 50 个</span><span class="en">50 at once</span></span><svg viewBox="0 0 24 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v3.5h-3.5zM1.75 65.75h3.5v3.5h-3.5zM1.75 73.75h3.5v3.5h-3.5zM9.75 1.75h3.5v3.5h-3.5zM9.75 9.75h3.5v3.5h-3.5zM9.75 17.75h3.5v3.5h-3.5zM9.75 25.75h3.5v3.5h-3.5zM9.75 33.75h3.5v3.5h-3.5zM9.75 41.75h3.5v3.5h-3.5zM9.75 49.75h3.5v3.5h-3.5zM9.75 57.75h3.5v3.5h-3.5zM9.75 65.75h3.5v3.5h-3.5zM9.75 73.75h3.5v3.5h-3.5zM17.75 1.75h3.5v3.5h-3.5zM17.75 9.75h3.5v3.5h-3.5zM17.75 17.75h3.5v3.5h-3.5zM17.75 25.75h3.5v3.5h-3.5zM17.75 33.75h3.5v3.5h-3.5zM17.75 41.75h3.5v3.5h-3.5zM17.75 49.75h3.5v3.5h-3.5zM17.75 57.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>274 MB</b><small><span class="zh">占一个 CPU 核心的 33.8%</span><span class="en">33.8% of a CPU core</span></small></p></div></li>
+<li><h4>Claude Code<small>2.1.357</small></h4><div class="amount" style="--columns:1;--grow:22ms"><span class="label"><span class="zh">1 个会话</span><span class="en">1 Session</span></span><svg viewBox="0 0 8 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>37 MB</b><small><span class="zh">占一个 CPU 核心的 1.1%</span><span class="en">1.1% of a CPU core</span></small></p></div><div class="amount" style="--columns:19;--grow:427ms"><span class="label"><span class="zh">同时 50 个</span><span class="en">50 at once</span></span><svg viewBox="0 0 152 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v3.5h-3.5zM1.75 65.75h3.5v3.5h-3.5zM1.75 73.75h3.5v3.5h-3.5zM9.75 1.75h3.5v3.5h-3.5zM9.75 9.75h3.5v3.5h-3.5zM9.75 17.75h3.5v3.5h-3.5zM9.75 25.75h3.5v3.5h-3.5zM9.75 33.75h3.5v3.5h-3.5zM9.75 41.75h3.5v3.5h-3.5zM9.75 49.75h3.5v3.5h-3.5zM9.75 57.75h3.5v3.5h-3.5zM9.75 65.75h3.5v3.5h-3.5zM9.75 73.75h3.5v3.5h-3.5zM17.75 1.75h3.5v3.5h-3.5zM17.75 9.75h3.5v3.5h-3.5zM17.75 17.75h3.5v3.5h-3.5zM17.75 25.75h3.5v3.5h-3.5zM17.75 33.75h3.5v3.5h-3.5zM17.75 41.75h3.5v3.5h-3.5zM17.75 49.75h3.5v3.5h-3.5zM17.75 57.75h3.5v3.5h-3.5zM17.75 65.75h3.5v3.5h-3.5zM17.75 73.75h3.5v3.5h-3.5zM25.75 1.75h3.5v3.5h-3.5zM25.75 9.75h3.5v3.5h-3.5zM25.75 17.75h3.5v3.5h-3.5zM25.75 25.75h3.5v3.5h-3.5zM25.75 33.75h3.5v3.5h-3.5zM25.75 41.75h3.5v3.5h-3.5zM25.75 49.75h3.5v3.5h-3.5zM25.75 57.75h3.5v3.5h-3.5zM25.75 65.75h3.5v3.5h-3.5zM25.75 73.75h3.5v3.5h-3.5zM33.75 1.75h3.5v3.5h-3.5zM33.75 9.75h3.5v3.5h-3.5zM33.75 17.75h3.5v3.5h-3.5zM33.75 25.75h3.5v3.5h-3.5zM33.75 33.75h3.5v3.5h-3.5zM33.75 41.75h3.5v3.5h-3.5zM33.75 49.75h3.5v3.5h-3.5zM33.75 57.75h3.5v3.5h-3.5zM33.75 65.75h3.5v3.5h-3.5zM33.75 73.75h3.5v3.5h-3.5zM41.75 1.75h3.5v3.5h-3.5zM41.75 9.75h3.5v3.5h-3.5zM41.75 17.75h3.5v3.5h-3.5zM41.75 25.75h3.5v3.5h-3.5zM41.75 33.75h3.5v3.5h-3.5zM41.75 41.75h3.5v3.5h-3.5zM41.75 49.75h3.5v3.5h-3.5zM41.75 57.75h3.5v3.5h-3.5zM41.75 65.75h3.5v3.5h-3.5zM41.75 73.75h3.5v3.5h-3.5zM49.75 1.75h3.5v3.5h-3.5zM49.75 9.75h3.5v3.5h-3.5zM49.75 17.75h3.5v3.5h-3.5zM49.75 25.75h3.5v3.5h-3.5zM49.75 33.75h3.5v3.5h-3.5zM49.75 41.75h3.5v3.5h-3.5zM49.75 49.75h3.5v3.5h-3.5zM49.75 57.75h3.5v3.5h-3.5zM49.75 65.75h3.5v3.5h-3.5zM49.75 73.75h3.5v3.5h-3.5zM57.75 1.75h3.5v3.5h-3.5zM57.75 9.75h3.5v3.5h-3.5zM57.75 17.75h3.5v3.5h-3.5zM57.75 25.75h3.5v3.5h-3.5zM57.75 33.75h3.5v3.5h-3.5zM57.75 41.75h3.5v3.5h-3.5zM57.75 49.75h3.5v3.5h-3.5zM57.75 57.75h3.5v3.5h-3.5zM57.75 65.75h3.5v3.5h-3.5zM57.75 73.75h3.5v3.5h-3.5zM65.75 1.75h3.5v3.5h-3.5zM65.75 9.75h3.5v3.5h-3.5zM65.75 17.75h3.5v3.5h-3.5zM65.75 25.75h3.5v3.5h-3.5zM65.75 33.75h3.5v3.5h-3.5zM65.75 41.75h3.5v3.5h-3.5zM65.75 49.75h3.5v3.5h-3.5zM65.75 57.75h3.5v3.5h-3.5zM65.75 65.75h3.5v3.5h-3.5zM65.75 73.75h3.5v3.5h-3.5zM73.75 1.75h3.5v3.5h-3.5zM73.75 9.75h3.5v3.5h-3.5zM73.75 17.75h3.5v3.5h-3.5zM73.75 25.75h3.5v3.5h-3.5zM73.75 33.75h3.5v3.5h-3.5zM73.75 41.75h3.5v3.5h-3.5zM73.75 49.75h3.5v3.5h-3.5zM73.75 57.75h3.5v3.5h-3.5zM73.75 65.75h3.5v3.5h-3.5zM73.75 73.75h3.5v3.5h-3.5zM81.75 1.75h3.5v3.5h-3.5zM81.75 9.75h3.5v3.5h-3.5zM81.75 17.75h3.5v3.5h-3.5zM81.75 25.75h3.5v3.5h-3.5zM81.75 33.75h3.5v3.5h-3.5zM81.75 41.75h3.5v3.5h-3.5zM81.75 49.75h3.5v3.5h-3.5zM81.75 57.75h3.5v3.5h-3.5zM81.75 65.75h3.5v3.5h-3.5zM81.75 73.75h3.5v3.5h-3.5zM89.75 1.75h3.5v3.5h-3.5zM89.75 9.75h3.5v3.5h-3.5zM89.75 17.75h3.5v3.5h-3.5zM89.75 25.75h3.5v3.5h-3.5zM89.75 33.75h3.5v3.5h-3.5zM89.75 41.75h3.5v3.5h-3.5zM89.75 49.75h3.5v3.5h-3.5zM89.75 57.75h3.5v3.5h-3.5zM89.75 65.75h3.5v3.5h-3.5zM89.75 73.75h3.5v3.5h-3.5zM97.75 1.75h3.5v3.5h-3.5zM97.75 9.75h3.5v3.5h-3.5zM97.75 17.75h3.5v3.5h-3.5zM97.75 25.75h3.5v3.5h-3.5zM97.75 33.75h3.5v3.5h-3.5zM97.75 41.75h3.5v3.5h-3.5zM97.75 49.75h3.5v3.5h-3.5zM97.75 57.75h3.5v3.5h-3.5zM97.75 65.75h3.5v3.5h-3.5zM97.75 73.75h3.5v3.5h-3.5zM105.75 1.75h3.5v3.5h-3.5zM105.75 9.75h3.5v3.5h-3.5zM105.75 17.75h3.5v3.5h-3.5zM105.75 25.75h3.5v3.5h-3.5zM105.75 33.75h3.5v3.5h-3.5zM105.75 41.75h3.5v3.5h-3.5zM105.75 49.75h3.5v3.5h-3.5zM105.75 57.75h3.5v3.5h-3.5zM105.75 65.75h3.5v3.5h-3.5zM105.75 73.75h3.5v3.5h-3.5zM113.75 1.75h3.5v3.5h-3.5zM113.75 9.75h3.5v3.5h-3.5zM113.75 17.75h3.5v3.5h-3.5zM113.75 25.75h3.5v3.5h-3.5zM113.75 33.75h3.5v3.5h-3.5zM113.75 41.75h3.5v3.5h-3.5zM113.75 49.75h3.5v3.5h-3.5zM113.75 57.75h3.5v3.5h-3.5zM113.75 65.75h3.5v3.5h-3.5zM113.75 73.75h3.5v3.5h-3.5zM121.75 1.75h3.5v3.5h-3.5zM121.75 9.75h3.5v3.5h-3.5zM121.75 17.75h3.5v3.5h-3.5zM121.75 25.75h3.5v3.5h-3.5zM121.75 33.75h3.5v3.5h-3.5zM121.75 41.75h3.5v3.5h-3.5zM121.75 49.75h3.5v3.5h-3.5zM121.75 57.75h3.5v3.5h-3.5zM121.75 65.75h3.5v3.5h-3.5zM121.75 73.75h3.5v3.5h-3.5zM129.75 1.75h3.5v3.5h-3.5zM129.75 9.75h3.5v3.5h-3.5zM129.75 17.75h3.5v3.5h-3.5zM129.75 25.75h3.5v3.5h-3.5zM129.75 33.75h3.5v3.5h-3.5zM129.75 41.75h3.5v3.5h-3.5zM129.75 49.75h3.5v3.5h-3.5zM129.75 57.75h3.5v3.5h-3.5zM129.75 65.75h3.5v3.5h-3.5zM129.75 73.75h3.5v3.5h-3.5zM137.75 1.75h3.5v3.5h-3.5zM137.75 9.75h3.5v3.5h-3.5zM137.75 17.75h3.5v3.5h-3.5zM137.75 25.75h3.5v3.5h-3.5zM137.75 33.75h3.5v3.5h-3.5zM137.75 41.75h3.5v3.5h-3.5zM137.75 49.75h3.5v3.5h-3.5zM137.75 57.75h3.5v3.5h-3.5zM137.75 65.75h3.5v3.5h-3.5zM137.75 73.75h3.5v3.5h-3.5zM145.75 1.75h3.5v3.5h-3.5zM145.75 9.75h3.5v3.5h-3.5zM145.75 17.75h3.5v3.5h-3.5zM145.75 25.75h3.5v3.5h-3.5zM145.75 33.75h3.5v3.5h-3.5zM145.75 41.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>1,853 MB</b><small><span class="zh">占一个 CPU 核心的 55.4%</span><span class="en">55.4% of a CPU core</span></small></p></div></li>
+<li><h4>Pi CLI<small>1.11.0</small></h4><div class="amount" style="--columns:1;--grow:22ms"><span class="label"><span class="zh">1 个会话</span><span class="en">1 Session</span></span><svg viewBox="0 0 8 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>77 MB</b><small><span class="zh">占一个 CPU 核心的 2.5%</span><span class="en">2.5% of a CPU core</span></small></p></div><div class="amount" style="--columns:42;--grow:945ms"><span class="label"><span class="zh">同时 50 个</span><span class="en">50 at once</span></span><svg viewBox="0 0 336 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v3.5h-3.5zM1.75 65.75h3.5v3.5h-3.5zM1.75 73.75h3.5v3.5h-3.5zM9.75 1.75h3.5v3.5h-3.5zM9.75 9.75h3.5v3.5h-3.5zM9.75 17.75h3.5v3.5h-3.5zM9.75 25.75h3.5v3.5h-3.5zM9.75 33.75h3.5v3.5h-3.5zM9.75 41.75h3.5v3.5h-3.5zM9.75 49.75h3.5v3.5h-3.5zM9.75 57.75h3.5v3.5h-3.5zM9.75 65.75h3.5v3.5h-3.5zM9.75 73.75h3.5v3.5h-3.5zM17.75 1.75h3.5v3.5h-3.5zM17.75 9.75h3.5v3.5h-3.5zM17.75 17.75h3.5v3.5h-3.5zM17.75 25.75h3.5v3.5h-3.5zM17.75 33.75h3.5v3.5h-3.5zM17.75 41.75h3.5v3.5h-3.5zM17.75 49.75h3.5v3.5h-3.5zM17.75 57.75h3.5v3.5h-3.5zM17.75 65.75h3.5v3.5h-3.5zM17.75 73.75h3.5v3.5h-3.5zM25.75 1.75h3.5v3.5h-3.5zM25.75 9.75h3.5v3.5h-3.5zM25.75 17.75h3.5v3.5h-3.5zM25.75 25.75h3.5v3.5h-3.5zM25.75 33.75h3.5v3.5h-3.5zM25.75 41.75h3.5v3.5h-3.5zM25.75 49.75h3.5v3.5h-3.5zM25.75 57.75h3.5v3.5h-3.5zM25.75 65.75h3.5v3.5h-3.5zM25.75 73.75h3.5v3.5h-3.5zM33.75 1.75h3.5v3.5h-3.5zM33.75 9.75h3.5v3.5h-3.5zM33.75 17.75h3.5v3.5h-3.5zM33.75 25.75h3.5v3.5h-3.5zM33.75 33.75h3.5v3.5h-3.5zM33.75 41.75h3.5v3.5h-3.5zM33.75 49.75h3.5v3.5h-3.5zM33.75 57.75h3.5v3.5h-3.5zM33.75 65.75h3.5v3.5h-3.5zM33.75 73.75h3.5v3.5h-3.5zM41.75 1.75h3.5v3.5h-3.5zM41.75 9.75h3.5v3.5h-3.5zM41.75 17.75h3.5v3.5h-3.5zM41.75 25.75h3.5v3.5h-3.5zM41.75 33.75h3.5v3.5h-3.5zM41.75 41.75h3.5v3.5h-3.5zM41.75 49.75h3.5v3.5h-3.5zM41.75 57.75h3.5v3.5h-3.5zM41.75 65.75h3.5v3.5h-3.5zM41.75 73.75h3.5v3.5h-3.5zM49.75 1.75h3.5v3.5h-3.5zM49.75 9.75h3.5v3.5h-3.5zM49.75 17.75h3.5v3.5h-3.5zM49.75 25.75h3.5v3.5h-3.5zM49.75 33.75h3.5v3.5h-3.5zM49.75 41.75h3.5v3.5h-3.5zM49.75 49.75h3.5v3.5h-3.5zM49.75 57.75h3.5v3.5h-3.5zM49.75 65.75h3.5v3.5h-3.5zM49.75 73.75h3.5v3.5h-3.5zM57.75 1.75h3.5v3.5h-3.5zM57.75 9.75h3.5v3.5h-3.5zM57.75 17.75h3.5v3.5h-3.5zM57.75 25.75h3.5v3.5h-3.5zM57.75 33.75h3.5v3.5h-3.5zM57.75 41.75h3.5v3.5h-3.5zM57.75 49.75h3.5v3.5h-3.5zM57.75 57.75h3.5v3.5h-3.5zM57.75 65.75h3.5v3.5h-3.5zM57.75 73.75h3.5v3.5h-3.5zM65.75 1.75h3.5v3.5h-3.5zM65.75 9.75h3.5v3.5h-3.5zM65.75 17.75h3.5v3.5h-3.5zM65.75 25.75h3.5v3.5h-3.5zM65.75 33.75h3.5v3.5h-3.5zM65.75 41.75h3.5v3.5h-3.5zM65.75 49.75h3.5v3.5h-3.5zM65.75 57.75h3.5v3.5h-3.5zM65.75 65.75h3.5v3.5h-3.5zM65.75 73.75h3.5v3.5h-3.5zM73.75 1.75h3.5v3.5h-3.5zM73.75 9.75h3.5v3.5h-3.5zM73.75 17.75h3.5v3.5h-3.5zM73.75 25.75h3.5v3.5h-3.5zM73.75 33.75h3.5v3.5h-3.5zM73.75 41.75h3.5v3.5h-3.5zM73.75 49.75h3.5v3.5h-3.5zM73.75 57.75h3.5v3.5h-3.5zM73.75 65.75h3.5v3.5h-3.5zM73.75 73.75h3.5v3.5h-3.5zM81.75 1.75h3.5v3.5h-3.5zM81.75 9.75h3.5v3.5h-3.5zM81.75 17.75h3.5v3.5h-3.5zM81.75 25.75h3.5v3.5h-3.5zM81.75 33.75h3.5v3.5h-3.5zM81.75 41.75h3.5v3.5h-3.5zM81.75 49.75h3.5v3.5h-3.5zM81.75 57.75h3.5v3.5h-3.5zM81.75 65.75h3.5v3.5h-3.5zM81.75 73.75h3.5v3.5h-3.5zM89.75 1.75h3.5v3.5h-3.5zM89.75 9.75h3.5v3.5h-3.5zM89.75 17.75h3.5v3.5h-3.5zM89.75 25.75h3.5v3.5h-3.5zM89.75 33.75h3.5v3.5h-3.5zM89.75 41.75h3.5v3.5h-3.5zM89.75 49.75h3.5v3.5h-3.5zM89.75 57.75h3.5v3.5h-3.5zM89.75 65.75h3.5v3.5h-3.5zM89.75 73.75h3.5v3.5h-3.5zM97.75 1.75h3.5v3.5h-3.5zM97.75 9.75h3.5v3.5h-3.5zM97.75 17.75h3.5v3.5h-3.5zM97.75 25.75h3.5v3.5h-3.5zM97.75 33.75h3.5v3.5h-3.5zM97.75 41.75h3.5v3.5h-3.5zM97.75 49.75h3.5v3.5h-3.5zM97.75 57.75h3.5v3.5h-3.5zM97.75 65.75h3.5v3.5h-3.5zM97.75 73.75h3.5v3.5h-3.5zM105.75 1.75h3.5v3.5h-3.5zM105.75 9.75h3.5v3.5h-3.5zM105.75 17.75h3.5v3.5h-3.5zM105.75 25.75h3.5v3.5h-3.5zM105.75 33.75h3.5v3.5h-3.5zM105.75 41.75h3.5v3.5h-3.5zM105.75 49.75h3.5v3.5h-3.5zM105.75 57.75h3.5v3.5h-3.5zM105.75 65.75h3.5v3.5h-3.5zM105.75 73.75h3.5v3.5h-3.5zM113.75 1.75h3.5v3.5h-3.5zM113.75 9.75h3.5v3.5h-3.5zM113.75 17.75h3.5v3.5h-3.5zM113.75 25.75h3.5v3.5h-3.5zM113.75 33.75h3.5v3.5h-3.5zM113.75 41.75h3.5v3.5h-3.5zM113.75 49.75h3.5v3.5h-3.5zM113.75 57.75h3.5v3.5h-3.5zM113.75 65.75h3.5v3.5h-3.5zM113.75 73.75h3.5v3.5h-3.5zM121.75 1.75h3.5v3.5h-3.5zM121.75 9.75h3.5v3.5h-3.5zM121.75 17.75h3.5v3.5h-3.5zM121.75 25.75h3.5v3.5h-3.5zM121.75 33.75h3.5v3.5h-3.5zM121.75 41.75h3.5v3.5h-3.5zM121.75 49.75h3.5v3.5h-3.5zM121.75 57.75h3.5v3.5h-3.5zM121.75 65.75h3.5v3.5h-3.5zM121.75 73.75h3.5v3.5h-3.5zM129.75 1.75h3.5v3.5h-3.5zM129.75 9.75h3.5v3.5h-3.5zM129.75 17.75h3.5v3.5h-3.5zM129.75 25.75h3.5v3.5h-3.5zM129.75 33.75h3.5v3.5h-3.5zM129.75 41.75h3.5v3.5h-3.5zM129.75 49.75h3.5v3.5h-3.5zM129.75 57.75h3.5v3.5h-3.5zM129.75 65.75h3.5v3.5h-3.5zM129.75 73.75h3.5v3.5h-3.5zM137.75 1.75h3.5v3.5h-3.5zM137.75 9.75h3.5v3.5h-3.5zM137.75 17.75h3.5v3.5h-3.5zM137.75 25.75h3.5v3.5h-3.5zM137.75 33.75h3.5v3.5h-3.5zM137.75 41.75h3.5v3.5h-3.5zM137.75 49.75h3.5v3.5h-3.5zM137.75 57.75h3.5v3.5h-3.5zM137.75 65.75h3.5v3.5h-3.5zM137.75 73.75h3.5v3.5h-3.5zM145.75 1.75h3.5v3.5h-3.5zM145.75 9.75h3.5v3.5h-3.5zM145.75 17.75h3.5v3.5h-3.5zM145.75 25.75h3.5v3.5h-3.5zM145.75 33.75h3.5v3.5h-3.5zM145.75 41.75h3.5v3.5h-3.5zM145.75 49.75h3.5v3.5h-3.5zM145.75 57.75h3.5v3.5h-3.5zM145.75 65.75h3.5v3.5h-3.5zM145.75 73.75h3.5v3.5h-3.5zM153.75 1.75h3.5v3.5h-3.5zM153.75 9.75h3.5v3.5h-3.5zM153.75 17.75h3.5v3.5h-3.5zM153.75 25.75h3.5v3.5h-3.5zM153.75 33.75h3.5v3.5h-3.5zM153.75 41.75h3.5v3.5h-3.5zM153.75 49.75h3.5v3.5h-3.5zM153.75 57.75h3.5v3.5h-3.5zM153.75 65.75h3.5v3.5h-3.5zM153.75 73.75h3.5v3.5h-3.5zM161.75 1.75h3.5v3.5h-3.5zM161.75 9.75h3.5v3.5h-3.5zM161.75 17.75h3.5v3.5h-3.5zM161.75 25.75h3.5v3.5h-3.5zM161.75 33.75h3.5v3.5h-3.5zM161.75 41.75h3.5v3.5h-3.5zM161.75 49.75h3.5v3.5h-3.5zM161.75 57.75h3.5v3.5h-3.5zM161.75 65.75h3.5v3.5h-3.5zM161.75 73.75h3.5v3.5h-3.5zM169.75 1.75h3.5v3.5h-3.5zM169.75 9.75h3.5v3.5h-3.5zM169.75 17.75h3.5v3.5h-3.5zM169.75 25.75h3.5v3.5h-3.5zM169.75 33.75h3.5v3.5h-3.5zM169.75 41.75h3.5v3.5h-3.5zM169.75 49.75h3.5v3.5h-3.5zM169.75 57.75h3.5v3.5h-3.5zM169.75 65.75h3.5v3.5h-3.5zM169.75 73.75h3.5v3.5h-3.5zM177.75 1.75h3.5v3.5h-3.5zM177.75 9.75h3.5v3.5h-3.5zM177.75 17.75h3.5v3.5h-3.5zM177.75 25.75h3.5v3.5h-3.5zM177.75 33.75h3.5v3.5h-3.5zM177.75 41.75h3.5v3.5h-3.5zM177.75 49.75h3.5v3.5h-3.5zM177.75 57.75h3.5v3.5h-3.5zM177.75 65.75h3.5v3.5h-3.5zM177.75 73.75h3.5v3.5h-3.5zM185.75 1.75h3.5v3.5h-3.5zM185.75 9.75h3.5v3.5h-3.5zM185.75 17.75h3.5v3.5h-3.5zM185.75 25.75h3.5v3.5h-3.5zM185.75 33.75h3.5v3.5h-3.5zM185.75 41.75h3.5v3.5h-3.5zM185.75 49.75h3.5v3.5h-3.5zM185.75 57.75h3.5v3.5h-3.5zM185.75 65.75h3.5v3.5h-3.5zM185.75 73.75h3.5v3.5h-3.5zM193.75 1.75h3.5v3.5h-3.5zM193.75 9.75h3.5v3.5h-3.5zM193.75 17.75h3.5v3.5h-3.5zM193.75 25.75h3.5v3.5h-3.5zM193.75 33.75h3.5v3.5h-3.5zM193.75 41.75h3.5v3.5h-3.5zM193.75 49.75h3.5v3.5h-3.5zM193.75 57.75h3.5v3.5h-3.5zM193.75 65.75h3.5v3.5h-3.5zM193.75 73.75h3.5v3.5h-3.5zM201.75 1.75h3.5v3.5h-3.5zM201.75 9.75h3.5v3.5h-3.5zM201.75 17.75h3.5v3.5h-3.5zM201.75 25.75h3.5v3.5h-3.5zM201.75 33.75h3.5v3.5h-3.5zM201.75 41.75h3.5v3.5h-3.5zM201.75 49.75h3.5v3.5h-3.5zM201.75 57.75h3.5v3.5h-3.5zM201.75 65.75h3.5v3.5h-3.5zM201.75 73.75h3.5v3.5h-3.5zM209.75 1.75h3.5v3.5h-3.5zM209.75 9.75h3.5v3.5h-3.5zM209.75 17.75h3.5v3.5h-3.5zM209.75 25.75h3.5v3.5h-3.5zM209.75 33.75h3.5v3.5h-3.5zM209.75 41.75h3.5v3.5h-3.5zM209.75 49.75h3.5v3.5h-3.5zM209.75 57.75h3.5v3.5h-3.5zM209.75 65.75h3.5v3.5h-3.5zM209.75 73.75h3.5v3.5h-3.5zM217.75 1.75h3.5v3.5h-3.5zM217.75 9.75h3.5v3.5h-3.5zM217.75 17.75h3.5v3.5h-3.5zM217.75 25.75h3.5v3.5h-3.5zM217.75 33.75h3.5v3.5h-3.5zM217.75 41.75h3.5v3.5h-3.5zM217.75 49.75h3.5v3.5h-3.5zM217.75 57.75h3.5v3.5h-3.5zM217.75 65.75h3.5v3.5h-3.5zM217.75 73.75h3.5v3.5h-3.5zM225.75 1.75h3.5v3.5h-3.5zM225.75 9.75h3.5v3.5h-3.5zM225.75 17.75h3.5v3.5h-3.5zM225.75 25.75h3.5v3.5h-3.5zM225.75 33.75h3.5v3.5h-3.5zM225.75 41.75h3.5v3.5h-3.5zM225.75 49.75h3.5v3.5h-3.5zM225.75 57.75h3.5v3.5h-3.5zM225.75 65.75h3.5v3.5h-3.5zM225.75 73.75h3.5v3.5h-3.5zM233.75 1.75h3.5v3.5h-3.5zM233.75 9.75h3.5v3.5h-3.5zM233.75 17.75h3.5v3.5h-3.5zM233.75 25.75h3.5v3.5h-3.5zM233.75 33.75h3.5v3.5h-3.5zM233.75 41.75h3.5v3.5h-3.5zM233.75 49.75h3.5v3.5h-3.5zM233.75 57.75h3.5v3.5h-3.5zM233.75 65.75h3.5v3.5h-3.5zM233.75 73.75h3.5v3.5h-3.5zM241.75 1.75h3.5v3.5h-3.5zM241.75 9.75h3.5v3.5h-3.5zM241.75 17.75h3.5v3.5h-3.5zM241.75 25.75h3.5v3.5h-3.5zM241.75 33.75h3.5v3.5h-3.5zM241.75 41.75h3.5v3.5h-3.5zM241.75 49.75h3.5v3.5h-3.5zM241.75 57.75h3.5v3.5h-3.5zM241.75 65.75h3.5v3.5h-3.5zM241.75 73.75h3.5v3.5h-3.5zM249.75 1.75h3.5v3.5h-3.5zM249.75 9.75h3.5v3.5h-3.5zM249.75 17.75h3.5v3.5h-3.5zM249.75 25.75h3.5v3.5h-3.5zM249.75 33.75h3.5v3.5h-3.5zM249.75 41.75h3.5v3.5h-3.5zM249.75 49.75h3.5v3.5h-3.5zM249.75 57.75h3.5v3.5h-3.5zM249.75 65.75h3.5v3.5h-3.5zM249.75 73.75h3.5v3.5h-3.5zM257.75 1.75h3.5v3.5h-3.5zM257.75 9.75h3.5v3.5h-3.5zM257.75 17.75h3.5v3.5h-3.5zM257.75 25.75h3.5v3.5h-3.5zM257.75 33.75h3.5v3.5h-3.5zM257.75 41.75h3.5v3.5h-3.5zM257.75 49.75h3.5v3.5h-3.5zM257.75 57.75h3.5v3.5h-3.5zM257.75 65.75h3.5v3.5h-3.5zM257.75 73.75h3.5v3.5h-3.5zM265.75 1.75h3.5v3.5h-3.5zM265.75 9.75h3.5v3.5h-3.5zM265.75 17.75h3.5v3.5h-3.5zM265.75 25.75h3.5v3.5h-3.5zM265.75 33.75h3.5v3.5h-3.5zM265.75 41.75h3.5v3.5h-3.5zM265.75 49.75h3.5v3.5h-3.5zM265.75 57.75h3.5v3.5h-3.5zM265.75 65.75h3.5v3.5h-3.5zM265.75 73.75h3.5v3.5h-3.5zM273.75 1.75h3.5v3.5h-3.5zM273.75 9.75h3.5v3.5h-3.5zM273.75 17.75h3.5v3.5h-3.5zM273.75 25.75h3.5v3.5h-3.5zM273.75 33.75h3.5v3.5h-3.5zM273.75 41.75h3.5v3.5h-3.5zM273.75 49.75h3.5v3.5h-3.5zM273.75 57.75h3.5v3.5h-3.5zM273.75 65.75h3.5v3.5h-3.5zM273.75 73.75h3.5v3.5h-3.5zM281.75 1.75h3.5v3.5h-3.5zM281.75 9.75h3.5v3.5h-3.5zM281.75 17.75h3.5v3.5h-3.5zM281.75 25.75h3.5v3.5h-3.5zM281.75 33.75h3.5v3.5h-3.5zM281.75 41.75h3.5v3.5h-3.5zM281.75 49.75h3.5v3.5h-3.5zM281.75 57.75h3.5v3.5h-3.5zM281.75 65.75h3.5v3.5h-3.5zM281.75 73.75h3.5v3.5h-3.5zM289.75 1.75h3.5v3.5h-3.5zM289.75 9.75h3.5v3.5h-3.5zM289.75 17.75h3.5v3.5h-3.5zM289.75 25.75h3.5v3.5h-3.5zM289.75 33.75h3.5v3.5h-3.5zM289.75 41.75h3.5v3.5h-3.5zM289.75 49.75h3.5v3.5h-3.5zM289.75 57.75h3.5v3.5h-3.5zM289.75 65.75h3.5v3.5h-3.5zM289.75 73.75h3.5v3.5h-3.5zM297.75 1.75h3.5v3.5h-3.5zM297.75 9.75h3.5v3.5h-3.5zM297.75 17.75h3.5v3.5h-3.5zM297.75 25.75h3.5v3.5h-3.5zM297.75 33.75h3.5v3.5h-3.5zM297.75 41.75h3.5v3.5h-3.5zM297.75 49.75h3.5v3.5h-3.5zM297.75 57.75h3.5v3.5h-3.5zM297.75 65.75h3.5v3.5h-3.5zM297.75 73.75h3.5v3.5h-3.5zM305.75 1.75h3.5v3.5h-3.5zM305.75 9.75h3.5v3.5h-3.5zM305.75 17.75h3.5v3.5h-3.5zM305.75 25.75h3.5v3.5h-3.5zM305.75 33.75h3.5v3.5h-3.5zM305.75 41.75h3.5v3.5h-3.5zM305.75 49.75h3.5v3.5h-3.5zM305.75 57.75h3.5v3.5h-3.5zM305.75 65.75h3.5v3.5h-3.5zM305.75 73.75h3.5v3.5h-3.5zM313.75 1.75h3.5v3.5h-3.5zM313.75 9.75h3.5v3.5h-3.5zM313.75 17.75h3.5v3.5h-3.5zM313.75 25.75h3.5v3.5h-3.5zM313.75 33.75h3.5v3.5h-3.5zM313.75 41.75h3.5v3.5h-3.5zM313.75 49.75h3.5v3.5h-3.5zM313.75 57.75h3.5v3.5h-3.5zM313.75 65.75h3.5v3.5h-3.5zM313.75 73.75h3.5v3.5h-3.5zM321.75 1.75h3.5v3.5h-3.5zM321.75 9.75h3.5v3.5h-3.5zM321.75 17.75h3.5v3.5h-3.5zM321.75 25.75h3.5v3.5h-3.5zM321.75 33.75h3.5v3.5h-3.5zM321.75 41.75h3.5v3.5h-3.5zM321.75 49.75h3.5v3.5h-3.5zM321.75 57.75h3.5v3.5h-3.5zM321.75 65.75h3.5v3.5h-3.5zM321.75 73.75h3.5v3.5h-3.5zM329.75 1.75h3.5v3.5h-3.5zM329.75 9.75h3.5v3.5h-3.5zM329.75 17.75h3.5v3.5h-3.5zM329.75 25.75h3.5v3.5h-3.5zM329.75 33.75h3.5v3.5h-3.5zM329.75 41.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>4,154 MB</b><small><span class="zh">占一个 CPU 核心的 90.9%</span><span class="en">90.9% of a CPU core</span></small></p></div></li>
+</ol><!-- /made -->
+    <p class="note"><span class="zh">CPU 为单核占比，采样 15 秒。内存为 macOS 统计的物理占用。两项均取三轮的中位数。原始记录只保留了汇总值，无法逐一核对进程内存和客户端收包情况。</span><span class="en">CPU is a percentage of one core over 15 seconds. Memory is the macOS physical footprint. Both are medians of three rounds. The logs contain totals only, so individual process readings and final delivery to each client cannot be verified.</span></p>
+    </div>
+    <div role="tabpanel" id="panel-idle" aria-labelledby="idle" hidden>
+    <p class="intro"><span class="zh">包含窗口和后台服务。五款应用分别在空目录中打开，均未登录，也没有历史会话。</span><span class="en">These figures include the window and background services. Each app opened with a fresh profile, no account and no conversation history.</span></p>
+    <!-- made: desktop --><ol class="rows">
+<li class="own"><h4>Gotato Desktop<small>e40393c5</small></h4><div class="amount" style="--columns:2;--grow:90ms"><svg viewBox="0 0 32 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7z" stroke-width="7"/></svg><p><b>89 MB</b><small><span class="zh">2 个进程</span><span class="en">2 processes</span></small></p></div></li>
+<li><h4>OpenCode Desktop<small>v2.6.7</small></h4><div class="amount" style="--columns:6;--grow:270ms"><svg viewBox="0 0 96 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v0h-7z" stroke-width="7"/></svg><p><b>296 MB</b><small><span class="zh">3.3×，2 个进程</span><span class="en">3.3×, 2 processes</span></small></p></div></li>
+<li><h4>Claude Desktop<small>v20.1351.0</small></h4><div class="amount" style="--columns:9;--grow:405ms"><svg viewBox="0 0 144 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>414 MB</b><small><span class="zh">4.7×，10 个进程</span><span class="en">4.7×, 10 processes</span></small></p></div></li>
+<li><h4>Pi Roam<small>v1.10.0</small></h4><div class="amount" style="--columns:10;--grow:450ms"><svg viewBox="0 0 160 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v0h-7z" stroke-width="7"/></svg><p><b>497 MB</b><small><span class="zh">5.6×，6 个进程</span><span class="en">5.6×, 6 processes</span></small></p></div></li>
+<li><h4>Codex Desktop<small>v26.1218.51550</small></h4><div class="amount" style="--columns:11;--grow:495ms"><svg viewBox="0 0 176 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7z" stroke-width="7"/></svg><p><b>541 MB</b><small><span class="zh">6.1×，11 个进程</span><span class="en">6.1×, 11 processes</span></small></p></div></li>
+</ol><!-- /made -->
+    <p class="note"><span class="zh">预热后静置一分钟，再采样一分钟。五轮中每款应用各在前台一次。</span><span class="en">After warm-up, each app settled for a minute before a one-minute reading. Each had one turn in front over five rounds.</span></p>
+    </div>
+    <div role="tabpanel" id="panel-tasks" aria-labelledby="tasks" hidden>
+    <p class="intro"><span class="zh">五款 CLI 使用同一个模型做文件排序。Gotato 的 12 个客户端共用一个 Daemon。每格代表 10 MB 峰值 RSS。</span><span class="en">Five CLIs used the same model to sort a file. Gotato ran 12 clients against one daemon. Each square represents 10 MB of peak RSS.</span></p>
+    <div class="heads" aria-hidden="true"><span><span class="zh">1 个任务</span><span class="en">One task</span></span><span><span class="zh">同时 12 个任务</span><span class="en">12 tasks at once</span></span></div>
+    <!-- made: agents --><ol class="rows two">
+<li class="own"><h4>Gotato<small>8575c00a</small></h4><div class="amount" style="--columns:1;--grow:45ms"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 16 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7z" stroke-width="7"/></svg><p><b>31 MB</b></p></div><div class="amount" style="--columns:6;--grow:270ms"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 96 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>265 MB</b></p></div></li>
+<li><h4>Codex CLI<small>0.179.0</small></h4><div class="amount" style="--columns:3;--grow:135ms"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 48 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7z" stroke-width="7"/></svg><p><b>121 MB</b></p></div><div class="amount" style="--columns:27;--grow:1215ms"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 432 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7z" stroke-width="7"/></svg><p><b>1,309 MB</b><small>4.9×</small></p></div></li>
+<li><h4>Claude Code<small>2.1.357</small></h4><div class="amount" style="--columns:3;--grow:135ms"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 48 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>135 MB</b></p></div><div class="amount" style="--columns:33;--grow:1485ms"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 528 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>1,616 MB</b><small>6.1×</small></p></div></li>
+<li><h4>OpenCode CLI<small>v2.6.7</small></h4><div class="amount" style="--columns:9;--grow:405ms"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 144 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v0h-7z" stroke-width="7"/></svg><p><b>426 MB</b></p></div><div class="amount" style="--columns:35;--grow:1575ms"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 560 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v7h-7zM515.5 35.5h7v7h-7zM515.5 51.5h7v7h-7zM515.5 67.5h7v7h-7zM531.5 3.5h7v7h-7zM531.5 19.5h7v7h-7zM531.5 35.5h7v7h-7zM531.5 51.5h7v7h-7zM531.5 67.5h7v7h-7zM547.5 3.5h7v7h-7zM547.5 19.5h7v7h-7zM547.5 35.5h7v7h-7zM547.5 51.5h7v7h-7zM547.5 67.5h7v7h-7z" stroke-width="7"/></svg><p><b>1,748 MB</b><small>6.6×</small></p></div></li>
+<li><h4>Pi CLI<small>1.11.0</small></h4><div class="amount" style="--columns:3;--grow:135ms"><span class="label"><span class="zh">1 个任务</span><span class="en">One task</span></span><svg viewBox="0 0 48 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7z" stroke-width="7"/></svg><p><b>152 MB</b></p></div><div class="amount" style="--columns:37;--grow:1665ms"><span class="label"><span class="zh">同时 12 个</span><span class="en">12 at once</span></span><svg viewBox="0 0 592 80" aria-hidden="true"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v7h-7zM515.5 35.5h7v7h-7zM515.5 51.5h7v7h-7zM515.5 67.5h7v7h-7zM531.5 3.5h7v7h-7zM531.5 19.5h7v7h-7zM531.5 35.5h7v7h-7zM531.5 51.5h7v7h-7zM531.5 67.5h7v7h-7zM547.5 3.5h7v7h-7zM547.5 19.5h7v7h-7zM547.5 35.5h7v7h-7zM547.5 51.5h7v7h-7zM547.5 67.5h7v7h-7zM563.5 3.5h7v7h-7zM563.5 19.5h7v7h-7zM563.5 35.5h7v7h-7zM563.5 51.5h7v7h-7zM563.5 67.5h7v7h-7zM579.5 3.5h7v7h-7zM579.5 19.5h7v7h-7zM579.5 35.5h7v7h-7zM579.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>1,834 MB</b><small>6.9×</small></p></div></li>
+</ol><!-- /made -->
+    <p class="note"><span class="zh">共 <!-- made: total -->195<!-- /made --> 个任务，<!-- made: passed -->195<!-- /made --> 个生成了正确文件。通过 HTTP 直接请求 Daemon 时，12 个会话的峰值为 <!-- made: daemon-twelve -->39 MB<!-- /made -->。</span><span class="en">Across all tools, <!-- made: passed -->195<!-- /made --> of <!-- made: total -->195<!-- /made --> tasks produced the correct file. With clients replaced by direct HTTP requests, 12 sessions in the Gotato daemon peaked at <!-- made: daemon-twelve -->39 MB<!-- /made -->.</span></p>
+    </div>
+    <p class="more"><a href="https://github.com/jinhuang712/gotato#benchmarks"><span class="zh">查看各版本、原始读数和测量方法</span><span class="en">Versions, readings and methodology</span></a></p>
+  </section>
+
+  <section id="cards" class="wrap">
+    <h2 id="cards-title"><span class="zh">会话卡片</span><span class="en">Card gallery</span></h2>
+    <div class="tabs" role="tablist" aria-labelledby="cards-title">
+      <button type="button" role="tab" id="cards-tab-context" aria-controls="cards-context" aria-selected="true"><span class="zh">上下文</span><span class="en">Context</span></button>
+      <button type="button" role="tab" id="cards-tab-progress" data-place="composer" aria-controls="cards-progress" aria-selected="false" tabindex="-1"><span class="zh">进度</span><span class="en">Progress</span></button>
+      <button type="button" role="tab" id="cards-tab-files" data-size="medium" aria-controls="cards-files" aria-selected="false" tabindex="-1"><span class="zh">文件</span><span class="en">Files</span></button>
+      <button type="button" role="tab" id="cards-tab-tasks" data-place="composer" data-size="small" aria-controls="cards-tasks" aria-selected="false" tabindex="-1"><span class="zh">后台任务</span><span class="en">Background</span></button>
+      <button type="button" role="tab" id="cards-tab-cost" data-size="small" aria-controls="cards-cost" aria-selected="false" tabindex="-1"><span class="zh">费用</span><span class="en">Cost</span></button>
+      <button type="button" role="tab" id="cards-tab-cache" data-place="composer" data-size="small" aria-controls="cards-cache" aria-selected="false" tabindex="-1"><span class="zh">缓存</span><span class="en">Cache</span></button>
+      <button type="button" role="tab" id="cards-tab-speed" aria-controls="cards-speed" aria-selected="false" tabindex="-1"><span class="zh">速度</span><span class="en">Speed</span></button>
+      <button type="button" role="tab" id="cards-tab-extensions" aria-controls="cards-extensions" aria-selected="false" tabindex="-1"><span class="zh">扩展</span><span class="en">Extensions</span></button>
+      <button type="button" role="tab" id="cards-tab-sources" data-place="composer" aria-controls="cards-sources" aria-selected="false" tabindex="-1"><span class="zh">来源</span><span class="en">Sources</span></button>
+      <button type="button" role="tab" id="cards-tab-mcp" data-size="medium" aria-controls="cards-mcp" aria-selected="false" tabindex="-1">MCP</button>
+    </div>
+    <svg class="defs" aria-hidden="true">
+      <symbol id="cards-i-layers" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m8 1.8 6.2 3.1L8 8 1.8 4.9z"/><path d="M1.8 8 8 11.1 14.2 8M1.8 11.1 8 14.2l6.2-3.1"/></symbol>
+      <symbol id="cards-i-list" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 4 1.3 1.3L5.3 2.7M1.5 11l1.3 1.3 2.5-2.6M8.3 4h6.2M8.3 11.3h6.2"/></symbol>
+      <symbol id="cards-i-folder" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 12V4.2c0-.8.6-1.4 1.4-1.4h2.9l1.6 1.8h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z"/></symbol>
+      <symbol id="cards-i-tasks" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.3" width="12.4" height="4.6" rx="1.6"/><rect x="1.8" y="9.1" width="12.4" height="4.6" rx="1.6"/><path d="M4.6 4.6h.01M4.6 11.4h.01"/></symbol>
+      <symbol id="cards-i-cost" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="M10 5.9c-.3-.7-1.1-1-2-1-1.1 0-2 .5-2 1.5 0 2.1 4.1 1 4.1 3.2 0 1-.9 1.5-2.1 1.5-1 0-1.8-.4-2.1-1.1M8 3.8v8.4"/></symbol>
+      <symbol id="cards-i-cache" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="3.7" rx="5.7" ry="2.1"/><path d="M2.3 3.7v8.6c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1V3.7M2.3 6.6c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1M2.3 9.5c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1"/></symbol>
+      <symbol id="cards-i-speed" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.3 13.1a6.5 6.5 0 1 1 9.4 0M8.3 9.3l3-3.9"/><circle cx="8" cy="9.7" r="1.1" fill="currentColor"/></symbol>
+      <symbol id="cards-i-extensions" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.3 13.2 5.1v5.8L8 13.7 2.8 10.9V5.1z"/><path d="M2.8 5.1 8 7.9l5.2-2.8M8 7.9v5.8"/></symbol>
+      <symbol id="cards-i-skill" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4.2C6.7 3.3 5 3 2.8 3v8.6c2.2 0 3.9.3 5.2 1.2 1.3-.9 3-1.2 5.2-1.2V3C11 3 9.3 3.3 8 4.2zM8 4.2v8.6"/></symbol>
+      <symbol id="cards-i-sources" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 6.8a3.2 3.2 0 0 0-4.5 0L2.9 8.6a3.2 3.2 0 1 0 4.5 4.5l1.4-1.4M6.8 9.2a3.2 3.2 0 0 0 4.5 0l1.8-1.8a3.2 3.2 0 0 0-4.5-4.5L7.2 4.3"/></symbol>
+      <symbol id="cards-i-edit" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m10.4 2.9 2.7 2.7-7.3 7.3H3.1v-2.7z"/><path d="m8.9 4.4 2.7 2.7"/></symbol>
+      <symbol id="cards-i-wrench" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.4 5.2a3.8 3.8 0 0 1-4.9 4.2l-4.1 4.1a1.4 1.4 0 0 1-2-2l4.1-4.1a3.8 3.8 0 0 1 4.3-4.9L8.6 4.7l.6 2.1 2.1.6z"/></symbol>
+      <symbol id="cards-i-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="M1.9 8h12.2M8 1.7c4 4 4 8.6 0 12.6-4-4-4-8.6 0-12.6z"/></symbol>
+      <symbol id="cards-i-plug" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 1.8v3M10.3 1.8v3M3.5 4.8h9v2.7a4.5 4.5 0 0 1-9 0zM8 12v2.4"/></symbol>
+      <symbol id="cards-i-clock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.3V8l2.4 1.6"/></symbol>
+      <symbol id="cards-i-added" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="3"/><path d="M8 5v6M5 8h6"/></symbol>
+      <symbol id="cards-i-done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="m5.3 8.2 1.9 1.9 3.5-3.9"/></symbol>
+      <symbol id="cards-i-step" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="cards-i-prompt" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.8 4 3.7-4 3.7M8.3 12h5.7"/></symbol>
+      <symbol id="cards-i-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v12M2 8h12"/></symbol>
+      <symbol id="cards-i-expand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 2.2h4v4M13.6 2.4 9.3 6.7M6.2 13.8h-4v-4M2.4 13.6l4.3-4.3"/></symbol>
+    </svg>
+    <div class="deck">
+      <template id="cards-window">
+        <div class="scene">
+          <div class="titlebar" aria-hidden="true">
+            <i></i> Build testreport CLI
+            <svg viewBox="0 0 20 16"><rect x="1" y="1" width="18" height="14" rx="3"/><path d="M12.5 1v14"/></svg>
+          </div>
+          <div class="conversation">
+            <div class="talk" aria-hidden="true">
+              <div class="ask"><span class="zh">加个 -slow 参数。耗时相同的测试按名称排序。</span><span class="en">Add a -slow flag. Sort ties by test name.</span></div>
+              <p><span class="zh">两项测试都通过了。我再用交错的测试数据跑一遍完整示例。</span><span class="en">Both tests pass. I’ll run the full suite and check the sample report.</span></p>
+              <div class="working"><span class="zh">已运行 1 分 34 秒</span><span class="en">Working for 1m 34s</span></div>
+              <div class="command"><svg class="i"><use href="#cards-i-prompt"/></svg><code>go test -count=1 ./...</code><small>4s</small></div>
+            </div>
+            <div class="dock"></div>
+            <div class="composer" aria-hidden="true">
+              <div><span><span class="zh">添加消息</span><span class="en">Add a message</span></span><svg class="i"><use href="#cards-i-expand"/></svg></div>
+              <div><svg class="i"><use href="#cards-i-plus"/></svg><span>deepseek-v4.1-flash</span><i></i></div>
+            </div>
+          </div>
+          <div class="rail"></div>
+        </div>
+      </template>
+      <div role="tabpanel" tabindex="0" id="cards-context" aria-labelledby="cards-tab-context">
+        <div class="slot">
+          <div class="card context">
+            <div class="head"><svg class="i"><use href="#cards-i-layers"/></svg><span><span class="zh">上下文</span><span class="en">Context</span></span><b>146k</b><small>tokens</small></div>
+            <div class="bar"><i class="talk-part"></i><i class="result"></i><i class="tools"></i><i class="notice"></i><i class="rules"></i></div>
+            <ul>
+              <li><i class="talk-part"></i><span><span class="zh">对话</span><span class="en">Conversation</span></span><b>118k</b></li>
+              <li><i class="result"></i><span><span class="zh">工具结果</span><span class="en">Tool results</span></span><b>25k</b></li>
+              <li><i class="tools"></i><span><span class="zh">工具</span><span class="en">Tools</span></span><b>1.8k</b></li>
+              <li><i class="notice"></i><span><span class="zh">通知</span><span class="en">Notices</span></span><b>833</b></li>
+              <li><i class="rules"></i><span><span class="zh">指令</span><span class="en">Instructions</span></span><b>730</b></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-progress" aria-labelledby="cards-tab-progress" hidden>
+        <div class="slot">
+          <div class="card progress">
+            <div class="head"><svg class="i"><use href="#cards-i-list"/></svg><span><span class="zh">进度</span><span class="en">Progress</span></span><span class="step">Test fixtures</span><span class="finished outcome"><span class="zh">全部步骤已完成</span><span class="en">All steps complete</span></span><b><span class="pending">4</span><span class="finished">5</span> <small>/ 5</small></b></div>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><s>Probe real go test -json output</s></li>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><s>Write a failing regression test</s></li>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><s>Build the streaming decoder</s></li>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><s>Write the report formatter</s></li>
+              <li><svg class="i pending"><use href="#cards-i-step"/></svg><b class="pending">Test fixtures</b><svg class="i finished"><use href="#cards-i-done"/></svg><s class="finished">Test fixtures</s></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-files" aria-labelledby="cards-tab-files" hidden>
+        <div class="slot">
+          <div class="card entries files">
+            <div class="head"><svg class="i"><use href="#cards-i-folder"/></svg><span><span class="zh">文件</span><span class="en">Files</span></span><b>19</b><em>+1k</em><del>−447</del><small class="counts"><svg class="i"><use href="#cards-i-added"/></svg> 17 <svg class="i"><use href="#cards-i-edit"/></svg> 2</small></div>
+            <ul class="summary">
+              <li><span><span class="zh">新增</span><span class="en">New</span> · 17</span><b>+858</b></li>
+              <li><span><span class="zh">修改</span><span class="en">Changed</span> · 2</span><b>+142 · −447</b></li>
+            </ul>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-added"/></svg><b>basic_test.go</b><small>testdata/probe/basic</small></li>
+              <li><svg class="i"><use href="#cards-i-added"/></svg><b>buildfail.go</b><small>testdata/probe/buildfail</small></li>
+              <li><svg class="i"><use href="#cards-i-added"/></svg><b>depends_test.go</b><small>testdata/probe/depends</small></li>
+              <li><svg class="i"><use href="#cards-i-added"/></svg><b>go.mod</b><small>testdata/probe</small></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-tasks" aria-labelledby="cards-tab-tasks" hidden>
+        <div class="slot">
+          <div class="card entries tasks">
+            <div class="head"><svg class="i"><use href="#cards-i-tasks"/></svg><span><span class="zh">后台任务</span><span class="en">Background</span></span><b>3</b><small class="counts"><svg class="i"><use href="#cards-i-step"/></svg> 2 <svg class="i"><use href="#cards-i-done"/></svg> 1</small></div>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-prompt"/></svg><b>go test -race ./...</b><small><span class="zh">12s</span><span class="en">12s</span></small><span>1m 12s</span></li>
+              <li><svg class="i"><use href="#cards-i-step"/></svg><b>go build ./...</b><small><span class="zh">3s</span><span class="en">3s</span></small><span>48s</span></li>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><b>go vet ./...</b><small><span class="zh">已完成</span><span class="en">Finished</span></small><span>6s</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-cost" aria-labelledby="cards-tab-cost" hidden>
+        <div class="slot">
+          <div class="card stats-card cost">
+            <div class="head"><svg class="i"><use href="#cards-i-cost"/></svg><span><span class="zh">费用</span><span class="en">Cost</span></span><b>$0.04</b></div>
+            <div class="bar"><i></i><i></i><i></i></div>
+            <ul>
+              <li><span><span class="zh">输出</span><span class="en">Output</span></span><b>50% · $0.02</b></li>
+              <li><span><span class="zh">输入</span><span class="en">Input</span></span><b>25% · $0.01</b></li>
+              <li><span><span class="zh">缓存</span><span class="en">Cached</span></span><b>25% · $0.01</b></li>
+            </ul>
+            <ul class="details">
+              <li><span><span class="zh">主会话</span><span class="en">Main session</span></span><b>$0.04</b></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-cache" aria-labelledby="cards-tab-cache" hidden>
+        <div class="slot">
+          <div class="card stats-card cache">
+            <div class="head"><svg class="i"><use href="#cards-i-cache"/></svg><span><span class="zh">缓存</span><span class="en">Cache</span></span><b>96%</b></div>
+            <svg class="curve" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 25 12 14 24 16 36 7 48 9 60 6 72 4 84 9 96 14 108 10 120 9 132 6 144 8 156 3 168 6 180 9 192 5 204 6 216 3 228 5 240 3"/><path d="M0 32 12 35 24 33 36 36 48 35 60 36 72 38 84 37 96 33 108 36 120 36 132 37 144 35 156 37 168 36 180 37 192 37 204 36 216 38 228 37 240 38"/><path d="M0 17 12 28 24 26 36 35 48 33 60 36 72 38 84 32 96 28 108 32 120 33 132 36 144 34 156 38 168 36 180 33 192 37 204 36 216 38 228 37 240 38"/></svg>
+            <ul>
+              <li><span><span class="zh">命中缓存</span><span class="en">Cache hit</span></span><b>96% · 140k</b></li>
+              <li><span><span class="zh">写入缓存</span><span class="en">Cache write</span></span><b>1% · 1.5k</b></li>
+              <li><span><span class="zh">未缓存</span><span class="en">Not cached</span></span><b>3% · 4.4k</b></li>
+            </ul>
+            <ul class="details">
+              <li><span><span class="zh">未命中次数</span><span class="en">Misses</span></span><b>2</b></li>
+              <li><span><span class="zh">上次未命中</span><span class="en">Last miss</span></span><b>8m</b></li>
+              <li><span><span class="zh">节省</span><span class="en">Saved</span></span><b>$0.13</b></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-speed" aria-labelledby="cards-tab-speed" hidden>
+        <div class="slot">
+          <div class="card stats-card speed">
+            <div class="head"><svg class="i"><use href="#cards-i-speed"/></svg><span><span class="zh">速度</span><span class="en">Speed</span></span><b>204 <small>tok/s</small></b><small><svg class="i"><use href="#cards-i-clock"/></svg> 5.4s</small></div>
+            <ul class="summary">
+              <li><span><span class="zh">首个 token 用时</span><span class="en">First token</span></span><b>5.4s</b></li>
+            </ul>
+            <svg class="curve" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 31 12 19 24 21 36 11 48 16 60 9 72 19 84 22 96 16 108 18 120 13 132 11 144 21 156 9 168 12 180 7 192 12 204 3 216 10 228 8 240 7"/></svg>
+            <ul>
+              <li><span><span class="zh">最近</span><span class="en">Latest</span></span><b>204 tok/s</b></li>
+              <li><span><span class="zh">平均</span><span class="en">Average</span></span><b>173 tok/s</b></li>
+            </ul>
+            <ul class="details">
+              <li><span><span class="zh">峰值</span><span class="en">Peak</span></span><b>220 tok/s</b></li>
+              <li><span><span class="zh">平均首个 token 用时</span><span class="en">Avg. first token</span></span><b>3.8s</b></li>
+              <li><span><span class="zh">输出</span><span class="en">Output</span></span><b>8.2k</b></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-extensions" aria-labelledby="cards-tab-extensions" hidden>
+        <div class="slot">
+          <div class="card entries extensions">
+            <div class="head"><svg class="i"><use href="#cards-i-extensions"/></svg><span><span class="zh">扩展</span><span class="en">Extensions</span></span><b>3</b><small class="counts"><svg class="i"><use href="#cards-i-skill"/></svg> 3</small></div>
+            <ul class="summary">
+              <li><span><span class="zh">技能</span><span class="en">Skills</span></span><b>3</b></li>
+            </ul>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-skill"/></svg><b>go-format</b><small><span class="zh">技能</span><span class="en">Skill</span></small></li>
+              <li><svg class="i"><use href="#cards-i-skill"/></svg><b>go-testing</b><small><span class="zh">技能</span><span class="en">Skill</span></small></li>
+              <li><svg class="i"><use href="#cards-i-skill"/></svg><b>code-review</b><small><span class="zh">技能</span><span class="en">Skill</span></small></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-sources" aria-labelledby="cards-tab-sources" hidden>
+        <div class="slot">
+          <div class="card entries sources">
+            <div class="head"><svg class="i"><use href="#cards-i-sources"/></svg><span><span class="zh">来源</span><span class="en">Sources</span></span><b>3</b><small class="counts"><svg class="i"><use href="#cards-i-globe"/></svg> 3</small></div>
+            <ul class="summary">
+              <li><span><span class="zh">网页</span><span class="en">Web pages</span></span><b>3</b></li>
+            </ul>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-globe"/></svg><b>go command</b><small>pkg.go.dev</small></li>
+              <li><svg class="i"><use href="#cards-i-globe"/></svg><b>test2json command</b><small>pkg.go.dev</small></li>
+              <li><svg class="i"><use href="#cards-i-globe"/></svg><b>testing package</b><small>pkg.go.dev</small></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-mcp" aria-labelledby="cards-tab-mcp" hidden>
+        <div class="slot">
+          <div class="card entries mcp">
+            <div class="head"><svg class="i"><use href="#cards-i-plug"/></svg><span>MCP<span class="suffix"><span class="zh"> 服务器</span><span class="en"> servers</span></span></span><b>2 <small>/ 3</small></b><small class="counts"><svg class="i"><use href="#cards-i-wrench"/></svg>11<span class="suffix"><span class="zh">个工具</span><span class="en">tools</span></span></small></div>
+            <ul class="summary">
+              <li><span><span class="zh">已启用工具</span><span class="en">Tools enabled</span></span><b>11</b></li>
+            </ul>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-plug"/></svg><b>docs</b><small><span class="zh">4 个工具</span><span class="en">4 tools</span></small><span><span class="zh">已连接</span><span class="en">Connected</span></span></li>
+              <li><svg class="i"><use href="#cards-i-plug"/></svg><b>issues</b><small><span class="zh">7 个工具</span><span class="en">7 tools</span></small><span><span class="zh">已连接</span><span class="en">Connected</span></span></li>
+              <li><svg class="i"><use href="#cards-i-plug"/></svg><b>browser</b><small><span class="zh">0 个工具</span><span class="en">0 tools</span></small><span><span class="zh">未连接</span><span class="en">Disconnected</span></span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="caption">
+        <span class="panel-label"><span class="zh">侧栏卡片</span><span class="en">Panel card</span></span>
+        <span class="composer-label"><span class="zh">输入框卡片</span><span class="en">Composer card</span></span>
+        <span class="tag-label"><span class="zh">输入框标签</span><span class="en">Composer tag</span></span>
+        <button type="button" id="cards-play" hidden>
+          <span class="pause"><span class="zh">暂停轮播</span><span class="en">Pause slideshow</span></span><span class="play"><span class="zh">继续轮播</span><span class="en">Resume slideshow</span></span>
+          <svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="pause" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/><path class="play" d="M4 2.2 13.5 8 4 13.8z"/></svg>
+        </button>
+      </div>
+    </div>
   </section>
 
   <section id="start" class="wrap">
-    <h2><span class="zh">怎么开始</span><span class="en">Get started</span></h2>
-    <p class="intro"><span class="zh">需要 Go <!-- made: go -->1.27.5<!-- /made --> 以上。</span><span class="en">Gotato needs Go <!-- made: go -->1.27.5<!-- /made --> or newer.</span></p>
+    <h2><span class="zh">开始使用</span><span class="en">Get started</span></h2>
+    <p class="intro"><span class="zh">Go 库已可安装，建议固定版本。需要 Go <!-- made: go -->1.27.5<!-- /made --> 以上。</span><span class="en">Pin the Go libraries to a release. Gotato requires Go <!-- made: go -->1.27.5<!-- /made --> or newer.</span></p>
     <div class="tabs" role="tablist" aria-label="Quick start">
-      <button type="button" role="tab" id="in-go" aria-controls="panel-go" aria-selected="true"><span class="zh">放进 Go 程序</span><span class="en">In a Go program</span></button>
-      <button type="button" role="tab" id="as-command" aria-controls="panel-command" aria-selected="false" tabindex="-1"><span class="zh">作为命令</span><span class="en">As a command</span></button>
-      <button type="button" role="tab" id="as-app" aria-controls="panel-app" aria-selected="false" tabindex="-1"><span class="zh">作为桌面应用</span><span class="en">As a desktop app</span></button>
+      <button type="button" role="tab" id="in-go" aria-controls="panel-go" aria-selected="true"><span class="zh">Go 程序</span><span class="en">Go library</span></button>
+      <button type="button" role="tab" id="as-command" aria-controls="panel-command" aria-selected="false" tabindex="-1"><span class="zh">命令行</span><span class="en">CLI</span></button>
+      <button type="button" role="tab" id="as-app" aria-controls="panel-app" aria-selected="false" tabindex="-1"><span class="zh">桌面应用</span><span class="en">Desktop</span></button>
     </div>
     <div role="tabpanel" id="panel-go" aria-labelledby="in-go">
-      <p><span class="zh">新建一个文件夹，把这段代码存为 <code>main.go</code>：</span><span class="en">Save this as <code>main.go</code> in a new folder:</span></p>
+      <p><span class="zh">新建一个文件夹，把这段代码存为 <code>main.go</code>：</span><span class="en">Save this as <code>main.go</code> in a new folder.</span></p>
       <div class="code"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><!-- made: code-1 --><pre tabindex="0"><code>package main
 
 import (
@@ -229,41 +869,25 @@ func ask(ctx context.Context, question string) (string, error) {
 	}
 	return models.TextOf(*result.FinalMessage), nil
 }</code></pre><!-- /made --></div>
-      <p><span class="zh">然后运行：</span><span class="en">Then run it:</span></p>
+      <p><span class="zh">运行示例。</span><span class="en">Run the example.</span></p>
       <div class="code"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><!-- made: code-2 --><pre tabindex="0"><code>go mod init example.com/hello
 go get github.com/jinhuang712/gotato@v0.3.10
 go mod tidy
 ANTHROPIC_API_KEY=... go run .</code></pre><!-- /made --></div>
     </div>
     <div role="tabpanel" id="panel-command" aria-labelledby="as-command" hidden>
-      <p><span class="zh">克隆仓库，在仓库里运行：</span><span class="en">From a clone of the repository:</span></p>
+      <p><span class="zh">在克隆好的仓库里运行以下命令。</span><span class="en">Run these commands from a clone of the repository.</span></p>
       <div class="code"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><!-- made: code-3 --><pre tabindex="0"><code>go -C harness/cmd build -o ../../gotato ./gotato
 ./gotato config providers sign-in chatgpt          # or: config providers key set PROVIDER &lt; key.txt
 ./gotato "Explain the store fencing design"
 ./gotato --format json --continue "Add a test for it"</code></pre><!-- /made --></div>
     </div>
     <div role="tabpanel" id="panel-app" aria-labelledby="as-app" hidden>
-      <p><span class="zh">首个版本面向 macOS，还没有提供下载，可以从仓库构建：</span><span class="en">The first release targets macOS and has no download yet. Build it from a clone of the repository:</span></p>
+      <p><span class="zh">首个版本面向 macOS，还没有提供下载，可以从仓库构建。</span><span class="en">The first release targets macOS and has no download yet. Build it from a clone of the repository.</span></p>
       <div class="code"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><!-- made: code-4 --><pre tabindex="0"><code>scripts/desktop-app.sh                             # builds apps/desktop/build/Gotato.app
 (cd apps/desktop &amp;&amp; go run ./cmd/gotato-desktop)   # or runs it from source</code></pre><!-- /made --></div>
     </div>
-  </section>
-
-  <section id="status" class="wrap">
-    <h2><span class="zh">现状</span><span class="en">Status</span></h2>
-    <p class="intro"><span class="zh">Gotato 仍在预发布阶段。Go 库已经可以安装，正式使用请固定版本号。</span><span class="en">Gotato is a pre-release. The Go libraries can be installed today; pin a version for real use.</span></p>
-  </section>
-
-  <section id="dev" class="wrap">
-    <h2><span class="zh">给 agent 和开发者</span><span class="en">For agents and developers</span></h2>
-    <ul class="docs">
-      <li><a href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md"><span class="zh">运行时：安装与架构</span><span class="en">Runtime: install and architecture</span></a></li>
-      <li><a href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/README.md"><span class="zh">Harness 与命令行</span><span class="en">Harness and command line</span></a></li>
-      <li><a href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md"><span class="zh">模型层</span><span class="en">Model layer</span></a></li>
-      <li><a href="https://github.com/jinhuang712/gotato/blob/main/apps/desktop/README.md"><span class="zh">桌面应用</span><span class="en">Desktop app</span></a></li>
-      <li><a href="https://github.com/jinhuang712/gotato/blob/main/skills/gotato/SKILL.md"><span class="zh">给 agent 用的接入 skill</span><span class="en">Skill for coding agents</span></a></li>
-      <li><a href="https://pkg.go.dev/github.com/jinhuang712/gotato"><span class="zh">Go 包文档</span><span class="en">Go reference</span></a></li>
-    </ul>
+    <p class="more" id="dev"><a href="https://pkg.go.dev/github.com/jinhuang712/gotato"><span class="zh">Go 包文档</span><span class="en">Go reference</span></a><a href="https://github.com/jinhuang712/gotato/blob/main/skills/gotato/SKILL.md"><span class="zh">给 agent 用的接入 skill</span><span class="en">Skill for coding agents</span></a></p>
   </section>
 </main>
 

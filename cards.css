@@ -1,0 +1,221 @@
+/* Two sections show the app itself, in its own colors: a session that goes from
+   the terminal to Desktop, and the cards of its window. */
+#handoff, #cards {
+  --app: #fff; --app-line: #dededf; --app-text: #1d1d1f; --app-label: #5f5f63; --app-dim: #67676b;
+  --app-reply: #5f5f63; --app-command: #68686c; --app-bubble: #f0f0f1; --app-code: #f3f3f4; --app-field: #fff; --app-button: #e4e4e6;
+  --app-plus: #3f7a34; --app-minus: #b8434b;
+}
+[data-theme="dark"] :is(#handoff, #cards) {
+  --app: #1e1e1f; --app-line: #39393a; --app-text: #ededed; --app-label: #a2a2a3; --app-dim: #9b9b9b;
+  --app-reply: #989898; --app-command: #999; --app-bubble: #303031; --app-code: #282829; --app-field: #2a2a2c; --app-button: #3b3b3d;
+  --app-plus: #9cbf93; --app-minus: #dc8d92;
+}
+
+/* The conversation stays in the daemon while the window restarts. */
+.thread { margin: 32px 0 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.thread figcaption { display: flex; align-items: center; gap: 10px; padding: 15px 24px; background: var(--empty); font-size: 1rem; }
+.thread b { font-weight: 500; }
+.thread figcaption span { margin-left: auto; color: var(--second); font-size: .9rem; }
+.thread ol { list-style: none; padding: 12px 24px; }
+.thread li { position: relative; display: grid; grid-template-columns: 9rem minmax(0, 1fr); align-items: center; padding: 15px 0 15px 34px; }
+.thread li::before, .thread li::after { content: ""; position: absolute; background: var(--own); }
+.thread li::before { top: 0; bottom: 0; width: 2px; left: 6px; }
+.thread li:first-child::before { top: 50%; }
+.thread li:last-child::before { bottom: 50%; }
+.thread li::after { left: 0; width: 14px; height: 14px; border-radius: 4px; }
+.thread li b { display: flex; gap: 8px; align-items: center; font-size: .98rem; }
+.thread li svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.65; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.thread .request { border-radius: 18px; padding: 9px 16px; background: var(--empty); justify-self: start; }
+.thread p code { display: block; color: var(--second); margin-top: 3px; }
+.thread li:last-child code { color: var(--app-plus); }
+.thread .ongoing::after { background: var(--tool); }
+#handoff .run, .shell-line { border-radius: 10px; background: #1d1d1f; color: white; font-size: 1.02rem; padding: 12px 16px; overflow-wrap: anywhere; }
+.shell-line { justify-self: start; }
+.shell-line::before { content: "$ "; color: var(--soft); font-family: var(--mono); }
+:is(#handoff, #parallel) details { margin-top: 18px; }
+:is(#handoff, #parallel) summary { cursor: pointer; font-weight: 500; width: fit-content; }
+#handoff .run { display: flex; align-items: center; gap: 16px; justify-content: space-between; margin-top: 10px; }
+#handoff :where(.run) button { position: static; margin: 0; order: 1; translate: none; color: white; background: #343435; }
+#handoff :where(.run) button:hover { background: var(--own); color: #000; }
+@media (prefers-reduced-motion: no-preference) {
+  .thread li::after { animation: stepPulse 8s ease-in-out infinite; }
+  .thread li:nth-child(2)::after { animation-delay: 1.6s; }
+  .thread li:nth-child(3)::after { animation-delay: 3.2s; }
+  .thread li:nth-child(4)::after { animation-delay: 4.8s; }
+}
+@keyframes stepPulse {
+  0%, 20%, 100% { box-shadow: 0 0 0 0 transparent; }
+  10% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--own) 22%, transparent); }
+}
+@media (max-width: 760px) {
+  .thread li { grid-template-columns: 7.6rem minmax(0, 1fr); padding-left: 26px; }
+  .thread ol { padding-inline: 16px; }
+  .thread figcaption { padding-inline: 16px; }
+}
+@media (max-width: 560px) {
+  .thread li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 1rem; }
+  .thread p { overflow-wrap: anywhere; }
+  .thread li::after { top: 20px; }
+  .thread li:first-child::before { top: 25px; }
+  .thread li:last-child::before { bottom: auto; height: 25px; }
+  .thread figcaption { font-size: .94rem; }
+  .thread figcaption svg { display: none; }
+  .thread figcaption span { font-size: .8rem; }
+  .shell-line { font-size: .94rem; padding: 10px; }
+}
+
+/* Keep every tab in view. Balance whole names across lines, including on phones. */
+#cards .tabs { display: block; text-wrap: balance; margin-top: 18px; }
+#cards .tabs button {
+  margin-right: clamp(10px, 1.8vw, 24px); padding: 14px 0 5px; white-space: nowrap;
+  font-size: clamp(.875rem, 2vw, 1.02rem); font-weight: 500; scroll-margin-top: 74px;
+}
+#cards .tabs button:last-child { margin-right: 0; }
+#cards .defs { display: none; }
+#cards .deck { margin-top: 18px; touch-action: pan-y pinch-zoom; }
+#cards .titlebar svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+#cards [role="tabpanel"]:focus-visible { outline-offset: 6px; }
+#cards .caption { font-size: .88rem; }
+#cards .caption > span { display: none; }
+#cards .deck:has(.scene[data-place="sidebar"]) .panel-label,
+#cards .deck:has(.dock [data-size="large"]) .composer-label,
+#cards .deck:has(.scene[data-place="composer"] .dock [data-size="small"]) .tag-label { display: inline; }
+#cards-play { background: none; border: none; color: var(--ink); padding: 8px 0; min-height: 44px; }
+#cards-play .i { vertical-align: middle; }
+#cards-play .play, #cards-play.paused .pause { display: none; }
+#cards-play.paused .play { display: inline; }
+#cards .i { flex: none; width: 15px; height: 15px; color: inherit; vertical-align: middle; }
+
+/* The chat stays anchored to the bottom as the card above it grows. */
+#cards .scene {
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 44px minmax(390px, auto);
+  border: 1px solid var(--app-line); border-radius: 16px; overflow: hidden;
+  background: var(--app); box-shadow: 0 10px 28px rgb(0 0 0 / .06);
+  font: 400 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--app-label); font-variant-numeric: tabular-nums;
+}
+#cards .titlebar { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 16px; font-weight: 600; color: var(--app-text); }
+#cards .titlebar i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; box-shadow: 18px 0 #ffbd2e, 36px 0 #28c840; margin-right: 52px; }
+#cards .titlebar svg { margin-left: auto; color: var(--app-label); }
+#cards .conversation {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; container-type: inline-size;
+  width: 100%; max-width: 708px; justify-self: center; padding: 6px 24px 20px;
+}
+#cards .talk { flex: 1; container: chat / size; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding-bottom: 10px; }
+#cards .ask { align-self: flex-end; max-width: 86%; border-radius: 15px; padding: 9px 13px; background: var(--app-bubble); color: var(--app-text); }
+#cards .talk p { color: var(--app-text); }
+#cards .working { padding-bottom: 8px; border-bottom: 1px solid var(--app-line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#cards .command { display: flex; gap: 8px; align-items: center; margin-top: -8px; }
+@container chat (height < 192px) { #cards .ask { display: none; } }
+@container chat (height < 116px) { #cards .talk p { display: none; } }
+@container chat (height < 56px) { #cards .working { display: none; } }
+@container chat (height < 22px) { #cards .command { display: none; } }
+#cards .composer {
+  padding: 12px 14px; border: 1px solid var(--app-line);
+  border-radius: 16px; background: var(--app-field); box-shadow: 0 6px 16px rgb(0 0 0 / .08);
+}
+#cards .composer div { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+#cards .composer div + div { margin-top: 12px; font-size: 13px; }
+#cards .composer i { display: grid; place-items: center; width: 26px; height: 26px; margin-left: auto; border-radius: 50%; background: var(--app-button); }
+#cards .composer i::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--app-label); }
+#cards .rail {
+  display: grid; align-content: start; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 6px 14px 14px; border-left: 1px solid var(--app-line);
+}
+
+/* Most sizes share a heading and add detail below. The small face is a tile
+   in the side panel, and fits in one line above the composer. */
+#cards .card { min-width: 0; grid-column: 1 / -1; border-radius: 11px; border: 1px solid var(--app-line); padding: 10px 11px; font-size: 13px; }
+#cards .card:not([aria-hidden]) { border-color: var(--own); box-shadow: 0 0 0 2px color-mix(in srgb, var(--own) 18%, transparent); }
+#cards .card :is(b, small, em, del) { font: inherit; text-decoration: none; }
+#cards .head, #cards .counts { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+#cards .card b { color: var(--app-text); font-weight: 500; }
+#cards .head b, #cards .head em { margin-left: auto; }
+#cards .head small { font-size: 12px; color: var(--app-label); }
+#cards .card:not([data-size="small"]) .counts, #cards .step { display: none; }
+#cards .files em { color: var(--app-plus); }
+#cards .files del { color: var(--app-minus); }
+#cards ul { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 9px; }
+#cards li { display: flex; align-items: center; gap: 6px; }
+#cards :is(.summary, .stats-card ul, .context ul) li b { margin-left: auto; }
+#cards .files:not([data-size="small"]) .head b { margin-left: 0; }
+#cards .context li { gap: 4px; }
+#cards .entries ul:not(.summary) li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 7px; }
+#cards .entries li small { grid-column: 2; font-size: 12px; }
+#cards .entries li .i, #cards .entries ul:not(.summary) li > span { grid-row: 1 / 3; }
+#cards .entries ul:not(.summary) li > span { grid-column: 3; font-size: 12px; }
+#cards .files li .i { color: var(--app-plus); }
+#cards .progress li :is(b, s), #cards .entries li :is(small, b), #cards .step { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#cards .bar { display: grid; grid-template-columns: 118fr 25fr 1.8fr .833fr .73fr; gap: 2px; height: 8px; margin-top: 12px; }
+#cards .bar i { border-radius: 2px; }
+#cards .context li i { width: 8px; height: 8px; border-radius: 2px; }
+#cards .talk-part, #cards .cost i:first-child { background: #6c93c0; }
+#cards .result, #cards .cost i:nth-child(2) { background: #b0748a; }
+#cards .tools, #cards .cost i:last-child { background: #b49660; }
+#cards .notice { background: #b39adc; }
+#cards .rules { background: #5a6697; }
+#cards .context ul { grid-template-columns: repeat(2, minmax(max-content, 1fr)); column-gap: 12px; font-size: 12px; }
+#cards .cost .bar { grid-template-columns: 2fr 1fr 1fr; }
+#cards .curve { display: block; width: 100%; height: 34px; margin-top: 8px; fill: none; stroke: #6c93c0; stroke-width: 2; }
+#cards .curve path:nth-child(2) { stroke: #b0748a; }
+#cards .curve path:nth-child(3) { stroke: #b49660; }
+#cards .stats-card .details { padding-top: 8px; border-top: 1px solid var(--app-line); }
+#cards .speed[data-size="medium"] { display: flex; flex-direction: column; }
+#cards .speed .summary { order: 1; }
+#cards .dock .stats-card ul { gap: 4px; }
+#cards .dock .progress[data-size="large"] ul { max-height: 8.6em; overflow: hidden; }
+#cards [data-size="large"] .summary, #cards .stats-card[data-size="medium"] :is(.details, .curve, .bar),
+#cards [data-size="medium"]:is(.context, .entries:not(.tasks)) ul:not(.summary),
+#cards .progress[data-size="medium"] li:not(:last-child), #cards .tasks[data-size="medium"] li small,
+#cards .tasks[data-size="medium"] li:last-child,
+#cards .card[data-size="small"] > :not(.head), #cards [data-size="small"] :is(em, del) { display: none; }
+#cards .rail [data-size="small"] { grid-column: auto; height: 88px; }
+#cards .rail [data-size="small"] .head { flex-wrap: wrap; gap: 1px 5px; font-size: 12px; }
+#cards .rail [data-size="small"] .head b { flex-basis: 100%; font-size: 23px; line-height: 1.3; margin-top: 2px; }
+#cards .dock [data-size="small"] { width: fit-content; max-width: 100%; padding: 5px 10px; }
+#cards .dock [data-size="small"] .head { gap: 8px; }
+#cards .dock [data-size="small"] .step { display: block; }
+#cards .dock .mcp[data-size="small"] .suffix, #cards .rail .mcp .counts .i,
+#cards .dock .progress[data-size="small"] .head > span:not(.step, .outcome),
+#cards .dock .entries:not(.mcp)[data-size="small"] b { display: none; }
+#cards .dock [data-size="large"] { font-size: 14px; }
+#cards .dock .stats-card[data-size="large"] { font-size: 13px; }
+
+/* The last step is pending or finished in every form of the card. Above the
+   composer the heading reports the outcome, and the wide card folds its list
+   away from the height of five lines. */
+#cards .done .pending, #cards [role="tabpanel"]:not(.done) .finished, #cards .rail .outcome,
+#cards .done .dock .progress .head > span:not(.outcome) { display: none; }
+#cards .done .dock .progress[data-size="large"] ul { max-height: 0; margin-top: 0; opacity: 0; visibility: hidden; }
+
+@container (min-width: 520px) {
+  #cards .dock .entries:not(.mcp) ul { grid-template-columns: 1fr 1fr; }
+  #cards .dock :is(.speed, .cache)[data-size="large"] { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 16px; font-size: 12px; }
+  #cards .dock .stats-card .head { grid-column: 1 / -1; }
+  #cards .dock .stats-card .details { border: 0; padding: 0; }
+  #cards .dock .cost ul:not(.details) { grid-template-columns: 1fr 1fr 1fr; font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="on"] #cards .dock .progress ul { transition: .36s ease-in-out; transition-property: max-height, margin-top, opacity, visibility; }
+  [data-motion="on"] #cards .done .dock .progress ul { transition-delay: .3s; }
+}
+@media (max-width: 51em) {
+  #cards .conversation { padding-inline: 14px; }
+}
+@media (max-width: 610px) {
+  #cards .scene { grid-template-columns: minmax(0, 1fr); }
+  #cards .rail { border-left: 0; }
+  #cards .scene[data-place="composer"] .rail, #cards .scene[data-place="sidebar"] .conversation { display: none; }
+  #cards .scene[data-place="sidebar"] .titlebar svg { color: var(--own); }
+  #cards .tabs { margin-top: 12px; }
+  #cards .deck { margin-top: 14px; }
+  #cards .caption { padding-block: 6px; min-height: 48px; }
+}
+@media (max-width: 450px) {
+  #cards .caption { font-size: .8rem; gap: 2px 8px; }
+  #cards .rail { padding-inline: 10px; }
+}
+@media (max-width: 23.5em) {
+  #cards .rail { padding-inline: 7px; }
+  #cards .context ul { font-size: 11px; column-gap: 8px; }
+}

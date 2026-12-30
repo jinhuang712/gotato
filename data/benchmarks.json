@@ -411,6 +411,434 @@
     ],
     "rounds": 3
   },
+  "many": {
+    "title": "Many Sessions at work",
+    "command": "scripts/bench-compare.py many",
+    "date": "2026-12-26",
+    "conditions": "A local test server streams 50 text fragments per second to each session. No desktop window or tools. Median of 3 rounds with a 15-second CPU sample.",
+    "rounds": 3,
+    "items": [
+      {
+        "id": "gotato",
+        "name": "Gotato",
+        "version": "184a5bd1",
+        "how": "one Daemon",
+        "points": [
+          {
+            "sessions": 1,
+            "processes": 1,
+            "footprint_mb": 14.0,
+            "rss_mb": 27.8,
+            "cpu_pct": 1.4,
+            "rest_mb": 14.0,
+            "runs_footprint": [
+              13.0,
+              14.0,
+              14.0
+            ],
+            "runs_cpu": [
+              1.7,
+              1.2,
+              1.4
+            ]
+          },
+          {
+            "sessions": 12,
+            "processes": 1,
+            "footprint_mb": 21.0,
+            "rss_mb": 35.1,
+            "cpu_pct": 8.1,
+            "rest_mb": 21.0,
+            "runs_footprint": [
+              20.0,
+              21.0,
+              21.0
+            ],
+            "runs_cpu": [
+              7.9,
+              8.1,
+              9.3
+            ]
+          },
+          {
+            "sessions": 50,
+            "processes": 1,
+            "footprint_mb": 42.0,
+            "rss_mb": 56.1,
+            "cpu_pct": 31.6,
+            "rest_mb": 38.0,
+            "runs_footprint": [
+              42.0,
+              42.0,
+              42.0
+            ],
+            "runs_cpu": [
+              31.6,
+              26.0,
+              33.0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "claude",
+        "name": "Claude Code",
+        "version": "2.1.357",
+        "how": "one process for each Session",
+        "points": [
+          {
+            "sessions": 1,
+            "processes": 1,
+            "footprint_mb": 37.0,
+            "rss_mb": 126.4,
+            "cpu_pct": 1.1,
+            "rest_mb": 38.0,
+            "runs_footprint": [
+              38.0,
+              37.0,
+              37.0
+            ],
+            "runs_cpu": [
+              1.9,
+              1.1,
+              1.1
+            ]
+          },
+          {
+            "sessions": 12,
+            "processes": 12,
+            "footprint_mb": 444.0,
+            "rss_mb": 1515.5,
+            "cpu_pct": 12.0,
+            "rest_mb": 451.0,
+            "runs_footprint": [
+              444.0,
+              444.0,
+              446.0
+            ],
+            "runs_cpu": [
+              12.3,
+              10.1,
+              12.0
+            ]
+          },
+          {
+            "sessions": 50,
+            "processes": 50,
+            "footprint_mb": 1853.0,
+            "rss_mb": 6313.6,
+            "cpu_pct": 55.4,
+            "rest_mb": 1876.0,
+            "runs_footprint": [
+              1856.0,
+              1853.0,
+              1853.0
+            ],
+            "runs_cpu": [
+              55.4,
+              47.1,
+              59.8
+            ]
+          }
+        ]
+      },
+      {
+        "id": "codex",
+        "name": "Codex CLI",
+        "version": "0.179.0",
+        "how": "one app server",
+        "points": [
+          {
+            "sessions": 1,
+            "processes": 1,
+            "footprint_mb": 32.0,
+            "rss_mb": 105.8,
+            "cpu_pct": 1.7,
+            "rest_mb": 33.0,
+            "runs_footprint": [
+              28.0,
+              32.0,
+              32.0
+            ],
+            "runs_cpu": [
+              1.9,
+              1.7,
+              1.7
+            ]
+          },
+          {
+            "sessions": 12,
+            "processes": 1,
+            "footprint_mb": 49.0,
+            "rss_mb": 123.8,
+            "cpu_pct": 12.7,
+            "rest_mb": 52.0,
+            "runs_footprint": [
+              47.0,
+              49.0,
+              51.0
+            ],
+            "runs_cpu": [
+              13.3,
+              11.5,
+              12.7
+            ]
+          },
+          {
+            "sessions": 50,
+            "processes": 1,
+            "footprint_mb": 96.0,
+            "rss_mb": 170.3,
+            "cpu_pct": 46.0,
+            "rest_mb": 100.0,
+            "runs_footprint": [
+              93.0,
+              96.0,
+              96.0
+            ],
+            "runs_cpu": [
+              46.0,
+              40.9,
+              49.2
+            ]
+          }
+        ]
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode CLI",
+        "version": "v2.6.7",
+        "how": "one server",
+        "points": [
+          {
+            "sessions": 1,
+            "processes": 1,
+            "footprint_mb": 237.0,
+            "rss_mb": 559.2,
+            "cpu_pct": 4.2,
+            "rest_mb": 237.0,
+            "runs_footprint": [
+              255.0,
+              220.0,
+              237.0
+            ],
+            "runs_cpu": [
+              4.2,
+              3.7,
+              4.9
+            ]
+          },
+          {
+            "sessions": 12,
+            "processes": 1,
+            "footprint_mb": 213.0,
+            "rss_mb": 431.8,
+            "cpu_pct": 14.1,
+            "rest_mb": 222.0,
+            "runs_footprint": [
+              209.0,
+              222.0,
+              213.0
+            ],
+            "runs_cpu": [
+              14.4,
+              14.1,
+              13.4
+            ]
+          },
+          {
+            "sessions": 50,
+            "processes": 1,
+            "footprint_mb": 274.0,
+            "rss_mb": 649.6,
+            "cpu_pct": 33.8,
+            "rest_mb": 266.0,
+            "runs_footprint": [
+              274.0,
+              270.0,
+              304.0
+            ],
+            "runs_cpu": [
+              33.8,
+              33.3,
+              36.7
+            ]
+          }
+        ]
+      },
+      {
+        "id": "pi",
+        "name": "Pi CLI",
+        "version": "1.11.0",
+        "how": "one process for each Session",
+        "points": [
+          {
+            "sessions": 1,
+            "processes": 1,
+            "footprint_mb": 77.0,
+            "rss_mb": 132.3,
+            "cpu_pct": 2.5,
+            "rest_mb": 65.0,
+            "runs_footprint": [
+              83.0,
+              74.0,
+              77.0
+            ],
+            "runs_cpu": [
+              2.5,
+              2.5,
+              2.3
+            ]
+          },
+          {
+            "sessions": 12,
+            "processes": 12,
+            "footprint_mb": 955.0,
+            "rss_mb": 1615.0,
+            "cpu_pct": 27.1,
+            "rest_mb": 762.0,
+            "runs_footprint": [
+              943.0,
+              959.0,
+              955.0
+            ],
+            "runs_cpu": [
+              26.9,
+              27.9,
+              27.1
+            ]
+          },
+          {
+            "sessions": 50,
+            "processes": 50,
+            "footprint_mb": 4154.0,
+            "rss_mb": 6840.6,
+            "cpu_pct": 90.9,
+            "rest_mb": 3228.0,
+            "runs_footprint": [
+              4154.0,
+              4148.0,
+              4159.0
+            ],
+            "runs_cpu": [
+              90.9,
+              88.7,
+              119.1
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "start": {
+    "title": "Time from command launch to exit",
+    "command": "scripts/bench-compare.py start",
+    "date": "2026-12-26",
+    "conditions": "One local simulated reply after a warm-up run. Median of 10 runs.",
+    "rounds": 10,
+    "items": [
+      {
+        "id": "gotato",
+        "name": "Gotato",
+        "invocation": "gotato --temporary",
+        "version": "184a5bd1",
+        "wall_s": 0.0335,
+        "cpu_s": 0.0395,
+        "runs_s": [
+          0.046,
+          0.033,
+          0.032,
+          0.034,
+          0.033,
+          0.033,
+          0.03,
+          0.035,
+          0.037,
+          0.038
+        ]
+      },
+      {
+        "id": "claude",
+        "name": "Claude Code",
+        "invocation": "claude -p",
+        "version": "2.1.357",
+        "wall_s": 0.096,
+        "cpu_s": 0.1195,
+        "runs_s": [
+          0.091,
+          0.097,
+          0.096,
+          0.092,
+          0.1,
+          0.096,
+          0.084,
+          0.092,
+          0.097,
+          0.099
+        ]
+      },
+      {
+        "id": "codex",
+        "name": "Codex CLI",
+        "invocation": "codex exec",
+        "version": "0.179.0",
+        "wall_s": 0.714,
+        "cpu_s": 0.101,
+        "runs_s": [
+          0.717,
+          0.998,
+          0.563,
+          0.83,
+          0.528,
+          0.601,
+          0.717,
+          0.562,
+          1.022,
+          0.711
+        ]
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode CLI",
+        "invocation": "opencode run --standalone",
+        "version": "v2.6.7",
+        "wall_s": 2.435,
+        "cpu_s": 1.1835,
+        "runs_s": [
+          2.837,
+          3.502,
+          2.363,
+          2.326,
+          2.364,
+          2.283,
+          2.506,
+          2.609,
+          2.718,
+          2.294
+        ]
+      },
+      {
+        "id": "pi",
+        "name": "Pi CLI",
+        "invocation": "pi --print",
+        "version": "1.11.0",
+        "wall_s": 0.1845,
+        "cpu_s": 0.226,
+        "runs_s": [
+          0.183,
+          0.166,
+          0.185,
+          0.184,
+          0.183,
+          0.164,
+          0.191,
+          0.189,
+          0.195,
+          0.195
+        ]
+      }
+    ]
+  },
   "tui": {
     "title": "Terminal interfaces",
     "command": "scripts/bench-compare.py tui",
