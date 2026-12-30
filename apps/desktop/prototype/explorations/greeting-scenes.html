@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scenes on the opening page · Gotato Desktop prototypes</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+    <style>
+      .sheet { gap: 28px; }
+      .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; }
+      .option { display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--muted); cursor: pointer; }
+      .option b { color: var(--text); font-weight: 600; }
+      .shot { position: relative; display: block; aspect-ratio: 1180 / 780; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 1px var(--border-strong); }
+      .option[aria-pressed="true"] .shot { box-shadow: 0 0 0 2px #00add8; }
+      .shot img { position: absolute; inset: 0; width: 100%; height: 100%; }
+      :root[data-theme="dark"] .shot .day, :root:not([data-theme="dark"]) .shot .dusk { display: none; }
+      canvas { color: #1a1a1b; }
+      :root[data-theme="dark"] canvas { color: #ededed; }
+      /* The middle of the pane is 708.5 of the window's 1180 points; a scene ends 22 points over the line. */
+      .shot canvas { position: absolute; left: 60.04%; bottom: calc((780 - 284) / 780 * 100%); transform: translateX(-50%); }
+      /* A closer look at the 720 by 270 points around the line. */
+      .crop { position: relative; display: block; aspect-ratio: 720 / 270; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 1px var(--border-strong); }
+      .crop .shot { width: 163.889%; margin: -26.389% 0 0 -49.722%; border-radius: 0; box-shadow: none !important; }
+      .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 20px; }
+      .gallery[data-look="C"] { grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); }
+      .gallery figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      .gallery canvas { width: 100%; }
+      .gallery figcaption { color: var(--muted); font-size: var(--size-caption); }
+    </style>
+  </head>
+  <body>
+    <nav class="proto-bar" aria-label="Prototype">
+      <a href="../index.html">Index</a>
+      <a href="../screens/s1-empty-session.html">Opening page</a>
+      <span class="spacer"></span>
+      <button type="button" id="next">Next scene</button>
+      <span class="switch" role="group" aria-label="Theme">
+        <button data-theme-set="system">System</button>
+        <button data-theme-set="light">Light</button>
+        <button data-theme-set="dark">Dark</button>
+      </span>
+      <details class="proto-notes">
+        <summary>Notes</summary>
+        <div class="notes">
+          The windows are renders of the app with a scene laid over them. Click a window to see all the scenes its way.
+          The three differ only in how the picture sits on the page. The scenes and their motion are the same.
+        </div>
+      </details>
+    </nav>
+    <main class="desk">
+      <div class="sheet" style="--sheet: 1500px">
+        <div class="options" id="options"></div>
+        <div class="gallery" id="gallery"></div>
+      </div>
+    </main>
+    <script src="../assets/proto.js"></script>
+    <script src="../assets/greeting-scenes.js"></script>
+    <script>
+      const ROTATE_MS = 7000;
+      const asked = new URLSearchParams(location.search);
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+      const titles = { A: "Figure alone", B: "On a faint grid", C: "A horizon as wide as the composer" };
+      let shown = Math.max(0, SCENES.findIndex((s) => s.name === asked.get("scene"))), since = 0;
+
+      // A canvas holds 4 pixels for each point of a 6 point cell.
+      function sceneCanvas(look) {
+        const canvas = document.createElement("canvas");
+        const columns = 2 * SCENE_LOOKS[look].half + 1;
+        canvas.width = columns * 24;
+        canvas.height = SCENE_ROWS * 24;
+        canvas.setAttribute("aria-hidden", "true");
+        return canvas;
+      }
+
+      const windows = Object.entries(titles).map(([look, title]) => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "option";
+        option.dataset.look = look;
+        const shot = '<span class="shot"><img class="day" src="../assets/opening-light.webp" alt=""><img class="dusk" src="../assets/opening-dark.webp" alt=""></span>';
+        option.innerHTML = `<span><b>${look}</b> · ${title}</span>${shot}<span class="crop">${shot}</span>`;
+        const canvases = [...option.querySelectorAll(".shot")].map((place) => {
+          const canvas = sceneCanvas(look);
+          canvas.style.width = `${((canvas.width / 4 / 1180) * 100).toFixed(3)}%`;
+          place.append(canvas);
+          return canvas;
+        });
+        option.addEventListener("click", () => choose(look));
+        document.querySelector("#options").append(option);
+        return { look, canvases };
+      });
+
+      let cards = [];
+      function choose(look) {
+        const gallery = document.querySelector("#gallery");
+        gallery.dataset.look = look;
+        cards = SCENES.map((scene) => {
+          const figure = document.createElement("figure");
+          const caption = document.createElement("figcaption");
+          caption.textContent = scene.name;
+          const canvas = sceneCanvas(look);
+          figure.append(canvas, caption);
+          return { figure, canvas, scene, look };
+        });
+        gallery.replaceChildren(...cards.map((c) => c.figure));
+        for (const o of document.querySelectorAll(".option")) o.setAttribute("aria-pressed", String(o.dataset.look === look));
+      }
+
+      // Like the greetings, the scenes come in a random order, each once before any comes again.
+      let deck = [];
+      function next(now) {
+        if (!deck.length) {
+          deck = SCENES.map((_, i) => i).filter((i) => i !== shown);
+          for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+          }
+        }
+        shown = deck.pop();
+        since = now;
+      }
+      document.querySelector("#next").addEventListener("click", () => next(performance.now()));
+
+      // paint draws the whole sheet ms after it opened.
+      function paint(ms) {
+        if (!asked.has("scene") && ms - since > ROTATE_MS) next(ms);
+        for (const w of windows) for (const c of w.canvases) paintScene(c, SCENES[shown], w.look, ms - since, reduced.matches);
+        for (const c of cards) paintScene(c.canvas, c.scene, c.look, ms, reduced.matches);
+      }
+      choose(asked.get("look") || "A");
+      function tick(ms) {
+        paint(ms);
+        requestAnimationFrame(tick);
+      }
+      if (!asked.has("hold")) requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>
