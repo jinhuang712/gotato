@@ -85,9 +85,9 @@ jobs:
           - name: runtime-core
             run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
           - name: runtime-host
-            # Many of these tests wait, so more of them run at once than there are
-            # cores. The one of large images reads megabytes in one goroutine,
-            # which only the race detector makes slow.
+            # Many tests here and in the harness wait, so more of them run at once
+            # than there are cores. The one of large images reads megabytes in one
+            # goroutine, which only the race detector makes slow.
             run: >-
               scripts/at-once.sh
               "go test -race -parallel 8 ./runtime/host/... -skip '^TestARunThatViewsManyLargeImagesGoesOn$'"
@@ -104,15 +104,15 @@ jobs:
             # The work on the pixels of an image is of one goroutine too.
             run: >-
               scripts/at-once.sh
-              "go -C harness test -race . -run '^TestA[A-R]'"
+              "go -C harness test -race -parallel 8 . -run '^TestA[A-R]'"
               "go -C harness test ./sandbox -run '^Test(LostDetail|View)'"
           - name: harness-core-b
-            run: go -C harness test -race . -run '^Test(A[^A-R]|[B-M])'
+            run: go -C harness test -race -parallel 8 . -run '^Test(A[^A-R]|[B-M])'
           - name: harness-core-c
-            run: go -C harness test -race . -run '^Test[^A-M]'
+            run: go -C harness test -race -parallel 8 . -run '^Test[^A-M]'
           - name: harness-local
             # Its tests of large images are in harness-core-a.
-            run: go -C harness test -race ./local ./sandbox -skip '^Test(LostDetail|View)'
+            run: go -C harness test -race -parallel 8 ./local ./sandbox -skip '^Test(LostDetail|View)'
           - name: harness-cli + rest
             run: >-
               scripts/at-once.sh
