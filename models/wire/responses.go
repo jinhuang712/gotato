@@ -2,8 +2,6 @@ package wire
 
 import (
 	"cmp"
-	"encoding/json"
-	"fmt"
 	"reflect"
 	"time"
 
@@ -76,11 +74,8 @@ func (w Responses) encodeRequest(model models.ModelConfig, request models.ModelR
 	if w.ChatGPTPlan {
 		payload.forPlan()
 	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return nil, wireNames{}, fmt.Errorf("model: encode request: %w", err)
-	}
-	return body, names, nil
+	body, err := writeBody(payload, request)
+	return body, names, err
 }
 
 // responsesPayload is the request of a call, with the names its functions

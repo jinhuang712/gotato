@@ -2,9 +2,7 @@ package wire
 
 import (
 	"cmp"
-	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -71,11 +69,8 @@ func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) 
 	if request.SystemInstructions != "" {
 		payload.SystemInstruction = &geminiContent{Parts: []geminiPart{{Text: request.SystemInstructions}}}
 	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return nil, wireNames{}, fmt.Errorf("model: encode request: %w", err)
-	}
-	return body, names, nil
+	body, err := writeBody(payload, request)
+	return body, names, err
 }
 
 // geminiGenConfigOf is the generation settings a Sampling asks for, or nil when
@@ -234,5 +229,5 @@ func geminiCallThought(signature []byte) string {
 }
 
 func geminiInlineData(image models.ContentPart) *geminiBlob {
-	return &geminiBlob{MIMEType: image.MIMEType, Data: base64.StdEncoding.EncodeToString(image.Data)}
+	return &geminiBlob{MIMEType: image.MIMEType, Data: image.Data}
 }

@@ -1,8 +1,6 @@
 package wire
 
 import (
-	"encoding/json"
-	"fmt"
 	"reflect"
 	"slices"
 
@@ -77,7 +75,7 @@ func (w ChatCompletions) encodeRequest(model models.ModelConfig, request models.
 	if err != nil {
 		return nil, wireNames{}, err
 	}
-	body, err := json.Marshal(chatRequest{
+	body, err := writeBody(chatRequest{
 		Model:           model.Name,
 		Messages:        chatMessages(request, names),
 		Tools:           tools,
@@ -86,11 +84,8 @@ func (w ChatCompletions) encodeRequest(model models.ModelConfig, request models.
 		Temperature:     request.Sampling.Temperature,
 		MaxTokens:       request.Sampling.MaxTokens,
 		ReasoningEffort: request.Sampling.ReasoningEffort,
-	})
-	if err != nil {
-		return nil, wireNames{}, fmt.Errorf("model: encode request: %w", err)
-	}
-	return body, names, nil
+	}, request)
+	return body, names, err
 }
 
 // chatMessages converts the system instructions and the history into the
@@ -156,22 +151,30 @@ func chatTools(specs []models.ToolSpec, names wireNames) ([]chatTool, error) {
 func chatUserMessage(parts []models.ContentPart) chatMessage {
 	message := models.Message{Parts: parts}
 	if len(imagesOf(message)) == 0 {
-		return chatMessage{Role: chatRoleUser, Content: models.TextOf(message)}
+		return chatMessage{Role: chatRoleUser, Content: contentOf(models.TextOf(message))}
 	}
-	out := chatMessage{Role: chatRoleUser}
+	content := make([]chatContentPart, 0, len(parts))
 	for _, part := range parts {
 		if part.Kind == models.ContentKindImage {
-			out.Parts = append(out.Parts, chatContentPart{Type: "image_url", ImageURL: &chatImageURL{URL: imageDataURL(part)}})
+			content = append(content, chatContentPart{Type: "image_url", ImageURL: &chatImageURL{URL: imageDataURL(part)}})
 		} else {
-			out.Parts = append(out.Parts, chatContentPart{Type: "text", Text: part.Text})
+			content = append(content, chatContentPart{Type: "text", Text: part.Text})
 		}
 	}
-	return out
+	return chatMessage{Role: chatRoleUser, Content: content}
+}
+
+// contentOf is text as the content of a message, which has none when it is empty.
+func contentOf(text string) any {
+	if text == "" {
+		return nil
+	}
+	return text
 }
 
 // chatReply is a reply with its reasoning and its Tool Calls.
 func chatReply(message models.Message, names wireNames) chatMessage {
-	out := chatMessage{Role: chatRoleAssistant, Content: models.TextOf(message), ReasoningContent: models.ReasoningOf(message)}
+	out := chatMessage{Role: chatRoleAssistant, Content: contentOf(models.TextOf(message)), ReasoningContent: models.ReasoningOf(message)}
 	for _, call := range message.ToolCalls {
 		out.ToolCalls = append(out.ToolCalls, chatToolCall{
 			ID: string(call.ID), Type: "function",
@@ -188,5 +191,5 @@ func chatToolResult(message models.Message) chatMessage {
 	if len(imagesOf(message)) > 0 {
 		content += chatImageNote
 	}
-	return chatMessage{Role: chatRoleTool, Content: content, ToolCallID: string(message.ToolResult.CallID)}
+	return chatMessage{Role: chatRoleTool, Content: contentOf(content), ToolCallID: string(message.ToolResult.CallID)}
 }

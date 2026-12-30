@@ -37,29 +37,15 @@ type chatFunction struct {
 }
 
 type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content,omitempty"`
+	Role string `json:"role"`
+	// Content is a string, the []chatContentPart of a user message with images,
+	// or nil when the message has none (contentOf).
+	Content any `json:"content,omitempty"`
 	// ReasoningContent is the model's thinking (DeepSeek), streamed as
 	// delta.reasoning_content; a thinking model requires it back.
 	ReasoningContent string         `json:"reasoning_content,omitempty"`
 	ToolCalls        []chatToolCall `json:"tool_calls,omitempty"`
 	ToolCallID       string         `json:"tool_call_id,omitempty"`
-	// Parts, when set, is sent as the content in place of Content: text and
-	// images, which only a user message carries.
-	Parts []chatContentPart `json:"-"`
-}
-
-// MarshalJSON sends Parts as the content when the message has them.
-func (m chatMessage) MarshalJSON() ([]byte, error) {
-	type plain chatMessage
-	if len(m.Parts) == 0 {
-		return json.Marshal(plain(m))
-	}
-	return json.Marshal(struct {
-		plain
-
-		Content []chatContentPart `json:"content"`
-	}{plain(m), m.Parts})
 }
 
 // chatContentPart is one piece of a message's content: text or an image.
@@ -70,7 +56,7 @@ type chatContentPart struct {
 }
 
 type chatImageURL struct {
-	URL string `json:"url"`
+	URL imageDataURL `json:"url"`
 }
 
 type chatToolCall struct {

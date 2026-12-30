@@ -1,7 +1,6 @@
 package wire
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"slices"
 
@@ -105,7 +104,7 @@ func anthropicContent(parts []models.ContentPart) []anthropicBlock {
 		switch part.Kind {
 		case models.ContentKindImage:
 			block = anthropicBlock{"type": "image", "source": map[string]any{
-				"type": "base64", "media_type": part.MIMEType, "data": base64.StdEncoding.EncodeToString(part.Data),
+				"type": "base64", "media_type": part.MIMEType, "data": part.Data, // JSON writes it in base64
 			}}
 		case models.ContentKindReasoning:
 			block = anthropicBlock{}

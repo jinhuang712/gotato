@@ -2,8 +2,6 @@ package wire
 
 import (
 	"cmp"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -129,11 +127,8 @@ func (w AnthropicMessages) body(model models.ModelConfig, request models.ModelRe
 	ends := payload.addMessages(request.Messages, names, model.Facts)
 	payload.markCache(anthropicBreakpoints(request, model.Facts), ends, anthropicCacheMarker(model.Facts.CacheRetention))
 
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return nil, wireNames{}, fmt.Errorf("model: encode request: %w", err)
-	}
-	return body, names, nil
+	body, err := writeBody(payload, request)
+	return body, names, err
 }
 
 // newAnthropicPayload returns a request with its settings and system

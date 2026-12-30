@@ -41,7 +41,8 @@ func checkCacheKeyField(field string, request reflect.Type, reserved []string) e
 
 // withCacheKeyField adds the request's cache key to an encoded body as the
 // top-level field. It appends the field to the object, so the fields before it
-// keep their order.
+// keep their order. The body is the function's from then on: it is megabytes
+// when the history has pictures, and grows in place where it has the room.
 func withCacheKeyField(body []byte, field, key string) ([]byte, error) {
 	field = strings.TrimSpace(field)
 	if field == "" || field == cacheKeyFieldNone || key == "" {
@@ -59,8 +60,7 @@ func withCacheKeyField(body []byte, field, key string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]byte, 0, len(body)+len(name)+len(value)+len(",:")) // the comma and the colon; the body keeps its own closing brace
-	out = append(out, body[:len(body)-1]...)
+	out := body[:len(body)-1]
 	if len(body) > len(emptyJSONObject) {
 		out = append(out, ',')
 	}

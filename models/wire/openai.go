@@ -1,10 +1,7 @@
 package wire
 
 import (
-	"encoding/base64"
 	"net/http"
-
-	"github.com/jinhuang712/gotato/models"
 )
 
 // This file holds what the two wire APIs of OpenAI, Chat Completions and
@@ -22,9 +19,4 @@ func bearerRequest(call Call, body []byte, cacheKeyField string, newDecoder func
 		header.Set("Authorization", "Bearer "+call.APIKey)
 	}
 	return &Request{Body: body, Header: header, NewDecoder: newDecoder}, nil
-}
-
-// imageDataURL is an image Part as a base64 data URL.
-func imageDataURL(part models.ContentPart) string {
-	return "data:" + part.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(part.Data)
 }

@@ -23,9 +23,10 @@ type geminiPart struct {
 	ThoughtSignature string                  `json:"thoughtSignature,omitempty"`
 }
 
+// geminiBlob is a picture, whose Data JSON writes in base64.
 type geminiBlob struct {
 	MIMEType string `json:"mimeType"`
-	Data     string `json:"data"`
+	Data     []byte `json:"data"`
 }
 
 type geminiFunctionCall struct {
