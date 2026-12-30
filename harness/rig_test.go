@@ -45,8 +45,14 @@ type testConfig struct {
 	ChatGPT       accounts.ChatGPTConfig
 }
 
-// Rigs without configuration share only the read-only, in-memory account.
-// Each configured rig gets its own files, credentials and catalog store.
+// sharesAccount reports whether the rig states nothing of an account of its
+// own: no files, no environment, no source of a catalog and no sign-in.
+func (c *testConfig) sharesAccount() bool {
+	return c.GlobalDir == "" && c.Getenv == nil && c.CatalogSource == "" && c.ChatGPT == (accounts.ChatGPTConfig{})
+}
+
+// Rigs that state nothing of an account share one, which is read-only and in
+// memory. Any other rig gets its own files, credentials and catalog store.
 var rigEnv = testEnv{"ANTHROPIC_API_KEY": "test-key"}.get
 var defaultRigAccounts = accounts.New(accounts.Config{Getenv: rigEnv})
 
@@ -67,13 +73,17 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*testConfig)) *rig
 			return model, nil
 		},
 	}
-	if edit == nil {
-		cfg.Models = defaultRigAccounts
-	} else {
-		cfg.Getenv = rigEnv
+	if edit != nil {
 		edit(&cfg)
 	}
-	if cfg.Models == nil {
+	switch {
+	case cfg.Models != nil:
+	case cfg.sharesAccount():
+		cfg.Models = defaultRigAccounts
+	default:
+		if cfg.Getenv == nil {
+			cfg.Getenv = rigEnv
+		}
 		cfg.Models = accounts.New(accounts.Config{Dir: cfg.GlobalDir, Getenv: cfg.Getenv, CatalogDir: cfg.DataDir, CatalogSource: cfg.CatalogSource, ChatGPT: cfg.ChatGPT})
 	}
 	h, err := New(cfg.Config)

@@ -125,7 +125,7 @@ func newRollbackRig(t *testing.T) *rollbackRig {
 	var once sync.Once
 	r.rig = newRig(t, model, func(c *testConfig) {
 		c.DataDir, c.Bounds.MaxActiveSessions = r.dataDir, 1
-		c.Models = goneModels{Models: accounts.New(accounts.Config{Getenv: c.Getenv, CatalogDir: r.dataDir}), gone: &r.modelsGone}
+		c.Models = goneModels{Models: accounts.New(accounts.Config{Getenv: rigEnv, CatalogDir: r.dataDir}), gone: &r.modelsGone}
 		c.Proposals, c.Experimental = proposals.New("", t.TempDir()), r.flags
 		c.Admitter, c.ToolProvider = loggedAdmitter{r}, loggedProvider{r}
 		c.Registry = pinsWith(func(session models.SessionID, _ string) (func(), error) {
