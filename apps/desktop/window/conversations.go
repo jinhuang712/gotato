@@ -20,6 +20,9 @@ type conversations struct {
 	// conversation).
 	sessions *mirror[[]contract.SessionInfo]
 	selected *ui.Signal[string]
+	// doors are the cards of sub-agents that the person went through to the open
+	// conversation, the first one first. There are none for one of the list.
+	doors *ui.Signal[[]agentDoor]
 	// byID holds the conversations opened or followed so far, by Session ID,
 	// most of them let go. followed changes each time one is added, so a view
 	// that reads a conversation of byID follows it in the map's place.
@@ -44,6 +47,7 @@ func newConversations(d *daemon, sends *submissions, deleted func(id string)) *c
 		daemon:   d,
 		deleted:  deleted,
 		selected: ui.NewSignal(""),
+		doors:    ui.NewSignalFunc[[]agentDoor](nil, slices.Equal[[]agentDoor]),
 		byID:     map[string]*conversation{},
 		followed: ui.NewSignal(0),
 		sends:    sends,

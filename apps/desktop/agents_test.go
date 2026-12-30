@@ -136,6 +136,7 @@ func TestTheWorkGoesOnWhileASubAgentIsInTheBackground(t *testing.T) {
 	}
 	d.until("The tests go in the background.")
 	d.says(tests, "Working")
+	d.until("1 sub-agent works")
 	if going, over := d.works(); going != 1 || over != 0 {
 		t.Errorf("while the sub-agent works, %d works go and %d are over, want one that goes: %q", going, over, d.tt.Texts())
 	}
@@ -145,7 +146,91 @@ func TestTheWorkGoesOnWhileASubAgentIsInTheBackground(t *testing.T) {
 	last.wantHolds(t, "All 214 tests pass.")
 	last.reply <- testkit.Text("The release is ready.")
 	d.until("The release is ready.", "1 sub-agent")
+	d.untilGone("1 sub-agent works")
 	if going, over := d.works(); going != 0 || over != 1 {
 		t.Errorf("after the answer, %d works go and %d are over, want one that is over: %q", going, over, d.tt.Texts())
 	}
+}
+
+// menuOf chooses an entry of the menu of the card of the sub-agent named name.
+func (d *day) menuOf(name, entry string) {
+	d.t.Helper()
+	if err := d.tt.RightClick(name); err != nil {
+		d.t.Fatal(err)
+	}
+	d.press(entry)
+}
+
+// press clicks what the window calls name.
+func (d *day) press(name string) {
+	d.t.Helper()
+	if err := d.tt.Click(name); err != nil {
+		d.t.Fatal(err)
+	}
+	d.tt.Frame()
+}
+
+// A person opens a sub-agent while it works, writes to it, and goes back. The message
+// reaches the sub-agent alone, and its card says so. One that is done takes a message
+// too, and works again with no word of it in the conversation that started it.
+func TestAPersonWritesToASubAgent(t *testing.T) {
+	const tests = "Run the tests"
+	d, _ := newDay(t)
+	d.say("Check the release", 0, ui.KeyEnter)
+	d.asked().reply <- testkit.ToolCalls(spawns(t, "c1", tests, contract.SpawnModeWait))
+	d.asked().runs(t, "a1", "touch started; until [ -e go ]; do sleep 0.02; done; echo passed")
+	d.file("started")
+	d.says(tests, "Working")
+
+	d.press(tests)
+	d.until("Task: "+tests, "Sub-agent of Check the release")
+	d.say("Skip the slow ones.", 0, ui.KeyEnter)
+	d.until("Skip the slow ones.")
+	d.write("go", "")
+	told := d.asked()
+	told.wantHolds(t, "passed", "Skip the slow ones.", "Task: "+tests)
+	d.press("Back")
+	d.says(tests, "Working You: Skip the slow ones.")
+	told.reply <- testkit.Text("The quick tests pass.")
+	d.asked().reply <- testkit.Text("The release is ready.")
+	d.until("The release is ready.", "1 sub-agent")
+
+	d.unfolds(tests)
+	d.press(tests)
+	d.until("The quick tests pass.")
+	d.say("Now the slow ones.", 0, ui.KeyEnter)
+	again := d.asked()
+	again.wantHolds(t, "The quick tests pass.", "Now the slow ones.")
+	d.press("Back")
+	d.says(tests, "Working You: Now the slow ones.")
+	if going, over := d.works(); going != 0 || over != 1 {
+		t.Errorf("the person called the sub-agent, and %d works go and %d are over, want the one that is over: %q", going, over, d.tt.Texts())
+	}
+	again.reply <- testkit.Text("The slow tests pass.")
+	d.says(tests, "Done The slow tests pass.")
+}
+
+// A person pauses a sub-agent at its card, lets it go on, and stops it. The Agent that
+// waits for it hears that it was stopped.
+func TestAPersonHoldsAndStopsASubAgent(t *testing.T) {
+	const tests = "Run the tests"
+	d, _ := newDay(t)
+	d.say("Check the release", 0, ui.KeyEnter)
+	d.asked().reply <- testkit.ToolCalls(spawns(t, "c1", tests, contract.SpawnModeWait))
+	d.asked().runs(t, "a1", "touch started; until [ -e go ]; do sleep 0.02; done; echo passed")
+	d.file("started")
+	d.says(tests, "Working")
+
+	d.menuOf(tests, "Pause")
+	d.write("go", "")
+	d.says(tests, "Paused")
+	d.menuOf(tests, "Resume")
+	d.asked().wantHolds(t, "passed")
+	d.says(tests, "Working")
+	d.menuOf(tests, "Stop")
+	d.says(tests, "Stopped")
+	d.asked().reply <- testkit.Text("The tests did not finish.")
+	d.until("The tests did not finish.", "1 sub-agent")
+	d.unfolds(tests)
+	d.says(tests, "Stopped")
 }

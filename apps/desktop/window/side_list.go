@@ -87,7 +87,7 @@ func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 	p.SideOrder = b.order.dirs()
 	l := listing{prefs: p, places: a.spaces.places(), now: a.now(), hold: b.hold.held.Get()}
 	if b.filtering() || viewGroup.value(p) == groupDate {
-		l.keep = a.convs.selected.Get()
+		l.keep = a.convs.root()
 	}
 	return arrange(a.convs.sessions.Get(), l)
 }
@@ -138,7 +138,7 @@ type openIn struct{ id, dir string }
 func (b *sidebar) unfoldOpen() {
 	a := b.a
 	ui.Watch(func() openIn {
-		s, _ := a.convs.session(a.convs.selected.Get())
+		s, _ := a.convs.session(a.convs.root())
 		return openIn{s.ID, s.Workspace}
 	}, func(in, _ openIn) {
 		if in.id != "" {

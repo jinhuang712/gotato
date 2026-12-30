@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"strings"
 	"time"
@@ -23,6 +24,9 @@ const (
 	// agentCardRise is how far under its place a new one comes in.
 	agentCardRise = 6
 )
+
+// agentFresh is how long after its call began a card comes in as a new one.
+const agentFresh = time.Second
 
 // agentMotion is how a card comes in and how a part of it takes the place of
 // another.
@@ -58,7 +62,11 @@ func (a *App) report(v *streamView, it *timeline.Item) {
 func (cv *conversation) callOf(id string) *timeline.Item {
 	items := cv.live.Peek().Items()
 	at := lastFunc(items, func(it *timeline.Item) bool {
-		return delegates(it) && it.Tool.Metadata[contract.MetaSessionID] == id
+		if !delegates(it) {
+			return false
+		}
+		h, _ := cv.listedOf(it.Tool)
+		return cmp.Or(it.Tool.Metadata[contract.MetaSessionID], h.ID) == id
 	})
 	if at < 0 {
 		return nil
@@ -87,40 +95,67 @@ func (a *App) briefAgents(v *streamView, key string, row func() streamRow) {
 
 // agentCard builds the card of the sub-agent that call started, for the item id of
 // the stream: its name, its state, one sentence and its time. A click opens its
-// conversation.
+// conversation, which the card grows into.
 func (a *App) agentCard(v *streamView, id string, call *timeline.Item) {
-	cv, name := v.cv, agentName(call.Tool)
-	facts := ui.NewMemo(func() agentFacts { return cv.agentFacts(call) })
-	state := func() agentState { return facts.Get().state }
+	name, door := agentName(call.Tool), agentDoor{v.cv.id, id}
+	facts := ui.NewMemo(func() agentFacts { return v.cv.agentFacts(call) })
 	card := ui.ButtonBase().Key("agent-" + id).Label(func() string {
 		f := facts.Get()
 		return name + ", " + strings.TrimSpace(agentSigns[f.state].name+" "+f.said)
 	})
-	card.Style(s.AlignSelf(s.Start), s.Width(agentCardWide), s.MaxWidth(s.Fill), s.Height(agentCardTall), s.Margin(agentCardGap, 0), s.Padding(0, agentCardPad), s.Gap(gapLoose), s.Align(s.Center),
-		s.Radius(radiusControl), s.Background(colors.fill), s.Hover(s.Background(colors.fill2)),
-		ui.Animate(&ui.Transition{Animation: agentMotion, Colors: true}), s.Enter(s.Opacity(0), s.Y(agentCardRise)))
-	small := s.Of(s.FontSize(sizeCaption), s.SingleLine(true))
-	// What takes the place of another part fades in there.
-	fresh := s.Of(ui.Animate(&ui.Transition{Animation: agentMotion}), s.Enter(s.Opacity(0)))
+	card.Style(s.AlignSelf(s.Start), s.Width(agentCardWide), s.MaxWidth(s.Fill), s.Height(agentCardTall), s.Margin(agentCardGap, 0), s.Align(s.Start), s.Justify(s.Start), s.Overflow(s.Clip),
+		s.Radius(radiusControl), s.Background(colors.fill), s.Hover(s.Background(colors.fill2)), s.When(func() bool { return a.page.lit.Get() == door }, s.Background(colors.fill2)),
+		doorLook(doorCard(door)))
+	if a.now().Sub(call.Tool.Started) < agentFresh {
+		card.Style(s.Enter(s.Opacity(0), s.Y(agentCardRise)))
+	}
 	card.Children(func() {
-		ui.DynamicOn(state, func(now agentState) { agentMark(now, fresh) })
-		ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", name) }).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Shrink(1), s.MaxWidth(s.Percent(agentNameMost)))
-		ui.DynamicOn(state, func(now agentState) {
-			ui.Text(agentSigns[now].name).Style(small, s.FontWeight(weightMedium), s.TextColor(agentSigns[now].ink), s.NoShrink(true), fresh)
-		})
-		ui.Row().Style(s.MinWidth(0), s.Grow(1), s.Shrink(targetYields)).Children(func() {
-			ui.DynamicOn(func() string { return facts.Get().said }, func(said string) {
-				ink := colors.text2
-				if ui.Untrack(facts.Get).told {
-					ink = colors.text
-				}
-				ui.Text(said).Style(small, s.TextColor(ink), fresh)
+		// The line keeps its size while the card grows.
+		line := ui.Row().Style(s.Width(agentCardWide), s.MaxWidth(s.Fill), s.Height(agentCardTall), s.NoShrink(true), s.Padding(0, agentCardPad), s.Gap(gapLoose), s.Align(s.Center))
+		line.Children(func() {
+			a.agentLine(facts, s.When(func() bool { return a.page.opens.Get() == door }, s.Opacity(0)), func() {
+				ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", name) }).
+					Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Shrink(1), s.MaxWidth(s.Percent(agentNameMost)), doorLook(doorName(door)))
 			})
 		})
-		a.agentTime(facts, small)
 	})
-	card.OnClick(func() { a.openAgent(ui.Untrack(facts.Get).id) })
-	a.agentMenu(card, call, facts)
+	card.OnClick(func() { a.openAgent(ui.Untrack(facts.Get).id, id) })
+	a.agentMenu(card, id, call, facts)
+}
+
+// agentLine builds what a card holds, with the name that name builds and look for all
+// the rest. A part that takes the place of another fades in there.
+func (a *App) agentLine(facts *ui.Memo[agentFacts], look s.Attr, name func()) {
+	stands := false
+	fresh := func() s.Attr {
+		if !stands {
+			return s.Attr{}
+		}
+		return s.Of(ui.Animate(&ui.Transition{Animation: agentMotion}), s.Enter(s.Opacity(0)))
+	}
+	state := func() agentState { return facts.Get().state }
+	small := s.Of(s.FontSize(sizeCaption), s.SingleLine(true))
+	kept := s.Of(s.NoShrink(true), look)
+	ui.Row().Style(kept).Children(func() {
+		ui.DynamicOn(state, func(now agentState) { agentMark(now, fresh()) })
+	})
+	name()
+	ui.Row().Style(kept).Children(func() {
+		ui.DynamicOn(state, func(now agentState) {
+			ui.Text(agentSigns[now].name).Style(small, s.FontWeight(weightMedium), s.TextColor(agentSigns[now].ink), fresh())
+		})
+	})
+	ui.Row().Style(s.MinWidth(0), s.Grow(1), s.Shrink(targetYields), look).Children(func() {
+		ui.DynamicOn(func() string { return facts.Get().said }, func(said string) {
+			ink := colors.text2
+			if ui.Untrack(facts.Get).told {
+				ink = colors.text
+			}
+			ui.Text(said).Style(small, s.TextColor(ink), fresh())
+		})
+	})
+	ui.Row().Style(kept).Children(func() { a.agentTime(facts, small) })
+	stands = true
 }
 
 // agentNameMost is the most of the card a long name takes, in percent, so that the
@@ -155,11 +190,11 @@ func (a *App) agentTime(facts *ui.Memo[agentFacts], look s.Attr) {
 
 // agentMenu gives the card its menu: to open the sub-agent, to pause, resume or stop
 // one that works, and to copy what it was asked and what it answered.
-func (a *App) agentMenu(card ui.Element, call *timeline.Item, facts *ui.Memo[agentFacts]) {
+func (a *App) agentMenu(card ui.Element, item string, call *timeline.Item, facts *ui.Memo[agentFacts]) {
 	c := ui.Current()
 	a.popups.contextMenu(card, func(m *letterMenu) {
 		f := ui.Untrack(facts.Get)
-		m.Item("Open", ui.KeyO).Disabled(f.id == "").OnClick(func() { a.openAgent(f.id) })
+		m.Item("Open", ui.KeyO).Disabled(f.id == "").OnClick(func() { a.openAgent(f.id, item) })
 		a.controlItems(m, f)
 		if args := call.Tool.Args; len(args) > 0 {
 			m.Item("Copy input", ui.KeyI).OnClick(func() { c.WriteClipboard(string(args)) })
@@ -210,12 +245,4 @@ func (a *App) tellAgent(failed string, act func(daemon Backend, ctx context.Cont
 			a.problem.Set(problemOf(failed, err))
 		}
 	})
-}
-
-// openAgent opens the conversation of a sub-agent, in the place of the one that
-// started it.
-func (a *App) openAgent(id string) {
-	if id != "" {
-		a.open(id)
-	}
 }

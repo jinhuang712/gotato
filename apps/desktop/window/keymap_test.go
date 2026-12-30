@@ -62,7 +62,7 @@ func TestKeymapFromPrefs(t *testing.T) {
 
 func TestKeymap(t *testing.T) {
 	keys, err := bindings(map[string]string{"send": "cmdorctrl+enter", "follow_up": "", "newline": "Enter"})
-	if err != nil || len(keys) != 19 || keys[shortcutSend].name != "CmdOrCtrl+Enter" || keys[shortcutFollowUp].name != "" || keys[shortcutNewline].name != "Enter" {
+	if err != nil || len(keys) != 20 || keys[shortcutSend].name != "CmdOrCtrl+Enter" || keys[shortcutFollowUp].name != "" || keys[shortcutNewline].name != "Enter" {
 		t.Fatalf("effective bindings: %v, %v", keys, err)
 	}
 	for _, overrides := range []map[string]string{

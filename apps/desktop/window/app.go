@@ -83,6 +83,8 @@ type App struct {
 	// convs is the conversations: the Daemon's list, the open one, and what
 	// the window follows of each.
 	convs *conversations
+	// page is the opened conversation of a sub-agent.
+	page *agentPage
 	// problem is what the last call that belongs to no conversation could not
 	// do, startProblem holds a recoverable Daemon startup failure, and
 	// windowProblem holds window-level file or preferences errors that show in
@@ -230,6 +232,7 @@ func New(cfg Config) *App {
 		}
 	}
 	a.convs = newConversations(d, newSubmissions(a.unsent), a.deletedElsewhere)
+	a.page = newAgentPage()
 	// [LIMITATION] a status that could not be read stays as it was, until the Daemon is connected to again.
 	a.status = newMirror(d, always(Backend.Status), func(err error) { a.mcp.statusAnswered(err) })
 	a.catalog = newModelCatalog(d, a.workspace, a.catalogAnswered)

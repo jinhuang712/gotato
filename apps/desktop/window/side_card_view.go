@@ -112,7 +112,7 @@ func (b *sidebar) contextShare(id, model string, tokens int) float64 {
 }
 
 // isOpen reports whether the card is that of the open conversation.
-func (b *sidebar) isOpen(c sideCard) bool { return b.a.convs.selected.Get() == c.id }
+func (b *sidebar) isOpen(c sideCard) bool { return b.a.convs.root() == c.id }
 
 // sideGround builds the ground of a card, with what fill builds on it: the
 // color of its state, which fades as the state changes, or the gray of the open

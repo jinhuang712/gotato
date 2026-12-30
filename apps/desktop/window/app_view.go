@@ -1,6 +1,8 @@
 package window
 
 import (
+	"slices"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -18,6 +20,7 @@ func (a *App) View() {
 	a.sizes.follow()
 	a.followRunning()
 	a.followAgents()
+	a.page.follow()
 	a.followSeen()
 	bar := ui.Current().TitleBar()
 	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).OnKey(a.popups.heldKey)
@@ -51,9 +54,11 @@ func (a *App) View() {
 		})
 		a.grip.view()
 	})
-	ui.Watch(a.convs.selected.Get, func(_, before string) {
-		a.convs.letGo(before)
-	})
+	ui.WatchFunc(a.convs.way, func(_, before []string) {
+		for _, id := range before {
+			a.convs.letGo(id)
+		}
+	}, slices.Equal[[]string])
 	ui.Watch(a.panes.shown, func(now, was paneKind) {
 		if now == paneBody && was != paneBody {
 			// The composer takes the focus only once it shows again.
@@ -93,15 +98,9 @@ func (a *App) body() {
 	basis := ui.AnimateTo(a.startHeight, foldMotion)
 	ui.Column().Hidden(func() bool { return a.panes.shown() != paneBody && a.panes.shown() != paneInspection }).Style(s.Grow(1), s.MinHeight(0)).
 		OnFileDrop(a.handing.handPaths).OnFileDragOver(a.handing.over.Set).Children(func() {
-		ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) })).Children(func() {
-			ui.DynamicOn(a.convs.currentID, func(id string) {
-				if cv := a.convs.byID[id]; cv != nil {
-					ui.Show(cv.read, func() { a.stream(cv) })
-					return
-				}
-				a.greeting()
-			})
-		})
+		over := ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) }))
+		a.page.over = over
+		over.Children(a.pages)
 		a.compose.dock()
 		a.compose.underDock()
 	})
@@ -129,6 +128,7 @@ func (a *App) shortcuts() {
 		a.prefs.keys[shortcutJumpToEnd].bind(a.jumpToEnd)
 	})
 	ui.Show(a.findable, func() { a.prefs.keys[shortcutFind].bind(a.findHere) })
+	ui.Show(func() bool { return a.inAgent() && a.talks() }, func() { a.prefs.keys[shortcutBack].bind(a.leaveAgent) })
 	ui.Show(func() bool { return a.finding() && a.unpaneled() }, func() { a.bindEscape(a.find.close) })
 	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() && !a.finding() }, func() { a.bindEscape(a.draft.stayHere) })
 	ui.Show(func() bool { return a.stoppable() && !a.finding() }, func() { a.bindEscape(a.abort) })

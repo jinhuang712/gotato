@@ -36,12 +36,15 @@ func (a *App) open(id string) {
 
 // choose makes a conversation the one the window shows, under Settings or
 // whatever else is in its place, and follows it.
-func (a *App) choose(id string) {
+func (a *App) choose(id string) { a.enter(id) }
+
+// enter is choose for a conversation that the person came to through doors.
+func (a *App) enter(id string, doors ...agentDoor) {
 	a.problem.Set("")
 	a.picker.forget()
 	a.drafts.switchTo(id, a.draft, &a.handing)
 	a.convs.followNow(id)
-	a.convs.selected.Set(id)
+	a.convs.show(id, doors...)
 }
 
 // standpoint is where the person stands in the window: what shows under the
@@ -74,7 +77,7 @@ func (a *App) letGoOpen() {
 	a.detachMakingFollowUp()
 	a.problem.Set("")
 	a.drafts.switchTo("", a.draft, &a.handing)
-	a.convs.selected.Set("")
+	a.convs.show("")
 	a.picker.forget()
 }
 

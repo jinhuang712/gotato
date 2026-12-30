@@ -98,72 +98,57 @@ func (c *conversations) agent(id string) (h contract.Helper, of *conversation, o
 	return contract.Helper{}, nil, false
 }
 
-// started reports whether a Session is a sub-agent of the conversation, for a
-// handler.
-func (cv *conversation) started(id string) bool {
-	if cv.helpers == nil || id == "" {
-		return false
-	}
-	for _, h := range cv.helpers.Peek() {
-		if h.ID == id {
-			return true
-		}
-	}
-	return false
-}
-
-// host is the open conversation, or the one that started the open sub-agent, and
-// nil for none.
-func (c *conversations) host() *conversation {
-	id := c.selected.Get()
-	if _, of, ok := c.agent(id); ok {
-		return of
-	}
-	cv := c.byID[id]
-	if cv != nil {
-		c.adopt(cv)
-	}
-	return cv
-}
-
 // adopt makes a conversation one of c, which knows its sub-agents.
 func (c *conversations) adopt(cv *conversation) {
 	cv.convs = c
 	helpersOf(c.daemon, cv)
 }
 
-// followAgents keeps the sub-agents of the conversation that shows up to date. It
-// asks for them at each word of the Daemon about its Sessions, and at each spawn
-// call that starts or ends, and follows the Events of those that work.
+// followAgents keeps the sub-agents of the conversation that shows up to date, and
+// those of the ones over it that the person goes back to. It asks for them as
+// agentNews says, and follows the Events of those that work.
 func (a *App) followAgents() {
-	type moment struct {
-		of    *conversation
-		calls int
-		words int
-	}
-	ui.Watch(func() moment {
-		cv := a.convs.host()
-		if cv == nil {
-			return moment{}
-		}
-		return moment{cv, spawnMoves(cv.state().Items()), a.convs.sessions.words.Get()}
-	}, func(now, _ moment) {
-		if now.calls > 0 {
-			now.of.helpers.reload()
-		}
-	})
-	ui.WatchFunc(func() []contract.Helper {
-		if cv := a.convs.host(); cv != nil {
-			return cv.helpers.Get()
-		}
-		return nil
-	}, func(list, _ []contract.Helper) {
-		for _, h := range list {
-			if h.Running {
-				a.convs.followNow(h.ID)
+	ui.WatchFunc(a.convs.agentNews, func(now, was []agentNews) {
+		for _, n := range now {
+			if n.calls > 0 && !slices.Contains(was, n) {
+				n.of.helpers.reload()
 			}
 		}
+	}, slices.Equal[[]agentNews])
+	ui.WatchFunc(a.convs.agentsAtWork, func(ids, _ []string) {
+		for _, id := range ids {
+			a.convs.followNow(id)
+		}
 	}, nil)
+}
+
+// agentNews is what may change the list of the sub-agents of a conversation: a word
+// of the Daemon about its Sessions, and a spawn call that starts or ends.
+type agentNews struct {
+	of           *conversation
+	calls, words int
+}
+
+func (c *conversations) agentNews() []agentNews {
+	words := c.sessions.words.Get()
+	var news []agentNews
+	for _, cv := range c.hosts() {
+		news = append(news, agentNews{cv, spawnMoves(cv.state().Items()), words})
+	}
+	return news
+}
+
+// agentsAtWork are the Sessions of the sub-agents that work.
+func (c *conversations) agentsAtWork() []string {
+	var ids []string
+	for _, cv := range c.hosts() {
+		for _, h := range cv.helpers.Get() {
+			if h.Running {
+				ids = append(ids, h.ID)
+			}
+		}
+	}
+	return ids
 }
 
 // spawnMoves counts the starts and the ends of the spawn calls among items.
@@ -200,21 +185,34 @@ func scheduled(t *timeline.ToolCall) bool {
 	return json.Unmarshal(t.Args, &args) == nil && cmp.Or(args.After, args.Every, args.Cron) != ""
 }
 
-// helperOf finds the sub-agent of a spawn call, as the Daemon and its Events say
-// it. While the call runs only the Daemon knows its Session.
+// helperOf finds the sub-agent of a spawn call, as the Daemon and its Events say it.
 func (cv *conversation) helperOf(t *timeline.ToolCall) (contract.Helper, bool) {
+	h, ok := cv.listedOf(t)
+	if !ok {
+		return h, false
+	}
+	return cv.convs.agentNow(h), true
+}
+
+// listedOf finds the sub-agent of a spawn call in the list of the Daemon, which
+// alone knows its Session while the call runs.
+func (cv *conversation) listedOf(t *timeline.ToolCall) (contract.Helper, bool) {
 	if cv.helpers == nil {
 		return contract.Helper{}, false
 	}
-	id, list := t.Metadata[contract.MetaSessionID], cv.helpers.Get()
-	for _, h := range slices.Backward(list) {
-
-		// [CONTRACT] a provider may reuse a CallID, so one that began before the call is of another.
-		if id != "" && h.ID == id || id == "" && h.SpawnCall == string(t.CallID) && !h.CreatedAt.Before(t.Started) {
-			return cv.convs.agentNow(h), true
+	id := t.Metadata[contract.MetaSessionID]
+	for _, h := range slices.Backward(cv.helpers.Get()) {
+		if id != "" && h.ID == id || id == "" && cv.startedBy(t, h) {
+			return h, true
 		}
 	}
 	return contract.Helper{}, false
+}
+
+// startedBy reports whether a spawn call of the conversation started a sub-agent.
+func (cv *conversation) startedBy(t *timeline.ToolCall, h contract.Helper) bool {
+	// [CONTRACT] a provider may reuse a CallID, so one that began before the call is of another.
+	return h.Parent == cv.id && h.SpawnCall == string(t.CallID) && !h.CreatedAt.Before(t.Started)
 }
 
 // agentNow is a sub-agent as the list has it, with what its Events say of a Run
@@ -273,10 +271,22 @@ func (cv *conversation) spawned(t *timeline.ToolCall) (delegation, bool) {
 		d.runs = true
 	case mode == contract.SpawnModeDetach:
 	default:
-		d.runs = h.Running
+		d.runs = h.Running && !cv.convs.calledByPerson(d.id)
 		d.owes = mode == contract.SpawnModeNotify && (h.Running || cv.reportsDue() > 0 && (!listed || h.Last != nil))
 	}
 	return d, true
+}
+
+// calledByPerson reports whether a person started the Run that a sub-agent is in, by
+// a message to one that was done. The conversation that started it is done with it.
+func (c *conversations) calledByPerson(id string) bool {
+	cv := c.byID[id]
+	if !cv.cardReady() {
+		return false
+	}
+	items := cv.state().Items()
+	at := lastFunc(items, func(it *timeline.Item) bool { return it.Kind == timeline.ItemUser && it.StartsRun })
+	return at >= 0 && items[at].From == nil
 }
 
 // reportsDue is how many reports of its sub-agents are on their way to the

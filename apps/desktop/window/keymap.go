@@ -33,6 +33,7 @@ const (
 	shortcutZoomOut         shortcutID = "zoom_out"
 	shortcutActualSize      shortcutID = "actual_size"
 	shortcutJumpToEnd       shortcutID = "jump_to_end"
+	shortcutBack            shortcutID = "back"
 	shortcutSettings        shortcutID = "settings"
 	shortcutShortcuts       shortcutID = "shortcuts"
 )
@@ -75,6 +76,7 @@ var shortcutGroups = [...]shortcutGroup{
 		{shortcutZoomOut, "Zoom out", "CmdOrCtrl+-"},
 		{shortcutActualSize, "Actual size", "CmdOrCtrl+0"},
 		{shortcutJumpToEnd, "Jump to the end", "CmdOrCtrl+Down"},
+		{shortcutBack, "Back from a sub-agent", "CmdOrCtrl+["},
 		{shortcutSettings, "Settings", "CmdOrCtrl+,"},
 		{shortcutShortcuts, "Keyboard Shortcuts", "CmdOrCtrl+/"},
 	}},

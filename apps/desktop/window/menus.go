@@ -12,6 +12,10 @@ import (
 // button's end, under it.
 func (a *App) headerMenu(cv *conversation) {
 	more := a.popups.buttonMenu(a.moreOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
+		if ui.Untrack(a.inAgent) {
+			a.agentItems(m, cv)
+			return
+		}
 		running := a.convs.menuRunning(cv.id)
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.rename.start(renameTarget{id: cv.id, inHeader: true}) })
 		m.Item("Fork", ui.KeyF).Icon(iconFork).DisabledWhen(running).OnClick(func() { a.forkWhole(cv.id) })

@@ -153,6 +153,7 @@ func agentsOf(t *testing.T, agents []anAgent) (parent *eventsOf, own []*eventsOf
 		if one.returned != "" {
 			parent.returns(calls[i+1].ID, one.returned, "The result.", map[string]string{contract.MetaSessionID: id, contract.MetaSpawnMode: one.mode})
 		}
+		one.listed.Parent = parent.session
 		one.listed.ID, one.listed.SpawnCall, one.listed.SpawnMode, one.listed.CreatedAt = id, string(calls[i+1].ID), one.mode, fixedNow.Add(time.Hour)
 		listed = append(listed, one.listed)
 		if one.events != nil {
@@ -260,16 +261,6 @@ func TestTheMenuOfACard(t *testing.T) {
 	if r.tt.HasExactText("Pause") || r.tt.HasExactText("Resume") || !r.tt.HasExactText("Copy output") {
 		t.Errorf("the menu of one that is over shows %q", r.tt.Texts())
 	}
-}
-
-// A click on a card opens the conversation of its sub-agent.
-func TestACardOpensItsSubAgent(t *testing.T) {
-	r := newRig(t)
-	r.openAgents(allAgents(t))
-	if err := r.tt.Click("Write the notes"); err != nil {
-		t.Fatal(err)
-	}
-	r.until("the sub-agent opens", func() bool { return r.app.convs.selected.Peek() == "h2" && r.past("Keep them short.") })
 }
 
 func TestSnapshotSubAgents(t *testing.T) {

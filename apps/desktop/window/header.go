@@ -20,7 +20,9 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 	ui.Row().Key("header").DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
 		return s.Padding(0, headerPad, 0, headerPad+controls.Get())
 	})).Children(func() {
-		iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
+		ui.Show(func() bool { return a.inAgent() && a.talks() }, a.backButton, func() {
+			iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
+		})
 		a.headerTitle()
 		ui.Show(a.talks, func() {
 			ui.DynamicOn(a.convs.currentID, func(id string) {
@@ -36,18 +38,34 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 }
 
 // headerTitle builds the title in the header, or the field it is renamed
-// in, and under it the folder the conversation works in.
+// in, and under it the folder the conversation works in. That of a sub-agent
+// says whose it is.
 func (a *App) headerTitle() {
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
-		ui.Show(func() bool {
-			return a.rename.on(renameTarget{id: a.convs.selected.Get(), inHeader: true}) && a.panes.shown() != paneSettings
-		}, func() {
-			a.rename.field().Style(s.FontWeight(weightMedium), s.LineHeight(titleLine), s.Width(s.Fill))
-		}, func() {
-			ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.LineHeight(titleLine), s.SingleLine(true), s.MaxWidth(s.Fill))
+		ui.DynamicOn(func() agentDoor {
+			if !a.talks() {
+				return agentDoor{}
+			}
+			return a.convs.door()
+		}, func(door agentDoor) {
+			if (door == agentDoor{}) {
+				a.conversationTitle()
+				return
+			}
+			a.agentTitle(door)
 		})
-		ui.Show(func() bool { return a.talks() && a.convs.current() != nil }, a.headerFolder)
 	})
+}
+
+func (a *App) conversationTitle() {
+	ui.Show(func() bool {
+		return a.rename.on(renameTarget{id: a.convs.selected.Get(), inHeader: true}) && a.panes.shown() != paneSettings
+	}, func() {
+		a.rename.field().Style(s.FontWeight(weightMedium), s.LineHeight(titleLine), s.Width(s.Fill))
+	}, func() {
+		ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.LineHeight(titleLine), s.SingleLine(true), s.MaxWidth(s.Fill))
+	})
+	ui.Show(func() bool { return a.talks() && a.convs.current() != nil }, a.headerFolder)
 }
 
 // headerFolder builds the folder of the open conversation. A click opens the
@@ -107,8 +125,5 @@ func (a *App) title() string {
 	case paneSearch:
 		return "Search"
 	}
-	if s, ok := a.convs.session(a.convs.selected.Get()); ok {
-		return s.Title
-	}
-	return ""
+	return a.nameOf(a.convs.selected.Get())
 }

@@ -269,7 +269,7 @@ func (c *conversations) followNow(id string) {
 // that is not followed any more says nothing of whether the conversation runs.
 func (c *conversations) letGo(id string) {
 	cv := c.byID[id]
-	if cv == nil || c.selected.Peek() == id || cv.started(c.selected.Peek()) {
+	if cv == nil || c.holds(id) {
 		return
 	}
 	if cv.feed == nil && !cv.cut() || cv.feed != nil && c.goesOn(cv) {

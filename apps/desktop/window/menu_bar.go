@@ -89,9 +89,11 @@ func (a *App) inConversation() bool {
 
 func (a *App) sessionMenu() *mygo.MenuItem {
 	idle := ui.NewMemo(func() bool { return a.inConversation() && !a.convs.runs(a.convs.currentID()) })
+	// A sub-agent has the name of its card, and is no conversation of the list.
+	own := func() bool { return !a.inAgent() }
 	return &mygo.MenuItem{Label: "Session", Submenu: []*mygo.MenuItem{
-		a.barItem("Rename Title", noShortcut, a.inConversation, func() { a.rename.start(renameTarget{id: a.convs.selected.Peek(), inHeader: true}) }),
-		a.barItem("Fork Session", noShortcut, idle.Get, func() { a.forkWhole(a.convs.selected.Peek()) }),
+		a.barItem("Rename Title", noShortcut, func() bool { return own() && a.inConversation() }, func() { a.rename.start(renameTarget{id: a.convs.selected.Peek(), inHeader: true}) }),
+		a.barItem("Fork Session", noShortcut, func() bool { return own() && idle.Get() }, func() { a.forkWhole(a.convs.selected.Peek()) }),
 		mygo.Separator(),
 		a.bgBarItem("Stop Run", shortcutStop, func() bool { return a.talks() && a.convs.running() }, a.abort),
 		a.barItem("Compact Context Now", noShortcut, idle.Get, func() { a.compact(a.convs.currentPeek()) }),
