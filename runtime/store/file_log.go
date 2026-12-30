@@ -162,17 +162,18 @@ func (l recordLog) has(first uint64) (bool, error) {
 	return err == nil, err
 }
 
-// load reads the writes back from the last one to the write that holds the last
-// Checkpoint, and from the writes before that only their segment_closed Entries.
+// load reads the Record under id, whose writes begin at firsts: from the last
+// write back to the one that holds the last Checkpoint, and from the writes
+// before that only their segment_closed Entries.
 //
 // [LIMITATION] it opens every write before the last Checkpoint's, because no index of the Segments exists yet.
-func (l recordLog) load(firsts []uint64) (record.Loaded, error) {
+func (l recordLog) load(id string, firsts []uint64) (lastLoad, error) {
 	var tail []fileBatch
 	before := firsts
 	for i, first := range slices.Backward(firsts) {
 		var batch fileBatch
 		if err := l.read(first, &batch); err != nil {
-			return record.Loaded{}, err
+			return lastLoad{}, err
 		}
 		tail, before = append(tail, batch), firsts[:i]
 		if slices.ContainsFunc(batch.Entries, record.Entry.IsCheckpoint) {
@@ -181,13 +182,12 @@ func (l recordLog) load(firsts []uint64) (record.Loaded, error) {
 	}
 	entries, err := l.segments(before)
 	if err != nil {
-		return record.Loaded{}, err
+		return lastLoad{}, err
 	}
 	for _, batch := range slices.Backward(tail) {
 		entries = append(entries, batch.Entries...)
 	}
-	facts, segments := loadedFrom(entries)
-	return record.Loaded{Entries: facts, Segments: segments, Seq: tail[0].last(), Header: tail[0].Header}, nil
+	return loadOf(id, entries, tail[0].Header, lastOf(l, tail[0])), nil
 }
 
 // segments returns the segment_closed Entries of the writes that begin at firsts.

@@ -25,3 +25,17 @@ var (
 	ClaimWhyOf    = claimWhyOf
 	Claim         = (*Writer).claim
 )
+
+// LoadsRoom is how many bytes f keeps of the Records it loaded.
+const LoadsRoom = loadsRoom
+
+// KeptLoads names the Records that f keeps as it loaded them, the one used last
+// at the end.
+func KeptLoads(f *FileStore) (ids []string) {
+	f.loads.mu.Lock()
+	defer f.loads.mu.Unlock()
+	for _, load := range f.loads.kept {
+		ids = append(ids, load.id)
+	}
+	return ids
+}

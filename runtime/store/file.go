@@ -35,10 +35,12 @@ import (
 // timed by this machine's clock. It is Records, Liveness and Lister, and a
 // Store takes it for each: Store{Records: f, Liveness: f}.
 type FileStore struct {
-	dir string
-	now func() time.Time
+	dir     string
+	records recordDirs
+	now     func() time.Time
 
-	ends lastWrites
+	ends  lastWrites
+	loads lastLoads
 
 	// beatMu orders the heartbeats of this handle.
 	//
@@ -65,58 +67,7 @@ func NewFileStore(dir string, options ...Option) (*FileStore, error) {
 	}
 	sweepDir(dir, creatingPrefix, deletedPrefix)
 	sweepDir(filepath.Join(dir, instancesDir), tmpPrefix)
-	return &FileStore{dir: dir, now: newStoreConfig(options).now}, nil
-}
-
-func (f *FileStore) recordDir(id string) string { return filepath.Join(f.dir, nameOf(id)) }
-
-// logOf is the log of the Record created under id with this epoch, whether or
-// not it is there.
-func (f *FileStore) logOf(id, epoch string) recordLog {
-	return recordLog{filepath.Join(f.recordDir(id), epochName(epoch))}
-}
-
-// currentLog finds the log of the Record under id: ErrNotFound when there is
-// none.
-func (f *FileStore) currentLog(id string) (recordLog, error) {
-	dir := f.recordDir(id)
-	names, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return recordLog{}, record.ErrNotFound
-	}
-	if err != nil {
-		return recordLog{}, err
-	}
-	var current recordLog
-	for _, name := range names {
-		switch path := filepath.Join(dir, name.Name()); {
-		case strings.HasPrefix(name.Name(), "."):
-		case !name.IsDir():
-			return recordLog{}, fmt.Errorf("store: unexpected file %s in the file store", path)
-		case current.dir != "":
-			return recordLog{}, fmt.Errorf("store: %s holds more than one Record", dir)
-		default:
-			current.dir = path
-		}
-	}
-	if current.dir == "" {
-		return recordLog{}, record.ErrNotFound
-	}
-	return current, nil
-}
-
-// open finds the log of the Record under id and the first positions of its
-// writes, in order.
-func (f *FileStore) open(id string) (recordLog, []uint64, error) {
-	if err := checkFileID(id); err != nil {
-		return recordLog{}, nil, err
-	}
-	log, err := f.currentLog(id)
-	if err != nil {
-		return recordLog{}, nil, err
-	}
-	firsts, err := log.writes()
-	return log, firsts, err
+	return &FileStore{dir: dir, records: recordDirs{dir}, now: newStoreConfig(options).now}, nil
 }
 
 // write writes batch into log.
@@ -138,7 +89,7 @@ func (f *FileStore) Create(ctx context.Context, id string, entries []record.Entr
 	if err := CheckBatch(0, entries, h); err != nil {
 		return err
 	}
-	if _, err := f.currentLog(id); !errors.Is(err, record.ErrNotFound) {
+	if _, err := f.records.currentLog(id); !errors.Is(err, record.ErrNotFound) {
 		if err == nil {
 			return ErrExists
 		}
@@ -148,7 +99,7 @@ func (f *FileStore) Create(ctx context.Context, id string, entries []record.Entr
 	if err := f.build(id, batch); err != nil {
 		return err
 	}
-	f.ends.keep(id, lastOf(f.logOf(id, h.Epoch), batch))
+	f.ends.keep(id, lastOf(f.records.logOf(id, h.Epoch), batch))
 	return nil
 }
 
@@ -172,7 +123,7 @@ func (f *FileStore) build(id string, batch fileBatch) error {
 		return err
 	}
 	// [OWNERSHIP] a rename onto a directory that holds a Record fails, so of two creators of one ID one wins, and the other's epoch never gets a directory beside the winner's.
-	err = os.Rename(building, f.recordDir(id))
+	err = os.Rename(building, f.records.dirOf(id))
 	if errors.Is(err, os.ErrExist) {
 		return ErrExists
 	}
@@ -194,7 +145,7 @@ func (f *FileStore) Append(ctx context.Context, id string, after uint64, entries
 		return err
 	}
 	// [OWNERSHIP] the write goes into the directory of the writer's own epoch, which a Record deleted, or created again, does not have: so the directory is the check, however late the write comes.
-	log := f.logOf(id, h.Epoch)
+	log := f.records.logOf(id, h.Epoch)
 	end, err := f.endOf(id, log, after)
 	if err != nil {
 		return err
@@ -229,16 +180,19 @@ func (f *FileStore) endOf(id string, log recordLog, want uint64) (uint64, error)
 	return last.last(), nil
 }
 
-// Load implements Records.
+// Load implements Records. It opens the file of every write once, and later only
+// those that came since.
 func (f *FileStore) Load(ctx context.Context, id string) (record.Loaded, error) {
 	if err := ctx.Err(); err != nil {
 		return record.Loaded{}, err
 	}
-	log, firsts, err := f.open(id)
-	if err != nil {
-		return record.Loaded{}, err
-	}
-	return log.load(firsts)
+	return f.loads.load(id, func() (lastLoad, error) {
+		log, firsts, err := f.records.open(id)
+		if err != nil {
+			return lastLoad{}, err
+		}
+		return log.load(id, firsts)
+	})
 }
 
 // Log implements Records. A look past the last write this process saw costs
@@ -251,7 +205,7 @@ func (f *FileStore) Log(ctx context.Context, id string, after uint64, limit int)
 	if f.ends.of(id).endsAt(after) {
 		return nil, nil
 	}
-	log, firsts, err := f.open(id)
+	log, firsts, err := f.records.open(id)
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +261,7 @@ func (f *FileStore) info(id string) (record.Info, error) {
 	if info, ok := f.ends.of(id).current(); ok {
 		return info, nil
 	}
-	log, firsts, err := f.open(id)
+	log, firsts, err := f.records.open(id)
 	if err != nil {
 		return record.Info{}, err
 	}
@@ -332,13 +286,14 @@ func (f *FileStore) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	tomb := filepath.Join(f.dir, deletedPrefix+nameOf(id)+"-"+text.NewID()[:8])
-	err := os.Rename(f.recordDir(id), tomb)
+	err := os.Rename(f.records.dirOf(id), tomb)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	// The Record is gone now, whether or not its files can be removed, so a
 	// retry says not found.
 	f.ends.drop(id)
+	f.loads.drop(id)
 	if err != nil {
 		return record.ErrNotFound
 	}
