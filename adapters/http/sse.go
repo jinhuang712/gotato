@@ -1,6 +1,7 @@
 package http
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,9 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
+
+// heldRoom is how many bytes of frames wait for the next one at most.
+const heldRoom = 32 << 10
 
 // eventStream writes server-sent events. Every method hands what it wrote to
 // the network at once, through any middleware's writer that can be unwrapped.
@@ -28,6 +32,8 @@ type eventStream struct {
 	// own.
 	mu sync.Mutex
 	w  http.ResponseWriter
+	// held are whole frames that wait for the next ones to go out with them.
+	held bytes.Buffer
 	// idle sends the next keep-alive.
 	idle *time.Timer
 	// ended is set once the answer is over.
@@ -61,30 +67,65 @@ func (s *eventStream) start() {
 	s.idle = time.AfterFunc(s.keepAlive, func() { _ = s.write(": keepalive\n\n") })
 }
 
-// end stops the keep-alive. A handler calls it before it returns.
+// end sends what is held and stops the keep-alive. A handler calls it before it
+// returns.
 func (s *eventStream) end() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.held.Len() > 0 {
+		s.limitWrite()
+		_ = s.sendHeld()
+	}
 	s.ended = true
 	if s.idle != nil {
 		s.idle.Stop()
 	}
 }
 
-// event sends one Event. A stored Event carries its number as the id, which a
-// browser's EventSource sends back as Last-Event-ID when it reconnects. A delta
-// has none: it is not a position, and what it carried ends up whole in a
-// Message.
+// event sends one Event.
 func (s *eventStream) event(event core.Event) error {
-	data, err := core.MarshalEvent(event)
+	frame, err := frameOf(event)
 	if err != nil {
 		return err
+	}
+	return s.write("%s", frame)
+}
+
+// eventBefore is event for one that others are known to follow without a wait. It
+// may be held for them, so a long history goes out in few pieces.
+func (s *eventStream) eventBefore(event core.Event) error {
+	frame, err := frameOf(event)
+	if err != nil || s.hold(frame) {
+		return err
+	}
+	return s.write("%s", frame)
+}
+
+// frameOf is the frame of one Event. A stored Event carries its number as the
+// id, which a browser's EventSource sends back as Last-Event-ID when it
+// reconnects. A delta has none: it is not a position, and what it carried ends
+// up whole in a Message.
+func frameOf(event core.Event) (string, error) {
+	data, err := core.MarshalEvent(event)
+	if err != nil {
+		return "", err
 	}
 	var id string
 	if number := event.Head().Number; number > 0 && event.Class() == core.EventClassStored {
 		id = "id: " + strconv.FormatUint(number, 10) + "\n"
 	}
-	return s.write("%sevent: %s\ndata: %s\n\n", id, event.Kind(), data)
+	return fmt.Sprintf("%sevent: %s\ndata: %s\n\n", id, event.Kind(), data), nil
+}
+
+// hold keeps frame for the next write, and reports whether it had room.
+func (s *eventStream) hold(frame string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.held.Len()+len(frame) > heldRoom {
+		return false
+	}
+	s.held.WriteString(frame)
+	return true
 }
 
 // send sends value as JSON in an event of the stream's own.
@@ -112,7 +153,8 @@ func (s *eventStream) reconnect(hint *host.Reconnect) error {
 	return s.sendWithRetry("reconnect", hint.RetryAfterMS, hint)
 }
 
-// write sends one whole frame, and puts the next keep-alive off.
+// write sends one whole frame behind those that were held, and puts the next
+// keep-alive off.
 func (s *eventStream) write(format string, args ...any) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -121,14 +163,25 @@ func (s *eventStream) write(format string, args ...any) error {
 		return nil
 	}
 	s.limitWrite()
-	if _, err := fmt.Fprintf(s.w, format, args...); err != nil {
-		return err
-	}
-	if err := s.flush(); err != nil {
+	_, _ = fmt.Fprintf(&s.held, format, args...)
+	if err := s.sendHeld(); err != nil {
 		return err
 	}
 	s.idle.Reset(s.keepAlive)
 	return nil
+}
+
+// sendHeld hands the frames that are held to the network. The caller holds mu.
+func (s *eventStream) sendHeld() error {
+	_, err := s.held.WriteTo(s.w)
+	if err != nil {
+		return err
+	}
+	if s.held.Cap() >= heldRoom {
+		// A stream that is idle after a long history keeps no room for one.
+		s.held = bytes.Buffer{}
+	}
+	return s.flush()
 }
 
 // limitWrite gives the writes until the next flush ends the time a frame has. A

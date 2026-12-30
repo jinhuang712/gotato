@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -81,7 +82,12 @@ func (h *Handler) sessionStream(w http.ResponseWriter, r *http.Request) error {
 			endOf(out, stream, err)
 			return nil
 		}
-		if out.event(event) != nil {
+		send := out.event
+		if event.Class() == core.EventClassStored && event.Head().Number < stream.Head {
+			// The Record held what follows as the stream opened.
+			send = out.eventBefore
+		}
+		if send(event) != nil {
 			return nil
 		}
 	}
