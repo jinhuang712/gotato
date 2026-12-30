@@ -16,8 +16,10 @@ const (
 	// them fill a row of the sidebar.
 	cardLow  = 88
 	cardHalf = (overviewWidth - 2*overviewPad - overviewGap) / 2
-	// smallPad is the room left and right in a small card over the composer.
+	// smallPad is the room left and right in a small card over the composer, and
+	// smallEnd what its words keep free at the right for the squares that resize it.
 	smallPad = 10
+	smallEnd = 13
 	// cardBand is the height a small card leaves its figure: what is left of
 	// cardLow under the padding, the title and one line under the figure. The
 	// figure stands at the foot of the band, so that it is at one height in
@@ -32,7 +34,7 @@ var cardEdge = s.Of(s.Radius(radiusControl), s.BorderWidth(cardBorder), s.Border
 // cardPad is the room inside a card of one size in one place.
 func cardPad(card CardPref) s.Attr {
 	if card.Size == cardSmall && card.Place == placeComposer {
-		return s.Of(s.Padding(0, smallPad, 0, smallPad+cardIconSlot), cardActive(s.Padding(0, cornerSize+cardIconSlot, 0, smallPad+cardIconSlot)))
+		return s.Padding(0, smallEnd, 0, smallPad+cardIconSlot)
 	}
 	return s.Padding(cardPadY, cardPadX)
 }
@@ -44,7 +46,7 @@ func (v *cardsView) cardInside(card CardPref) {
 		kind := cardOf(card.Name)
 		if cv := v.a.convs.currentPeek(); cv != nil || kind.always() {
 			kind.body(v.a, cv, card)
-			cardControls(card)
+			v.a.lift.cardControls(card)
 		}
 	})
 }

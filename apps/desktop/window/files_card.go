@@ -88,7 +88,7 @@ func fileKindsTable(now changeSum, tallies []tally) {
 		})
 	}
 	all := now.total()
-	ui.Row().Style(s.Align(s.Start), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
+	ui.Row().Style(s.Align(s.Start)).Children(func() {
 		column(0, func() { counted(filesTitle, all.files) }, func(at int) { tallyCell(tallies[at], iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
 		if all.added > 0 {
 			column(totalApart, func() { addedTotal(all) }, func(at int) { figures(now.kinds[held[at]].up(), colors.muted) })
@@ -102,7 +102,7 @@ func fileKindsTable(now changeSum, tallies []tally) {
 // filesWhole builds the large card: the total, and under it every file.
 func (v *filesView) filesWhole() {
 	ui.DynamicOn(func() changeCount { return v.changes.Get().sum.total() }, func(all changeCount) {
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
+		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() {
 			counted(filesTitle, all.files)
 			changeTotals(all)
 		})

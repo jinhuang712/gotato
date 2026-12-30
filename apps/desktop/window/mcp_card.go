@@ -150,9 +150,10 @@ func mcpLarge(list contract.MCPServerList, m mcpSummary) {
 		ui.Row().Style(mcpNameCell).Children(func() {
 			ui.Box().Style(s.Width(cardIconSlot), s.NoShrink(true))
 			figures(mcpTitle, colors.text2)
+			expandHint().Style(s.Margin(0, 0, 0, gapTight))
 		})
 		statusCell(nil, colors.text2, m.connected.tight(), colors.text2).Tooltip(m.connected.tight() + " connected")
-		figures("Tools", colors.text2).Style(mcpToolsCell, cardActive(s.X(-cardIconSlot))).Tooltip("Enabled tools")
+		figures("Tools", colors.text2).Style(mcpToolsCell).Tooltip("Enabled tools")
 	})
 	for _, server := range list.Servers {
 		mcpCardServer(server)

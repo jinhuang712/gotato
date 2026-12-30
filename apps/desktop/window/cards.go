@@ -145,6 +145,7 @@ func (v *cardsView) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 		cell.IgnoreInput(true).Children(func() { v.cardShown(ui.Box(), card) })
 		return
 	}
+	v.a.lift.feels(name, cell)
 	cell.Children(func() {
 		// The toolkit draws a copy of what is dragged under the pointer, which
 		// is this box: it is clear while the window draws the card itself.
@@ -198,6 +199,7 @@ func (v *cardsView) cardButton(card ui.Reader[CardPref]) {
 	b := v.cardShown(ui.ButtonBase(), card).Style(s.Radius(radiusControl), s.When(func() bool { return v.onRow.Get() == "" }, ground))
 	v.a.popups.contextMenu(b, func(m *letterMenu) { v.cardMenu(m, card.Peek()) })
 	b.OnClick(func() { v.openCard(card.Peek().Name) })
+	v.a.lift.presses(card.Peek().Name, b)
 }
 
 // cardShown builds what a card shows in the element that stands for it.

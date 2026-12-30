@@ -103,6 +103,7 @@ func (v *cardsView) clearedFace(card CardPref) {
 	if card.Place == placeComposer {
 		ui.Row().Style(s.Height(s.Fill)).Children(func() {
 			ui.Text(v.earlierCount).Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.SingleLine(true))
+			expandHint().Style(s.Margin(0, 0, 0, gapTight))
 		})
 		return
 	}
@@ -135,6 +136,7 @@ func (v *cardsView) progressFace(card CardPref) {
 		// the card's mark while the card folds.
 		ui.Row().Style(s.Height(controlHeight-2*cardBorder), s.Gap(gapLoose)).Children(func() {
 			v.stepUnderWay(card, plan.inLine)
+			expandHint()
 			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:

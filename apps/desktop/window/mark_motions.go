@@ -85,7 +85,10 @@ func (m *markMotion) at(now time.Time) squares {
 }
 
 // draw paints the squares of a mark at the given opacity.
-func (q *squares) draw(p *ui.Painter, r ui.Rect, opacity float64) {
+func (q *squares) draw(p *ui.Painter, r ui.Rect, opacity float64) { drawSquares(p, r, q[:], opacity) }
+
+// drawSquares paints any number of squares in the slot r at the given opacity.
+func drawSquares(p *ui.Painter, r ui.Rect, q []square, opacity float64) {
 	ink := p.Theme().Resolve(colors.text)
 	for _, sq := range q {
 		if sq.ink *= opacity; sq.ink > 0 {

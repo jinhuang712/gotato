@@ -18,26 +18,9 @@ func TestOverviewCardIcons(t *testing.T) {
 		}
 		seen[mark] = name
 	}
-	seen[iconDots], seen[iconGrip] = "move", "resize"
 	for mark, name := range seen {
 		if bad := mark.Unsupported(); len(bad) > 0 {
 			t.Errorf("%s icon: %v", name, bad)
-		}
-	}
-}
-
-// The action and the resize grip need separate space even on one line.
-func TestOverviewCardActionRoom(t *testing.T) {
-	for _, activate := range []func(*ui.Tester, string) error{(*ui.Tester).Hover, (*ui.Tester).Focus} {
-		r := newCardRig(t)
-		r.putCard(cardProgress, placeComposer, cardSmall)
-		if err := activate(r.tt, "Progress card"); err != nil {
-			t.Fatal(err)
-		}
-		settle(r.tt)
-		box, count := r.cardBox("Progress card"), r.mustFind("2 / 3")
-		if gap := box.X + box.W - count.X - count.W; gap < cornerSize+cardIconSlot {
-			t.Errorf("count leaves %v for the action and resize grip", gap)
 		}
 	}
 }

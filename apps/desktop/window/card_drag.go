@@ -64,12 +64,21 @@ type lifting struct {
 	fields map[string]ui.Element
 	// opened says the drag opened the sidebar.
 	opened bool
+
+	// handles are the handles of each card by its name. near is the one under
+	// the pointer, and pressed, sizing and keyed the card that is pressed, that
+	// the person resizes and that has the keyboard, "" for none.
+	handles                map[string]cardHandles
+	near                   *ui.Signal[nearHandle]
+	pressed, sizing, keyed *ui.Signal[string]
 }
 
 func newLifting(prefs *preferences, room *roomView, view *cardsView, windowWidth func() float32) lifting {
 	return lifting{prefs: prefs, room: room, view: view, windowWidth: windowWidth,
 		name: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
-		cells: map[string]ui.Element{}, fields: map[string]ui.Element{}}
+		cells: map[string]ui.Element{}, fields: map[string]ui.Element{},
+		handles: map[string]cardHandles{}, near: ui.NewSignal(nearHandle{}),
+		pressed: ui.NewSignal(""), sizing: ui.NewSignal(""), keyed: ui.NewSignal("")}
 }
 
 // arranged is the cards in their order, as a drag tries them or as they are
@@ -86,6 +95,7 @@ func (l *lifting) arranged() []CardPref {
 // pointer, so that nothing in the window answers to it.
 func (l *lifting) lifts() {
 	l.way = ui.NewAnimated(1, cardMotion)
+	l.follow()
 	ui.Watch(func() bool { return l.landing.Get() && l.way.Settled() }, func(down, _ bool) {
 		if down {
 			l.cardDown()

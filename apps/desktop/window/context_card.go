@@ -143,12 +143,9 @@ func contextFace(card CardPref, now contextNow) {
 		return
 	}
 	headLine(contextTitle, full)
-	bar := contextMeter(now.ctx, now.window, cardBar, nil).Style(s.Margin(cardBarOver, 0, 0, 0))
+	contextMeter(now.ctx, now.window, cardBar, nil).Style(s.Margin(cardBarOver, 0, 0, 0))
 	if card.Size == cardLarge && now.ctx.TotalTokens > 0 {
 		partsGrid(now.ctx)
-	} else {
-		clearGrip := s.Margin(cardBarOver, gapLoose, 0, 0)
-		bar.Style(cardActive(clearGrip))
 	}
 }
 

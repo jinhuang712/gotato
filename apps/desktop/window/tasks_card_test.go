@@ -165,8 +165,8 @@ func TestTasksCardLine(t *testing.T) {
 	r.putTasks(placeComposer, cardSmall)
 	card := r.cardBox("Background card")
 	last, ok := r.tt.Find(strconv.Itoa(tasks))
-	if spare := card.X + card.W - last.X - last.W; !ok || card.H != controlHeight || spare < smallPad || spare > smallPad+3 {
-		t.Errorf("the card %v has %v after its count %v, want about %v", card, spare, last, smallPad)
+	if spare := card.X + card.W - last.X - last.W; !ok || card.H != controlHeight || spare < smallEnd || spare > smallEnd+3 {
+		t.Errorf("the card %v has %v after its count %v, want about %v", card, spare, last, smallEnd)
 	}
 }
 

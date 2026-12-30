@@ -9,21 +9,20 @@ import (
 )
 
 const (
-	// cornerSize is the resize target and cornerInset the space around its mark.
-	cornerSize  = 18
-	cornerInset = 2.5
+	// cornerSize is the resize target.
+	cornerSize = 18
 	// cornerSlop is how far a press on the grip moves and is still a click.
 	cornerSlop = 3
 )
 
 // cardCorner resizes a card from the lower right.
 func (l *lifting) cardCorner(card ui.Reader[CardPref]) {
-	held := ui.NewSignal(false)
-	ui.Row().Key("corner-"+card.Peek().Name).Style(s.Position(s.Absolute), s.Right(0), s.Bottom(0), s.Width(cornerSize), s.Height(cornerSize), s.Padding(cornerInset), s.Cursor(s.CursorResizeNWSE),
-		cardHint, s.When(held, s.Opacity(1)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true})).
-		OnPointer(l.cornerDrag(card, held)).Children(func() {
-		ui.Icon(iconGrip).Style(s.Width(cornerSize-2*cornerInset), s.Height(cornerSize-2*cornerInset), s.TextColor(colors.muted))
+	name := card.Peek().Name
+	ui.Box().Key("corner-"+name).Style(s.Position(s.Absolute), s.Right(0), s.Bottom(0), s.Width(cornerSize), s.Height(cornerSize), s.Cursor(s.CursorResizeNWSE)).
+		OnPointer(l.cornerDrag(card)).Children(func() {
+		l.handles[name].corner.drawn(ui.Box().Style(filling), cornerSquares)
 	})
+	ui.OnCleanup(func() { unname(l.sizing, name) })
 }
 
 // sizeTo gives a card the size at which its corner is nearest to at.
@@ -58,13 +57,22 @@ func (l *lifting) cornerAt(cards []CardPref, card CardPref) ui.Point {
 	return ui.Point{X: x, Y: field.Y + spot.box.Y + spot.box.H}
 }
 
-func (l *lifting) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) func(ui.PointerEvent) {
+// holdCorner keeps the card whose corner the person holds.
+func (l *lifting) holdCorner(name string, ev ui.PointerEvent) {
+	if ev.Kind == ui.PointerPress || ev.Kind == ui.PointerMove {
+		l.sizing.Set(name)
+		return
+	}
+	unname(l.sizing, name)
+}
+
+func (l *lifting) cornerDrag(card ui.Reader[CardPref]) func(ui.PointerEvent) {
 	var press ui.Point
 	var initial string
 	return func(ev ui.PointerEvent) {
 		now := card.Peek()
 
-		held.Set(ev.Kind == ui.PointerPress || ev.Kind == ui.PointerMove)
+		l.holdCorner(now.Name, ev)
 		if ev.Kind == ui.PointerPress {
 			press, initial = ev.Window, now.Size
 		}

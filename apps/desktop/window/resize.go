@@ -192,10 +192,7 @@ func (g *resizeGrip) draw(p *ui.Painter, r ui.Rect) {
 	zoom := float64(g.ctx.Zoom())
 	w, h := float64(r.W)*zoom, float64(r.H)*zoom
 	press := float64(g.press.Peek())
-	spread := press
-	if p.ReduceMotion() {
-		spread = 0
-	}
+	spread := spreadOf(p, press)
 	gap, inset := gripGap, gripInset
 	edge := g.at
 	corner := edge.x != 0 && edge.y != 0
@@ -218,12 +215,29 @@ func (g *resizeGrip) draw(p *ui.Painter, r ui.Rect) {
 	} else if edge.x != 0 {
 		dx, dy = 0, 1
 	}
-	var q squares
-	for i := range 3 {
-		step := float64(i-1) * (gap + gripSpread*spread)
-		q[i] = square{(x + dx*step) / zoom, (y + dy*step) / zoom, (gripSide + gripGrow*spread) / zoom, gripInk + gripPressOuter*press, 0}
+	step := (gap + gripSpread*spread) / zoom
+	middle := square{x: x / zoom, y: y / zoom, side: (gripSide + gripGrow*spread) / zoom}
+	q := gripSquares(middle, dx*step, dy*step, press)
+	drawSquares(p, r, q, float64(g.shown.Peek()))
+}
+
+// gripSquares are the three squares of a grip around its middle one, each a step of
+// dx and dy from the one before. As it is held they grow stronger, and the middle one
+// turns blue.
+func gripSquares(middle square, dx, dy, press float64) []square {
+	middle.ink = gripInk + gripPressOuter*press
+	before, after := middle, middle
+	before.x, before.y = middle.x-dx, middle.y-dy
+	after.x, after.y = middle.x+dx, middle.y+dy
+	middle.ink, middle.blue = gripInk+gripPressInner*press, press
+	return []square{before, middle, after}
+}
+
+// spreadOf is how far the squares of a grip part when it is held as far as press
+// says: not at all with less motion, where only their ink changes.
+func spreadOf(p *ui.Painter, press float64) float64 {
+	if p.ReduceMotion() {
+		return 0
 	}
-	q[1].ink = gripInk + gripPressInner*press
-	q[1].blue = press
-	q.draw(p, r, float64(g.shown.Peek()))
+	return press
 }

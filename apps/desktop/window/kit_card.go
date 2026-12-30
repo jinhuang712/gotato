@@ -118,7 +118,10 @@ func headLine(title string, tail func()) {
 // headLineOf is headLine with a title that follows what title reads.
 func headLineOf(title func() string, tail func()) {
 	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(kindApart), cardHeading).Children(func() {
-		figuresOf(title, colors.text2)
+		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
+			figuresOf(title, colors.text2)
+			expandHint()
+		})
 		ui.Spacer()
 		tail()
 	})
@@ -128,7 +131,9 @@ func headLineOf(title func() string, tail func()) {
 // tail builds after it, in one line.
 func lineFaceWith(title string, tail func()) {
 	ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
-		figures(title, colors.text2).Style(s.Grow(1))
+		figures(title, colors.text2)
+		expandHint()
+		ui.Spacer()
 		tail()
 	})
 }
@@ -143,6 +148,7 @@ func counted(title string, n int) {
 	ui.Row().Style(s.Padding(0, 0, 0, cardIconSlot), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
 		figures(title, colors.text2)
 		figures(grouped(n), colors.text).Style(stressed)
+		expandHint()
 	})
 }
 
