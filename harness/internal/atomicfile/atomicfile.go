@@ -20,6 +20,10 @@ func Write(path string, data []byte, mode os.FileMode) error {
 // createTempAttempts bounds retrying unique staging filenames under umask.
 const createTempAttempts = 8
 
+// beforeUmask is the mode a new file of a person asks for, of which the kernel
+// takes away the process umask.
+const beforeUmask = 0o666
+
 type filePerm struct {
 	mode  os.FileMode
 	umask bool
@@ -65,14 +69,14 @@ func writeFile(path string, data []byte, perm filePerm, ready func() error) erro
 
 // createTemp opens a unique staging file in dir. Explicit modes stage at 0o600
 // before chmod so secret files are never transiently readable; umask mode stages
-// with 0o666 so the kernel applies the process umask atomically.
+// with beforeUmask so the kernel applies the process umask atomically.
 func createTemp(dir string, perm filePerm) (*os.File, error) {
 	if !perm.umask {
 		return os.CreateTemp(dir, ".tmp-*")
 	}
 	for range createTempAttempts {
 		name := filepath.Join(dir, ".tmp-"+rand.Text())
-		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o666)
+		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, beforeUmask)
 		if !errors.Is(err, fs.ErrExist) {
 			return f, err
 		}
