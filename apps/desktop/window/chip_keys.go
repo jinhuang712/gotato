@@ -6,17 +6,18 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// cutChip deletes one chip from the draft, and one space with it when it
-// stands between two, or at the start before one. It returns how many runes
-// it deleted.
+// cutChip deletes one chip from the draft, and a space left behind at an end
+// or between words. It returns how many runes it deleted.
 func (h *handing) cutChip(c chipAt) int {
-	text := []rune(h.draft.Peek())
-	end := c.end
+	text := []rune(h.draft.words.Peek())
+	start, end := c.start, c.end
 	if end < len(text) && text[end] == ' ' && (c.start == 0 || isSpace(text[c.start-1])) {
 		end++
+	} else if end == len(text) && start > 0 && text[start-1] == ' ' {
+		start--
 	}
-	h.draft.field.ReplaceText(c.start, end, "")
-	return end - c.start
+	h.draft.field.ReplaceText(start, end, "")
+	return end - start
 }
 
 // chipKey has the caret treat a chip as one character: an arrow passes it,

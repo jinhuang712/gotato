@@ -167,29 +167,10 @@ func darkLook() *look {
 	return l
 }
 
-// The colors that are the same in both appearances, each for a reason of its
-// own.
-const (
-	// alphaOnPicture is the opacity of the ground of what lies on a picture,
-	// and alphaMenuShadow how dark the shadow of a menu is.
-	alphaOnPicture  = 0.78
-	alphaMenuShadow = 0.18
-)
+// menuShadow is the shadow under a menu, the same in both appearances.
+const alphaMenuShadow = 0.18
 
-var (
-	// onPicture is the ground of what lies on a picture, which may be of any
-	// color, and onPictureText the text on it. A picture looks the same in both
-	// appearances, so what lies on it does too.
-	onPicture     = s.Hex("#141415").Alpha(alphaOnPicture)
-	onPictureText = s.Hex("#ffffff")
-	// paper is the line at the foot of a page of a file, and paperText its
-	// text. A page is paper in both appearances.
-	paper     = s.Hex("#ffffff")
-	paperText = s.Hex("#1a1a1b")
-	// menuShadow is the shadow under a menu: a black of one darkness in both
-	// appearances.
-	menuShadow = s.RGBA(0, 0, 0, alphaMenuShadow)
-)
+var menuShadow = s.RGBA(0, 0, 0, alphaMenuShadow)
 
 // shadowLight and shadowDark are how dark the shadow under a floating panel
 // is in each appearance.

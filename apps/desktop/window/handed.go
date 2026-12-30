@@ -55,6 +55,13 @@ type handing struct {
 	// regained is the text at the top of the draft that came back unsent, as
 	// far as the draft still starts with it.
 	regained string
+
+	// tiles holds the visible controls so an existing file can be located.
+	tiles map[string]ui.Element
+	// previewFile shows a file at a line, or at its start for 0, and addFile puts
+	// it into the draft. Either is nil where the window has no way to do it.
+	previewFile func(f handed, line int)
+	addFile     func(f handed)
 }
 
 const maxSentEntries = 64

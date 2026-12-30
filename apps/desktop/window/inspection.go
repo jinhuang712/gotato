@@ -6,10 +6,11 @@ import "github.com/egoist/mygo/ui"
 const usageTarget = "usage"
 
 // inspectionTarget is the page of a card, by the card's name, and the item it
-// opens at.
+// opens at, or a file that shows in its place.
 type inspectionTarget struct {
 	card string
 	item string
+	file *fileTarget
 }
 
 // ToggleContext opens Context from the conversation or another card.

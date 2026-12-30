@@ -127,7 +127,7 @@ func targetHit(hits []findHit, target findTarget, id string) int {
 func (replies replyIndex) text(it *timeline.Item) string {
 	switch it.Kind {
 	case timeline.ItemUser:
-		return written(it.Text, byLabel(handedOf(it)))
+		return written(sentWords(it), byLabel(handedOf(it)))
 	case timeline.ItemReply:
 		if text, ok := replies[it.Text]; ok {
 			return text

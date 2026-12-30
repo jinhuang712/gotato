@@ -15,7 +15,10 @@ import (
 // text field so switching conversations or sending resets MyGo's undo history
 // and active IME composition cleanly.
 type draft struct {
-	// words is the text the field and the draft share. Only the draft writes it.
+	// Leading attachments belong to the strip. Keep their marks separate from
+	// the editable words so selections, undo and IME offsets refer to text.
+	tray *ui.Signal[attachmentTray]
+	// words includes only the marks placed inside a sentence.
 	words *ui.Signal[string]
 	// field is the composer's text area, once the view made it.
 	field *ui.TextAreaElement
@@ -31,16 +34,46 @@ type draft struct {
 
 func newDraft() *draft {
 	return &draft{
+		tray:  ui.NewSignal(attachmentTray{}),
 		words: ui.NewSignal(""),
 		back:  ui.NewSignal(goingBack{}),
 		epoch: ui.NewSignal(0),
 	}
 }
 
-// Get is the text, which a binding that calls it follows, and Peek the text as it
-// is now.
-func (d *draft) Get() string  { return d.words.Get() }
-func (d *draft) Peek() string { return d.words.Peek() }
+type attachmentTray struct {
+	marks   string
+	removed string
+}
+
+// Get and Peek keep the same representation for saving, editing and sending.
+func (d *draft) Get() string  { return d.tray.Get().marks + d.words.Get() }
+func (d *draft) Peek() string { return d.tray.Peek().marks + d.words.Peek() }
+
+// splitTray restores just the leading marks. A file inside a sentence stays
+// at the position where it was inserted.
+func splitTray(text string) (string, string) {
+	end := 0
+	for _, loc := range chipForm.FindAllStringIndex(text, -1) {
+		if loc[0] != end && (end == 0 || text[end:loc[0]] != " ") {
+			break
+		}
+		end = loc[1]
+	}
+	return text[:end], text[end:]
+}
+
+// split takes the tray back from stored or returned text.
+func (d *draft) split(text string) string {
+	head, body := splitTray(text)
+	d.tray.Set(attachmentTray{marks: head})
+	return body
+}
+
+func (d *draft) undoRemoval() {
+	d.tray.Set(attachmentTray{marks: d.tray.Peek().removed})
+	d.focus()
+}
 
 // focus puts the keyboard in the composer.
 func (d *draft) focus() {
@@ -61,6 +94,10 @@ func (d *draft) composing() bool {
 // write puts text in the composer in place of what it holds, with the caret
 // at its end, as one edit that the person can undo.
 func (d *draft) write(text string) {
+	d.replaceWords(d.split(text))
+}
+
+func (d *draft) replaceWords(text string) {
 	if d.field == nil || d.pendingEpoch {
 		d.words.Set(text)
 		return
@@ -73,15 +110,16 @@ func (d *draft) write(text string) {
 // caret/selection shifted intact when text inserts content into or ahead of the
 // existing draft (e.g. one or more refused messages returning above typing).
 func (d *draft) writePreservingCaret(text string) {
-	prev := d.Peek()
+	prev := d.words.Peek()
+	text = d.split(text)
 	if d.field == nil || d.pendingEpoch || prev == "" {
-		d.write(text)
+		d.replaceWords(text)
 		return
 	}
 	prevRunes, nextRunes := []rune(prev), []rune(text)
 	inserted := len(nextRunes) - len(prevRunes)
 	if inserted <= 0 {
-		d.write(text)
+		d.replaceWords(text)
 		return
 	}
 	suffix := 0
@@ -93,11 +131,11 @@ func (d *draft) writePreservingCaret(text string) {
 		prefix++
 	}
 	if prefix+suffix != len(prevRunes) {
-		d.write(text)
+		d.replaceWords(text)
 		return
 	}
 	start, end := d.field.TextSelection()
-	d.write(text)
+	d.replaceWords(text)
 	if start >= prefix {
 		start += inserted
 	}
@@ -125,7 +163,7 @@ func (d *draft) resetText(text string) {
 		}
 		d.pendingEpoch = true
 	}
-	d.words.Set(text)
+	d.words.Set(d.split(text))
 	if d.field != nil {
 		bump(d.epoch)
 	}
@@ -136,7 +174,7 @@ func (d *draft) resetText(text string) {
 func (d *draft) bindField(field *ui.TextAreaElement, epoch int) {
 	d.field = field
 	d.pendingEpoch = false
-	if n := utf8.RuneCountInString(d.Peek()); n > 0 {
+	if n := utf8.RuneCountInString(d.words.Peek()); n > 0 {
 		field.SetTextSelection(n, n)
 	}
 	if epoch == 0 {
@@ -150,9 +188,9 @@ func (d *draft) bindField(field *ui.TextAreaElement, epoch int) {
 // insert puts words in place of the selection as one undoable edit. words is
 // given the text on both sides of it.
 func (d *draft) insert(words func(before, after []rune) string) {
-	text := []rune(d.Peek())
+	text := []rune(d.words.Peek())
 	if d.field == nil || d.pendingEpoch {
-		d.words.Set(words(text, nil))
+		d.words.Set(string(text) + words(text, nil))
 		return
 	}
 	start, end := d.field.TextSelection()

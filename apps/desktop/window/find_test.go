@@ -156,7 +156,7 @@ func TestFindOpensASourceOnlySearchResult(t *testing.T) {
 	k.app.search.found.Set(searchFound{text: "reference"})
 	k.app.search.openFound("s1", item)
 	k.rest()
-	if !k.seen("Guide") || k.app.find.target.Peek().item != "" {
+	if !k.seen(iconed("Guide")) || k.app.find.target.Peek().item != "" {
 		t.Fatal("the link destination did not lead back to its reply")
 	}
 }

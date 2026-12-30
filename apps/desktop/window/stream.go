@@ -194,12 +194,13 @@ func (a *App) userBubble(v *streamView, it *timeline.Item) {
 	files := handedOf(it)
 	message := ui.Column().Style(s.Align(s.End), s.MinWidth(0), a.handing.arrival(v.cv.id, it.Message, it.Text, files))
 	message.Children(func() {
-		a.handing.sentFiles(files)
-		if len(files) > 0 && onlyMarks(it.Text) {
+		body, shown := sentContents(it, files)
+		a.handing.sentFiles(shown, v.list.Size())
+		if len(files) > 0 && body.Text == "" {
 			a.userMenu(message, v.cv, it)
 			return
 		}
-		bubble := a.handing.bubbleText(v, it, files).Style(s.FontSize(a.prefs.bodySize), s.LineHeight(lineHeight),
+		bubble := a.handing.bubbleText(v, body, files).Style(s.FontSize(a.prefs.bodySize), s.LineHeight(lineHeight),
 			s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(colors.fill2), s.MaxWidth(bubbleWidth))
 		a.userMenu(bubble, v.cv, it)
 	})

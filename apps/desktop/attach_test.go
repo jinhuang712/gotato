@@ -3,6 +3,8 @@ package desktop_test
 import (
 	"bytes"
 	"image"
+	"image/color"
+	"image/draw"
 	"image/png"
 	"path/filepath"
 	"regexp"
@@ -39,10 +41,13 @@ func (d *day) composes(spelled, word string) {
 // through an input method. Enter picks a candidate before it sends the
 // message. A fork keeps both files after the original conversation is deleted.
 func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
-	d, _ := newDay(t)
+	d, again := newDay(t)
 	d.write("lease.txt", "The rent is 1,450.")
 	var shot bytes.Buffer
-	if err := png.Encode(&shot, image.NewRGBA(image.Rect(0, 0, 60, 30))); err != nil {
+	ink := color.RGBA{R: 26, G: 107, B: 134, A: 255}
+	img := image.NewRGBA(image.Rect(0, 0, 60, 30))
+	draw.Draw(img, img.Bounds(), image.NewUniform(ink), image.Point{}, draw.Src)
+	if err := png.Encode(&shot, img); err != nil {
 		t.Fatal(err)
 	}
 	d.tt.Type("请核对")
@@ -78,7 +83,7 @@ func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 		result := d.asked()
 		result.wantHolds(t, picture+": PNG, 60×30 pixels", "The rent is 1,450.")
 		// Check the labels on the tool rows before the reply folds them away.
-		d.until("Viewed\nImage 1", "Read\nFile 2", "Image 1, pasted", "File 2, lease.txt")
+		d.until("Viewed\nImage 1", "Read\nFile 2", "Image 1, pasted", "lease.txt")
 		if d.shows(filepath.Base(picture)) {
 			t.Errorf("the window shows the stored image name: %q", d.tt.Texts())
 		}
@@ -88,9 +93,32 @@ func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 		return picture
 	}
 	picture := checkLease("They match.")
+	const title = "请核对Image 1和File 2的金额。"
+	// Check the actual image on a new window with no draft cache.
+	checkPicture := func(v *view) {
+		t.Helper()
+		v.wait(func() string {
+			b, ok := v.tt.AccessNamed("Image 1, pasted")
+			if ok {
+				pos := b.Bounds.Center()
+				if v.tt.Image().RGBAAt(int(pos.X), int(pos.Y)) == ink {
+					return ""
+				}
+			}
+			return "drew the sent picture above the message"
+		})
+	}
+	checkPicture(d.view)
+	other := again()
+	other.until(title)
+	if err := other.tt.Click(title); err != nil {
+		t.Fatal(err)
+	}
+	other.until("They match.")
+	checkPicture(other)
+	other.app.Close()
 
 	d.under("lease.txt", "Fork from here")
-	const title = "请核对Image 1和File 2的金额。"
 	d.opened(title + " (fork)")
 	d.deletes(title)
 	d.tt.Key(0, ui.KeyEnter)

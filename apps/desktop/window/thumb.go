@@ -57,13 +57,13 @@ type thumbs struct {
 	// made holds the pictures by the key of their file, order those keys from
 	// the oldest, which goes first, and slots a place for each picture that is
 	// being made.
-	made  map[string]*ui.Signal[ui.ImageSource]
+	made  map[string]*thumbnail
 	order []string
 	slots chan struct{}
 }
 
 func newThumbs(ctx context.Context, preview previewer, post func(fn func())) thumbs {
-	return thumbs{ctx: ctx, preview: preview, post: post, made: map[string]*ui.Signal[ui.ImageSource]{}, slots: make(chan struct{}, thumbsAtOnce)}
+	return thumbs{ctx: ctx, preview: preview, post: post, made: map[string]*thumbnail{}, slots: make(chan struct{}, thumbsAtOnce)}
 }
 
 // pictured reports whether a picture can be made of a file.
@@ -71,13 +71,26 @@ func (t *thumbs) pictured(f handed) bool {
 	return f.Path == "" || contract.IsImage(f.Path) || (t.preview != nil && slices.Contains(previewEndings, strings.ToLower(filepath.Ext(f.Path))))
 }
 
-// of returns the picture of a file, which is nil until it is made, and
-// stays nil when it cannot be.
+// A thumbnail survives the transition from a pasted image to a saved file.
+// Loading and failure are distinct so a failed read can be retried in place.
+type thumbnail struct {
+	source *ui.Signal[ui.ImageSource]
+	failed *ui.Signal[bool]
+}
+
+func newThumbnail(src ui.ImageSource) *thumbnail {
+	return &thumbnail{source: ui.NewSignalFunc(src, nil), failed: ui.NewSignal(false)}
+}
+
 func (t *thumbs) of(f handed) *ui.Signal[ui.ImageSource] {
+	return t.picture(f).source
+}
+
+func (t *thumbs) picture(f handed) *thumbnail {
 	if held, ok := t.made[f.key]; ok {
 		return held
 	}
-	picture := ui.NewSignalFunc(ui.ImageSource(nil), nil)
+	picture := newThumbnail(nil)
 	if !t.pictured(f) {
 		return picture
 	}
@@ -87,16 +100,24 @@ func (t *thumbs) of(f handed) *ui.Signal[ui.ImageSource] {
 		t.order = t.order[1:]
 	}
 	t.made[f.key], t.order = picture, append(t.order, f.key)
+	t.load(f, picture)
+	return picture
+}
+
+// load keeps a usable picture visible throughout a retry.
+func (t *thumbs) load(f handed, picture *thumbnail) {
+	picture.failed.Set(false)
 	go func() {
 		t.slots <- struct{}{}
 		img, err := makeThumb(t.ctx, f, t.preview)
 		<-t.slots
 		if err != nil {
+			t.post(func() { picture.failed.Set(true) })
 			return
 		}
-		t.post(func() { picture.Set(ui.NewBitmap(img)) })
+		src := ui.NewBitmap(img)
+		t.post(func() { picture.source.Set(src) })
 	}()
-	return picture
 }
 
 // rename keeps a picture under another key, when there is none under it yet.

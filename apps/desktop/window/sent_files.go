@@ -2,6 +2,7 @@ package window
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -10,6 +11,12 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+)
+
+// The fallback leaves room for a filename and the reload action.
+const (
+	reloadWidth  = 180
+	reloadHeight = 80
 )
 
 // handedOf are the files of a message that was sent.
@@ -21,65 +28,124 @@ func handedOf(it *timeline.Item) []handed {
 	return out
 }
 
-// sentFiles builds the files of a message over its text.
-func (h *handing) sentFiles(files []handed) {
+// sentWords is shared by the bubble and Find so hidden attachment marks
+// cannot turn into search results.
+func sentWords(it *timeline.Item) string {
+	text := it.Text
+	for _, f := range it.Files {
+		rest, ok := strings.CutPrefix(text, f.Mark())
+		if !ok {
+			break
+		}
+		text = strings.TrimLeft(rest, " \t\n\r")
+	}
+	return text
+}
+
+// sentContents separates the leading marks from the sentence for display
+// only. A mark inside a code block is literal text, so its file still needs
+// an opening action above the message.
+func sentContents(it *timeline.Item, files []handed) (*timeline.Item, []handed) {
+	if len(files) == 0 {
+		return it, nil
+	}
+	body := *it
+	body.Text = sentWords(it)
+	if strings.TrimSpace(body.Text) == "" {
+		body.Text = ""
+		return &body, files
+	}
+	var shown []handed
+	var refs []reference
+	if strings.Contains(body.Text, "[") {
+		refs = known{files: it.Files}.references(body.Text)
+	}
+	for _, f := range files {
+		if f.Kind() == contract.AttachedImage || !slices.ContainsFunc(refs, func(r reference) bool { return r.file.Label == f.Label }) {
+			shown = append(shown, f)
+		}
+	}
+	return &body, shown
+}
+
+// sentFiles keeps the pictures above the sentence, in attachment order.
+func (h *handing) sentFiles(files []handed, viewport ui.Reader[ui.Size]) {
 	if len(files) == 0 {
 		return
 	}
-	ui.Row().Label("Attached files").Style(s.Wrap(true), s.Justify(s.End), s.Align(s.End), s.Gap(tileGap), s.MaxWidth(bubbleWidth), s.Padding(0, 0, gapTight, 0)).Children(func() {
+	available := ui.NewMemo(func() float32 {
+		width := viewport.Get().Width
+		if width <= 2*dockPad {
+			return bubbleWidth
+		}
+		return min(bubbleWidth, width-2*dockPad)
+	})
+	ui.Row().Label("Attached files").Style(s.Wrap(true), s.Justify(s.End), s.Align(s.End), s.Gap(gapLoose), s.MaxWidth(available.Get), s.Padding(0, 0, gapTight, 0)).Children(func() {
 		for _, f := range files {
-			h.sentFile(f)
+			if f.Kind() == contract.AttachedImage {
+				h.shot(f, available.Get)
+			} else {
+				h.fileLine(f)
+			}
 		}
 	})
 }
 
-// sentFile builds one file of a message: an image in its own shape, a
-// document as its first page, and any other file as a line.
-func (h *handing) sentFile(f handed) {
+// shot uses the stored dimensions before the picture is ready. The bitmap
+// supplies them when an older message has no dimensions.
+func (h *handing) shot(f handed, available func() float32) {
+	picture := h.thumbs.picture(f)
 	height := float32(shotHeight)
 	if f.alone {
 		height = shotAlone
 	}
-	switch {
-	case !h.thumbs.pictured(f):
-		h.fileLine(f)
-	case f.Kind() == contract.AttachedImage:
-		h.shot(f, height*shapeOf(f.Note), height, fileBadge)
-	default:
-		h.shot(f, shotHeight*pageShape, shotHeight, pageFoot)
-	}
-}
-
-// shot builds the picture of a sent file, with what over lays on it. Its size
-// is known from the message, so nothing moves as the picture arrives.
-func (h *handing) shot(f handed, width, height float32, over func(handed)) {
-	picture := h.thumbs.of(f)
-	h.opens(f).Key("shot-"+f.Label).Style(s.Width(min(width, bubbleWidth)), s.Height(height), s.Radius(radiusShot), s.Background(colors.fill)).Children(func() {
-		ui.Show(func() bool { return picture.Get() != nil }, func() { pictureOf(picture, radiusShot) })
-		over(f)
+	ratio := shapeOf(f.Note)
+	unavailable := func() bool { return picture.failed.Get() && picture.source.Get() == nil }
+	ui.Box().Key("shot-"+f.Label).Style(s.Dynamic(func() s.Attr {
+		shape := ratio
+		if src, ok := picture.source.Get().(*ui.Bitmap); ok {
+			w, h := src.Size()
+			shape = float32(w) / float32(h)
+		}
+		width := min(height*shape, available())
+		if unavailable() {
+			return s.Of(s.Width(min(available(), reloadWidth)), s.Height(reloadHeight))
+		}
+		return s.Of(s.Width(width), s.Height(width/shape))
+	}), s.MaxWidth(s.Fill), s.Radius(radiusShot), s.Overflow(s.Clip), s.Background(colors.fill)).Children(func() {
+		ui.Show(unavailable, func() {
+			ui.Column().Style(filling, s.Align(s.Center), s.Justify(s.Center), s.Padding(gapTight)).Children(func() {
+				ui.Text(f.displayName()).Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.MaxWidth(s.Fill), s.SingleLine(true)).TruncateMiddle()
+				textButton("reload-"+f.Label, "Reload", nil, nil).OnClick(func() { h.thumbs.load(f, picture) })
+			})
+		}, func() {
+			h.opens(f).Style(filling, s.Radius(radiusShot)).Children(func() {
+				ui.Show(func() bool { return picture.source.Get() != nil }, func() {
+					pictureOf(picture.source, radiusShot)
+				}, func() {
+					shown := ui.NewAnimated(0, ui.Animation{Duration: fadeTime, Delay: nameWait, NonMotion: true})
+					shown.Set(1)
+					ui.Row().Style(filling, s.Justify(s.Center), s.Padding(gapTight), ui.LiveOpacity(shown)).Children(func() {
+						label(f.displayName()).Style(s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
+					})
+				})
+			})
+		})
 	})
 }
 
-// pageFoot puts a document's name at the foot of its first page.
-func pageFoot(f handed) {
-	ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Bottom(0), s.Width(s.Fill), s.Height(pageName),
-		s.Padding(0, gapLoose), s.Gap(tileInset), s.Background(paper), s.TextColor(paperText)).Children(func() {
-		fileNumber(f)
-		ui.Text(f.name()).Style(s.FontSize(sizeBadge), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-	})
+// pictureOf shows the whole picture in its rounded frame.
+func pictureOf(src *ui.Signal[ui.ImageSource], radius float32) {
+	ui.Image(src).Fit(ui.Contain).Style(filling)
+	ui.Box().Style(filling, s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: colors.line2, Inset: true}))
 }
 
-// fileLine builds a sent file with no picture: its icon, its name and its
-// size.
+// fileLine keeps a name available when there is no sentence to carry it.
 func (h *handing) fileLine(f handed) {
-	h.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight+gapLoose), s.Padding(0, blockPad), s.Radius(radiusShot), s.Background(colors.fill2), s.MaxWidth(bubbleWidth)).Children(func() {
-		ui.Row().Style(s.Gap(gapLoose), s.MinWidth(0), s.TextColor(colors.text2)).Children(func() {
-			fileIcon(f)
-			fileNumber(f)
-			ui.Text(f.name()).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.MinWidth(0))
-			if _, size, ok := strings.Cut(f.Note, ", "); ok {
-				ui.Text(size).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true), s.NoShrink(true))
-			}
+	h.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight), s.MaxWidth(bubbleWidth)).Children(func() {
+		ui.Row().Style(s.Gap(gapTight), s.MinWidth(0)).Children(func() {
+			iconIn(referenceIcon(f), referenceInk, iconSize)
+			ui.Text(f.displayName()).Style(s.FontSize(sizeBody), s.TextColor(referenceInk), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 		})
 	})
 }
@@ -96,5 +162,5 @@ func shapeOf(note string) float32 {
 	}
 	width, _ := strconv.Atoi(m[1])
 	height, _ := strconv.Atoi(m[2])
-	return min(max(float32(width)/float32(max(1, height)), shotNarrow), shotWide)
+	return float32(max(1, width)) / float32(max(1, height))
 }

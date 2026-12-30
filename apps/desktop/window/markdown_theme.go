@@ -10,13 +10,20 @@ import (
 // the Markdown theme reads as "use the default border".
 var noBorder = s.RGBA(1, 1, 1, 0)
 
+// referenceInk is the color of a file and of an address that a message names, with
+// its icon, and referenceInkOver that of the one under the pointer.
+var (
+	referenceInk     = s.LightDark(s.Hex("#406584"), s.Hex("#9ebcd8"))
+	referenceInkOver = s.LightDark(s.Hex("#24435d"), s.Hex("#cfe0f0"))
+)
+
 // markdownTheme is the look of a reply's Markdown. Its colors are pairs,
 // which follow the window's appearance as they paint; the size of its text
 // is set by each reply, as the person chose it.
 func markdownTheme() *markdown.Theme {
 	t := markdown.DefaultTheme(lightTheme)
 	t.LineHeight = lineHeight
-	t.Text, t.Muted, t.Link, t.Strong = colors.text, colors.muted, colors.text, colors.text
+	t.Text, t.Muted, t.Link, t.Strong = colors.text, colors.muted, referenceInk, colors.text
 	t.CodeFont, t.Code, t.CodeBackground = "monospace", colors.text, colors.fill
 	t.CodeBlockBackground, t.CodeBlockBorder, t.CodeBlockRadius = colors.fill, noBorder, radiusBlock
 	t.Rule, t.QuoteBar, t.QuoteText = colors.line, colors.line2, colors.text2

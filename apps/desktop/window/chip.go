@@ -125,7 +125,7 @@ const (
 // and the solid one for the file under the pointer.
 func (h *handing) draftChips() []ui.TextRange {
 	var out []ui.TextRange
-	for _, c := range chipsIn(h.draft.Get(), h.files.Get()) {
+	for _, c := range chipsIn(h.draft.words.Get(), h.files.Get()) {
 		box := ui.TextRange{Start: c.left, End: c.right, Background: colors.fill2, Radius: chipRadius, PaddingX: chipPad}
 		if h.lit.Get() == c.file.Label {
 			box.Background, box.Color = colors.solid, colors.onSolid
@@ -135,35 +135,57 @@ func (h *handing) draftChips() []ui.TextRange {
 	return out
 }
 
-// onlyMarks reports whether a message says nothing but the marks of files.
-func onlyMarks(text string) bool {
-	return strings.TrimSpace(contract.AttachmentMark.ReplaceAllString(text, "")) == ""
+// bubbleText builds the words of the person's message, with a reference for each
+// file and address it names.
+func (h *handing) bubbleText(v *streamView, it *timeline.Item, files []handed) ui.Element {
+	seen := ui.Untrack(func() known { return h.knownAt(v.cv, it) })
+	labels := byLabel(files)
+	type look struct {
+		folder  string
+		finding bool
+	}
+	return ui.Column().Selectable().CopyData(copyWords).Children(func() {
+		ui.RichText(func() {
+			ui.DynamicOn(func() look { return look{h.folderNow(seen, v.cv), v.finding()} }, func(now look) {
+				seen.folder = now.folder
+				refs := seen.references(it.Text)
+				names := shownNames(refs)
+				if now.finding {
+					names = namesInSearch(refs, it.Text, labels)
+				}
+				h.bubbleRuns(v, it, labels, refs, names)
+			})
+		}).Style(chipFont)
+	})
 }
 
-// bubbleText builds the words of the person's message. The chip of one of its
-// files opens the file.
-func (h *handing) bubbleText(v *streamView, it *timeline.Item, files []handed) ui.Element {
-	if len(files) == 0 {
-		return ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), it.ID, "", it.Text) }).Selectable()
-	}
-	labels := byLabel(files)
-	text := written(it.Text, labels)
-	runes := []rune(text)
-	words := func(from, to int) {
-		ui.Spans(func() []ui.Span {
-			return foundSpans(v.spot.Get(), it.ID, string(runes[:from]), string(runes[from:to]))
-		})
-	}
-	return ui.RichText(func() {
-		at := 0
-		for _, c := range chipsIn(text, labels) {
-			words(at, c.left)
-			ui.Text(string(runes[c.left:c.right])).Style(s.Background(colors.fill2), s.Radius(chipRadius), s.Padding(1, chipPad), s.TextColor(colors.text)).
-				OnClick(func() { h.opener.openFile(c.file.Path) })
-			at = c.right
+// While searching, expose the path or mark the match was counted in.
+func namesInSearch(refs []reference, text string, labels map[string]handed) []string {
+	names := make([]string, len(refs))
+	for i, r := range refs {
+		name := written(text[r.start:r.end], labels)
+		if chip := chipForm.FindStringSubmatch(name); chip != nil {
+			name = chip[chipKind] + chipGlue + chip[chipNumber]
 		}
-		words(at, len(runes))
-	}).Style(chipFont).Selectable()
+		names[i] = name
+	}
+	return names
+}
+
+func (h *handing) bubbleRuns(v *streamView, it *timeline.Item, labels map[string]handed, refs []reference, names []string) {
+	read := func(from, to int) string { return written(it.Text[from:to], labels) }
+	words := func(from, to int) {
+		if from < to {
+			ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), it.ID, read(0, from), read(from, to)) })
+		}
+	}
+	at := 0
+	for i, r := range refs {
+		words(at, r.start)
+		h.bubbleReference(v, it.ID, read(0, r.start), names[i], r)
+		at = r.end
+	}
+	words(at, len(it.Text))
 }
 
 // byLabel is files by their labels.

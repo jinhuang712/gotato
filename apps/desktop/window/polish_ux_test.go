@@ -55,8 +55,8 @@ func TestHandingSentScopedBySessionAndFIFO(t *testing.T) {
 func TestHandingOutOfOrderArrivalWithdrawalAndDropPreservesThumbnails(t *testing.T) {
 	th := newThumbs(t.Context(), nil, func(fn func()) { fn() })
 	h := newHanding(newDraft(), nil, &th, nil)
-	seedThumb := func(key string) *ui.Signal[ui.ImageSource] {
-		sig := ui.NewSignal[ui.ImageSource](nil)
+	seedThumb := func(key string) *thumbnail {
+		sig := newThumbnail(nil)
 		th.made[key] = sig
 		th.order = append(th.order, key)
 		return sig

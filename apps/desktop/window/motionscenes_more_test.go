@@ -140,7 +140,7 @@ func attachFadeScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 		roll(6)
 		r.pump("the picture is made", func() bool {
 			held := r.app.thumbs.made
-			return len(held) > 0 && !slices.ContainsFunc(slices.Collect(maps.Values(held)), func(p *ui.Signal[ui.ImageSource]) bool { return p.Peek() == nil })
+			return len(held) > 0 && !slices.ContainsFunc(slices.Collect(maps.Values(held)), func(p *thumbnail) bool { return p.source.Peek() == nil })
 		})
 		roll(40)
 	}

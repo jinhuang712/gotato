@@ -96,6 +96,7 @@ func runWindow(session string) error {
 }
 
 func desktopConfig(home string, conn client.ConnectConfig, win **mygo.Window, app **window.App, show func()) window.Config {
+	reveal := func(path string) { mygo.Shell.ShowItemInFolder(path) }
 	cfg := window.Config{
 		Home:       home,
 		SetRunning: prepareDockMotion(),
@@ -106,9 +107,11 @@ func desktopConfig(home string, conn client.ConnectConfig, win **mygo.Window, ap
 		PickFiles:  func(from string) []string { return pickFiles(*win, from) },
 		Preview:    preview,
 		PrefsPath:  filepath.Join(local.DirsOf(home).Data, prefsFile),
-		OpenPath:   func(path string) { openPath(*win, *app, home, path) },
-		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
-		SaveFile:   func(name string, data []byte) { saveFile(*win, *app, home, name, data) },
+		OpenPath: func(path string) {
+			openPath(home, path, func(msg string) { reportWindowProblem(*win, *app, msg) }, func() { (*win).Update(func() { reveal(path) }) })
+		},
+		Reveal:   reveal,
+		SaveFile: func(name string, data []byte) { saveFile(*win, *app, home, name, data) },
 	}
 	daemon, err := client.Connect(context.Background(), conn)
 	if err != nil {
@@ -172,37 +175,41 @@ func saveFile(win *mygo.Window, app *window.App, home, name string, data []byte)
 	}
 }
 
-// openPath opens a file or a folder in the app the system picks for it. The
-// key file is made, empty, when it is missing, so the person can write the
-// key in it.
-func openPath(win *mygo.Window, app *window.App, home, path string) {
+// openPath opens a file or a folder in the app the system picks for it, and
+// reveals one that no app opens. The key file is made, empty, when it is missing,
+// so the person can write the key in it. problem is told what could not be done.
+func openPath(home, path string, problem func(msg string), reveal func()) {
 	if key := filepath.Join(local.DirsOf(home).Global, keyFile); path == key {
 		if _, err := os.Stat(key); errors.Is(err, os.ErrNotExist) {
 			if err := os.MkdirAll(filepath.Dir(key), keyDirMode); err != nil {
-				reportWindowProblem(win, app, "Could not create key directory: "+err.Error())
+				problem("Could not create key directory: " + err.Error())
 				return
 			}
 			if f, err := os.OpenFile(key, os.O_CREATE|os.O_WRONLY, keyFileMode); err == nil {
 				_ = f.Close()
 			} else {
-				reportWindowProblem(win, app, "Could not create key file: "+err.Error())
+				problem("Could not create key file: " + err.Error())
 				return
 			}
 		}
 	}
-	start(win, app, path, "open", path)
+	start(func(err error) {
+		problem("Could not open " + filepath.Base(path) + ": " + err.Error())
+		reveal()
+	}, "open", path)
 }
 
-// start runs a command and reports launch or exit failures to the window.
-func start(win *mygo.Window, app *window.App, target, name string, args ...string) {
+// start runs a command, and gives failed why it did not launch or did not exit
+// well, from another goroutine when it exits.
+func start(failed func(err error), name string, args ...string) {
 	cmd := exec.Command(name, args...)
 	if err := cmd.Start(); err != nil {
-		reportWindowProblem(win, app, "Could not open "+filepath.Base(target)+": "+err.Error())
+		failed(err)
 		return
 	}
 	go func() {
 		if err := cmd.Wait(); err != nil {
-			reportWindowProblem(win, app, "Could not open "+filepath.Base(target)+": "+err.Error())
+			failed(err)
 		}
 	}()
 }

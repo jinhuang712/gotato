@@ -173,9 +173,15 @@ func openWindow(t *testing.T, c *client.Client, d desk) *view {
 	return v
 }
 
+// The text of a line includes its icon and word joiner. Its accessible
+// name already omits the icon, leaving just the joiner.
+func sentence(text string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(text, "\ufffc\u2060", ""), "\u2060", "")
+}
+
 // shows reports whether any text on screen holds want.
 func (v *view) shows(want string) bool {
-	return strings.Contains(strings.Join(v.tt.Texts(), "\n"), want)
+	return strings.Contains(sentence(strings.Join(v.tt.Texts(), "\n")), want)
 }
 
 // until runs what the window posted, on this goroutine as the window would

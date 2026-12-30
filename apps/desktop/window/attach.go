@@ -3,6 +3,7 @@ package window
 import (
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
@@ -40,12 +41,23 @@ func (h *handing) handPaths(paths []string) {
 	h.hand(files)
 }
 
-// hand puts the chips of files where the caret is, each with the next number of
-// the conversation.
+// hand keeps attachments in the strip. An insertion in existing words
+// also leaves marks at the caret, so the sentence can refer to each file.
 func (h *handing) hand(files []newFile) {
 	if len(files) == 0 || h.draft.field == nil {
 		return
 	}
+	marks := h.markFiles(files)
+	if h.draft.words.Peek() == "" {
+		h.draft.addToTray(marks)
+		return
+	}
+	h.draft.insert(func(before, after []rune) string { return spaced(marks, before, after) })
+	h.draft.focus()
+}
+
+// markFiles gives the files their numbers and returns their marks in order.
+func (h *handing) markFiles(files []newFile) string {
 	known, next := maps.Clone(h.files.Peek()), h.lastNumber()
 	chips := make([]string, len(files))
 	for i, f := range files {
@@ -55,8 +67,45 @@ func (h *handing) hand(files []newFile) {
 		known[file.Label], chips[i] = file, file.chip()
 	}
 	h.files.Set(known)
-	h.draft.insert(func(before, after []rune) string { return spaced(strings.Join(chips, " "), before, after) })
-	h.draft.focus()
+	return strings.Join(chips, " ")
+}
+
+func (d *draft) addToTray(marks string) {
+	if head := d.tray.Peek().marks; head != "" {
+		marks = head + " " + marks
+	}
+	d.tray.Set(attachmentTray{marks: marks})
+	d.focus()
+}
+
+// addToFollowUp appends to the draft without replacing a selection. A
+// second request for the same file brings its control into view.
+func (a *App) addToFollowUp(f handed) {
+	h := &a.handing
+	// [DATA-LOSS] replacing marked text would discard the input method's candidate.
+	if h.draft.composing() {
+		a.problem.Set("Finish typing the current word before attaching a file.")
+		return
+	}
+	for _, file := range namedIn(h.draft.Peek(), h.files.Peek()) {
+		if file.Path != "" && filepath.Clean(file.Path) == filepath.Clean(f.Path) {
+			tile := h.tiles[file.Label]
+			tile.Focus()
+			tile.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+			return
+		}
+	}
+	info, err := os.Stat(f.Path)
+	if err != nil {
+		a.problem.Set(sentence("Could not find " + f.displayName()))
+		return
+	}
+	// [SECURITY] a named pipe or device cannot be handed over as an ordinary file.
+	if !info.Mode().IsRegular() && !info.IsDir() {
+		a.problem.Set("Could not attach " + f.displayName())
+		return
+	}
+	h.draft.addToTray(h.markFiles([]newFile{{kind: kindOf(f.Path), path: f.Path}}))
 }
 
 // spaced is chips with the spaces that part them from the text before and
@@ -133,19 +182,42 @@ func (h *handing) adopt(text string, files []contract.Attachment) string {
 	return written(text, named)
 }
 
+// removeFromTray keeps the last removal available to Undo.
+func (h *handing) removeFromTray(label string) {
+	tray := h.draft.tray.Peek()
+	var kept []string
+	removed := false
+	for _, c := range chipsIn(tray.marks, h.files.Peek()) {
+		if c.file.Label == label {
+			removed = true
+		} else {
+			kept = append(kept, c.file.chip())
+		}
+	}
+	if removed {
+		h.draft.tray.Set(attachmentTray{marks: strings.Join(kept, " "), removed: tray.marks})
+	}
+
+}
+
 // unhand takes a file out of the draft: each of its chips, with the space
 // that would be left over. The caret stays beside the words it was at.
 func (h *handing) unhand(label string) {
-	_, caret := h.draft.field.TextSelection()
-	for _, c := range slices.Backward(chipsIn(h.draft.Peek(), h.files.Peek())) {
+	h.removeFromTray(label)
+	start, caret := h.draft.field.TextSelection()
+	for _, c := range slices.Backward(chipsIn(h.draft.words.Peek(), h.files.Peek())) {
 		if c.file.Label != label {
 			continue
 		}
-		if cut := h.cutChip(c); caret > c.start {
+		cut := h.cutChip(c)
+		if start > c.start {
+			start = max(c.start, start-cut)
+		}
+		if caret > c.start {
 			caret = max(c.start, caret-cut)
 		}
 	}
-	h.draft.field.SetTextSelection(caret, caret)
+	h.draft.field.SetTextSelection(start, caret)
 	h.draft.focus()
 }
 

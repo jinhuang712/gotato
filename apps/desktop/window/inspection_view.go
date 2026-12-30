@@ -37,21 +37,20 @@ type chartView interface {
 // button of the header that opens the notes.
 type withNotes interface{ notesButton() }
 
-// withPreview is a chartView that a preview can take the place of. heading
-// builds the way back in place of the title while it does, and previewButton
-// the way there.
+// withPreview is a page with a custom heading and preview controls.
 type withPreview interface {
 	heading(title func())
 	previewButton()
 }
 
 // cardPage is what a click on a card opens: its title when that is another one
-// than the card's, whether the header offers the report of the Context, and the
-// view.
+// than the card's, whether the header offers the report of the Context, whether it
+// is a file and so has no card to go back to, and the view.
 type cardPage struct {
 	title   string
 	icon    *ui.SVG
 	reports bool
+	file    bool
 	view    func(a *App, cv *conversation, item string) chartView
 }
 
@@ -82,12 +81,12 @@ func listPage(build func(), look ...s.Attr) plainPage {
 	}
 }
 
-// inspectionView builds an expanded card over the conversation and the
+// inspectionView builds an expanded card or a file over the conversation and the
 // Overview. The conversation stays mounted underneath, retaining its draft,
 // selection and scroll position.
 func (a *App) inspectionView(target inspectionTarget) {
 	cv := a.convs.currentPeek()
-	page := pageOf(target.card)
+	page := target.page()
 	view := page.view(a, cv, target.item)
 	a.prefs.keys[shortcutEscape].bind(func() {
 		if !view.dismiss() {
@@ -113,15 +112,15 @@ func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) 
 		}
 		return s.Padding(0, inspectionPad/2, 0, left)
 	})).Children(func() {
-		previewed, ok := view.(withPreview)
+		preview, ok := view.(withPreview)
 		if ok {
-			previewed.heading(title)
+			preview.heading(title)
 		} else {
 			title()
 		}
 		ui.Spacer()
 		if ok {
-			previewed.previewButton()
+			preview.previewButton()
 		}
 		if noted, ok := view.(withNotes); ok {
 			noted.notesButton()
@@ -129,8 +128,15 @@ func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) 
 		if page.reports {
 			iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { a.copyReport(c, cv) })
 		}
-		iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.panes.close)
+		page.closeButton().OnClick(a.panes.close)
 	})
+}
+
+func (page cardPage) closeButton() ui.Element {
+	if page.file {
+		return iconButton("close-preview", iconClose, "Close preview")
+	}
+	return iconButton("collapse-context", iconCollapse, "Collapse to card")
 }
 
 // inspectionTitle names the page, and the conversation beside it.

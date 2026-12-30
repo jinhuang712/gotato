@@ -10,6 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 )
 
 // feed is what one follow of a conversation read and the UI thread has not
@@ -122,12 +123,34 @@ func (cv *conversation) drain(f *feed) {
 	cv.read.Set(true)
 }
 
+// foldEvents remembers the original folder. Timeline marks only subsequent
+// changes on the messages, and the sidebar lists today's folder.
+func (cv *conversation) foldEvents(state *timeline.State, events []core.Event) {
+	for _, e := range events {
+		if notice, ok := e.(core.NoticeCommitted); ok && cv.firstFolder == nil {
+			cv.noteFolder(notice)
+		}
+		state.Apply(e)
+	}
+}
+
+func (cv *conversation) noteFolder(e core.NoticeCommitted) {
+	if e.Message.Notice == nil || e.Message.Notice.Kind != contract.LetterWorkspaceContext {
+		return
+	}
+	for fact := range wording.Facts(e.Message) {
+		if fact.Place != nil {
+			cv.firstFolder = &fact.Place.Folder
+			return
+		}
+	}
+}
+
 // startOver shows a history that was read anew, from its first Event.
 func (cv *conversation) startOver(history []core.Event) {
 	state := cv.freshTimeline()
-	for _, e := range history {
-		state.Apply(e)
-	}
+	cv.firstFolder = nil
+	cv.foldEvents(state, history)
 	state.PutAwayPast()
 	cv.sends.heard(history)
 	cv.trackQueuedMessages(history)
@@ -141,9 +164,7 @@ func (cv *conversation) startOver(history []core.Event) {
 // goOn shows what happened since.
 func (cv *conversation) goOn(events []core.Event) {
 	state := cv.live.Peek()
-	for _, e := range events {
-		state.Apply(e)
-	}
+	cv.foldEvents(state, events)
 	cv.sends.heard(events)
 	cv.trackQueuedMessages(events)
 	if ran := cv.happened(events); ran || state.Run().Running {

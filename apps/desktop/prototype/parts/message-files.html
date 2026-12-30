@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Files in messages and drafts · Gotato</title>
+<style>body{max-width:688px;margin:24px auto;padding:0 12px}section+section{margin-top:32px!important}</style>
+<div id="gt-draftref" class="viz-dotted-background">
+<style>
+#gt-draftref{container-type:inline-size;--g-paper:light-dark(#fff,#1e1e1f);--g-ink:light-dark(#1a1a1b,#ededed);--g-quiet:light-dark(#66676c,#b6b6bc);--g-panel:light-dark(#f5f5f5,#2b2b2c);--g-raised:light-dark(#fff,#2a2a2c);--g-strong:light-dark(#ebebec,#343436);--g-stroke:light-dark(#dedee1,#474748);--g-low:light-dark(#fafafa,#222223);--g-link:light-dark(#496984,#9ebcd8);--g-shadow:light-dark(#16161512,#0003)}
+#gt-draftref .gt-stage{font:14px/1.68 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;color:var(--g-ink);max-width:720px;margin:auto;--g-size:14px;--g-radius:6px}
+#gt-draftref .gt-stage *{box-sizing:border-box}
+#gt-draftref .gt-stage button{appearance:none;color:inherit;font:inherit;min-height:0;min-width:0;border:0;box-shadow:none;margin:0;letter-spacing:normal;line-height:inherit;padding:0;background:transparent;text-align:inherit}
+#gt-draftref .gt-stage p{margin:0}
+#gt-draftref .gt-response{margin:20px 0 0}
+#gt-draftref .gt-stage svg{flex:none;display:inline-block;vertical-align:-2px;width:1.02em;height:1.02em;stroke-width:1.65;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#gt-draftref .gt-stage .gt-proof{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0 12px;max-width:540px}
+#gt-draftref .gt-proof button{display:block;text-align:left}
+#gt-draftref .gt-note{color:var(--g-quiet);display:flex;align-items:center;gap:4px;font-size:12px;margin-top:4px}
+#gt-draftref .gt-compose{background:var(--g-raised);border:1px solid var(--g-stroke);border-radius:15px;padding:11px 14px;box-shadow:0 4px 16px var(--g-shadow);line-height:2}
+#gt-draftref .gt-caret{display:inline-block;width:1.5px;height:1.1em;background:var(--g-ink);vertical-align:-2px;margin-left:2px}
+#gt-draftref .gt-reader{display:flex;flex-direction:column;flex:1;gap:16px}
+#gt-draftref .gt-stage [hidden]{display:none!important}
+#gt-draftref .gt-readerhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--g-stroke);padding-bottom:10px}
+#gt-draftref .gt-readerhead b{font-size:15px;flex:1}
+#gt-draftref .gt-readerhead button,#gt-draftref .gt-acts button{display:flex;gap:4px;align-items:center;font-size:13px;min-height:32px;padding:0 8px;border-radius:7px;background:var(--g-panel)}
+#gt-draftref .gt-acts{display:flex;gap:8px;flex-wrap:wrap}
+#gt-draftref .gt-reader small{color:var(--g-quiet);font-size:12px}
+#gt-draftref .gt-reader h3{margin:0;font-size:21px;font-weight:600;color:var(--g-ink)}
+#gt-draftref .gt-reader pre{background:var(--g-panel);font:13px/1.8 ui-monospace,monospace;white-space:pre-wrap;color:var(--g-ink);border-radius:8px;padding:14px;overflow-wrap:anywhere}
+#gt-draftref .gt-reader code{color:var(--g-ink);font:inherit;background:none}
+#gt-draftref .gt-ann{font-size:12px;color:var(--g-quiet);margin:5px 0}
+@container (max-width:520px){
+#gt-draftref .gt-compose{padding:9px 10px}
+#gt-draftref .gt-stage .gt-proof{gap:6px}
+#gt-draftref .gt-note{font-size:11px}
+#gt-draftref .gt-stage .gt-response{margin-top:15px}
+}
+@container (max-width:370px){
+#gt-draftref .gt-proof .gt-note svg{display:none}
+}
+@media(pointer:coarse){
+}
+#gt-draftref .gt-b .gt-response{margin-top:20px}
+#gt-draftref .gt-b .gt-main,#gt-draftref .gt-b .gt-reader{grid-area:1/1;min-width:0}
+#gt-draftref .gt-b .gt-proof{gap:12px;margin:14px 0 0}
+#gt-draftref .gt-b .gt-note{margin-top:6px;font-size:12px;line-height:1.5}
+#gt-draftref .gt-b .gt-readerhead{padding-bottom:8px}
+#gt-draftref .gt-b .gt-readerhead button{margin-left:-8px;background:none}
+#gt-draftref .gt-b .gt-reader{gap:14px}
+#gt-draftref .gt-b .gt-readerhead button:hover{background:var(--g-panel)}
+#gt-draftref .gt-b button{-webkit-tap-highlight-color:transparent}
+#gt-draftref .gt-b button:active{opacity:.65}
+#gt-draftref .gt-b button:focus-visible{outline:2px solid var(--g-link);outline-offset:2px}
+@container (max-width:520px){
+#gt-draftref .gt-b .gt-proof{gap:8px}
+}
+@media(pointer:coarse){
+}
+#gt-draftref .gt-stage{font-weight:400;-webkit-font-smoothing:antialiased;}
+#gt-draftref .gt-b .gt-note{justify-content:center;letter-spacing:.04em}
+@container(max-width:420px){
+}
+#gt-draftref .gt-stage{background:var(--g-paper)}
+#gt-draftref .gt-b .gt-note{margin-top:5px}
+#gt-draftref .gt-frame{
+ display:flex; flex-direction:column; padding:17px 18px 22px;
+ font-size:var(--g-size); line-height:1.9;
+ --reference:light-dark(#3b6281,#a1c3df);
+ --active:light-dark(#1c4265,#d1e8fb);
+}
+#gt-draftref .gt-question{
+ background:var(--g-panel);margin-left:auto;width:fit-content;
+ padding:9px 14px;border-radius:17px;max-width:97%;text-wrap:balance
+}
+#gt-draftref .gt-main,
+#gt-draftref .gt-reader{flex:1}
+#gt-draftref .gt-b .gt-proof{margin:14px 0 16px}
+#gt-draftref .gt-docs{text-wrap:balance}
+#gt-draftref .gt-response strong{white-space:nowrap;font-weight:600}
+#gt-draftref .gt-end{margin-top:24px}
+#gt-draftref .gt-compose{line-height:inherit;padding:12px 13px 10px;box-shadow:0 4px 16px var(--g-shadow)}
+#gt-draftref .draft-items{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:9px}
+#gt-draftref .draft-items:empty{display:none}
+#gt-draftref .draft-file{display:inline-flex;align-items:center;gap:0;border-radius:9px;background:light-dark(#f4f4f5,#3b3b3e);max-width:100%;font-size:13px}
+#gt-draftref .draft-file:hover{background:light-dark(#ebebec,#464649)}
+#gt-draftref .draft-file button{display:flex;align-items:center;gap:6px;font-weight:500;height:33px;border-radius:7px;padding:0 0 0 6px}
+#gt-draftref .draft-file button svg{width:17px;height:17px;color:var(--g-quiet)}
+#gt-draftref .draft-file .remove{width:29px;padding:0;justify-content:center}
+#gt-draftref .draft-file .remove svg{width:13px;height:13px}
+#gt-draftref .draft-file .remove:hover svg{color:var(--g-ink)}
+#gt-draftref .gt-compose textarea{appearance:none;display:block;min-height:28px;field-sizing:content;resize:none;box-sizing:border-box;width:100%;border:none;padding:0 2px;margin:0;color:inherit;font:inherit;line-height:1.75;background:transparent;overflow:hidden}
+#gt-draftref .gt-compose textarea:focus-visible{outline-offset:2px}
+#gt-draftref .gt-stage .gt-ann button{color:var(--reference);margin-left:10px;font-weight:500}
+@media(pointer:coarse){
+ #gt-draftref .draft-file button{height:40px}
+ #gt-draftref .draft-file .remove{width:34px}
+ #gt-draftref .gt-compose textarea{font-size:16px}
+}
+#gt-draftref .gt-stage .ref{
+ display:inline-block;vertical-align:baseline;white-space:nowrap;
+ color:var(--reference);font-weight:500;font-size:inherit;line-height:inherit;
+ background:transparent;border:0;padding:0;text-decoration:none;
+}
+#gt-draftref .ref svg{width:1.02em;height:1.02em;margin-right:.24em;vertical-align:-.145em}
+#gt-draftref .ref[data-format=md] svg{width:1.18em}
+#gt-draftref .gt-stage .ref:is(:hover,:active,:focus-visible){
+ color:var(--active);background:transparent;text-decoration:none
+}
+#gt-draftref .gt-reader button:hover{color:var(--active)}
+#gt-draftref .gt-run{white-space:nowrap}
+@container(max-width:520px){
+ #gt-draftref .gt-frame{padding:12px 10px 19px;line-height:2}
+ #gt-draftref .gt-question{padding:8px 12px;max-width:100%}
+ #gt-draftref .gt-end{margin-top:19px}
+}
+@media(pointer:coarse){
+ #gt-draftref .gt-acts button,#gt-draftref .gt-readerhead button{min-height:44px}
+}
+#gt-draftref .sent-item{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+#gt-draftref .sent-media{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:7px;max-width:min(510px,100%)}
+#gt-draftref .gt-stage .sent-photo{display:block;width:min(258px,100%);border-radius:12px}
+#gt-draftref .sent-media.many .sent-photo{width:min(190px,calc(50% - 4px))}
+#gt-draftref .gt-stage .real-photo{display:block;width:100%;height:auto;aspect-ratio:840/474;object-fit:contain;border-radius:10px}
+#gt-draftref .gt-stage .sent-photo img{border-radius:12px}
+#gt-draftref .gt-stage .sent-photo:hover img,#gt-draftref .gt-proof button:hover img{box-shadow:0 0 0 2px var(--reference)}
+#gt-draftref .gt-stage .draft-file .real-photo{width:38px;height:auto;border-radius:4px}
+#gt-draftref .gt-stage .sent-item .gt-question{max-width:min(510px,100%);white-space:pre-wrap;overflow-wrap:anywhere}
+#gt-draftref .outbox .sent-item{margin-top:20px}
+#gt-draftref .sent-links{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end}
+#gt-draftref .gt-entry{display:flex;align-items:flex-end;gap:9px}
+#gt-draftref .gt-entry textarea{flex:1;min-width:0}
+#gt-draftref .gt-entry .gt-send{display:grid;place-items:center;background:var(--g-ink);color:var(--g-paper);border-radius:50%;width:30px;height:30px;flex:none}
+#gt-draftref .gt-send svg{width:18px;height:18px;stroke-width:2}
+#gt-draftref .gt-send:disabled{opacity:.3}
+#gt-draftref .gt-stage .retry-photo{display:flex;align-items:center;gap:12px;border-radius:9px;background:var(--g-panel);padding:9px 14px;color:var(--reference);font-size:13px}
+@container (max-width:520px){#gt-draftref .gt-stage .sent-photo{width:min(65%,220px)}}
+</style>
+<div aria-label="同一段对话">
+<section class="gt-stage gt-b" aria-label="文件与图片引用"></section>
+</div>
+<script>
+(function(){
+const root=document.getElementById('gt-draftref');
+const icons={
+ html:'<path stroke="none" fill="currentColor" fill-rule="evenodd" d="M2.2 1.5h19.6L20 20.8l-8 2.3-8-2.3Zm4.1 4 .65 7.3h8l-.27 3.03-2.68.76-2.7-.76-.17-1.9H7.02l.32 3.57L12 18.8l4.65-1.3.64-6.86H8.88l-.25-2.97h8.93l.2-2.17Z"/>',
+ md:'<rect x="1.25" y="4.75" width="21.5" height="14.5" rx="2"/><path d="M4.7 15.1V8.8l3.1 3.8 3.1-3.8v6.3M16.9 8.8v6.3m-2.55-2.65 2.55 2.65 2.55-2.65" stroke-width="1.85"/>',
+ url:'<circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4.2" ry="9.4"/><path d="M2.6 12h18.8"/>',
+ img:'<rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 18 6-5 3 3 4-5 6 6"/>',
+ out:'<path d="M6 18 18 6H7m11 0v11"/>',
+ back:'<path d="m10 5-7 7 7 7M3 12h18"/>',
+ close:'<path d="M6 6l12 12M6 18L18 6" stroke-width="2"/>',
+ send:'<path d="M12 20V4M5 11l7-7 7 7"/>'
+};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';
+const docs=[['release.md','md','docs/','6 KB'],['index.html','html','site/','18 KB'],['before.png','img','out/','840 × 474'],['after.png','img','out/','840 × 474'],['report.html','html','out/','12 KB'],['summary.md','md','out/','3 KB']];
+const sources={2:'../assets/winter-before.png',3:'../assets/winter-after.png'};
+const shot=i=>'<img class="real-photo" width="840" height="474" alt="Fieldnotes · Winter release · Dec '+(i===2?'29':'30')+'" src="'+sources[i]+'">';
+const web='<button class="ref gt-url cursor-interaction" data-go="web" data-tooltip="example.org/release" aria-label="在浏览器打开官网">'+icon('url')+'官网</button>';
+for(const view of root.querySelectorAll('.gt-stage')){
+ const key=i=>'data-go="'+i+'" data-tooltip="'+docs[i][2]+docs[i][0]+'" aria-label="查看 '+docs[i][0]+'"';
+ const token=i=>'<button class="ref gt-token cursor-interaction" data-format="'+docs[i][1]+'" '+key(i)+'>'+icon(docs[i][1])+docs[i][0]+'</button>';
+ const art=i=>'<button class="cursor-interaction" '+key(i)+'>'+shot(i)+'<span class="gt-note">'+(i===2?'修改前':'修改后')+'</span></button>';
+ const picture=i=>'<button class="sent-photo cursor-interaction" '+key(i)+'>'+shot(i)+'</button>';
+ const media=ids=>ids.length?'<div class="sent-media'+(ids.length>1?' many':'')+'">'+ids.map(picture).join('')+'</div>':'';
+ view.insertAdjacentHTML('beforeend',
+  '<div class="gt-frame"><div class="gt-main">'+
+  '<div class="sent-item">'+media([2])+'<div class="gt-question">这张 '+token(1)+' 截图里的日期和 '+token(0)+'、'+web+' 一致吗？</div></div>'+
+  '<div class="gt-response"><p>'+token(0)+' 和 '+web+' 都是 <strong>12 月 30 日</strong>，'+token(1)+' 还写着 29 日。</p>'+
+  '<div class="gt-proof">'+art(2)+art(3)+'</div>'+
+  '<p class="gt-docs">完整对比见 <span class="gt-run">'+token(4)+'，</span>改动摘要见 <span class="gt-run">'+token(5)+'。</span></p></div><div class="outbox" aria-live="polite"></div></div>'+
+  '<div class="gt-reader" hidden></div><div class="gt-end"><div class="gt-compose" role="group" aria-label="追问草稿"><div class="draft-items"></div><div class="gt-entry"><textarea rows="1" aria-label="追问内容" placeholder="继续提问">用这张截图更新发布说明。</textarea><button class="gt-send cursor-interaction" data-go="send" aria-label="在示例中发送" data-tooltip="在示例中发送">'+icon('send')+'</button></div></div><div class="gt-ann" role="status" hidden></div></div></div>');
+ const q=s=>view.querySelector(s), reader=q('.gt-reader'),main=q('.gt-main'),draft=q('.draft-items'),ann=q('.gt-ann'),editor=q('textarea');
+ let origin;const attached=[3,0],removed=[];
+ function write(){
+  draft.innerHTML=attached.map(i=>{
+    const thumbnail=docs[i][1]==='img'?shot(i):icon(docs[i][1]);
+    return '<span class="draft-file"><button class="cursor-interaction" '+key(i)+'>'+thumbnail+docs[i][0]+'</button><button class="remove cursor-interaction" data-go="remove-'+i+'" aria-label="移除 '+docs[i][0]+'">'+icon('close')+'</button></span>';
+  }).join('');
+  const add=reader.querySelector('[data-go^="add-"]');
+  if(add)add.textContent=attached.includes(Number(add.dataset.go.slice(4)))?'定位到草稿':'加入追问';
+  updateSend();
+ }
+ function updateSend(){q('.gt-send').disabled=!attached.length&&!editor.value.trim()}
+ editor.addEventListener('input',updateSend);
+ function send(){
+   if(q('.gt-send').disabled)return;
+   if(!reader.hidden)back();
+   const item=document.createElement('div');item.className='sent-item';
+   const images=attached.filter(i=>docs[i][1]==='img'),others=attached.filter(i=>docs[i][1]!=='img');
+   if(images.length){
+     const strip=document.createElement('div');
+     strip.className='sent-media'+(images.length>1?' many':'');
+     for(const i of images){
+       const thumb=draft.querySelector('[data-go="'+i+'"]');
+       thumb.classList.add('sent-photo');
+       strip.appendChild(thumb);
+     }
+     item.appendChild(strip);
+   }
+   if(others.length)item.insertAdjacentHTML('beforeend','<div class="sent-links">'+others.map(token).join('')+'</div>');
+   if(editor.value.trim()){
+     const text=document.createElement('div');text.className='gt-question';text.textContent=editor.value;item.appendChild(text);
+   }
+   q('.outbox').appendChild(item);
+   attached.length=0;removed.length=0;editor.value='';write();showStatus('');editor.focus({preventScroll:true});
+ }
+ view.addEventListener('error',e=>{
+   if(!e.target.matches?.('.sent-photo img'))return;
+   const b=e.target.parentElement,i=Number(b.dataset.go);
+   b.className='retry-photo cursor-interaction';b.dataset.go='retry-'+i;
+   b.setAttribute('aria-label','重新加载 '+docs[i][0]);b.textContent=docs[i][0]+' · 重新加载';
+ },true);
+ write();
+ function showStatus(text){ann.textContent=text;ann.hidden=!text}
+ function back(){
+   main.hidden=false;reader.hidden=true;view.querySelector('.gt-frame').style.removeProperty('min-height');
+   if(origin&&origin.isConnected)origin.focus({preventScroll:true})
+ }
+ function read(i){
+   const [name,kind,dir,info]=docs[i],html=kind==='html',img=kind==='img';
+   const doc=img?shot(i):html?'<pre>'+(i===1?'23  &lt;h1&gt;Winter release&lt;/h1&gt;<br>24  <code>&lt;time&gt;December 29&lt;/time&gt;</code>':'&lt;h1&gt;Release comparison&lt;/h1&gt;<br>&lt;del&gt;December 29&lt;/del&gt;<br><code>&lt;ins&gt;December 30&lt;/ins&gt;</code>')+'</pre>':'<h3>'+(i===0?'Release notes':'Change summary')+'</h3><p>'+(i===0?'The public release is <strong>December 30</strong>.':'Homepage · December 29 → December 30')+'</p>';
+   view.querySelector('.gt-frame').style.minHeight=view.querySelector('.gt-frame').offsetHeight+'px';main.hidden=true;reader.hidden=false;
+   reader.innerHTML='<div class="gt-readerhead"><button data-go="back">'+icon('back')+'返回</button><b>'+name+'</b></div><small>'+dir+name+' · '+info+' · '+(html?'源码':img?'大图':'排版阅读')+'</small>'+doc+'<div class="gt-acts">'+(html?'<button data-go="external-'+i+'">浏览器打开 '+icon('out')+'</button>':'')+'<button data-go="add-'+i+'">'+(attached.includes(i)?'定位到草稿':'加入追问')+'</button></div>';
+   reader.querySelectorAll('button').forEach(b=>b.classList.add('cursor-interaction'));
+   reader.querySelector('button').focus({preventScroll:true})
+ }
+ view.addEventListener('click',e=>{
+   const t=e.target.closest('button[data-go]');if(!t)return;
+   const k=t.dataset.go;showStatus('');
+   if(k==='send'){send();return}
+   if(k.startsWith('retry-')){t.outerHTML=picture(Number(k.slice(6)));return}
+   if(k==='back'){back();return}
+   if(k==='web'||k.startsWith('external-')){
+    showStatus('模拟外开 ↗ '+(k==='web'?'https://example.org/release':k==='external-1'?'site/index.html':'out/report.html'));return
+   }
+   if(k.startsWith('remove-')){
+    const i=Number(k.slice(7)),at=attached.indexOf(i);
+    if(at<0)return;
+    removed.push({i,at});attached.splice(at,1);write();
+    showStatus('已从草稿移除 '+docs[i][0]);
+    ann.insertAdjacentHTML('beforeend','<button class="cursor-interaction" data-go="undo">撤销</button>');
+    editor.focus({preventScroll:true});return
+   }
+   if(k==='undo'){
+     const last=removed.pop();if(!last)return;
+     if(!attached.includes(last.i)) attached.splice(last.at,0,last.i);
+     write();editor.focus({preventScroll:true});return
+   }
+   if(k.startsWith('add-')){
+    const i=Number(k.slice(4));back();if(!attached.includes(i)){attached.push(i);write()}
+    const target=draft.querySelector('[data-go="'+i+'"]');target.focus({preventScroll:true});showStatus(docs[i][0]+' · 已在草稿中');return
+   }
+   if(!reader.hidden)back();origin=t;read(Number(k))
+ });
+ view.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!reader.hidden)back();showStatus('')}});
+}
+})();
+</script>
+</div>
+</html>

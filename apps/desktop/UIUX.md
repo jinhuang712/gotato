@@ -106,12 +106,22 @@ On 2026-12-29 the maintainer asked for a short gap between a question and its an
 | B | 34 pt | 50 pt | Adds space on both sides of the reply. |
 | C | 38 pt | 58 pt | Keep the larger break before a new question. |
 
-**Proof**: 2026-12-13, offscreen in apps/desktop/window: its features verified offscreen (see their proofs); what a lit screen shows is the macOS v0.1.0 release's first run. On 2026-12-29, TestExchangesStandApart checked the spacing after a reply, a stopped Run and the final exchange. Light and dark offscreen snapshots showed the same gaps with the message bar visible.
+On 2026-12-30 the maintainer chose [files in messages and drafts](prototype/parts/message-files.html). The [three layouts](prototype/explorations/message-files.html) compared the same release notes and screenshots.
 
-**Files** (3):
+| Layout | Verdict |
+| --- | --- |
+| A. Text links | Underlines compete with Markdown. |
+| B. References in place | Keep the name in the sentence with a blue-gray icon. Keep sent pictures above the question. |
+| C. Numbered group | Looking up the name interrupts reading. |
+
+**Proof**: 2026-12-13, offscreen in apps/desktop/window: its features verified offscreen (see their proofs); what a lit screen shows is the macOS v0.1.0 release's first run. On 2026-12-29, TestExchangesStandApart checked the spacing after a reply, a stopped Run and the final exchange. Light and dark offscreen snapshots showed the same gaps with the message bar visible. 2026-12-30. Offscreen light and dark windows showed the sent screenshot and local comparisons. TestAReferenceHasNoUnderline, TestADragOverAReferenceSelects, TestTheKeyboardOpensAReference, TestPicturesInListsAndTables and TestReferencesBeforeTheFirstMove checked links and pictures.
+
+**Files** (5):
 
 - [conversation-gaps.html](<prototype/explorations/conversation-gaps.html>) (exploration)
 - [grid-motion.html](<prototype/explorations/grid-motion.html>) (prototype)
+- [message-files.html](<prototype/explorations/message-files.html>) (exploration)
+- [message-files.html](<prototype/parts/message-files.html>) (prototype)
 - [s2-conversation.html](<prototype/screens/s2-conversation.html>) (prototype)
 
 **Delivered by** (1):
@@ -176,12 +186,13 @@ The maintainer chose B for long drafts on 2026-12-20. Open [the selected state](
 | B. Open at the ninth row | Chosen. About three fifths of the pane gives room to write while the last reply stays in view. |
 | C. Fill the conversation pane | Hides the reply a person may need while writing. |
 
-**Proof**: 2026-12-20, offscreen. TestTheComposerGrowsToEightLines, TestDraftSizeIsChosenForOneMessage, TestLongDraftLeavesRoomForTheQueueAndFiles and TestStopStaysPutWhileTyping passed. Inspected empty, eight-row, nine-row and small-window captures in light and dark on MyGo v1.0.0-beta.14.
+**Proof**: 2026-12-20, offscreen. TestTheComposerGrowsToEightLines, TestDraftSizeIsChosenForOneMessage, TestLongDraftLeavesRoomForTheQueueAndFiles and TestStopStaysPutWhileTyping passed. Inspected empty, eight-row, nine-row and small-window captures in light and dark on MyGo v1.0.0-beta.14. 2026-12-30. TestTrayDoesNotRepeatInTheEditor, TestFollowUpBeforeTheNextFrame and TestAddToFollowUpKeepsTheDraft checked the attachment strip, Undo, preserved selection and repeated additions.
 
-**Files** (2):
+**Files** (3):
 
 - [long-draft.html](<prototype/explorations/long-draft.html>) (exploration)
 - [composer.html](<prototype/parts/composer.html>) (prototype)
+- [message-files.html](<prototype/parts/message-files.html>) (prototype)
 
 **Delivered by** (1):
 

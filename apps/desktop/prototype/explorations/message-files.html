@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Conversation references · Gotato</title>
+<style>body{max-width:688px;margin:24px auto;padding:0 12px}section+section{margin-top:32px!important}</style>
+<div id="gt-compare">
+<style>
+#gt-compare{container-type:inline-size;--g-paper:light-dark(#fff,#1e1e1f);--g-ink:light-dark(#1a1a1b,#ededed);--g-quiet:light-dark(#66676c,#b6b6bc);--g-panel:light-dark(#f5f5f5,#2b2b2c);--g-raised:light-dark(#fff,#2a2a2c);--g-strong:light-dark(#ebebec,#343436);--g-stroke:light-dark(#dedee1,#474748);--g-low:light-dark(#fafafa,#222223);--g-link:light-dark(#315b7a,#a9cbea);--g-green:light-dark(#30634e,#a7d5c0);--g-shadow:light-dark(#16161512,#0003)}
+#gt-compare .gt-stage{font:14px/1.68 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;color:var(--g-ink);max-width:720px;margin:auto;--g-size:14px;--g-radius:6px}
+#gt-compare .gt-stage *{box-sizing:border-box}
+#gt-compare .gt-heading{display:flex;align-items:center;gap:10px;font-size:13px;min-height:44px;margin-bottom:5px}
+#gt-compare .gt-heading strong{font-size:15px;flex:none}
+#gt-compare .gt-heading span{color:var(--g-quiet);font-size:12px}
+#gt-compare .gt-stage button{cursor:pointer;appearance:none;color:inherit;font:inherit;min-height:0;min-width:0;border:0;box-shadow:none;margin:0;letter-spacing:normal;line-height:inherit;padding:0;background:transparent;text-align:inherit}
+#gt-compare .gt-stage button:hover{color:var(--g-link)}
+#gt-compare .gt-frame{border:1px solid var(--g-stroke);background:var(--g-paper);border-radius:16px;display:flex;flex-direction:column;min-height:562px;padding:20px 24px 16px;font-size:var(--g-size);line-height:1.82;position:relative;overflow-wrap:anywhere}
+#gt-compare .gt-question{align-self:flex-end;max-width:95%;background:var(--g-strong);padding:9px 15px;border-radius:16px;line-height:1.95}
+#gt-compare .gt-stage p{margin:0}
+#gt-compare .gt-response{margin:20px 0 0}
+#gt-compare .gt-stage svg{flex:none;display:inline-block;vertical-align:-2px;width:1.02em;height:1.02em;stroke-width:1.65;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#gt-compare .gt-stage .gt-token{color:var(--g-ink);white-space:nowrap;line-height:1.55;display:inline-flex;gap:4px;align-items:center;vertical-align:baseline;position:relative;font-weight:500;border-radius:var(--g-radius)}
+#gt-compare .gt-token svg{align-self:center}
+#gt-compare .gt-stage .gt-url{color:var(--g-link);white-space:nowrap;display:inline-flex;gap:1px;align-items:center;font-weight:450}
+#gt-compare .gt-stage .gt-url svg{width:.88em}
+#gt-compare .gt-stage .gt-url:hover{text-decoration:underline;text-underline-offset:3px}
+#gt-compare .gt-b .gt-token{background:var(--g-strong);padding:1px 6px}
+#gt-compare .gt-b .gt-question .gt-token{background:var(--g-paper)}
+#gt-compare .gt-b .gt-token:hover{color:var(--g-link)}
+#gt-compare .gt-a .gt-token{border-radius:0;text-decoration:underline;text-decoration-color:var(--g-quiet);text-underline-offset:3px;text-decoration-thickness:1px}
+#gt-compare .gt-a .gt-token svg{display:none}
+#gt-compare .gt-stage .gt-proof{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0 12px;max-width:540px}
+#gt-compare .gt-proof button{display:block;text-align:left}
+#gt-compare .gt-shot{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;position:relative;overflow:hidden;background:light-dark(#eef2eb,#28372e);color:light-dark(#213e30,#dbebdc);border-radius:9px;min-height:106px;padding:10px 13px 12px;line-height:1.2;isolation:isolate}
+#gt-compare .gt-shot::before,#gt-compare .gt-shot::after{content:"";position:absolute;z-index:-1;right:-12%;bottom:-78%;width:64%;height:149%;background:light-dark(#adc6aa,#426a51);transform:rotate(-27deg);border-radius:48%}
+#gt-compare .gt-shot::after{right:-26%;bottom:-53%;background:light-dark(#668e73,#36563e);transform:rotate(33deg);width:52%}
+#gt-compare .gt-shot b{display:flex;align-items:center;gap:5px;font-size:11px;letter-spacing:.015em}
+#gt-compare .gt-shot small{display:block;margin-top:9px;font-size:11px;font-weight:450}
+#gt-compare .gt-shot em{font:500 26px/1.05 Georgia,serif;letter-spacing:-.035em}
+#gt-compare .gt-note{color:var(--g-quiet);display:flex;align-items:center;gap:4px;font-size:12px;margin-top:4px}
+#gt-compare .gt-stage button:hover .gt-shot{box-shadow:0 0 0 2px var(--g-link)}
+#gt-compare .gt-docs{margin:6px 0;display:grid;gap:5px}
+#gt-compare .gt-file{display:flex;align-items:center;gap:10px;max-width:100%;font-size:14px}
+#gt-compare .gt-file>button:first-child{display:flex;align-items:center;gap:7px;min-height:32px;flex:1;font-weight:500}
+#gt-compare .gt-file small{color:var(--g-quiet);font-size:12px;font-weight:400}
+#gt-compare .gt-stage .gt-out{display:flex;align-items:center;justify-content:center;gap:4px;font-weight:500;font-size:12px;color:var(--g-link);padding:5px;border-radius:6px}
+#gt-compare .gt-stage .gt-out:hover{background:var(--g-strong)}
+#gt-compare .gt-b .gt-file{padding:4px 9px;border-radius:9px;background:var(--g-panel)}
+#gt-compare .gt-b .gt-file svg,#gt-compare .gt-a .gt-file svg{width:17px;height:17px}
+#gt-compare .gt-a .gt-file{gap:5px}
+#gt-compare .gt-a .gt-file button:first-child{flex:initial}
+#gt-compare .gt-a .gt-file button span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--g-quiet)}
+#gt-compare .gt-a .gt-file .gt-out{font-size:0;gap:0}
+#gt-compare .gt-stage .gt-tray{display:flex;gap:6px;flex-wrap:wrap;align-items:center;line-height:1.5;padding:6px 0}
+#gt-compare .gt-stage .gt-tray button{display:inline-flex;align-items:center;gap:5px;background:var(--g-raised);border:1px solid var(--g-stroke);padding:5px 8px;border-radius:7px;font-size:13px;font-weight:500}
+#gt-compare .gt-c .gt-tray .gt-num,#gt-compare .gt-c .gt-token{font:500 12px/1.5 -apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--g-link);background:var(--g-panel);border-radius:5px;min-width:19px;justify-content:center;text-align:center}
+#gt-compare .gt-stage [data-active=yes]{background:var(--g-ink)!important;color:var(--g-paper)!important}
+#gt-compare .gt-tray .gt-num{display:inline-block}
+#gt-compare .gt-c .gt-resources{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:9px 0}
+#gt-compare .gt-c .gt-file{border:1px solid var(--g-stroke);border-radius:10px;padding:5px 9px;gap:4px}
+#gt-compare .gt-c .gt-file>button:first-child{min-height:24px}
+#gt-compare .gt-c .gt-file .gt-out{gap:0;font-size:0;padding:4px}
+#gt-compare .gt-c .gt-file .gt-out svg{width:15px;height:15px}
+#gt-compare .gt-compose{background:var(--g-raised);border:1px solid var(--g-stroke);border-radius:15px;padding:11px 14px;box-shadow:0 4px 16px var(--g-shadow);line-height:2}
+#gt-compare .gt-end{margin-top:auto;padding-top:22px}
+#gt-compare .gt-overline{font-size:12px;color:var(--g-quiet);margin:0 0 6px 3px}
+#gt-compare .gt-caret{display:inline-block;width:1.5px;height:1.1em;background:var(--g-link);vertical-align:-2px;margin-left:2px}
+#gt-compare .gt-reader{display:flex;flex-direction:column;flex:1;gap:16px}
+#gt-compare .gt-stage [hidden]{display:none!important}
+#gt-compare .gt-readerhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--g-stroke);padding-bottom:10px}
+#gt-compare .gt-readerhead b{font-size:15px;flex:1}
+#gt-compare .gt-readerhead button,#gt-compare .gt-acts button{display:flex;gap:4px;align-items:center;font-size:13px;min-height:32px;padding:0 8px;border-radius:7px;background:var(--g-panel)}
+#gt-compare .gt-acts{display:flex;gap:8px;flex-wrap:wrap}
+#gt-compare .gt-reader small{color:var(--g-quiet);font-size:12px}
+#gt-compare .gt-reader h3{margin:0;font-size:21px;font-weight:600;color:var(--g-ink)}
+#gt-compare .gt-reader .gt-shot{min-height:212px;padding:22px}
+#gt-compare .gt-reader .gt-shot em{font-size:48px}
+#gt-compare .gt-reader .gt-shot b,#gt-compare .gt-reader .gt-shot small{font-size:16px;color:inherit}
+#gt-compare .gt-reader pre{background:var(--g-panel);font:13px/1.8 ui-monospace,monospace;white-space:pre-wrap;color:var(--g-ink);border-radius:8px;padding:14px;overflow-wrap:anywhere}
+#gt-compare .gt-reader code{color:var(--g-green);font:inherit;background:none}
+#gt-compare .gt-ann{font-size:12px;color:var(--g-link);margin:5px 0}
+@container (max-width:520px){
+#gt-compare .gt-frame{min-height:620px;padding:14px 12px 12px}
+#gt-compare .gt-question{padding:7px 10px;max-width:98%}
+#gt-compare .gt-compose{padding:9px 10px}
+#gt-compare .gt-file small{display:none}
+#gt-compare .gt-heading{gap:7px}
+#gt-compare .gt-stage .gt-proof{gap:6px}
+#gt-compare .gt-stage .gt-proof .gt-shot{padding:9px;min-height:94px}
+#gt-compare .gt-shot em{font-size:22px}
+#gt-compare .gt-note{font-size:11px}
+#gt-compare .gt-stage .gt-tray button{padding:4px 6px;gap:3px;font-size:12px}
+#gt-compare .gt-stage .gt-tray{gap:4px}
+#gt-compare .gt-stage .gt-response{margin-top:15px}
+}
+@container (max-width:370px){
+#gt-compare .gt-heading span{font-size:11px}
+#gt-compare .gt-frame{min-height:648px}
+#gt-compare .gt-proof .gt-note svg{display:none}
+#gt-compare .gt-shot::after{right:-30%}
+#gt-compare .gt-stage .gt-out{padding:4px;gap:2px}
+}
+@media(pointer:coarse){
+#gt-compare .gt-frame{line-height:2.16}
+#gt-compare .gt-stage .gt-tray button,#gt-compare .gt-acts button,#gt-compare .gt-readerhead button,#gt-compare .gt-file{min-height:44px}
+}
+</style>
+<div class="viz-carousel" aria-label="三种会话引用排法" data-previous-label="上一种" data-next-label="下一种">
+<section data-variant="原位呈现" class="gt-stage gt-b" data-style="b" aria-label="原位呈现"><div class="gt-heading"><strong>B　原位呈现</strong><span>句中看名字，交付文件单独一行</span></div></section>
+<section data-variant="文字为主" class="gt-stage gt-a" data-style="a" aria-label="文字为主"><div class="gt-heading"><strong>A　文字为主</strong><span>文件像链接，正文更紧凑</span></div></section>
+<section data-variant="集中核对" class="gt-stage gt-c" data-style="c" aria-label="集中核对"><div class="gt-heading"><strong>C　集中核对</strong><span>看编号，到相邻文件组核对名字</span></div></section>
+</div>
+<script>
+(function(){
+const root=document.getElementById('gt-compare');
+const icons={
+ html:'<path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/>',
+ md:'<path d="M6 2h8l5 5v15H5V3zM14 2v6h5M8 12h8M8 16h6"/>',
+ img:'<rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 18 6-5 3 3 4-5 6 6"/>',
+ out:'<path d="M6 18 18 6H7m11 0v11"/>',
+ leaf:'<path d="M3 21 17 7M4 17Q1 4 21 3q0 21-17 14Z"/>',
+ back:'<path d="m10 5-7 7 7 7M3 12h18"/>'
+};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';
+const docs=[['release.md','md','docs/','6 KB'],['index.html','html','site/','18 KB'],['before.png','img','out/','1440 × 900'],['after.png','img','out/','1440 × 900'],['report.html','html','out/','12 KB'],['summary.md','md','out/','3 KB']];
+const shot=i=>'<span class="gt-shot"><b>'+icon('leaf')+'Fieldnotes</b><small>Winter release</small><em>Dec '+(i===2?'29':'30')+'</em></span>';
+const web='<button class="gt-url" data-go="web">官网'+icon('out')+'</button>';
+for(const view of root.querySelectorAll('.gt-stage')){
+ const mode=view.dataset.style, group=mode==='c';
+ const ordinal=i=>[2,1,3,4,5,6][i];
+ const key=i=>'data-go="'+i+'" title="'+docs[i][2]+docs[i][0]+'" aria-label="查看 '+docs[i][0]+'"';
+ const token=i=>'<button class="gt-token" '+key(i)+'>'+(group?ordinal(i):icon(docs[i][1])+docs[i][0])+'</button>';
+ const tray=ids=>group?'<div class="gt-tray">'+ids.map(i=>'<button '+key(i)+'><span class="gt-num">' +ordinal(i)+'</span>'+icon(docs[i][1])+docs[i][0]+'</button>').join('')+'</div>':'';
+ const row=i=>'<div class="gt-file"><button '+key(i)+'>'+icon(docs[i][1])+'<span>'+docs[i][0]+'</span><small>'+docs[i][3]+'</small></button>'+(i===4?'<button class="gt-out" data-go="open" aria-label="在浏览器打开 report.html">浏览器打开'+icon('out')+'</button>':'')+'</div>';
+ const art=i=>'<button '+key(i)+'>'+shot(i)+'<span class="gt-note">'+icon('img')+(i===2?'修改前':'修改后')+' · '+docs[i][0]+'</span></button>';
+ view.insertAdjacentHTML('beforeend','<div class="gt-frame"><div class="gt-main"><div style="display:flex;flex-direction:column"><div class="gt-question">'+tray([1,0])+'对照 '+token(1)+'、'+token(0)+' 和 '+web+'，发布日期对吗？</div></div><div class="gt-response"><p><strong>应为 12 月 30 日。</strong> '+token(0)+' 和 '+web+' 一致，'+token(1)+' 里还写着 29 日。</p>'+tray([0,1])+'<div class="gt-proof">'+art(2)+art(3)+'</div><p>我做了一份对比报告和一份变更摘要。</p><div class="'+(group?'gt-resources':'gt-docs')+'">'+row(4)+row(5)+'</div></div></div><div class="gt-reader" hidden></div><div class="gt-end"><div class="gt-overline">追问草稿</div><div class="gt-compose"></div><div class="gt-ann" role="status" hidden></div></div></div>');
+ const q=s=>view.querySelector(s), reader=q('.gt-reader'),main=q('.gt-main'),draft=q('.gt-compose'),ann=q('.gt-ann');
+ let origin;const extra=[];
+ function write(){
+  draft.innerHTML=tray([4,3,0].concat(extra))+'按 '+token(4)+' 的格式，用 '+token(3)+' 更新 '+token(0)+'。'+(extra.length?' 也参考 '+extra.map(token).join('、')+'。':'')+'<span class="gt-caret"></span>';
+ }
+ write();
+ function showStatus(text){ann.textContent=text;ann.hidden=!text}
+ function back(){
+   main.hidden=false;reader.hidden=true;
+   if(origin&&origin.isConnected)origin.focus({preventScroll:true})
+ }
+ function read(i){
+   const [name,kind,dir,info]=docs[i],html=kind==='html',img=kind==='img';
+   const doc=img?shot(i):html?'<pre>'+(i===1?'23  &lt;h1&gt;Winter release&lt;/h1&gt;<br>24  <code>&lt;time&gt;December 29&lt;/time&gt;</code>':'&lt;h1&gt;Release comparison&lt;/h1&gt;<br>&lt;del&gt;December 29&lt;/del&gt;<br><code>&lt;ins&gt;December 30&lt;/ins&gt;</code>')+'</pre>':'<h3>'+(i===0?'Release notes':'Change summary')+'</h3><p>'+(i===0?'The public release is <strong>December 30</strong>.':'Homepage · December 29 → December 30')+'</p>';
+   main.hidden=true;reader.hidden=false;
+   reader.innerHTML='<div class="gt-readerhead"><button data-go="back">'+icon('back')+'返回</button><b>'+name+'</b></div><small>'+dir+name+' · '+info+' · '+(html?'源码':img?'大图':'排版阅读')+'</small>'+doc+'<div class="gt-acts">'+(html?'<button data-go="external-'+i+'">浏览器打开 '+icon('out')+'</button>':'')+'<button data-go="add-'+i+'">'+([0,3,4,...extra].includes(i)?'定位到草稿':'加入追问')+'</button></div>';
+   reader.querySelector('button').focus({preventScroll:true})
+ }
+ view.addEventListener('click',e=>{
+   const t=e.target.closest('button[data-go]');if(!t)return;
+   const k=t.dataset.go;showStatus('');
+   if(k==='back'){back();return}
+   if(k==='web'||k==='open'||k.startsWith('external-')){
+    showStatus('模拟外开 ↗ '+(k==='web'?'https://example.org/release':k==='external-1'?'site/index.html':'out/report.html'));return
+   }
+   if(k.startsWith('add-')){
+    const i=Number(k.slice(4));back();if(![0,3,4,...extra].includes(i)){extra.push(i);write()}
+    const target=draft.querySelector('[data-go="'+i+'"]');target.focus({preventScroll:true});showStatus(docs[i][0]+' · 已在追问草稿中');return
+   }
+   if(!reader.hidden)back();origin=t;read(Number(k))
+ });
+ view.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!reader.hidden)back();showStatus('')}});
+ if(group){
+  function match(t){const b=t&&t.closest('button[data-go]');view.querySelectorAll('button[data-go]').forEach(el=>el.dataset.active=b&&el.dataset.go===b.dataset.go?'yes':'no')}
+  view.addEventListener('mouseover',e=>match(e.target));view.addEventListener('mouseleave',()=>match(null));view.addEventListener('focusin',e=>match(e.target));view.addEventListener('focusout',()=>match(null))
+ }
+}
+})();
+</script>
+</div>
+</html>

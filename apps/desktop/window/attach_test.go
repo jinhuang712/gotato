@@ -342,7 +342,7 @@ func TestASentImageKeepsItsPicture(t *testing.T) {
 	pasted := keyOf(contract.Attachment{Data: data})
 	r.until("the picture is made", func() bool {
 		picture := r.app.thumbs.made[pasted]
-		return picture != nil && picture.Peek() != nil
+		return picture != nil && picture.source.Peek() != nil
 	})
 	before := r.app.thumbs.made[pasted]
 	r.tt.Key(0, ui.KeyEnter)
@@ -405,12 +405,19 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 	if shown := strings.Join(r.tt.Texts(), "\n"); strings.Contains(shown, dir) || !strings.Contains(shown, "run.command") {
 		t.Errorf("the window shows %q", shown)
 	}
-	for _, label := range []string{"Image 1, shot.png", "File 2, run.command"} {
-		if err := r.tt.Click(label); err != nil {
-			t.Fatal(err)
-		}
+	if err := r.tt.Click("Image 1, shot.png"); err != nil {
+		t.Fatal(err)
 	}
-	if !slices.Equal(opened, []string{shot}) || !slices.Equal(revealed, []string{script}) {
+	r.until("the sent picture opens", func() bool { return r.shows("Actual size") })
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	if err := r.tt.Click("run.command"); err != nil {
+		t.Fatal(err)
+	}
+	r.until("the script opens as source", func() bool { return r.shows("#!/bin/sh") })
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	if len(opened) != 0 || len(revealed) != 0 {
 		t.Errorf("opened %q and revealed %q", opened, revealed)
 	}
 

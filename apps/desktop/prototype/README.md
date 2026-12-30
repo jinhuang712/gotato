@@ -12,14 +12,14 @@ The window and [UIUX.md](../specs/UIUX.md) are ahead of these pages since 2026-1
 <a id="desktop-prototype-readme-layout"></a>
 ## Layout
 
-35 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
+37 pages sit in 4 folders, and `index.html` is their directory. Open `index.html` in a browser and follow a link.
 
 ```text
 prototype/
 ├── index.html    the directory: one link per page
 ├── assets/       tokens.css (colors and sizes), app.css and views.css (components), proto.css and proto.js (the page around them)
-├── screens/      19 pages, including Progress, Changed files, Background tasks, Cost, Cache, Speed and the standalone request ledger
-├── parts/        6 pages, one component or group of components per page, in every state it has
+├── screens/      20 pages, including Progress, Changed files, Background tasks, Cost, Cache, Speed and the standalone request ledger
+├── parts/        7 pages, one component or group of components per page, in every state it has
 ├── menus/        3 pages: the OS menu bar, the popovers, the right-click menus
 └── states/       7 pages, one state machine per page
 ```
@@ -69,6 +69,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | Page | Title | Shows | Checkpoint | Kind |
 |---|---|---|---|---|
 | [parts/composer.html](parts/composer.html) | ComposerInput | Its 6 states and [long draft options](explorations/long-draft.html) | `CP7, CP8` | wireframe |
+| [parts/message-files.html](parts/message-files.html) | Files in messages and drafts | A sent screenshot, [three layouts](explorations/message-files.html), previews and follow-up attachments | `CP7` | wireframe |
 | [parts/tool-call-card.html](parts/tool-call-card.html) | ToolCallCard | Collapsed, expanded, failed, spilled, running | `CP8` | wireframe |
 | [parts/code-colors.html](parts/code-colors.html) | Code colors | Reply and expanded read in both themes. [Compare palettes](explorations/code-colors.html) | `CP10` | wireframe |
 | [parts/stream-notices.html](parts/stream-notices.html) | Stream notices | Thinking, a cut-off reply, notices, compaction, how a Run ends | `CP5, CP8` | wireframe |

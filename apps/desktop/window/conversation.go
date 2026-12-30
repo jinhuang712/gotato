@@ -18,6 +18,8 @@ type conversation struct {
 	*line
 
 	id string
+	// firstFolder is where the conversation began, before its first change of place.
+	firstFolder *string
 	// listed reports whether the list says that it runs.
 	listed func() bool
 	// sends are the messages sent from here whose arrival its Events may show.

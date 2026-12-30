@@ -18,6 +18,9 @@ func (c *composerView) composerKey(k ui.KeyEvent) bool {
 	enter := k.Key == ui.KeyEnter && k.Mods&^ui.Shift == 0
 	kind := c.sendsAs(k)
 	switch {
+	case k.Key == ui.KeyZ && k.Mods == ui.Cmd && c.a.draft.tray.Peek().removed != "":
+		c.a.draft.undoRemoval()
+		return true
 	case kind != "":
 		if strings.TrimSpace(c.a.draft.Peek()) != "" {
 			c.a.send(kind)

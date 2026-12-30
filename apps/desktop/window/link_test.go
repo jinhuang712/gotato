@@ -13,7 +13,7 @@ func TestAClickOnALinkOpensTheBrowser(t *testing.T) {
 	a := replyConversation(t, "Read [the guide](https://example.com/guide).\n\nhttps://example.com/bare\n")
 	tt := ui.NewTesterWith(a.View, rigWidth, rigHeight, ui.TesterOptions{})
 	settle(tt)
-	for _, text := range []string{"Read the guide.", "https://example.com/bare"} {
+	for _, text := range []string{"Read " + iconed("the guide."), iconed("https://example.com/bare")} {
 		box, ok := tt.Find(text)
 		if !ok {
 			t.Fatalf("%q does not show: %q", text, tt.Texts())

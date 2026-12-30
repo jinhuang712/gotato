@@ -49,7 +49,7 @@ func (d *day) ends(call modelCall, paragraphs ...string) {
 	call.reply <- testkit.Text(strings.Join(paragraphs, "\n\n"))
 	d.wait(func() string {
 		for _, want := range paragraphs {
-			if !slices.ContainsFunc(d.tt.AccessAll(), func(i ui.AccessInfo) bool { return i.Name == want && i.Bounds.X > sideWidth }) {
+			if !slices.ContainsFunc(d.tt.AccessAll(), func(i ui.AccessInfo) bool { return sentence(i.Name) == want && i.Bounds.X > sideWidth }) {
 				return "showed in the conversation " + want
 			}
 		}

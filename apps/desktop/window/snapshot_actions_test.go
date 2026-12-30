@@ -42,7 +42,7 @@ func TestSnapshotAttached(t *testing.T) {
 	a.cfg.PickFiles = func(string) []string { return nil }
 	picture := image.NewRGBA(image.Rect(0, 0, 16, 10))
 	draw.Draw(picture, picture.Bounds(), image.NewUniform(teal), image.Point{}, draw.Src)
-	a.thumbs.made["shot"] = ui.NewSignalFunc(ui.ImageSource(ui.NewBitmap(picture)), nil)
+	a.thumbs.made["shot"] = newThumbnail(ui.NewBitmap(picture))
 	a.handing.files.Set(map[string]handed{
 		"Image #1":  {Attachment: contract.Attachment{Label: "Image #1"}, key: "shot"},
 		"File #2":   {Attachment: contract.Attachment{Label: "File #2", Path: "/Users/sam/rent-notes.md"}, key: "notes"},
