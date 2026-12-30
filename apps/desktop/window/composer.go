@@ -164,7 +164,7 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 		})
 		c.trackChrome(size)
 		c.composerFooter(size)
-		c.a.handing.dropHint()
+		c.a.handing.dropRing()
 	})
 }
 

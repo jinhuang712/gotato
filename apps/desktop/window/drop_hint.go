@@ -7,86 +7,42 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// dropHint says, while files are dragged over the window, that letting go
-// attaches them: a small pill on the composer's upper edge, a thin ring around
-// it, and a square that comes to each of its corners. What the composer holds
-// stays in view, and nothing in it moves.
-func (h *handing) dropHint() {
+// dropRing draws a thin ring around the composer while files are dragged over the
+// window. It leaves at once: one on its way out would keep its height while a drop
+// changes that of the composer.
+func (h *handing) dropRing() {
 	ui.Show(h.over, func() {
-		ui.Box().Key("drop-ring").Style(filling, s.Radius(radiusComposer), s.Shadow(s.BoxShadow{Spread: dropRing, Color: colors.line2, Inset: true}), dropMotion)
-		dropCorners()
-		ui.Row().Key("drop-hint").Style(s.Position(s.Absolute), s.Top(-dropPill/2), s.Left(0), s.Width(s.Fill), s.Justify(s.Center), pillUp).Children(func() {
-			ui.Row().Style(s.Height(dropPill), s.Padding(0, dropPad), s.Radius(dropPill/2), s.Background(colors.solid), s.TextColor(colors.onSolid)).Children(func() {
-				ui.Text("Drop to attach").Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.SingleLine(true))
-			})
+		ui.Box().Key("drop-ring").Style(filling, s.Radius(radiusComposer), s.Shadow(s.BoxShadow{Spread: dropRingWidth, Color: colors.line2, Inset: true}), s.Enter(s.Opacity(0)), slotMotion)
+	})
+}
+
+// dropSlot builds the place that files dragged over the window will land in, after
+// the files the composer has. The first of them takes it as the person lets go, so
+// that nothing moves then.
+func (h *handing) dropSlot() {
+	ui.Show(h.over, func() {
+		slot := ui.Row().Key("drop-slot").IgnoreInput(true).Style(s.Height(tileHeight), s.NoShrink(true), s.Padding(0, slotEnd, 0, slotStart), s.Gap(slotGap), s.Radius(radiusControl), s.Background(colors.fill), s.TextColor(colors.text2),
+			s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)), slotMotion)
+		slot.Children(func() {
+			iconIn(iconAttach, colors.text2, iconSize)
+			ui.Text("Drop to attach").Style(s.FontSize(sizeUI), s.SingleLine(true))
 		})
+		slot.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
 	})
 }
 
-// dropRing is the width of the ring around the composer while files are
-// dragged over the window, dropPill the height of the pill on it, and dropPad
-// the room at each end of the pill.
+// The width of the ring, and in the slot the room before its icon, between the icon
+// and the words, and after them, in points.
 const (
-	dropRing = 1
-	dropPill = 22
-	dropPad  = 10
+	dropRingWidth = 1
+	slotStart     = 10
+	slotGap       = 8
+	slotEnd       = 12
 )
 
-// dropMotion is how the ring of the drop hint comes, and pillUp how its pill
-// comes and goes, which rises a little onto the ring. The ring leaves at once:
-// one on its way out would keep its height while a drop opens the composer.
-var (
-	dropMotion = s.Of(s.Enter(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
-	pillUp     = s.Of(s.Enter(s.Opacity(0), s.Y(dropRise)), s.Exit(s.Opacity(0), s.Y(dropRise)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true, Pose: true}))
-)
+// slotLeaves is how long the slot takes to go: less than a file takes to come, so
+// that its words are gone before the name of the file reads.
+const slotLeaves = 50 * time.Millisecond
 
-// dropRise is how far the pill rises, in points.
-const dropRise = 4
-
-// The squares at the corners of the composer while files are dragged over the
-// window, in points: how far outside of it they start and how far inside they
-// rest, both counted along each edge to their middle, their side, and the room
-// around the composer that they are drawn in.
-const (
-	dropFrom = 10.15
-	dropRest = 1.9
-	dropSide = 4.6
-	dropRoom = 14
-)
-
-// The ink of those squares and how much blue is mixed into it.
-const (
-	dropInk  = 0.80
-	dropBlue = 0.88
-)
-
-// dropCome is how long the squares take to come, and dropSeen the part of it
-// after which they have all of their ink.
-const (
-	dropCome = 600 * time.Millisecond
-	dropSeen = 0.33
-)
-
-// dropCorners builds the squares that come from outside to the corners of the
-// composer and rest there. They leave at once, as the ring does.
-func dropCorners() {
-	came := ui.NewAnimated(0, ui.Animation{Duration: dropCome, Ease: ui.Linear})
-	came.Set(1)
-	box := ui.Box().Key("drop-corners").IgnoreInput(true).Style(s.Position(s.Absolute), s.Left(-dropRoom), s.Right(-dropRoom), s.Top(-dropRoom), s.Bottom(-dropRoom))
-	box.Draw(func(p *ui.Painter, r ui.Rect) {
-		at := float64(came.Peek())
-		drawSquares(p, r, dropSquares(r, ease(at, 0, 1)), ease(at, 0, dropSeen))
-	})
-	repaints(box, came)
-}
-
-// dropSquares are the squares u of the way from outside to the corners of the
-// composer, which stands dropRoom inside of r.
-func dropSquares(r ui.Rect, u float64) []square {
-	in := dropRoom + lerp(-dropFrom, dropRest, u)
-	right, bottom := float64(r.W)-in, float64(r.H)-in
-	return []square{
-		{in, in, dropSide, dropInk, dropBlue}, {right, in, dropSide, dropInk, dropBlue},
-		{in, bottom, dropSide, dropInk, dropBlue}, {right, bottom, dropSide, dropInk, dropBlue},
-	}
-}
+// slotMotion is how the ring and the slot come and go.
+var slotMotion = ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true, ExitDuration: slotLeaves})

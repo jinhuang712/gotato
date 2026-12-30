@@ -49,7 +49,8 @@ const (
 
 // handedStrip builds the files the next message carries, over its text: one
 // small tile each, in a row that scrolls when it is too long. The row opens
-// and closes the composer as the first file comes and the last one leaves. It
+// and closes the composer as the first file comes, also over the window in a
+// drag, and the last one leaves. It
 // stays made while it is closed, since a tile moves only in a row that showed
 // before it.
 func (h *handing) handedStrip() {
@@ -66,7 +67,7 @@ func (h *handing) handedStrip() {
 		}
 	})
 	open := ui.AnimateTo(func() float32 {
-		if len(files.Get()) == 0 && !undoable() {
+		if len(files.Get()) == 0 && !undoable() && !h.over.Get() {
 			return 0
 		}
 		return 1
@@ -74,6 +75,7 @@ func (h *handing) handedStrip() {
 	ui.Row().Key("handed").Style(s.Align(s.Start), s.Gap(gapTight), s.Margin(-tileOver, 0, 0, 0), s.Padding(tileOver, padControl, 0, padControl), s.Overflow(s.ScrollX), s.NoShrink(true),
 		s.Height(func() float32 { return tileOver + open.Get()*(tileHeight+gapLoose) })).Children(func() {
 		ui.For(files.Get, handed.tileKey, func(f handed) { h.tile(f, names) })
+		h.dropSlot()
 		ui.Show(undoable, func() {
 			textButton("undo-remove", "Undo", nil, nil).OnClick(h.draft.undoRemoval)
 		})
