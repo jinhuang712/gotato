@@ -71,53 +71,40 @@ jobs:
             run: >-
               scripts/at-once.sh
               'go -C models test -race ./...'
-              'go -C eval test -race ./...'
+              'scripts/test-shares.sh eval ./cmd/gotato-eval 3'
+              'cd eval && go list ./... | grep -v "/cmd/gotato-eval$" | xargs go test -race'
               'go -C adapters/mcp test -race ./...'
               'go -C harness/cmd test -race ./...'
           - name: http + storage
             run: >-
               scripts/at-once.sh
-              "go -C adapters/http test -race ./... -skip '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$'"
+              'go -C adapters/http test -race ./...'
               'go -C bench/refservice test -race ./...'
               'go test -race ./runtime/record ./runtime/store/... ./internal/cmd/gotato-workload'
-          - name: http-cut
-            run: go -C adapters/http test -race ./... -run '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$'
           - name: runtime-core
             run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
           - name: runtime-host
             # Many tests here and in the harness wait, so more of them run at once
-            # than there are cores. The one of large images reads megabytes in one
-            # goroutine, which only the race detector makes slow.
-            run: >-
-              scripts/at-once.sh
-              "go test -race -parallel 8 ./runtime/host/... -skip '^TestARunThatViewsManyLargeImagesGoesOn$'"
-              "go test ./runtime/host -run '^TestARunThatViewsManyLargeImagesGoesOn$'"
-          - name: runtime-workload-a
-            run: go test -race ./internal/workload -run '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep)$'
-          - name: runtime-workload-b
-            # The long Session is played in one goroutine, without the race detector.
-            run: >-
-              scripts/at-once.sh
-              "go test -race ./internal/workload -skip '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep|ALongSessionStaysWithinItsWindow)$'"
-              "go test ./internal/workload -run '^TestALongSessionStaysWithinItsWindow$'"
+            # than there are cores.
+            run: go test -race -parallel 8 ./runtime/host/...
+          - name: runtime-workload
+            run: go test -race ./internal/workload
           - name: harness-core-a
-            # The work on the pixels of an image is of one goroutine too.
-            run: >-
-              scripts/at-once.sh
-              "go -C harness test -race -parallel 8 . -run '^TestA[A-R]'"
-              "go -C harness test ./sandbox -run '^Test(LostDetail|View)'"
+            run: go -C harness test -race -parallel 8 . -run '^Test(A[A-R]|[S-Z])'
           - name: harness-core-b
-            run: go -C harness test -race -parallel 8 . -run '^Test(A[^A-R]|[B-M])'
-          - name: harness-core-c
-            run: go -C harness test -race -parallel 8 . -run '^Test[^A-M]'
+            # What harness-core-a leaves.
+            run: go -C harness test -race -parallel 8 . -skip '^Test(A[A-R]|[S-Z])'
           - name: harness-local
-            # Its tests of large images are in harness-core-a.
+            # Its tests of large images are in harness-cli + rest.
             run: go -C harness test -race -parallel 8 ./local ./sandbox -skip '^Test(LostDetail|View)'
           - name: harness-cli + rest
+            # The work on the pixels of an image is of one goroutine, and is many
+            # times slower with the race detector.
             run: >-
               scripts/at-once.sh
               'scripts/test-shares.sh harness ./cli 4'
               'cd harness && go list ./... | grep -vE "/harness(/(cli|local|sandbox))?$" | xargs go test -race'
+              "go -C harness test ./sandbox -run '^Test(LostDetail|View)'"
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -137,7 +124,14 @@ jobs:
           restore-keys: race-
 
       # The lint jobs vet the same code, and no test reads the debug information.
+      # The two packages below read and write the bytes of JSON, and would take half
+      # the time of the tests with the race detector. It still sees a value that two
+      # goroutines share, in encoding/json, which reads and writes the value itself.
+      # scripts/check.sh leaves nothing out. ci-cache.yml has the same -gcflags.
       - name: test
         env:
-          GOFLAGS: -vet=off -ldflags=-w
+          GOFLAGS: >-
+            -vet=off -ldflags=-w
+            -gcflags=encoding/json/jsontext=-race=false
+            -gcflags=encoding/json/internal/jsonwire=-race=false
         run: ${{ matrix.run }}
