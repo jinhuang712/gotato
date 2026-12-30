@@ -56,11 +56,16 @@ func TestAPersonForksAWholeConversation(t *testing.T) {
 	d.over()
 	d.app.Close()
 	d.view = again()
-	// The menu offers no Fork while the Daemon still lists the Run as going.
-	d.until("Sort the photos", "Done")
+	// The first window may have looked at the result, so the card need not say Done.
+	d.until("Sort the photos")
 	if err := d.tt.RightClick("Sort the photos"); err != nil {
 		t.Fatal(err)
 	}
+	// Fork stays disabled while the Daemon still lists the Run as going.
+	d.pump("the menu to offer Fork", func() bool {
+		fork, ok := d.tt.AccessNamed("Fork")
+		return ok && !fork.Disabled
+	})
 	d.tt.Key(0, ui.KeyF)
 	d.opened("Sort the photos (fork)")
 	d.until("They are sorted by name.")
