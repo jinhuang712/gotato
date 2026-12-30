@@ -25,7 +25,7 @@ UI and UX
 │   ├── ✅ 3.4 State: Live activity — State machine for streaming text, reasoning, and active tool call indicators.  [state-live-activity]
 │   ├── ✅ 3.5 State: Steer and FollowUp queues — State machine for bounded Steer (0-8) and FollowUp (0-4) queues and drop reasons.  [state-queues]
 │   ├── ✅ 3.6 State: Progress reconciliation — State machine reconciling objective lifecycle facts against Agent-reported steps.  [state-progress-reconciliation]
-│   └── ⏸️ 3.7 State: Composer and sub-agent — Attachments, editing and forks have their own checks. Navigation between a Session and its helpers is on hold.  [state-composer-and-sub-agent]
+│   └── 🟨 3.7 State: Composer and sub-agent — Attachments, editing and forks have their own checks. A sub-agent opens in the place of its conversation and takes messages there.  [state-composer-and-sub-agent]
 ├── ✅ 4 S4 Full 3-pane workbench — Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.  [screen-workbench]
 │   ├── ✅ 4.1 Speed card (tok/s and TTFT) — Independent Speed overview card showing latest/average/peak tok/s, sparkline, and TTFT.  [part-speed-card]
 │   ├── ✅ 4.2 State: Client-Daemon lifecycle — Desktop and its bundled CLI share a local Harness. The window can reconnect to an active Run. During upgrades the old Daemon finishes its Runs and exits when idle.  [state-client-daemon]
@@ -751,9 +751,9 @@ State machine reconciling objective lifecycle facts against Agent-reported steps
 <a id="state-composer-and-sub-agent"></a>
 ### 3.7 State: Composer and sub-agent
 
-`state-composer-and-sub-agent` · ⏸️ on hold, after building · P2 · state
+`state-composer-and-sub-agent` · 🟨 building · P2 · state
 
-Attachments, editing and forks have their own checks. Navigation between a Session and its helpers is on hold.
+Attachments, editing and forks have their own checks. A sub-agent opens in the place of its conversation and takes messages there.
 
 **Files** (1):
 
