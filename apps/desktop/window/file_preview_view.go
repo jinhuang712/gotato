@@ -30,8 +30,8 @@ type fileView struct {
 	// read is what was read of it, nil until then.
 	read *ui.Signal[*fileContent]
 	// source shows a page of Markdown as it is written, and actual a picture with
-	// each of its pixels as one of the screen. small says a picture is so anyway.
-	source, actual, small *ui.Signal[bool]
+	// each of its pixels as one of the screen. sameSize says both views have the same scale.
+	source, actual, sameSize *ui.Signal[bool]
 	// place is how far the rendered page is scrolled, while its source shows too.
 	place *ui.ScrollState
 }
@@ -49,7 +49,7 @@ func (a *App) newFileView(t *fileTarget) *fileView {
 	v := &fileView{
 		a: a, c: ui.Current(), target: t, kind: kindOfFile(t.handed), read: ui.NewSignal[*fileContent](nil),
 		// A line is one of the source, which a rendered page has none of.
-		source: ui.NewSignal(t.line > 0), actual: ui.NewSignal(false), small: ui.NewSignal(true), place: ui.NewScrollState(),
+		source: ui.NewSignal(t.line > 0), actual: ui.NewSignal(false), sameSize: ui.NewSignal(true), place: ui.NewScrollState(),
 	}
 	v.name, v.folder = a.titleOf(t.handed)
 	if t.problem != nil {
@@ -102,7 +102,7 @@ func (v *fileView) previewButton() {
 		case got == nil || got.problem != nil:
 		case v.kind == filePicture:
 			swapButton(v.actual, "Actual size", "Fit to window").
-				Disabled(func() bool { return v.small.Get() && !v.actual.Get() }).Style(s.Disabled(s.Opacity(alphaMuted)))
+				Disabled(func() bool { return v.sameSize.Get() && !v.actual.Get() }).Style(s.Disabled(s.Opacity(alphaMuted)))
 		case v.kind == fileMarkdown && !got.sourceOnly():
 			swapButton(v.source, "View source", "View rendered")
 		case v.kind == fileHTML && v.a.opener.open != nil:
@@ -249,30 +249,46 @@ func (l sourceLine) spans(lang *syntax.Language, inks *markdown.CodeColors) []ui
 	return tokenSpans(l.text, tokens, inks)
 }
 
-// picture builds a picture that fits the view, and is never larger than it is: a
-// pixel of it takes one of the screen at most. At its actual size it scrolls.
+// longPicture is the minimum height-to-width ratio for reading a tall screenshot
+// from the top. Fitting the entire page can make its text unreadable.
+const longPicture = 3
+
+// picture fits up to one layout point per image pixel, as in the conversation.
+// Actual size uses one display pixel per image pixel, even on a Retina screen.
 func (v *fileView) picture(of *ui.Bitmap) {
 	width, height := ui.ImageSize(of)
-	points := func(pixels float32) func() float32 {
-		return func() float32 { return pixels / (v.c.Scale().Get() * v.c.Zoom()) }
-	}
-	wide, tall := points(width), points(height)
+	density := func() float32 { return v.c.Scale().Get() * v.c.Zoom() }
+	wide := func() float32 { return width / density() }
+	tall := func() float32 { return height / density() }
 	middle := s.Of(s.Align(s.Center), s.Justify(s.Center), s.Padding(inspectionPad))
-	ui.Show(v.actual.Get, func() {
+	room := ui.Column().Style(s.Grow(1), s.MinHeight(0))
+	size := room.Size()
+	across := func() float32 { return size.Get().Width - 2*inspectionPad }
+	down := func() float32 { return size.Get().Height - 2*inspectionPad }
+	measured := func() bool { return across() > 0 && down() > 0 }
+	// [CONTRACT] only the first size of the room chooses how a picture opens: from then on the person does.
+	ui.Watch(measured, func(ready, _ bool) {
+		if ready {
+			v.actual.Set(height >= longPicture*width && across() >= wide() && down() < tall())
+		}
+	})
+	whole := func() {
+		ui.Watch(func() bool {
+			return min(float32(1), across()/width, down()/height)*density() == 1
+		}, func(same, _ bool) { v.sameSize.Set(same) })
+		ui.Column().Style(middle, s.Grow(1), s.MinHeight(0)).Children(func() {
+			ui.Image(of).Fit(ui.Contain).Label(v.name).Style(s.Width(s.Fill), s.Height(s.Fill), s.MaxWidth(width), s.MaxHeight(height))
+		})
+	}
+	scrolled := func() {
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Overflow(s.ScrollBoth)).Children(func() {
 			ui.Box().Style(middle, s.MinWidth(s.Fill), s.MinHeight(s.Fill)).Children(func() {
 				ui.Image(of).Label(v.name).Style(s.Width(wide), s.Height(tall), s.NoShrink(true))
 			})
 		})
-	}, func() {
-		room := ui.Column().Style(middle, s.Grow(1), s.MinHeight(0))
-		size := room.Size()
-		ui.Watch(func() bool {
-			has := size.Get()
-			return has.Width-2*inspectionPad >= wide() && has.Height-2*inspectionPad >= tall()
-		}, func(fits, _ bool) { v.small.Set(fits) })
-		room.Children(func() {
-			ui.Image(of).Fit(ui.Contain).Label(v.name).Style(s.Width(s.Fill), s.Height(s.Fill), s.MaxWidth(wide), s.MaxHeight(tall))
-		})
+	}
+	room.Children(func() {
+		// Choose the opening scale before painting the first image frame.
+		ui.Show(measured, func() { ui.Show(v.actual.Get, scrolled, whole) })
 	})
 }

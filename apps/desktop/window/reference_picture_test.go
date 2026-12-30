@@ -192,6 +192,78 @@ func TestAPictureThatFailsKeepsItsColumn(t *testing.T) {
 	}
 }
 
+// What stands for a picture is as high as the one beside it in two columns, with
+// room for Reload and no higher than a picture is, and has a height of its own else.
+func TestThePlaceOfAPictureThatIsNotThere(t *testing.T) {
+	made := func(w, h int) *thumbnail { return newThumbnail(ui.NewBitmap(image.NewRGBA(image.Rect(0, 0, w, h)))) }
+	failed := newThumbnail(nil)
+	failed.failed.Set(true)
+	loading, narrow := newThumbnail(nil), float32(2*pictureNarrow)
+	column := pictureRoom(columnWidth, 2)
+	for name, c := range map[string]struct {
+		row          float32
+		made         []*thumbnail
+		n            int
+		wide, height float32
+	}{
+		"failed on the right":      {columnWidth, []*thumbnail{made(652, 400), failed}, 1, column, 200},
+		"failed on the left":       {columnWidth, []*thumbnail{failed, made(652, 400)}, 0, column, 200},
+		"loading":                  {columnWidth, []*thumbnail{made(652, 400), loading}, 1, column, 200},
+		"beside a tiny one":        {columnWidth, []*thumbnail{made(80, 40), failed}, 1, column, reloadHeight},
+		"beside a tall one":        {columnWidth, []*thumbnail{made(100, 790), failed}, 1, column, pictureTall},
+		"beside a failed one":      {columnWidth, []*thumbnail{failed, failed}, 1, column, reloadHeight},
+		"under another row":        {columnWidth, []*thumbnail{made(652, 400), made(652, 400), failed}, 2, column, reloadHeight},
+		"alone":                    {columnWidth, []*thumbnail{failed}, 0, pictureWidth * float32(pictureTall) / pictureHeight, reloadHeight},
+		"under one, in one column": {narrow, []*thumbnail{made(652, 400), failed}, 1, narrow, reloadHeight},
+	} {
+		if w, h := pictureSize(c.row, c.made, c.n); w != c.wide || h != c.height {
+			t.Errorf("%s it is %v by %v, want %v by %v", name, w, h, c.wide, c.height)
+		}
+	}
+}
+
+// A picture that failed is as high as the one beside it, so that the words under
+// it stay in place while it loads again and once it is there.
+func TestReloadBesideAPictureKeepsItsPlace(t *testing.T) {
+	size := image.Point{X: 640, Y: 360}
+	k := newPictureTalk(t, map[string]image.Point{"good.png": size})
+	bad := filepath.Join(k.dir, "bad.png")
+	if err := os.WriteFile(bad, []byte("no picture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k.says("![Before](good.png) ![After](bad.png)", 0)
+	k.untilPictured()
+	good := k.pictured("good.png")
+	inPlace := func(when string) {
+		t.Helper()
+		before, _ := k.tt.Find("Before")
+		after, ok := k.tt.Find("After")
+		if !ok || after.Y != before.Y || k.pictured("good.png") != good {
+			t.Errorf("%s the words are at %v and %v, and the picture at %v, not %v", when, before, after, k.pictured("good.png"), good)
+		}
+	}
+	inPlace("after the failure")
+	if err := os.WriteFile(bad, pngOf(t, size.X, size.Y, rust), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range thumbsAtOnce {
+		k.app.thumbs.slots <- struct{}{}
+	}
+	if err := k.tt.Click("Reload"); err != nil {
+		t.Fatal(err)
+	}
+	k.rest()
+	inPlace("while it loads again")
+	if at := k.pictured("bad.png"); at != (ui.Rect{X: at.X, Y: good.Y, W: good.W, H: good.H}) {
+		t.Errorf("while it loads again it is at %v beside %v", at, good)
+	}
+	for range thumbsAtOnce {
+		<-k.app.thumbs.slots
+	}
+	k.untilPictured()
+	inPlace("once it is there")
+}
+
 // The words of a picture stay in its column, and nearer to it than to the next.
 func TestTheWordsOfAPictureStayWithIt(t *testing.T) {
 	words := func(of string) string { return strings.TrimSpace(strings.Repeat(of+" words ", 20)) }

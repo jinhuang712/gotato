@@ -6,6 +6,8 @@ import (
 	"errors"
 	"image"
 	"image/color"
+	"image/draw"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -270,6 +272,119 @@ func TestAPreviewOfAPicture(t *testing.T) {
 	settle(p.tt)
 	if got := painted(p.tt.Image(), rust); !near(float32(got.Dx()), float32(2*fitted.Dx())) || !near(float32(got.Dy()), float32(2*fitted.Dy())) {
 		t.Errorf("the picture fits at %v on that screen, want it as large as at %v", got, fitted)
+	}
+}
+
+// bandedPNG is a picture that is rust, with a band of teal at its top and its end.
+func bandedPNG(t *testing.T, width, height, band int) string {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	draw.Draw(img, img.Bounds(), image.NewUniform(teal), image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(0, band, width, height-band), image.NewUniform(rust), image.Point{}, draw.Src)
+	var out bytes.Buffer
+	if err := png.Encode(&out, img); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}
+
+// opens shows a picture with rust in it and returns its box, which it has from the
+// first frame that paints any of it.
+func (p *previewed) opens(f handed, name string) ui.Rect {
+	p.t.Helper()
+	p.app.previewFile(f, 0)
+	settle(p.tt) // The view comes in before the picture does, and tints nothing by then.
+	var first image.Rectangle
+	p.pump(name, func() bool {
+		first = painted(p.tt.Image(), rust)
+		if first.Empty() {
+			p.tt.Frame()
+		}
+		return !first.Empty()
+	})
+	box := p.drawn(name).UnclippedBounds
+	if rests := painted(p.tt.Image(), rust); first != rests {
+		p.t.Errorf("%s: the picture is painted at %v before it is at %v", name, first, rests)
+	}
+	return box
+}
+
+// A long screenshot opens at its actual size, from its top, and scrolls to its end.
+// What the person chooses after that stays as the window resizes, and Escape gives
+// the conversation back.
+func TestAPreviewOfALongScreenshot(t *testing.T) {
+	const width, height, band = 645, 4000, 50 // points, on a screen with two pixels to each
+	p := newPreviewed(t)
+	p.tt.SetScale(2)
+	shot := p.file("long.png", bandedPNG(t, 2*width, 2*height, 2*band))
+	top := p.opens(shot, "long.png")
+	if top.W != width || top.H != height {
+		t.Fatalf("the screenshot is %v by %v, want %v by %v", top.W, top.H, width, height)
+	}
+	if got := painted(p.tt.Image(), teal); got.Dx() != 2*width || got.Dy() != 2*band || got.Min.Y != int(2*top.Y) {
+		t.Errorf("the first rows show at %v, with the screenshot at %+v", got, top)
+	}
+	middle := ui.Point{X: top.X + top.W/2, Y: rigHeight / 2}
+	p.tt.Scroll(middle, 200, 2*height)
+	if end := p.drawn("long.png").UnclippedBounds; end.X != top.X || end.Y+end.H != rigHeight-inspectionInset-inspectionPad {
+		t.Errorf("scrolled to its end, the screenshot went from %+v to %+v", top, end)
+	}
+	if got := painted(p.tt.Image(), teal); got.Dy() != 2*band {
+		t.Errorf("the last rows show at %v", got)
+	}
+
+	p.press("Fit to window")
+	for _, wide := range []float32{rigWidth, rigWidth + 200, rigWidth} {
+		p.tt.Resize(wide, rigHeight)
+		if box := p.drawn("long.png").UnclippedBounds; box.H >= rigHeight {
+			t.Errorf("in a window %v wide, the screenshot that fits is %v high", wide, box.H)
+		}
+	}
+	p.press("Actual size")
+	p.tt.Resize(rigWidth/2, rigHeight)
+	if box := p.drawn("long.png").UnclippedBounds; box.W != width {
+		t.Errorf("in a narrow window, the screenshot at its actual size is %v wide", box.W)
+	}
+	p.tt.Resize(rigWidth, rigHeight)
+	p.tt.Key(0, ui.KeyEscape)
+	p.wantPane("Escape on a screenshot", paneBody)
+	if !p.typing() {
+		t.Error("the composer has no focus after the screenshot")
+	}
+	if again := p.opens(shot, "long.png"); again != top {
+		t.Errorf("opened again, the screenshot is at %+v, want %+v", again, top)
+	}
+}
+
+// A picture opens whole, but for a long one that scrolls down alone at the size its
+// pixels have on the screen. A window that grows changes that for none.
+func TestTheSizeAPictureOpensAt(t *testing.T) {
+	for name, c := range map[string]struct {
+		width, height int
+		scale, zoom   float32
+		scrolls       bool
+	}{
+		"a page":                      {600, 1799, 1, 1, false},
+		"a long one":                  {600, 1800, 1, 1, true},
+		"a wide one":                  {3000, 900, 1, 1, false},
+		"a long one that fits":        {100, 400, 1, 1, false},
+		"a long one that is too wide": {1290, 8000, 1, 1, false},
+		"the same on a dense screen":  {1290, 8000, 2, 1, true},
+		"the same in a zoomed window": {1290, 8000, 2, 1.5, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPreviewed(t)
+			p.tt.SetScale(c.scale)
+			p.tt.SetZoom(c.zoom)
+			shot := p.file("shot.png", string(pngOf(t, c.width, c.height, rust)))
+			opened := p.opens(shot, "shot.png")
+			p.tt.Resize(2*rigWidth, rigHeight)
+			for when, box := range map[string]ui.Rect{"at first": opened, "in a larger window": p.drawn("shot.png").UnclippedBounds} {
+				if scrolls := box.H > rigHeight/c.zoom; scrolls != c.scrolls {
+					t.Errorf("%s the picture is %v by %v, want it to scroll: %v", when, box.W, box.H, c.scrolls)
+				}
+			}
+		})
 	}
 }
 

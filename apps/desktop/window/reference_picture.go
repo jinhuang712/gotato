@@ -89,14 +89,19 @@ func (r *replyReferences) pictures(doc *parser.Document, i int) bool {
 		}
 		shots = append(shots, reference{file: r.known.handedAt(path), words: parser.PlainText(in[k+1 : in[k].Next])})
 	}
+	// [IMPORTANT] each is asked for once: the cache may let one go meanwhile, and would load it again.
+	made := make([]*thumbnail, len(shots))
+	for n, shot := range shots {
+		made[n] = r.h.thumbs.picture(shot.file)
+	}
 	grid := ui.Box()
 	size := grid.Size()
 	row := func() float32 { return cmp.Or(size.Get().Width, columnWidth) }
 	columns := func() s.TrackList { return s.Repeat(pictureColumns(row(), len(shots)), s.Fr(1)) }
 	room := func() float32 { return pictureRoom(row(), len(shots)) }
 	grid.Style(s.Width(s.Fill), s.Columns(columns), s.Align(s.Start), s.GapX(gapLoose), s.GapY(pictureApart)).Children(func() {
-		for _, shot := range shots {
-			r.picture(shot, room)
+		for n, shot := range shots {
+			r.picture(shot, made[n], room, func() (float32, float32) { return pictureSize(row(), made, n) })
 		}
 	})
 	return true
@@ -119,14 +124,45 @@ func pictureRoom(row float32, count int) float32 {
 	return row
 }
 
-// picture builds one picture of a reply in its own shape, no wider than room, with
-// its words under it, at the left of its column. A press shows the file.
-func (r *replyReferences) picture(shot reference, room func() float32) {
-	picture := r.h.thumbs.picture(shot.file)
+// pictureSize is how large the nth picture of a row that wide shows. One that is
+// not there is as high as the picture beside it, so that the words under the two
+// line up, and as wide as its column.
+func pictureSize(row float32, made []*thumbnail, n int) (float32, float32) {
+	room, source := pictureRoom(row, len(made)), made[n].source.Get()
+	if source == nil {
+		if beside := pictureBeside(row, made, n); beside > 0 {
+			return room, max(beside, reloadHeight)
+		}
+	}
+	width, height := pictureFit(room, pictureWidth, pictureHeight, source)
+	if source == nil && made[n].failed.Get() {
+		height = reloadHeight
+	}
+	return width, height
+}
+
+// pictureBeside is how high the picture that shares a row with the nth shows, or
+// 0 when there is none, or none yet.
+func pictureBeside(row float32, made []*thumbnail, n int) float32 {
+	// The two of a row are an even one and the odd one after it.
+	other := n ^ 1
+	if pictureColumns(row, len(made)) == 1 || other >= len(made) {
+		return 0
+	}
+	source := made[other].source.Get()
+	if source == nil {
+		return 0
+	}
+	_, height := pictureFit(pictureRoom(row, len(made)), pictureWidth, pictureHeight, source)
+	return height
+}
+
+// picture builds one picture of a reply at size, with its words under it no wider
+// than room, at the left of its column. A press shows the file.
+func (r *replyReferences) picture(shot reference, picture *thumbnail, room func() float32, size func() (float32, float32)) {
 	thumb := picture.source
-	width, height := float32(pictureWidth), float32(pictureHeight)
-	size := func() (float32, float32) { return pictureFit(room(), width, height, thumb.Get()) }
 	wide := func() float32 { w, _ := size(); return w }
+	high := func() float32 { _, h := size(); return h }
 	// A file of the same name may come later in the reply, which tells the two apart
 	// by their folders.
 	name := ui.NewMemo(func() string {
@@ -135,9 +171,9 @@ func (r *replyReferences) picture(shot reference, room func() float32) {
 	})
 	ui.Column().Style(s.Align(s.Start), s.Gap(gapTight)).Children(func() {
 		ui.Show(func() bool { return picture.failed.Get() && thumb.Get() == nil }, func() {
-			ui.Column().Style(s.Width(wide), s.Height(reloadHeight), s.Justify(s.Center), s.Align(s.Center), s.Background(colors.fill), s.Radius(radiusShot)).Children(func() {
+			ui.Column().Style(s.Width(wide), s.Height(high), s.Gap(gapTight), s.Justify(s.Center), s.Align(s.Center), s.Background(colors.fill), s.Radius(radiusShot)).Children(func() {
 				labelOf(name.Get).Style(s.MaxWidth(s.Fill), s.SingleLine(true)).TruncateMiddle()
-				textButton("reload-"+shot.file.key, "Reload", nil, nil).OnClick(func() {
+				textButton("reload-"+shot.file.key, "Reload", nil, nil).Style(s.Background(colors.fill2), s.Hover(s.Background(colors.line2))).OnClick(func() {
 					if r.known.shows(shot.file.Path) {
 						r.h.thumbs.load(shot.file, picture)
 					} else {
@@ -148,7 +184,7 @@ func (r *replyReferences) picture(shot reference, room func() float32) {
 		}, func() {
 			ui.ButtonBase().Label(name).Tooltip(name).
 				Style(s.Overflow(s.Clip), s.Radius(radiusShot), s.Background(colors.fill), pictureOver,
-					s.Width(wide), s.Height(func() float32 { _, h := size(); return h })).
+					s.Width(wide), s.Height(high)).
 				FocusRingColor(referenceInk).
 				OnClick(func() { r.h.preview(shot.file, 0) }).
 				ContextMenu(func(m *ui.Menu) { r.h.referenceMenu(r.c, m, shot, timeline.ItemReply) }).

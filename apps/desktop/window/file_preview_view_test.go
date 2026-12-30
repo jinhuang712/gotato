@@ -240,3 +240,24 @@ func TestAPreviewOfALongText(t *testing.T) {
 		t.Error("Markdown that is too long offers to be laid out")
 	}
 }
+
+// A cover that fills a reply must not shrink when opened on a 2x display.
+func TestFitAndActualSizeOnRetina(t *testing.T) {
+	p := newPreviewed(t)
+	p.tt.SetScale(2)
+	const width, height = 840, 474
+	shot := p.file("cover.png", string(pngOf(t, width, height, rust)))
+	p.opens(shot, "cover.png")
+	fit := painted(p.tt.Image(), rust)
+	if fit.Dx() <= width || fit.Dx() > 2*width || fit.Dy() <= height || fit.Dy() > 2*height {
+		t.Fatalf("the fitted cover occupies %v pixels", fit)
+	}
+	p.press("Actual size")
+	if got := painted(p.tt.Image(), rust); got.Dx() != width || got.Dy() != height {
+		t.Errorf("actual size occupies %v pixels", got)
+	}
+	p.press("Fit to window")
+	if got := painted(p.tt.Image(), rust); got != fit {
+		t.Errorf("fit changed from %v to %v", fit, got)
+	}
+}
