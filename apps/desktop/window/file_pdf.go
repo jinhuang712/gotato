@@ -61,6 +61,8 @@ type pdfPages struct {
 	v     *fileView
 	pages []pdfPage
 	width func() float32
+	// middle is how far down the pages the middle of the view is.
+	middle func() float32
 	// hands has a place for each page that is being drawn.
 	hands chan struct{}
 }
@@ -73,16 +75,31 @@ func (v *fileView) paper(sizes []pdf.Size) {
 	list := ui.List(func() []pdfPage { return d.pages }, func(p pdfPage) int { return p.no }, func(p pdfPage, _ ui.ListRow) { d.page(p) })
 	size := list.Size()
 	d.width = func() float32 { return min(paperMost, max(1, size.Get().Width-2*inspectionPad)) }
+	d.middle = func() float32 { return v.place.Y() + size.Get().Height/2 }
+	v.papers.Set(d)
 	list.EstimatedRowHeight(paperMost).RowStyle(s.Width(s.Fill)).Label(v.name).Style(s.Grow(1), s.MinHeight(0), s.Padding(inspectionPad, 0), s.Background(colors.fill)).TrackScroll(v.place)
+}
+
+// tall is how high a page is on the screen.
+func (d *pdfPages) tall(p pdfPage) float32 { return d.width() * float32(p.size.Height/p.size.Width) }
+
+// current is the number of the page in the middle of the view, from 1.
+func (d *pdfPages) current() int {
+	middle, end := d.middle(), float32(inspectionPad)
+	for _, p := range d.pages {
+		if end += d.tall(p) + paperFoot; end > middle {
+			return p.no + 1
+		}
+	}
+	return len(d.pages)
 }
 
 // page builds a page over its number.
 func (d *pdfPages) page(p pdfPage) {
 	sheet := d.drawn(p)
 	name := grouped(p.no+1) + " of " + grouped(len(d.pages))
-	tall := func() float32 { return d.width() * float32(p.size.Height/p.size.Width) }
 	ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-		ui.Column().Style(s.Width(d.width), s.Height(tall), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Background(paperWhite),
+		ui.Column().Style(s.Width(d.width), s.Height(func() float32 { return d.tall(p) }), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Background(paperWhite),
 			s.Shadow(s.BoxShadow{Spread: hairline, Color: colors.line2})).Children(func() {
 			ui.DynamicOn(sheet.Get, func(got pdfSheet) {
 				switch {

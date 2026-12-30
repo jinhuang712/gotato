@@ -92,7 +92,7 @@ func (a *App) inspectionView(target inspectionTarget) {
 	a.bindEscape(func() { a.leavePage(view) })
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(inspectionInset, inspectionInset, inspectionInset, edgeGap), s.Background(colors.fill)).Children(func() {
 		a.edge.handle()
-		ui.Column().Key("context-window").Style(inspectionMotion, s.Grow(1), s.MinHeight(0), s.Background(colors.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
+		ui.Column().Key("context-window").Style(inspectionMotion, s.Grow(1), s.MinHeight(0), s.Background(colors.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).OnHover(a.files.over.Set).Children(func() {
 			a.inspectionHeader(page, cv, view)
 			view.page()
 		})

@@ -42,7 +42,7 @@ func TestAPDF(t *testing.T) {
 	path := writeVersion(t, d.root, "lease.pdf", lease(1200))
 	d.app.previewFile(fileAt(path), 0)
 	box := d.pageBox("Page 1 of 1,200").UnclippedBounds
-	d.saysAll("1,200 pages", "1 of 1,200", "Toggle files")
+	d.saysAll("Page 1 of 1,200", "1 of 1,200", "Toggle files")
 	d.saysNone("Code", "Inline", "Compare with HEAD")
 	if ratio := box.H / box.W; ratio < 1.29 || ratio > 1.30 {
 		t.Errorf("a page is %v by %v", box.W, box.H)
@@ -55,6 +55,9 @@ func TestAPDF(t *testing.T) {
 	if beside := d.pageBox("Page 1 of 1,200").UnclippedBounds; beside.W >= box.W {
 		t.Errorf("beside the conversation a page is %v wide, and was %v", beside.W, box.W)
 	}
+	d.tt.Scroll(ui.Point{X: 1000, Y: 500}, 0, 2*(d.pageBox("Page 1 of 1,200").UnclippedBounds.H+paperFoot))
+	d.k.rest()
+	d.saysAll("Page 3 of 1,200")
 	d.k.click("Open in default app")
 	d.k.until("the app", func() bool { return slices.Equal(opened, []string{path}) })
 }

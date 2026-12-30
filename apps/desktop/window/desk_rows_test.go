@@ -69,7 +69,7 @@ func TestRowsAreColoredInTheirFile(t *testing.T) {
 	before := "package a\n\n/* one\ntwo\n*/\nvar x = 1\n"
 	after := strings.Replace(before, "two", "three", 1)
 	states := map[string]uint64{}
-	for _, r := range coloredRows(before, after, lang) {
+	for _, r := range versionDiff(before, after, lang).rows {
 		states[r.text] = r.state
 	}
 	if states["two"] == 0 || states["two"] != states["three"] || states["var x = 1"] != states["package a"] {
@@ -115,10 +115,7 @@ func TestSpotsAreTheSameInEveryView(t *testing.T) {
 	if !reflect.DeepEqual(inline, pairs) {
 		t.Errorf("in one column the lines are %v, in two %v", inline, pairs)
 	}
-	var file fileContent
-	file.text = after
-	file.readLines(nil)
-	for spot := range spots(sourceRows("a.go", file.lines, nil)) {
+	for spot := range spots(sourceRows("a.go", linesIn(after, nil), nil)) {
 		if !inline[spot] {
 			t.Errorf("%v of the file is no line of its changes", spot)
 		}

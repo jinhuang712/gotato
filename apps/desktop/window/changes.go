@@ -147,9 +147,15 @@ type filesView struct {
 	changes *ui.Memo[changes]
 	// look is how the person looks at files.
 	look deskLook
+	// find is the find field of the file on the expanded page, nil for none, and over
+	// says that the pointer is on that page.
+	find *ui.Signal[*pageFind]
+	over *ui.Signal[bool]
 }
 
-func newFilesView(a *App) filesView { return filesView{a: a, look: newDeskLook()} }
+func newFilesView(a *App) filesView {
+	return filesView{a: a, look: newDeskLook(), find: ui.NewSignal[*pageFind](nil), over: ui.NewSignal(false)}
+}
 
 // followChanges keeps what the open conversation changed and read, so that the cards
 // read it again as a file changes and not on every Event.

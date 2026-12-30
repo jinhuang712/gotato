@@ -45,7 +45,7 @@ func TestEveryWayToAFile(t *testing.T) {
 	}
 	d.app.previewFile(fileAt(handler), 21)
 	d.until("the line", "Line 21")
-	d.saysAll("Folder")
+	d.saysAll("web")
 	d.wantWay("a line that was asked for", "Code")
 	d.k.click("Inline")
 	d.until("the change", "Comment on old line 18")
@@ -59,7 +59,7 @@ func TestAFileOutsideTheFolder(t *testing.T) {
 	other := writeVersion(t, t.TempDir(), "other.go", "package other\n")
 	d.app.previewFile(fileAt(other), 0)
 	d.until("the file", "package other")
-	d.saysNone("Folder", "Toggle files")
+	d.saysNone("web", "Toggle files")
 }
 
 // A picture shows on the page with its size, and none of the controls over a text. An
@@ -73,11 +73,11 @@ func TestFilesThatAreNoText(t *testing.T) {
 		return image.NewRGBA(image.Rect(0, 0, 60, 80)), nil
 	}
 	d.app.thumbs.preview = d.app.cfg.Preview
-	texts := []string{"Code", "Inline", "Below line", "Compare with HEAD"}
+	texts := []string{"Code", "Inline", "All files", "Compare with HEAD"}
 	picture := writeVersion(t, d.root, "shot.png", string(pngOf(t, 1200, 300, teal)))
 	d.app.previewFile(fileAt(picture), 0)
 	d.until("the size of the picture", "1,200 × 300")
-	d.saysAll("Toggle files", "Folder", "Actual size", "shot.png, file")
+	d.saysAll("Toggle files", "web", "Actual size", "shot.png, file")
 	d.saysNone(texts...)
 	report := writeVersion(t, d.root, "report.docx", "x")
 	d.app.viewChange(report)
@@ -99,8 +99,8 @@ func TestFilesThatAreNoText(t *testing.T) {
 	d.saysNone("First page", "Open in default app")
 }
 
-// A tip says what the page does not show: the path of a file from the home folder, and
-// the name of a choice that has room for its icon alone.
+// A tip says what the page does not show: the path of a file from the home folder, the
+// name of a choice that has its icon alone, and why one is not to be had.
 func TestTipsOfTheFilesPage(t *testing.T) {
 	d := newDeskRig(t)
 	d.app.cfg.Home = filepath.Dir(d.root)
@@ -108,16 +108,21 @@ func TestTipsOfTheFilesPage(t *testing.T) {
 	d.k.rest()
 	d.app.viewChange(filepath.Join(d.root, "server/handler.go"))
 	d.until("the change", "Comment on old line 18")
-	for on, want := range map[string]string{"config.go, changed": "~/harbor/config.go", "Inline": ""} {
+	for on, want := range map[string]string{"config.go, changed": "~/harbor/config.go", "Inline": "", "All files": "All files"} {
 		if says, _ := tipOn(t, d.tt, on); says != want {
 			t.Errorf("the tip of %q says %q, want %q", on, says, want)
 		}
 	}
 	d.app.edge.rest(edgeUsual)
-	d.tt.Resize(1200, 860)
-	d.tt.MoveTo(ui.Point{X: 1, Y: 1})
-	d.k.rest()
-	if says, _ := tipOn(t, d.tt, "Inline"); says != "Inline" {
-		t.Errorf("a choice with its icon alone has the tip %q", says)
+	for _, c := range []struct {
+		width    float32
+		on, want string
+	}{{1100, "Side by side", offNarrow}, {900, "Inline", "Inline"}} {
+		d.tt.Resize(c.width, 860)
+		d.tt.MoveTo(ui.Point{X: 1, Y: 1})
+		d.k.rest()
+		if says, _ := tipOn(t, d.tt, c.on); says != c.want {
+			t.Errorf("in a window %v wide the tip of %q says %q, want %q", c.width, c.on, says, c.want)
+		}
 	}
 }

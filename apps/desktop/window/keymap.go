@@ -69,7 +69,7 @@ var shortcutGroups = [...]shortcutGroup{
 		{shortcutSidebar, "Sidebar", "CmdOrCtrl+\\"},
 		{shortcutOverview, "Overview", "CmdOrCtrl+I"},
 		{shortcutContext, "Context", "CmdOrCtrl+Shift+I"},
-		{shortcutFind, "Find in the conversation", "CmdOrCtrl+F"},
+		{shortcutFind, "Find in the conversation or the file", "CmdOrCtrl+F"},
 		{shortcutSearch, "Search the conversations", "CmdOrCtrl+Shift+F"},
 		{shortcutZoomIn, "Zoom in", "CmdOrCtrl+="},
 		{shortcutZoomOut, "Zoom out", "CmdOrCtrl+-"},

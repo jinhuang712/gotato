@@ -203,6 +203,15 @@ func byNameFoldersFirst(a, b treeEntry) int {
 	return cmp.Or(strings.Compare(strings.ToLower(a.name), strings.ToLower(b.name)), strings.Compare(a.name, b.name))
 }
 
+// only is the folder at the top where there is one, which the heading of the tree names
+// in place of a row, or "".
+func (t *folderTree) only() string {
+	if len(t.roots) == 1 {
+		return t.roots[0]
+	}
+	return ""
+}
+
 // rows are the rows of the tree as its folders stand open, with the files that the
 // conversation deleted where they were. A binding that calls it follows the folders.
 func (t *folderTree) rows(changed []timeline.FileChange) []treeRow {
@@ -213,6 +222,10 @@ func (t *folderTree) rows(changed []timeline.FileChange) []treeRow {
 		}
 	}
 	w := treeWalk{open: t.open.Get(), read: t.read.Get(), gone: gone}
+	if root := t.only(); root != "" {
+		w.holds(treeRow{path: root, depth: -1})
+		return w.out
+	}
 	for _, root := range t.roots {
 		w.folder(treeRow{path: root, name: filepath.Base(root), folder: true})
 	}
@@ -231,9 +244,13 @@ type treeWalk struct {
 func (w *treeWalk) folder(at treeRow) {
 	at.open = w.open[at.path]
 	w.out = append(w.out, at)
-	if !at.open {
-		return
+	if at.open {
+		w.holds(at)
 	}
+}
+
+// holds adds what a folder holds.
+func (w *treeWalk) holds(at treeRow) {
 	held, known := w.read[at.path]
 	if !known {
 		return

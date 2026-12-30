@@ -14,23 +14,23 @@ const (
 	findHeight = controlHeight + gapTight
 )
 
-// bar builds the find field, floating at the upper right of the
-// conversation, while it is open: what it looks for, the count of the
+// bar builds the find field, floating at the upper right of what it looks in,
+// which name says, while it is open: what it looks for, the count of the
 // matches, and Close. Enter goes to the next match, Shift+Enter to the one
 // before, and Escape closes it.
-func (f *finder) bar(hits *ui.Memo[[]findHit]) {
+func (f *finder) bar(name string, count func() int) {
 	ui.Show(f.open, func() {
 		bar := ui.Row().Key("find").Style(s.Position(s.Absolute), s.Top(findInset), s.Right(findInset), s.Height(findHeight), s.Padding(0, padControl, 0, padControl), s.Gap(gapTight))
 		floating(bar, radiusControl)
 		bar.Children(func() {
-			ui.TextInputBase(f.query).Placeholder("Find in the conversation").OnTextKey(f.key).OnChange(func() {
+			ui.TextInputBase(f.query).Placeholder(name).OnTextKey(f.key).OnChange(func() {
 				f.target.Set(findTarget{})
 				f.words.Set(false)
 				f.goTo(0)
 			}).Key("find-field").Ref(&f.field).AutoFocus().Style(s.Width(findWidth), s.FontSize(sizeUI))
 			ui.Show(func() bool { return f.query.Get() != "" }, func() {
 				labelOf(func() string {
-					return findCount(f.at.Get(), len(hits.Get()))
+					return findCount(f.at.Get(), count())
 				}).Style(s.FontFeatures("tnum"), s.NoShrink(true))
 			})
 			iconButton("find-close", iconClose, "Close").Style(s.Width(controlHeight-gapTight), s.Height(controlHeight-gapTight)).OnClick(f.close)

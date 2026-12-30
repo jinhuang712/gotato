@@ -113,7 +113,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 			a.draft.epoch.Get()
 			return a.talks() && a.draft.field != nil && !a.draft.field.Composing()
 		}, a.pasteQuote),
-		a.barItem("Find in Conversation", shortcutFind, a.inConversation, a.find.show),
+		a.barItem("Find", shortcutFind, func() bool { return a.inConversation() || a.pageFindable() }, a.findHere),
 	}}
 	if runtime.GOOS == "darwin" {
 		edit.Submenu = append(edit.Submenu, mygo.Separator(), &mygo.MenuItem{

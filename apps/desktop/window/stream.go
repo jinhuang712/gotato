@@ -105,7 +105,7 @@ func (a *App) stream(cv *conversation) {
 	a.find.follow(v, hits)
 	a.pills(v)
 	a.outline(v)
-	a.find.bar(hits)
+	a.find.bar("Find in the conversation", func() int { return len(hits.Get()) })
 }
 
 // streamList builds the list of the exchanges, and starts it where the

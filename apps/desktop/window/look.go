@@ -70,6 +70,10 @@ const (
 	// in the color of its state, in each appearance.
 	alphaStateLight = 0.10
 	alphaStateDark  = 0.13
+	// alphaWord is the ground of the words that changed within a line, which lies on
+	// that of the line.
+	alphaWordLight = 0.20
+	alphaWordDark  = 0.24
 	// alphaFound and alphaFoundNow are the ground of a match of the find
 	// field and of its current match, in an amber of its own in each
 	// appearance: weak enough for every color of code to be read on it.
@@ -101,6 +105,9 @@ type look struct {
 	// badSoft that of a problem too.
 	running, ok, warn, bad       s.Color
 	runningSoft, okSoft, badSoft s.Color
+	// okWord and badWord are the grounds of the words that changed within a line that
+	// was added or removed.
+	okWord, badWord s.Color
 	// found is the ground of a match of the find field in a text, and
 	// foundNow that of its current match: a soft amber, which shows on the
 	// gray of the person's message as on the canvas.
@@ -131,6 +138,7 @@ func lightLook() *look {
 	// Small text needs a darker shade than the grounds, which it would gray.
 	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
 	l.runningSoft, l.okSoft, l.badSoft = s.Hex("#517094").Alpha(alphaStateLight), s.Hex("#55804a").Alpha(alphaStateLight), s.Hex("#b2565b").Alpha(alphaStateLight)
+	l.okWord, l.badWord = s.Hex("#55804a").Alpha(alphaWordLight), s.Hex("#b2565b").Alpha(alphaWordLight)
 	l.parts = [partCount]s.Color{
 		partInstructions: s.Hex("#516191"), partTools: s.Hex("#c6a972"), partSegments: s.Hex("#58a391"),
 		partConversation: s.Hex("#89b0df"), partResults: s.Hex("#9f657b"), partNotices: s.Hex("#9078bf"),
@@ -155,6 +163,7 @@ func darkLook() *look {
 	l.found, l.foundNow = amber.Alpha(alphaFoundDark), amber.Alpha(alphaFoundNowDark)
 	l.running, l.ok, l.bad = s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92")
 	l.runningSoft, l.okSoft, l.badSoft = l.running.Alpha(alphaStateDark), l.ok.Alpha(alphaStateDark), l.bad.Alpha(alphaStateDark)
+	l.okWord, l.badWord = l.ok.Alpha(alphaWordDark), l.bad.Alpha(alphaWordDark)
 	l.parts = [partCount]s.Color{
 		partInstructions: s.Hex("#596697"), partTools: s.Hex("#b49660"), partSegments: s.Hex("#297460"),
 		partConversation: s.Hex("#6c93c0"), partResults: s.Hex("#b0748a"), partNotices: s.Hex("#b39adb"),
@@ -211,6 +220,7 @@ func paired(l, d *look) *look {
 		solid: p(l.solid, d.solid), onSolid: p(l.onSolid, d.onSolid),
 		running: p(l.running, d.running), ok: p(l.ok, d.ok), warn: p(l.warn, d.warn), bad: p(l.bad, d.bad),
 		runningSoft: p(l.runningSoft, d.runningSoft), okSoft: p(l.okSoft, d.okSoft), badSoft: p(l.badSoft, d.badSoft),
+		okWord: p(l.okWord, d.okWord), badWord: p(l.badWord, d.badWord),
 		found: p(l.found, d.found), foundNow: p(l.foundNow, d.foundNow),
 		shadow: p(l.shadow, d.shadow), glint: p(l.glint, d.glint), parts: parts, contents: contents,
 	}

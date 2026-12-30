@@ -251,7 +251,7 @@ func TestAllFilesInOneList(t *testing.T) {
 	d.tt.Resize(1280, 1000)
 	d.k.click("All files")
 	d.k.until("every file", func() bool { return d.shows("const Port = 8080") && !d.shows("Comparing…") })
-	d.saysAll("Files", "\tsave(order)", "func TestInvalidOrder(t *testing.T) {}")
+	d.saysAll("Files", "save(order)", "func TestInvalidOrder(t *testing.T) {}")
 	d.tt.Resize(1280, 420)
 	d.k.rest()
 	d.saysNone("const Port = 8080")
@@ -260,17 +260,21 @@ func TestAllFilesInOneList(t *testing.T) {
 	d.k.click("README.md, read")
 	d.until("the file alone", "Takes the orders of a shop.")
 	d.saysNone("const Port = 8080")
-	if got := d.chosen("One file", "All files"); got != "One file" {
-		t.Errorf("a file alone shows as %q", got)
-	}
+	d.saysNone("One file", "All files")
+	d.k.click("config.go, changed")
+	d.until("every file again", "func TestInvalidOrder(t *testing.T) {}")
+	d.saysAll("const Port = 8080")
 }
 
 // Two columns and the margin need room: a narrow page takes neither, and gives both
-// back with the room. The files take the place of the open one there.
+// back with the room. The files take the place of the open one there. Where comments
+// stand is a question once there is one.
 func TestAPageWithLittleRoom(t *testing.T) {
 	d := newDeskRig(t)
 	d.tt.Resize(1400, 860)
 	d.k.rest()
+	d.saysNone("In margin")
+	d.comments(16, "Say which field is wrong.")
 	d.k.click("Side by side")
 	d.k.click("In margin")
 	d.tt.Resize(600, 640)
@@ -281,7 +285,7 @@ func TestAPageWithLittleRoom(t *testing.T) {
 	}
 	d.saysNone("Changed")
 	d.k.click("Toggle files")
-	d.saysAll("Changed", "Folder")
+	d.saysAll("Changed", "web")
 	d.saysNone(`"invalid order"`)
 	d.tt.Key(0, ui.KeyEscape)
 	d.k.rest()

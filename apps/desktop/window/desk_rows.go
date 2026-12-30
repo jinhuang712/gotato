@@ -20,9 +20,11 @@ const (
 	// deskFile names the file that the rows under it are of.
 	deskFile deskRowKind = iota
 	// deskWords is no line of a file but words about it, and deskGap stands for
-	// lines that are left out.
+	// lines that are left out, of which nothing more is known.
 	deskWords
 	deskGap
+	// deskFold stands for lines that a press shows.
+	deskFold
 	// deskLine is a line in one column, and deskPair the lines of both sides
 	// beside each other.
 	deskLine
@@ -49,6 +51,9 @@ type codeLine struct {
 	kind  diffKind
 	state uint64
 	text  string
+	// beside is the line on the other side that this one became or took the place of,
+	// or "".
+	beside string
 	// marked says that the line changed, where the page shows the whole file.
 	marked bool
 }
@@ -65,6 +70,8 @@ type deskRow struct {
 	words         string
 	before, after int
 	left, line    codeLine
+	// hidden is how many lines a fold holds, of which before and after are the first.
+	hidden int
 	// n tells rows apart that are no line of the file.
 	n int
 }
@@ -94,6 +101,8 @@ type deskText struct {
 	// whole says that the rows have the numbers of the lines of the file, and not
 	// those of an excerpt.
 	whole bool
+	// now are the lines of the file after the change, where the rows are of all of it.
+	now []sourceLine
 }
 
 // sessionText is what a conversation changed in a file whose text is now after.
@@ -102,44 +111,24 @@ type deskText struct {
 func sessionText(edits []timeline.FileEdit, after string, lang *syntax.Language) deskText {
 	if len(edits) > 0 {
 		if before, ok := unwound(edits, after); ok {
-			return deskText{rows: coloredRows(before, after, lang), whole: true}
+			return versionDiff(before, after, lang)
 		}
 	}
 	return deskText{rows: sessionDiff(edits)}
 }
 
-// coloredRows are the rows of a diff of two whole texts.
-func coloredRows(before, after string, lang *syntax.Language) []diffRow {
-	rows := diffRows(before, after)
-	colorRows(rows, before, after, lang)
-	return rows
-}
-
-// colorRows gives each row the state in which the coloring comes to its line.
-func colorRows(rows []diffRow, before, after string, lang *syntax.Language) {
-	if lang == nil {
-		return
-	}
-	old, now := lineStates(before, lang), lineStates(after, lang)
-	for i, r := range rows {
+// versionDiff is what changed between two versions of a whole file, each line colored as
+// it is in its own version.
+func versionDiff(before, after string, lang *syntax.Language) deskText {
+	out := deskText{rows: diffRows(before, after), whole: true, now: linesIn(after, lang)}
+	old := linesIn(before, lang)
+	for i, r := range out.rows {
 		switch {
 		case r.after > 0:
-			rows[i].state = now[r.after-1]
+			out.rows[i].state = out.now[r.after-1].state
 		case r.before > 0:
-			rows[i].state = old[r.before-1]
+			out.rows[i].state = old[r.before-1].state
 		}
-	}
-}
-
-// lineStates are the states in which the coloring comes to each line of a text.
-func lineStates(text string, lang *syntax.Language) []uint64 {
-	var out []uint64
-	var state uint64
-	var tokens []syntax.Token
-	for line := range strings.Lines(text) {
-		out = append(out, state)
-		words, _ := splitEnding(line)
-		tokens, state = lang.Tokenizer.Tokenize(words, state, tokens[:0])
 	}
 	return out
 }
@@ -219,10 +208,12 @@ func spotAt(path string, r diffRow, at int) lineSpot {
 
 // wordsRow is the row of what is no line of a file, and false for a line.
 func wordsRow(path string, r diffRow, at int) (deskRow, bool) {
-	switch r.kind {
-	case diffGap:
+	switch {
+	case r.hidden > 0:
+		return deskRow{kind: deskFold, path: path, before: r.before, after: r.after, hidden: r.hidden, n: r.before}, true
+	case r.kind == diffGap:
 		return deskRow{kind: deskGap, path: path, n: at}, true
-	case diffNote:
+	case r.kind == diffNote:
 		return deskRow{kind: deskWords, path: path, words: r.text, n: at}, true
 	}
 	return deskRow{}, false
@@ -231,10 +222,11 @@ func wordsRow(path string, r diffRow, at int) (deskRow, bool) {
 // inlineRows are the rows of a diff in one column.
 func inlineRows(path string, rows []diffRow) []deskRow {
 	out := make([]deskRow, 0, len(rows))
+	beside := partners(rows)
 	for at, r := range rows {
 		row, words := wordsRow(path, r, at)
 		if !words {
-			row = deskRow{kind: deskLine, path: path, before: r.before, after: r.after, line: sideOf(path, r, at)}
+			row = deskRow{kind: deskLine, path: path, before: r.before, after: r.after, line: sideOf(path, r, at, beside[at])}
 		}
 		out = append(out, row)
 	}
@@ -254,7 +246,7 @@ func pairRows(path string, rows []diffRow) []deskRow {
 		}
 		if r.kind == diffSame {
 			// A comment on either side of it is on the one line.
-			same := sideOf(path, r, at)
+			same := sideOf(path, r, at, "")
 			out = append(out, deskRow{kind: deskPair, path: path, before: r.before, after: r.after, left: same, line: same})
 			at++
 			continue
@@ -275,18 +267,21 @@ func replacedRows(path string, rows []diffRow, at, removed, added int) []deskRow
 	}
 	for i := range removed {
 		r := rows[at+i]
-		out[i].before, out[i].left = r.before, sideOf(path, r, at+i)
+		out[i].before, out[i].left = r.before, sideOf(path, r, at+i, "")
 	}
 	for i := range added {
 		r := rows[at+removed+i]
-		out[i].after, out[i].line = r.after, sideOf(path, r, at+removed+i)
+		out[i].after, out[i].line = r.after, sideOf(path, r, at+removed+i, "")
+	}
+	for i := range min(removed, added) {
+		out[i].left.beside, out[i].line.beside = out[i].line.text, out[i].left.text
 	}
 	return out
 }
 
-// sideOf is the line that row at of a diff holds.
-func sideOf(path string, r diffRow, at int) codeLine {
-	return codeLine{spot: spotAt(path, r, at), kind: r.kind, state: r.state, text: r.text}
+// sideOf is the line that row at of a diff holds, which stands beside another one.
+func sideOf(path string, r diffRow, at int, beside string) codeLine {
+	return codeLine{spot: spotAt(path, r, at), kind: r.kind, state: r.state, text: cutLine(r.text), beside: cutLine(beside)}
 }
 
 // runOf counts the rows of a kind that follow each other from at on.

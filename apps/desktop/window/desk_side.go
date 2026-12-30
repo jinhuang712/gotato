@@ -26,6 +26,7 @@ type deskItemKind uint8
 const (
 	// listHead names a group, listChange is a file that changed and listMore how many
 	// more did than are named.
+	// The path of a group is that of the folder it is.
 	listHead deskItemKind = iota
 	listChange
 	listMore
@@ -76,7 +77,12 @@ func (d *fileDesk) items() []deskItem {
 	all.files = known.sum.changed()
 	out := underHead(nil, "Changed", all, changed)
 	out = underHead(out, "Read", changeCount{files: len(read)}, read)
-	return underHead(out, "Folder", changeCount{}, tree)
+	out = underHead(out, "Folder", changeCount{}, tree)
+	if root := d.tree.only(); root != "" && len(tree) > 0 {
+		head := &out[len(out)-len(tree)-1]
+		head.name, head.path = filepath.Base(root), root
+	}
+	return out
 }
 
 // underHead adds a group of rows under its heading, and nothing for an empty group.
@@ -153,8 +159,13 @@ func (d *fileDesk) groupHead(it deskItem) {
 	if it.first {
 		over = 0
 	}
-	ui.Row().Style(s.Height(fileLineTall), s.Margin(over, 0, 0, 0), s.Padding(0, listPad), s.Gap(gapTight)).Children(func() {
-		ui.Text(it.name).Style(s.FontSize(sizeCaption), s.FontWeight(weightBold), s.SingleLine(true))
+	row := ui.Row().Style(s.Height(fileLineTall), s.Margin(over, 0, 0, 0), s.Padding(0, listPad), s.Gap(gapTight))
+	if it.path != "" {
+		row.Tooltip(d.a.short(it.path))
+		d.a.opener.pathMenu(row, it.path)
+	}
+	row.Children(func() {
+		ui.Text(it.name).Style(s.FontSize(sizeCaption), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 		if it.count.files > 0 {
 			figures(grouped(it.count.files), colors.muted)
 		}

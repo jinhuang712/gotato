@@ -155,7 +155,7 @@ func TestCommentsInTheMargin(t *testing.T) {
 	if first.Y > line.Y+line.H || second.Y < first.Y+first.H {
 		t.Errorf("beside the line at %v the comments stand at %v and %v", line, first, second)
 	}
-	for _, code := range []string{"\tsave(order)", "func handleOrder(w http.ResponseWriter, r *http.Request) {"} {
+	for _, code := range []string{"save(order)", "func handleOrder(w http.ResponseWriter, r *http.Request) {"} {
 		if box := d.mustFind(code); box.X+box.W > first.X {
 			t.Errorf("%q at %v reaches under the comment at %v", code, box, first)
 		}

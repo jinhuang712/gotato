@@ -214,20 +214,11 @@ type fileContent struct {
 	picture *ui.Bitmap
 	// pages are the sizes of the pages of a PDF.
 	pages []pdf.Size
-	// text is the whole text and lines are its lines. widest is the one that takes
-	// the most room, and size the bytes of a file of which only the start was read.
-	text   string
-	lines  []sourceLine
-	widest string
-	size   int
-}
-
-// sourceLine is a line of a text, by its number from 1, with the state in which
-// the coloring of its language comes to it.
-type sourceLine struct {
-	no    int
-	state uint64
+	// text is the whole text and lines are its lines. size is the bytes of a file of
+	// which only the start was read.
 	text  string
+	lines []sourceLine
+	size  int
 }
 
 // readFile reads a file to show it. It blocks, until ctx ends for what the system
@@ -302,32 +293,8 @@ func (r *fileContent) readText(path string) error {
 		r.size = int(size)
 	}
 	r.text = strings.ToValidUTF8(strings.TrimPrefix(string(data), "\ufeff"), string(utf8.RuneError))
-	r.readLines(syntax.LanguageFor(path))
+	r.lines = linesIn(r.text, syntax.LanguageFor(path))
 	return nil
-}
-
-// readLines parts the text into its lines, and colors them as far as each line
-// needs to know of those before it.
-func (r *fileContent) readLines(lang *syntax.Language) {
-	var state uint64
-	var tokens []syntax.Token
-	most := -1
-	for line := range strings.Lines(r.text) {
-		text, _ := splitEnding(line)
-		runes := []rune(text)
-		// [LIVENESS] a file may be one line of a megabyte, which takes seconds to lay out.
-		if len(runes) > outputLine {
-			runes = runes[:outputLine]
-			text = string(runes) + "…"
-		}
-		r.lines = append(r.lines, sourceLine{no: len(r.lines) + 1, state: state, text: text})
-		if columns := columnsOf(runes) + (sourceTab-1)*strings.Count(text, "\t"); columns > most {
-			r.widest, most = text, columns
-		}
-		if lang != nil {
-			tokens, state = lang.Tokenizer.Tokenize(text, state, tokens[:0])
-		}
-	}
 }
 
 // readPicture is the picture in a file with all its pixels, up to pictureEdge. The

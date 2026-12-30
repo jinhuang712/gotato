@@ -79,17 +79,18 @@ func (r *treeRig) want(when string, got []string, want ...string) {
 }
 
 // A folder is read as it opens, and shows its folders before its files. What Git
-// keeps for itself does not show.
+// keeps for itself does not show, nor does the one folder at the top, which the heading
+// names.
 func TestTheTreeOpensFolderByFolder(t *testing.T) {
 	root := treeOf(t, "b.go", "A.go", "window/chat.go", "window/kit/look.go", "docs/README.md")
 	r := newTreeRig(t, root)
 	r.reads(1)
-	r.want("at first", r.drawn(), "work/", "  docs/", "  window/", "  A.go", "  b.go")
+	r.want("at first", r.drawn(), "docs/", "window/", "A.go", "b.go")
 	r.toggle(filepath.Join(root, "window"))
 	r.reads(1)
-	r.want("with a folder open", r.drawn(), "work/", "  docs/", "  window/", "    kit/", "    chat.go", "  A.go", "  b.go")
+	r.want("with a folder open", r.drawn(), "docs/", "window/", "  kit/", "  chat.go", "A.go", "b.go")
 	r.toggle(filepath.Join(root, "window"))
-	r.want("with it closed again", r.drawn(), "work/", "  docs/", "  window/", "  A.go", "  b.go")
+	r.want("with it closed again", r.drawn(), "docs/", "window/", "A.go", "b.go")
 }
 
 // A file is shown in its place, with every folder over it open, and a file outside
@@ -102,7 +103,7 @@ func TestTheTreeRevealsAFile(t *testing.T) {
 		t.Fatal("the tree does not hold its own file")
 	}
 	r.reads(2)
-	r.want("with a file revealed", r.drawn(), "work/", "  window/", "    kit/", "      look.go", "  a.go")
+	r.want("with a file revealed", r.drawn(), "window/", "  kit/", "    look.go", "a.go")
 	for _, path := range []string{root, filepath.Dir(root), filepath.Join(root, "../other/a.go"), "a.go"} {
 		if r.reveal(path) {
 			t.Errorf("%s is in the tree", path)
@@ -119,7 +120,7 @@ func TestTheTreeKeepsDeletedFiles(t *testing.T) {
 	gone := func(name string) timeline.FileChange {
 		return timeline.FileChange{Path: filepath.Join(root, name), Deleted: true}
 	}
-	r.want("after two deletions", r.drawn(gone("b.go"), gone("c.go")), "work/", "  a.go", "  b.go (deleted)", "  c.go")
+	r.want("after two deletions", r.drawn(gone("b.go"), gone("c.go")), "a.go", "b.go (deleted)", "c.go")
 }
 
 // The tree follows the disk as the conversation changes files.
@@ -132,7 +133,7 @@ func TestTheTreeIsReadAgain(t *testing.T) {
 	}
 	r.refresh()
 	r.reads(1)
-	r.want("after a file came", r.drawn(), "work/", "  a.go", "  new.go")
+	r.want("after a file came", r.drawn(), "a.go", "new.go")
 }
 
 // A folder that is empty, very large or not there says so in one row.

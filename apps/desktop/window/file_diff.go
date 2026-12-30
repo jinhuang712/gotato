@@ -24,12 +24,14 @@ const (
 
 // diffRow is one row of a diff. The numbers of its line on the two sides count
 // from 1, and are zero on a side without the line and where they are not known.
-// state is that in which the coloring of the language comes to the line.
+// state is that in which the coloring of the language comes to the line. hidden is how
+// many lines a gap stands for, of which the numbers are the first, or 0 when not known.
 type diffRow struct {
 	kind          diffKind
 	before, after int
 	text          string
 	state         uint64
+	hidden        int
 }
 
 const (

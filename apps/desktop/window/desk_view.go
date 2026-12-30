@@ -17,10 +17,6 @@ const (
 	// comments beside it.
 	pairLeast   = 640
 	marginLeast = 620
-	// deskBar is the height of the line of controls over the code, and wayPad the room
-	// beside the icon and the name of one of them.
-	deskBar = 44
-	wayPad  = 10
 	// footTall is the height of the button that leads to the conversation, and deskFoot
 	// the room under it.
 	footTall = controlHeight + gapTight
@@ -30,33 +26,7 @@ const (
 var (
 	iconCompare = icon(`<circle cx="4" cy="3.5" r="1.7"/><circle cx="4" cy="12.5" r="1.7"/><circle cx="12" cy="3.5" r="1.7"/><path d="M4 5.2v5.6M12 5.2V7c0 3-2 5.5-6.3 5.5"/>`)
 	iconTree    = icon(`<path d="M2.8 3.2h4M4.8 3.2v8.6h2.7M4.8 7.6h2.7"/><path d="M10 7.6h3.2M10 11.8h3.2"/>`)
-	iconLaidOut = icon(`<rect x="2.8" y="2.3" width="10.4" height="11.4" rx="2.2"/><path d="M5.6 5.4h2.6M5.6 8h4.8M5.6 10.6h4.8"/>`)
-	iconWayCode = icon(`<path d="M5.4 4.4 2 8l3.4 3.6M10.6 4.4 14 8l-3.4 3.6"/>`)
-	iconInline  = icon(`<rect x="2.8" y="2.3" width="10.4" height="11.4" rx="2.2"/><path d="M8 4.6v3M6.5 6.1h3M6.5 10.8h3"/>`)
-	iconPair    = icon(`<rect x="1.8" y="3" width="12.4" height="10" rx="2.2"/><path d="M8 3v10M4 8h1.8M10.2 8H12M11.1 7.1v1.8"/>`)
-	iconOne     = icon(`<path d="M9 2.3H5.2a1.5 1.5 0 0 0-1.5 1.5v8.4a1.5 1.5 0 0 0 1.5 1.5h5.6a1.5 1.5 0 0 0 1.5-1.5V5.6zM9 2.3v3.3h3.3"/>`)
-	iconAll     = icon(`<rect x="5.2" y="5.2" width="8.3" height="8.3" rx="1.8"/><path d="M10.8 5.2V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5.3a1.5 1.5 0 0 0 1.5 1.5h1.2"/>`)
-	iconUnder   = icon(`<path d="M2.5 3.6h11"/><rect x="4.8" y="6.6" width="8.7" height="6.4" rx="1.7"/><path d="M2.5 6.6v3.2h2.3"/>`)
-	iconAside   = icon(`<path d="M2.2 3.6h4.4M2.2 8h4.4M2.2 12.4h4.4"/><rect x="9.2" y="4.2" width="4.8" height="7.6" rx="1.6"/>`)
 )
-
-// deskWay is one choice of a control over the code.
-type deskWay struct {
-	name string
-	mark *ui.SVG
-	// off says that the choice is not to be had now, nil for one that always is.
-	off func() bool
-}
-
-// tip is the name of the choice, and nothing while named says that the name shows.
-func (w deskWay) tip(named func() bool) func() string {
-	return func() string {
-		if named() {
-			return ""
-		}
-		return w.name
-	}
-}
 
 // page builds the page: the files, the controls, and what is open.
 func (d *fileDesk) page() {
@@ -106,12 +76,13 @@ func (d *fileDesk) codeWidth() float32 {
 func (d *fileDesk) pairFits() bool   { return d.size == nil || !under(d.codeWidth(), pairLeast) }
 func (d *fileDesk) marginFits() bool { return d.size == nil || !under(d.codeWidth(), marginLeast) }
 
-// dismiss closes what Escape closes before the page: a comment being written, and
-// then the files that stand in the place of the open one.
+// dismiss closes what Escape closes before the page: a comment being written, then the
+// find field, and then the files that stand in the place of the open one.
 func (d *fileDesk) dismiss() bool {
 	switch {
 	case d.notes.on.Peek() != lineSpot{}:
 		d.notes.close()
+	case d.find.dismiss():
 	case d.picking.Peek():
 		d.picking.Set(false)
 	default:
@@ -139,7 +110,8 @@ func (d *fileDesk) code(shown deskShown) {
 	file := handed{Path: shown.path}
 	view := d.a.newFileView(&fileTarget{handed: file, line: d.seek.no})
 	view.source = d.source
-	view.lines = &codeList{wraps: shown.wraps, notes: d.notes, place: d.placeOf(shown)}
+	view.lines = &codeList{wraps: shown.wraps, notes: d.notes, place: d.placeOf(shown), find: &d.find.finder}
+	view.find = d.find
 	if view.kind == filePDF {
 		view.place = view.lines.place
 	}
@@ -157,7 +129,8 @@ func (d *fileDesk) code(shown deskShown) {
 // changes builds what changed in the open file, or in every one.
 func (d *fileDesk) changes(shown deskShown) {
 	rows := ui.NewMemoFunc(func() []deskRow { return d.comparison(shown) }, nil)
-	d.list = &codeList{rows: rows.Get, wraps: shown.wraps || shown.way == wayPair, pairs: shown.way == wayPair, notes: d.notes, place: d.placeOf(shown), head: d.fileLine, sticky: shown.all, seek: d.seek}
+	d.list = &codeList{rows: rows.Get, wraps: shown.wraps || shown.way == wayPair, pairs: shown.way == wayPair, notes: d.notes, place: d.placeOf(shown), head: d.fileLine, sticky: shown.all, seek: d.seek,
+		held: d.heldBy, unfold: d.unfoldAt, unfoldTo: d.unfoldTo, find: &d.find.finder}
 	d.seek = lineSpot{}
 	d.list.build()
 }
@@ -218,149 +191,6 @@ func (d *fileDesk) previewButton() {
 				}
 			})
 		})
-	})
-}
-
-// deskControl is a control over the code: what it says to a screen reader, its
-// choices, the one that shows now and what a press on another does.
-type deskControl struct {
-	key, label string
-	ways       []deskWay
-	now        func() int
-	choose     func(way int)
-}
-
-// deskControls are the controls over the code: how the file shows, whether every
-// changed file does, and where comments stand.
-func (d *fileDesk) deskControls() []deskControl {
-	code := func() bool { return d.way() == wayCode }
-	flag := func(on func() bool) func() int {
-		return func() int {
-			if on() {
-				return 1
-			}
-			return 0
-		}
-	}
-	way := deskControl{"way", "How the file shows", []deskWay{
-		{"Code", iconWayCode, nil},
-		{"Inline", iconInline, func() bool { return !d.compares() }},
-		{"Side by side", iconPair, func() bool { return !d.compares() || !d.pairFits() }},
-	}, d.way, d.chooseWay}
-	if ui.Untrack(d.marked) {
-		way = d.withPreview(way)
-	}
-	return []deskControl{
-		way,
-		{"all", "Which changes show", []deskWay{{"One file", iconOne, code}, {"All files", iconAll, code}}, flag(d.allShown), d.look.all.Set},
-		{"margin", "Where comments stand", []deskWay{
-			{"Below line", iconUnder, d.laidOut},
-			{"In margin", iconAside, func() bool { return d.laidOut() || !d.marginFits() }},
-		}, flag(d.notes.margin), d.look.margin.Set},
-	}
-}
-
-// withPreview puts the page of Markdown as it reads before the other ways. Only its own
-// code takes its place, so the choice says nothing of how other files show.
-func (d *fileDesk) withPreview(way deskControl) deskControl {
-	way.ways = append([]deskWay{{"Preview", iconLaidOut, nil}}, way.ways...)
-	way.now = func() int {
-		if d.laidOut() {
-			return 0
-		}
-		return d.way() + 1
-	}
-	way.choose = func(at int) {
-		switch {
-		case at == 0:
-			d.source.Set(false)
-			d.atCode.Set(true)
-		case at-1 == wayCode && !ui.Untrack(d.compares):
-			d.source.Set(true)
-		default:
-			d.chooseWay(at - 1)
-		}
-	}
-	return way
-}
-
-// controls builds the line over the code: the button of the files, and the controls, or
-// what there is to say of a file that is no text.
-func (d *fileDesk) controls() {
-	bar := ui.Row().Style(s.Height(deskBar), s.NoShrink(true), s.Padding(0, inspectionPad/2, gapTight, inspectionPad-gapTight), s.Gap(gapLoose+gapTight))
-	size := bar.Size()
-	bar.Children(func() {
-		iconButton("toggle-files", iconTree, "Toggle files").OnClick(d.toggleSide)
-		ui.Show(d.written, func() {
-			ui.DynamicOn(d.marked, func(bool) { d.controlsIn(size) })
-		}, func() { labelOf(d.facts) })
-	})
-}
-
-// controlsIn builds the controls. As many of them as fit have the names of their choices,
-// and the first keeps them the longest.
-func (d *fileDesk) controlsIn(size ui.Reader[ui.Size]) {
-	all := d.deskControls()
-	total := float32(controlHeight + 2*inspectionPad)
-	for _, of := range all {
-		total += float32(len(of.ways))*(iconSize+2*wayPad) + gapLoose + gapTight
-	}
-	for _, of := range all {
-		total += float32(len(of.ways)) * (wayWidth(of.ways) - iconSize - 2*wayPad)
-		needs := total
-		of.build(func() bool { return !under(size.Get().Width, needs) })
-	}
-}
-
-// facts says how much there is of an open file that is no text.
-func (d *fileDesk) facts() string {
-	if view := d.file.Get(); view != nil {
-		return view.facts()
-	}
-	return ""
-}
-
-// wayWidth is how wide each choice of a control is with its name.
-func wayWidth(ways []deskWay) float32 {
-	wide := float32(0)
-	for _, w := range ways {
-		wide = max(wide, textWidth(w.name, sizeCaption))
-	}
-	return iconSize + gapTight + wide + 2*wayPad
-}
-
-// build builds the control, each choice with its icon, and with its name while named
-// says that there is room.
-func (of deskControl) build(named func() bool) {
-	chosen := ui.NewSignal(ui.Untrack(of.now))
-	// [CONTRACT] a choice that yields to a narrow page is not the person's, who gets their own back with the room.
-	ui.Watch(of.now, func(now, _ int) { chosen.Set(now) })
-	ui.Watch(chosen.Get, func(way, _ int) {
-		if way != ui.Untrack(of.now) {
-			of.choose(way)
-		}
-	})
-	seg := segmentFrame(chosen)
-	seg.Group.Key("desk-"+of.key).Label(of.label).Style(s.NoShrink(true), s.Width(func() s.Length {
-		each := float32(iconSize + 2*wayPad)
-		if named() {
-			each = wayWidth(of.ways)
-		}
-		return s.Px(each*float32(len(of.ways)) + 2*segmentInset)
-	})).Children(func() {
-		for i, w := range of.ways {
-			way := seg.Segment()
-			segmentOf(way, "desk-"+of.key, func() bool { return chosen.Get() == i }, func() {
-				ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
-					iconMark(w.mark)()
-					ui.Show(named, func() { ui.Text(w.name).Style(s.SingleLine(true)) })
-				})
-			})
-			way.Label(w.name).Tooltip(w.tip(named))
-			if w.off != nil {
-				way.Disabled(w.off).Style(s.Disabled(s.Opacity(alphaMuted)))
-			}
-		}
 	})
 }
 

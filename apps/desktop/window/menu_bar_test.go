@@ -40,7 +40,7 @@ func (r *rig) pickBar(item *mygo.MenuItem) {
 
 func TestMenuBarSession(t *testing.T) {
 	r, bar := barRig(t)
-	for _, name := range []string{"Rename Title", "Fork Session", "Stop Run", "Compact Context Now", "Find in Conversation", "Jump to Bottom"} {
+	for _, name := range []string{"Rename Title", "Fork Session", "Stop Run", "Compact Context Now", "Find", "Jump to Bottom"} {
 		if bar[name] == nil || bar[name].IsEnabled() {
 			t.Fatalf("expected disabled %q before opening a Session", name)
 		}
@@ -111,7 +111,7 @@ func TestMenuBarNativeShortcuts(t *testing.T) {
 		t.Fatalf("native menu roles missing: copy=%v paste=%v close=%v", copyRole, pasteRole, closeRole)
 	}
 	for chord, want := range map[string]string{
-		"CmdOrCtrl+F": "Find in Conversation", "CmdOrCtrl+Shift+F": "Search",
+		"CmdOrCtrl+F": "Find", "CmdOrCtrl+Shift+F": "Search",
 		"CmdOrCtrl+Down": "Jump to Bottom", "CmdOrCtrl+.": "Stop Run", "CmdOrCtrl+/": "Keyboard Shortcuts",
 	} {
 		if got := shortcuts[chord]; got != want {
@@ -176,7 +176,7 @@ func TestMenuBarQuoteAndFind(t *testing.T) {
 		t.Fatalf("undo gave %q", got)
 	}
 	r.sampled()
-	r.pickBar(bar["Find in Conversation"])
+	r.pickBar(bar["Find"])
 	if !r.app.find.open.Peek() {
 		t.Fatal("find field did not open")
 	}
@@ -210,7 +210,7 @@ func TestMenuBarHelpAndExport(t *testing.T) {
 	if shows != 0 {
 		t.Fatalf("background action Open Daemon Logs called ShowWindow %d times", shows)
 	}
-	for _, name := range []string{"Find in Conversation", "Zoom In", "Actual Size", "New Conversation", "Settings…", "Search", "Keyboard Shortcuts"} {
+	for _, name := range []string{"Find", "Zoom In", "Actual Size", "New Conversation", "Settings…", "Search", "Keyboard Shortcuts"} {
 		before := shows
 		r.pickBar(bar[name])
 		if shows == before {

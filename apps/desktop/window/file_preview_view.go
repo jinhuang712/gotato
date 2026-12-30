@@ -34,6 +34,10 @@ type fileView struct {
 	source, actual, sameSize *ui.Signal[bool]
 	// place is how far the rendered page is scrolled, while its source shows too.
 	place *ui.ScrollState
+	// papers are the pages of a PDF, nil until they show.
+	papers *ui.Signal[*pdfPages]
+	// find is the find field, nil for none.
+	find *pageFind
 	// lines draws the source, and marked are the lines of it that changed. The page of
 	// the files gives both.
 	lines  *codeList
@@ -45,7 +49,11 @@ func (t inspectionTarget) page() cardPage {
 	if t.file == nil {
 		return pageOf(t.card)
 	}
-	return cardPage{file: true, view: func(a *App, _ *conversation, _ string) chartView { return a.newFileView(t.file) }}
+	return cardPage{file: true, view: func(a *App, _ *conversation, _ string) chartView {
+		v := a.newFileView(t.file)
+		v.find = a.newPageFind(v.hasText)
+		return v
+	}}
 }
 
 // newFileView starts reading a file for the view that is being built.
@@ -53,7 +61,7 @@ func (a *App) newFileView(t *fileTarget) *fileView {
 	v := &fileView{
 		a: a, c: ui.Current(), target: t, kind: kindOfFile(t.handed), read: ui.NewSignal[*fileContent](nil),
 		// A line is one of the source, which a rendered page has none of.
-		source: ui.NewSignal(t.line > 0), actual: ui.NewSignal(false), sameSize: ui.NewSignal(true), place: ui.NewScrollState(),
+		source: ui.NewSignal(t.line > 0), actual: ui.NewSignal(false), sameSize: ui.NewSignal(true), place: ui.NewScrollState(), papers: ui.NewSignal[*pdfPages](nil),
 	}
 	v.name, v.folder = a.titleOf(t.handed)
 	if t.problem != nil {
@@ -84,7 +92,10 @@ func (a *App) newFileView(t *fileTarget) *fileView {
 // dismiss lets Escape leave the file at once.
 //
 // [CONTRACT] an Escape that is held past the menu it dismissed must not close the file too.
-func (v *fileView) dismiss() bool { return v.c.ShortcutRepeated() }
+func (v *fileView) dismiss() bool { return v.c.ShortcutRepeated() || v.find.dismiss() }
+
+// hasText reports whether the file shows as a text.
+func (v *fileView) hasText() bool { got := v.read.Get(); return got != nil && len(got.lines) > 0 }
 
 // heading names the file in place of a card's title.
 func (v *fileView) heading(func()) {
@@ -132,6 +143,9 @@ func (v *fileView) facts() string {
 	case got == nil || got.problem != nil:
 		return ""
 	case v.kind == filePDF:
+		if papers := v.papers.Get(); papers != nil && len(got.pages) > 1 {
+			return "Page " + grouped(papers.current()) + " of " + grouped(len(got.pages))
+		}
 		return plural(len(got.pages), "page")
 	case v.kind == fileOutside:
 		return "First page"
@@ -206,7 +220,7 @@ func (r *fileContent) sourceOnly() bool { return len(r.text) > previewRendered }
 
 // renderedPage builds a page of Markdown as a reply is built.
 func (v *fileView) renderedPage(got *fileContent) {
-	a := v.a
+	a, found := v.a, v.find.marks()
 	pagePane(ui.ScrollView(), v.place).Children(func() {
 		ui.Column().Style(inspectionColumn).Children(func() {
 			theme := markdownTheme()
@@ -222,18 +236,19 @@ func (v *fileView) renderedPage(got *fileContent) {
 					// [SECURITY] nothing is fetched for a page: with no LoadImage its pictures show as their descriptions, and a press on a link opens an address of the web or of mail alone.
 					opts := markdown.Options{Theme: &sized, WrapCode: look.wrap}
 					opts.EnableFrontmatter()
-					markdown.View(got.text, &opts)
+					markdown.View(got.text, &opts).HighlightText(found)
 				})
 			})
 		})
 	})
+	v.find.bar(findInFile, found.Count)
 }
 
 // sourcePage builds the lines of a text, which starts at the line it was asked for
 // with that line marked. The page of the files builds them with its comments.
 func (v *fileView) sourcePage(got *fileContent) {
 	if v.lines == nil {
-		v.lines = &codeList{place: ui.NewScrollState()}
+		v.lines = &codeList{place: ui.NewScrollState(), find: &v.find.finder}
 	}
 	list := v.lines
 	list.rows, list.at, list.wraps = func() []deskRow { return sourceRows(v.target.Path, got.lines, v.markedLines()) }, v.target.line, list.wraps || ui.Untrack(v.a.prefs.Get).WrapCode

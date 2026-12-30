@@ -13,7 +13,7 @@ import (
 // of the folder, each with what a click and its menu do.
 func TestTheFilesBesideTheOpenOne(t *testing.T) {
 	d := newDeskRig(t)
-	d.saysAll("Changed", "3", "+11", "\u22123", "Read", "1", "Folder", "harbor")
+	d.saysAll("Changed", "3", "+11", "\u22123", "Read", "1", "harbor")
 	order := []string{"handler.go, changed", "handler_test.go, new", "config.go, changed", "README.md, read", "server", "handler.go, file", "handler_test.go, file", "web", "config.go, file", "go.mod, file", "README.md, file"}
 	at := float32(0)
 	for _, name := range order {

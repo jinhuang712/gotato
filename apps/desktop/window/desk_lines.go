@@ -1,7 +1,6 @@
 package window
 
 import (
-	"math"
 	"slices"
 	"strconv"
 
@@ -31,14 +30,15 @@ const (
 	markWide = 3
 )
 
-// lineSigns are the sign, its ink and the ground of a line that changed.
+// lineSigns are the sign, its ink and the ground of a line that changed, and the ground
+// of the words within it that did.
 var lineSigns = map[diffKind]struct {
-	sign   string
-	ink    s.Color
-	ground s.Color
+	sign         string
+	ink          s.Color
+	ground, word s.Color
 }{
-	diffAdded:   {"+", colors.ok, colors.okSoft},
-	diffRemoved: {"−", colors.bad, colors.badSoft},
+	diffAdded:   {"+", colors.ok, colors.okSoft, colors.okWord},
+	diffRemoved: {"−", colors.bad, colors.badSoft, colors.badWord},
 }
 
 // codeList draws lines of code: a whole file, or what changed in one file or more.
@@ -56,6 +56,13 @@ type codeList struct {
 	notes *deskNotes
 	// place is where it is scrolled.
 	place *ui.ScrollState
+	// held are the lines that a fold stands for, unfold shows some of them, and unfoldTo
+	// those around a match.
+	held     func(fold deskRow) []sourceLine
+	unfold   func(fold deskRow)
+	unfoldTo func(hit lineHit)
+	// find is the find field over the lines, nil for none.
+	find *finder
 	// head builds what stands at the end of the line that names a file.
 	head func(path string)
 	// sticky says that its lines are of more files than one, whose names stay in view.
@@ -65,6 +72,8 @@ type codeList struct {
 	view    ui.Reader[ui.Size]
 	inks    fileInks
 	gutters ui.Reader[diffGutters]
+	hits    *ui.Memo[[]lineHit]
+	parts   map[ui.Element]codePart
 }
 
 // diffGutters are the widths of the two columns of numbers, zero for one that
@@ -104,16 +113,17 @@ func (f *fileInks) of(path string, l codeLine) []ui.Span {
 		lang = syntax.LanguageFor(path)
 		f.langs[path] = lang
 	}
-	return sourceLine{state: l.state, text: l.text}.spans(lang, codeColors())
+	spans := sourceLine{state: l.state, text: l.text}.spans(lang, codeColors())
+	return groundSpans(spans, changedWords(l.text, l.beside), func(int) s.Color { return lineSigns[l.kind].word })
 }
 
 // build builds the list, which fills the room its column leaves.
 func (l *codeList) build() {
-	l.gutters = ui.NewMemo(func() diffGutters { return guttersOf(l.rows()) })
+	l.gutters, l.parts = ui.NewMemo(func() diffGutters { return guttersOf(l.rows()) }), map[ui.Element]codePart{}
 	l.notes.follow(l.rows, l.tallOf)
 	list := ui.List(func() []deskRow { return l.notes.under(l.rows()) }, deskRow.key, func(r deskRow, _ ui.ListRow) { l.row(r) })
 	l.list, l.view = list, list.Size()
-	list.EstimatedRowHeight(codePitch).RowStyle(s.Width(s.Fill)).Selectable()
+	list.EstimatedRowHeight(codePitch).RowStyle(s.Width(s.Fill)).Selectable().CopyData(l.copied)
 	if !l.wraps {
 		wide := ui.NewMemo(func() float32 { return l.widest(l.rows()) })
 		list.RowWidth(func() float64 { return float64(wide.Get()) })
@@ -121,7 +131,7 @@ func (l *codeList) build() {
 	if l.sticky {
 		list.Header(func(r deskRow) bool { return r.kind == deskFile })
 	}
-	list.Label("Source").Style(s.Grow(1), s.MinHeight(0), s.Padding(l.over(), 0, codeFoot, 0)).TrackScroll(l.place)
+	list.Label("Source").Style(s.Grow(1), s.MinHeight(0), s.Dynamic(func() s.Attr { return s.Padding(l.over(), 0, codeFoot, 0) })).TrackScroll(l.place)
 	list.Keep(func() []int { return l.notes.kept(ui.Untrack(l.rows)) })
 	if l.at > 0 {
 		rows := ui.Untrack(func() []deskRow { return l.notes.under(l.rows()) })
@@ -134,12 +144,13 @@ func (l *codeList) build() {
 			list.ScrollTo(l.rowOf(l.seek), s.Center)
 		}
 	})
+	l.looks()
 }
 
-// over is the room over the first line, which a list of files has none of, since the
-// name of a file holds on to the top.
+// over is the room over the first line. A fold has none, nor has a list of files, since
+// the name of a file holds on to the top.
 func (l *codeList) over() float32 {
-	if l.sticky {
+	if rows := l.rows(); l.sticky || len(rows) > 0 && rows[0].kind == deskFold {
 		return 0
 	}
 	return codeHead
@@ -195,13 +206,20 @@ func (l *codeList) row(r deskRow) {
 			words = "···"
 		}
 		ui.Row().Style(s.Height(codePitch), s.Padding(0, inspectionPad-edgeGap)).Children(func() { label(words) })
+	case deskFold:
+		l.foldRow(r)
 	case deskComment:
-		l.notes.row(r.line, func() (left, width float32) { return l.columnOf(r.line.spot) })
+		ui.Column().Children(func() {
+			if l.pairs {
+				l.besideNote(r.line.spot)
+			}
+			l.notes.row(r.line, func() (left, width float32) { return l.columnOf(r.line.spot) })
+		})
 	case deskPair:
 		ui.Row().Style(s.Align(s.Stretch), l.notes.over(r)).Children(func() {
-			l.side(r.path, r.before, l.gutters.Get().before, r.left)
+			l.side(r.path, pairSide{line: r.left, no: r.before, gutter: l.gutters.Get().before, left: true})
 			ui.Box().Style(s.Width(1), s.NoShrink(true), s.Background(colors.line))
-			l.side(r.path, r.after, l.gutters.Get().after, r.line)
+			l.side(r.path, pairSide{line: r.line, no: r.after, gutter: l.gutters.Get().after})
 			l.notes.marginOf(r, l.view, l.place)
 		})
 	case deskLine:
@@ -212,21 +230,21 @@ func (l *codeList) row(r deskRow) {
 // tallOf is about how high a row is, from the number of its letters: they are all of one
 // width.
 func (l *codeList) tallOf(r deskRow) float32 {
-	if r.kind == deskFile {
+	switch r.kind {
+	case deskFile:
 		return fileHead
+	case deskFold:
+		return foldTall
 	}
 	if !l.wraps {
 		return codePitch
 	}
-	gutters := l.gutters.Get()
-	room, most := l.view.Get().Width-l.notes.beside(), columnsIn(r.line.text)
+	gutters, room := l.gutters.Get(), l.view.Get().Width-l.notes.beside()
 	if l.pairs {
-		room, most = room/2-max(gutters.before, gutters.after), max(most, columnsIn(r.left.text))
-	} else {
-		room -= gutters.before + gutters.after
+		room = room/2 - codeSign - codeEnd
+		return max(wrappedTall(r.left.text, room-gutters.before), wrappedTall(r.line.text, room-gutters.after))
 	}
-	each := max(1, (room-codeSign-codeEnd)/ui.ShapeText("0", sourceFont, 0).Width)
-	return codePitch * max(1, float32(math.Ceil(float64(float32(most)/each))))
+	return wrappedTall(r.line.text, room-gutters.before-gutters.after-codeSign-codeEnd)
 }
 
 // columnsIn is how many letters wide a line is, with its tabs as the source shows them.
@@ -243,6 +261,21 @@ func (l *codeList) columnOf(spot lineSpot) (left, width float32) {
 		}
 	}
 	return left, width
+}
+
+// besideNote builds what stands beside a comment under one side of a pair: the line
+// between the two columns, and the quiet ground of a side with no line.
+func (l *codeList) besideNote(note lineSpot) {
+	across := func(at, width s.Length, ground s.Color) {
+		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Bottom(0), s.Left(at), s.Width(width), s.Background(ground))
+	}
+	middle := s.Percent(percent * half)
+	if note.old {
+		across(middle, middle, colors.fill)
+	} else {
+		across(0, middle, colors.fill)
+	}
+	across(middle, 1, colors.line)
 }
 
 // fileHead names the file that the lines under it are of.
@@ -266,23 +299,31 @@ func (l *codeList) line(r deskRow) {
 		numberCell(r.before, l.gutters.Get().before)
 		numberCell(r.after, l.gutters.Get().after)
 		l.sign(r.line)
-		l.code(r.path, r.line)
+		l.code(r.path, r.line, false)
 		l.notes.marginOf(r, l.view, l.place)
 	})
 }
 
+// pairSide is one side of a pair: its line with its number, in a gutter so wide.
+type pairSide struct {
+	line   codeLine
+	no     int
+	gutter float32
+	left   bool
+}
+
 // side builds one side of a pair. A side with no line is a quiet ground.
-func (l *codeList) side(path string, no int, gutter float32, line codeLine) {
-	half := ui.Row().Group().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(codePitch), s.Align(s.Start), s.Overflow(s.Clip), l.ground(line))
-	if !line.there() {
-		half.Style(s.Background(colors.fill))
+func (l *codeList) side(path string, of pairSide) {
+	row := ui.Row().Group().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(codePitch), s.Align(s.Start), s.Overflow(s.Clip), l.ground(of.line))
+	if !of.line.there() {
+		row.Style(s.Background(colors.fill))
 		return
 	}
-	half.Children(func() {
-		l.notes.bar(line.spot)
-		numberCell(no, gutter)
-		l.sign(line)
-		l.code(path, line)
+	row.Children(func() {
+		l.notes.bar(of.line.spot)
+		numberCell(of.no, of.gutter)
+		l.sign(of.line)
+		l.code(path, of.line, of.left)
 	})
 }
 
@@ -292,16 +333,6 @@ func (l *codeList) ground(line codeLine) s.Attr {
 		return s.Background(of.ground)
 	}
 	return s.Of()
-}
-
-// code builds the text of a line in the colors of its language.
-func (l *codeList) code(path string, line codeLine) {
-	text := ui.Spans(func() []ui.Span { return l.inks.of(path, line) }).Style(sourceFont, s.LineHeight(float32(codePitch)/sizeCode), s.TextColor(colors.text))
-	if l.wraps {
-		text.Style(s.SingleLine(false), s.BreakAll(true), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Margin(0, codeEnd, 0, 0))
-		return
-	}
-	text.Style(s.NoShrink(true))
 }
 
 // sign builds the column between the number of a line and its text: the sign of a

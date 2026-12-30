@@ -5,10 +5,14 @@ import (
 	"image"
 	"image/draw"
 	"image/png"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // deskScene is the page after what a person does with it.
@@ -48,6 +52,14 @@ func deskScenes() []deskScene {
 			d.comments(16, "Say which field is wrong, so that the shop can fix it.")
 			d.app.edge.rest(edgeUsual)
 		}},
+		{"desk-folds", wide, func(d *deskRig) {
+			d.routes()
+			d.k.click("Show 7 unchanged lines")
+		}},
+		{"desk-find", wide, func(d *deskRig) {
+			d.routes()
+			d.finds("invoice")
+		}},
 		{"desk-markdown", wide, func(d *deskRig) {
 			d.shown("GUIDE.md", deskGuide)
 			d.until("the page laid out", "How an order travels")
@@ -59,6 +71,47 @@ func deskScenes() []deskScene {
 		{"desk-narrow", narrow, func(*deskRig) {}},
 		{"desk-narrow-files", narrow, func(d *deskRig) { d.k.click("Toggle files") }},
 	}
+}
+
+// routes opens a longer file in which the Agent changed two places.
+func (d *deskRig) routes() {
+	d.t.Helper()
+	path := filepath.Join(d.root, "server/routes.go")
+	// The light and the dark picture are of the same conversation.
+	if _, err := os.Stat(path); err != nil {
+		d.changesRoutes()
+	}
+	d.app.viewChange(path)
+	d.until("the changes", "signedIn")
+}
+
+func (d *deskRig) changesRoutes() {
+	d.t.Helper()
+	const (
+		oldCrate, newCrate     = `mux.HandleFunc("PUT /crates/{id}", updateCrate)`, `mux.HandleFunc("PATCH /crates/{id}", updateCrate)`
+		oldInvoice, newInvoice = `mux.HandleFunc("GET /invoices/{id}", showInvoice)`, `mux.HandleFunc("GET /invoices/{id}", signedIn(showInvoice))`
+	)
+	var text strings.Builder
+	text.WriteString("package server\n\nimport \"net/http\"\n\n// routes are the paths the harbor answers.\nfunc routes() http.Handler {\n\tmux := http.NewServeMux()\n")
+	for _, name := range []string{"Berth", "Carrier", "Crane", "Crate", "Dock", "Gate", "Invoice", "Order", "Ship", "Shop"} {
+		path := "/" + strings.ToLower(name) + "s"
+		for _, does := range [][2]string{{"GET ", "list"}, {"POST ", "create"}, {"GET ", "show"}, {"PUT ", "update"}, {"DELETE ", "delete"}} {
+			at, plural := path+"/{id}", ""
+			if does[1] == "list" || does[1] == "create" {
+				at = path
+			}
+			if does[1] == "list" {
+				plural = "s"
+			}
+			text.WriteString("\tmux.HandleFunc(\"" + does[0] + at + "\", " + does[1] + name + plural + ")\n")
+		}
+	}
+	text.WriteString("\treturn mux\n}\n")
+	path := writeVersion(d.t, d.root, "server/routes.go", strings.NewReplacer(oldCrate, newCrate, oldInvoice, newInvoice).Replace(text.String()))
+	for _, edit := range [][2]string{{oldCrate, newCrate}, {oldInvoice, newInvoice}} {
+		d.k.changeCall(contract.ToolEdit, contract.EditArgs{Path: path, OldText: edit[0], NewText: edit[1]}, map[string]string{contract.MetaPath: path, contract.MetaAdded: "1", contract.MetaRemoved: "1"})
+	}
+	d.k.rest()
 }
 
 // chartOf is a picture of some bars.

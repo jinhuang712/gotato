@@ -126,8 +126,8 @@ func (a *App) talks() bool { return a.panes.shown() == paneBody || a.edge.beside
 func (a *App) shortcuts() {
 	ui.Show(func() bool { return a.talks() && a.convs.current() != nil }, func() {
 		a.prefs.keys[shortcutJumpToEnd].bind(a.jumpToEnd)
-		a.prefs.keys[shortcutFind].bind(a.find.show)
 	})
+	ui.Show(a.findable, func() { a.prefs.keys[shortcutFind].bind(a.findHere) })
 	ui.Show(func() bool { return a.finding() && a.unpaneled() }, func() { a.bindEscape(a.find.close) })
 	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() && !a.finding() }, func() { a.bindEscape(a.draft.stayHere) })
 	ui.Show(func() bool { return a.stoppable() && !a.finding() }, func() { a.bindEscape(a.abort) })

@@ -100,7 +100,12 @@ type fileDesk struct {
 	// asked is what was asked for of each file, and texts what came of it.
 	asked map[string]deskWant
 	texts *ui.Signal[map[string]deskText]
-	notes *deskNotes
+	// unfolded are the lines between the changes that the person asked for, by the path
+	// of a file and by their numbers before the changes, which stay as the Agent goes on.
+	unfolded *ui.Signal[map[string][]lineRange]
+	notes    *deskNotes
+	// find is the find field of the open file.
+	find *pageFind
 	// places are where each file is scrolled, by how it shows.
 	places map[deskShown]*ui.ScrollState
 	// size is the size of the page under its header, and picking says that the files
@@ -129,9 +134,10 @@ func (a *App) newFileDesk(cv *conversation, target inspectionTarget) *fileDesk {
 		a: a, c: ui.Current(), cv: cv, ctx: ctx, look: &a.files.look, seek: target.spot,
 		atCode: ui.NewSignal(target.code), source: ui.NewSignal(target.spot.no > 0), file: ui.NewSignal[*fileView](nil),
 		path: ui.NewSignal(cmp.Or(target.item, deskStart(cv.live.Peek(), known))), head: ui.NewSignal(false),
-		asked: map[string]deskWant{}, texts: ui.NewSignalFunc(map[string]deskText{}, nil),
+		asked: map[string]deskWant{}, texts: ui.NewSignalFunc(map[string]deskText{}, nil), unfolded: ui.NewSignalFunc(map[string][]lineRange{}, nil),
 		places: map[deskShown]*ui.ScrollState{}, picking: ui.NewSignal(false),
 	}
+	d.find = a.newPageFind(d.hasText)
 	d.notes = newDeskNotes(a.draft, d.look.unadded(cv.id), func() bool { return d.look.margin.Get() == 1 && d.marginFits() })
 	d.tree = newFolderTree(ctx, a.daemon.post, ui.Untrack(func() []string { return a.treeRoots(cv) }), d.look.folds(cv.id))
 	return d
@@ -345,7 +351,7 @@ func (w deskWant) compared(ctx context.Context, root string) deskText {
 		if err != nil {
 			return deskText{rows: noDiff(err)}
 		}
-		return deskText{rows: coloredRows(before, after, lang), whole: true}
+		return versionDiff(before, after, lang)
 	}
 	data, size, err := readStart(w.path, diffMaxBytes)
 	if err != nil || size > diffMaxBytes || !utf8.Valid(data) {
@@ -367,9 +373,9 @@ func (d *fileDesk) comparison(shown deskShown) []deskRow {
 		case !known:
 			out = append(out, deskRow{kind: deskWords, path: path, words: "Comparing…"})
 		case shown.way == wayPair:
-			out = append(out, pairRows(path, text.rows)...)
+			out = append(out, pairRows(path, text.unfolded(d.shownLines(path)))...)
 		default:
-			out = append(out, inlineRows(path, text.rows)...)
+			out = append(out, inlineRows(path, text.unfolded(d.shownLines(path)))...)
 		}
 	}
 	return out
