@@ -32,7 +32,9 @@ type localShell struct {
 	track tracker
 	// logLimit is the most bytes the log of a background task takes.
 	logLimit int
-	tasks    taskTable
+	// lastWords is how long a canceled call waits for the end of its output.
+	lastWords time.Duration
+	tasks     taskTable
 }
 
 var (
@@ -43,7 +45,7 @@ var (
 )
 
 func newLocalShell(cfg Config) *localShell {
-	return &localShell{shell: findShell(), commandDir: cfg.CommandDir, work: workOf(cfg), track: tracker{limit: trackLimit}, logLimit: maxSavedOutputBytes}
+	return &localShell{shell: findShell(), commandDir: cfg.CommandDir, work: workOf(cfg), track: tracker{limit: trackLimit}, logLimit: maxSavedOutputBytes, lastWords: lastWords}
 }
 
 // findShell returns bash, or sh when no bash is found.

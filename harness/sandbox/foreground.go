@@ -13,6 +13,12 @@ import (
 // cleans up takes a fraction of it, and a server started with & takes longer.
 const endGrace = time.Second
 
+// lastWords is how long a canceled call waits for what its command still prints.
+// Most commands end within milliseconds of the signal, and one that does not
+// holds up a stop by no more than this. It is within the time that the runtime
+// waits for a canceled call.
+const lastWords = 200 * time.Millisecond
+
 // foreground is a command that a call waits for.
 type foreground struct {
 	shell   *localShell
@@ -41,9 +47,16 @@ func (f *foreground) end() (outside bool) {
 	return ended && !silent
 }
 
-// endInBackground ends the canceled command while the call returns.
-func (f *foreground) endInBackground() {
+// cancel ends the canceled command in the background, and returns once all that
+// it printed is read, or after lastWords.
+func (f *foreground) cancel() {
 	f.shell.tasks.stopInBackground(func() { f.end() })
+	late := time.NewTimer(f.shell.lastWords)
+	defer late.Stop()
+	select {
+	case <-f.group.Silent():
+	case <-late.C:
+	}
 }
 
 // wait waits until the command settled or its timeout passes, or until ctx ends.
@@ -55,7 +68,7 @@ func (f *foreground) wait(ctx context.Context) (ExecResult, error) {
 	case <-f.group.Exited():
 		return f.settle(ctx)
 	case <-ctx.Done():
-		f.endInBackground()
+		f.cancel()
 		return ExecResult{}, ctx.Err()
 	case <-timer.C:
 		return ExecResult{TimedOut: true, Outside: f.end()}, nil
@@ -76,7 +89,7 @@ func (f *foreground) settle(ctx context.Context) (ExecResult, error) {
 		case <-silent:
 			silent = nil
 		case <-ctx.Done():
-			f.endInBackground()
+			f.cancel()
 			return ExecResult{}, ctx.Err()
 		case <-timer.C:
 			if gone != nil {

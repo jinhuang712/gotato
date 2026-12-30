@@ -60,7 +60,7 @@ func timeoutOf(seconds int) time.Duration {
 }
 
 // runCommand runs one command until it exits, its timeout passes or ctx ends.
-// When ctx ends it returns at once, with what the command printed so far and
+// When ctx ends it returns within lastWords, with what the command printed and
 // ctx's error.
 func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	var err error

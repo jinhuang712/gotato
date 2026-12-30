@@ -12,6 +12,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -52,6 +53,22 @@ func TestBashCancelKillsGroup(t *testing.T) {
 		t.Fatalf("err = %v, want canceled", err)
 	}
 	waitGone(t, childPID(t, pidFile))
+}
+
+// What a canceled command prints as it ends is in its result, such as the
+// summary of a test run that was stopped.
+func TestBashCancelReturnsTheLastWords(t *testing.T) {
+	t.Parallel()
+	s, _ := newTestSandbox(t)
+	localShellOf(t, s).lastWords = time.Minute
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	heard := func(string) { cancel() }
+	r, err := callWith(t, s, toolCall{ctx: ctx, id: contract.ToolBash, progress: heard, args: contract.BashArgs{Command: "trap 'echo last words; exit 1' TERM; echo ready; while :; do sleep 0.05; done"}})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want canceled", err)
+	}
+	wantContains(t, r, "last words")
 }
 
 // A canceled command that ignores SIGTERM gives back what it printed before
