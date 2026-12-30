@@ -12,8 +12,10 @@ import (
 // mirrorRig is a mirror of a list of words. The Daemon answers a read with what
 // reads gives, and a change with what the channel of its word gives.
 type mirrorRig struct {
-	t      *testing.T
-	posts  chan func()
+	t     *testing.T
+	posts chan func()
+	// reads is of the last read alone: one that was dropped may still be on its
+	// way to the Daemon, and must not take the answer of the next.
 	reads  chan []string
 	taken  map[string]chan error
 	mirror *mirror[[]string]
@@ -22,19 +24,20 @@ type mirrorRig struct {
 
 func newMirrorRig(t *testing.T, said ...string) *mirrorRig {
 	t.Helper()
-	r := &mirrorRig{t: t, posts: make(chan func(), 16), reads: make(chan []string), taken: map[string]chan error{}}
+	r := &mirrorRig{t: t, posts: make(chan func(), 16), taken: map[string]chan error{}}
 	d := newDaemon(t.Context(), &fakeDaemon{}, func(fn func()) { r.posts <- fn })
-	r.mirror = newMirror(d, always(func(_ Backend, ctx context.Context) ([]string, error) {
-		if ctx.Err() != nil {
-			return []string{"late"}, nil
+	r.mirror = newMirror(d, func() daemonCall[[]string] {
+		reads := make(chan []string)
+		r.reads = reads
+		return func(_ Backend, ctx context.Context) ([]string, error) {
+			select {
+			case said := <-reads:
+				return said, nil
+			case <-ctx.Done():
+				return []string{"late"}, nil
+			}
 		}
-		select {
-		case said := <-r.reads:
-			return said, nil
-		case <-ctx.Done():
-			return []string{"late"}, nil
-		}
-	}), func(error) {})
+	}, func(error) {})
 	r.mirror.hear(said)
 	return r
 }

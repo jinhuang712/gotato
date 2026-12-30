@@ -146,8 +146,9 @@ func TestSessionSingleFlight(t *testing.T) {
 
 func TestSessionCloseWhileBusyIsBounded(t *testing.T) {
 	t.Parallel()
+	started := make(chan struct{}, 1)
 	release := make(chan struct{})
-	model := &testModel{block: release, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
+	model := &testModel{started: started, block: release, scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}}
 	agent, err := NewSession(context.Background(), WithModel(model))
 	if err != nil {
 		t.Fatal(err)
@@ -157,7 +158,12 @@ func TestSessionCloseWhileBusyIsBounded(t *testing.T) {
 		_, runErr := agent.Prompt(context.Background(), models.UserMessage("blocking"))
 		promptDone <- runErr
 	}()
-	eventually(t, "the Session to become Busy", func() bool { return agent.Status() == SessionStatusBusy })
+	// A Session is Busy before its Run begins, and a Close then refuses the Run
+	// and has nothing to wait for.
+	awaitValue(t, "the Model to be called", started)
+	if got := agent.Status(); got != SessionStatusBusy {
+		t.Fatalf("status during the Run = %s", got)
+	}
 	closeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
 	if err := agent.Close(closeCtx); !errors.Is(err, context.DeadlineExceeded) {

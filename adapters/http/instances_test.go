@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
@@ -85,12 +86,12 @@ type watcher struct {
 	done   chan struct{}
 }
 
-func watch(t *testing.T, base, sessionID string) *watcher {
+func watch(t *testing.T, client *http.Client, base, sessionID string) *watcher {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	w := &watcher{cancel: cancel, done: make(chan struct{})}
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/sessions/"+sessionID+"/stream", http.NoBody)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -151,11 +152,15 @@ type sessionPlan struct {
 // and the Events, in the same order and under the same numbers, that one
 // member gives for the same task. A client that follows each Session's stream
 // on a member that is not the writer reads the same Events.
+//
+// The cluster and the one member both go by the clock of a bubble: a reply that
+// takes a second to stream is stored in parts too, and by the machine's clock a
+// loaded one adds these Events to one side alone.
 func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 	tasks := reftasks.ReferenceTasks()
 	for _, kill := range []bool{false, true} {
-		t.Run(fmt.Sprintf("killed=%v", kill), func(t *testing.T) {
-			c := newCluster(t, 3, tasks, 17)
+		t.Run(fmt.Sprintf("killed=%v", kill), inBubble(func(t *testing.T) {
+			c := newBubbleCluster(t, 3, tasks, 17)
 			const perTask = 2
 			var plans []sessionPlan
 			for _, task := range tasks {
@@ -167,7 +172,7 @@ func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 			// writer of some of these Sessions and not of others.
 			watchers := map[string]*watcher{}
 			for _, p := range plans {
-				watchers[p.id] = watch(t, c.instances[0].server.URL, p.id)
+				watchers[p.id] = watch(t, c.client, c.instances[0].server.URL, p.id)
 			}
 
 			play := func(from, to func(task reftasks.Task) int) {
@@ -246,8 +251,13 @@ func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 			if c.proxy.hashed.Load() == 0 {
 				t.Fatal("no request went through the hash")
 			}
-		})
+		}))
 	}
+}
+
+// inBubble is a test that runs in a synctest bubble.
+func inBubble(test func(t *testing.T)) func(t *testing.T) {
+	return func(t *testing.T) { synctest.Test(t, test) }
 }
 
 // withoutHeldClaim removes the Claim that a dead member held, which has no

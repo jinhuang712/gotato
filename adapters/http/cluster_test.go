@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -120,7 +121,12 @@ type member struct {
 // cluster is several instances over one shared store, and a proxy in front of
 // them that hashes on the session-id header.
 type cluster struct {
-	t         *testing.T
+	t *testing.T
+	// serve starts the server of the host name, client reaches it, and carrier
+	// takes what the proxy sends on to the instances.
+	serve     func(name string, handler http.Handler) *httptest.Server
+	client    *http.Client
+	carrier   http.RoundTripper
 	backing   store.Store
 	instances []*member
 	proxy     *hashProxy
@@ -143,7 +149,53 @@ const deadRowTTL = 300 * time.Millisecond
 // an Agent, and the hashing proxy in front of them.
 func newCluster(t *testing.T, n int, tasks []reftasks.Task, seed uint64, adjust ...func(i int, cfg *host.Config)) *cluster {
 	t.Helper()
-	c := &cluster{t: t, backing: testkit.MemStore(), random: rand.New(rand.NewPCG(seed, 99))}
+	c := &cluster{t: t, client: http.DefaultClient, carrier: proxyTransport}
+	c.serve = func(_ string, handler http.Handler) *httptest.Server { return httptest.NewServer(handler) }
+	c.start(n, tasks, seed, adjust...)
+	return c
+}
+
+// newBubbleCluster is newCluster for a synctest bubble. Its network is in
+// memory, since the clock of a bubble stands still while a goroutine waits on a
+// socket.
+func newBubbleCluster(t *testing.T, n int, tasks []reftasks.Task, seed uint64) *cluster {
+	t.Helper()
+	c := &cluster{t: t}
+	c.carrier = memoryNetwork{c}
+	c.client = &http.Client{Transport: c.carrier}
+	c.serve = func(name string, handler http.Handler) *httptest.Server {
+		server := httptest.NewTestServer(t, handler)
+		server.Client() // starts it, and sets the URL that all such servers have
+		server.URL = "http://" + name
+		return server
+	}
+	c.start(n, tasks, seed)
+	return c
+}
+
+// memoryNetwork takes each request to the server of a cluster that its host
+// names. It refuses the connection to a killed member, as a closed socket does.
+type memoryNetwork struct{ c *cluster }
+
+func (m memoryNetwork) RoundTrip(req *http.Request) (*http.Response, error) {
+	server := m.c.front
+	for _, in := range m.c.instances {
+		if in.name != req.URL.Host {
+			continue
+		}
+		if in.killed.Load() {
+			return nil, &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+		}
+		server = in.server
+	}
+	return server.Client().Transport.RoundTrip(req)
+}
+
+// start starts the instances and the proxy of a cluster that has its network.
+func (c *cluster) start(n int, tasks []reftasks.Task, seed uint64, adjust ...func(i int, cfg *host.Config)) {
+	t := c.t
+	t.Helper()
+	c.backing, c.random = testkit.MemStore(), rand.New(rand.NewPCG(seed, 99))
 	var agents []profile.AgentProfile
 	for _, task := range tasks {
 		agents = append(agents, profile.AgentProfile{Name: task.Name, Model: task.Model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits})
@@ -166,7 +218,7 @@ func newCluster(t *testing.T, n int, tasks []reftasks.Task, seed uint64, adjust 
 		// The configured name is a label; the store knows the Instance by
 		// the name with its per-start suffix.
 		in.name = runner.Instance()
-		in.server = httptest.NewServer(httpapi.New(runner))
+		in.server = c.serve(in.name, httpapi.New(runner))
 		t.Cleanup(func() {
 			in.server.CloseClientConnections()
 			in.server.Close()
@@ -176,14 +228,13 @@ func newCluster(t *testing.T, n int, tasks []reftasks.Task, seed uint64, adjust 
 		u, _ := url.Parse(in.server.URL)
 		backends = append(backends, &backend{name: in.name, host: u.Host})
 	}
-	c.proxy = newHashProxy(backends, seed)
-	c.front = httptest.NewServer(&httputil.ReverseProxy{
+	c.proxy = newHashProxy(backends, c.carrier, seed)
+	c.front = c.serve("proxy", &httputil.ReverseProxy{
 		Rewrite:       func(r *httputil.ProxyRequest) { r.Out.URL.Scheme, r.Out.URL.Host = "http", "backend" },
 		Transport:     c.proxy,
 		FlushInterval: -1,
 	})
 	t.Cleanup(c.front.Close)
-	return c
 }
 
 // live returns the instances that are not killed.
@@ -223,7 +274,10 @@ func (c *cluster) kill(in *member) {
 	}
 	// Stop accepting first, so a request that dials now is refused, as the
 	// proxy retries, and not accepted and then reset.
-	_ = in.server.Listener.Close()
+	// [CONTRACT] a server in memory has no Listener, and its network refuses the killed member instead.
+	if in.server.Listener != nil {
+		_ = in.server.Listener.Close()
+	}
 	in.server.CloseClientConnections()
 	go in.server.Close()
 }
@@ -247,6 +301,7 @@ type ringPoint struct {
 // with no header, one that creates a Session, goes to a random member.
 type hashProxy struct {
 	backends []*backend
+	carrier  http.RoundTripper
 	ring     []ringPoint
 	mu       sync.Mutex
 	random   *rand.Rand
@@ -262,8 +317,8 @@ func hashOf(s string) uint64 {
 	return binary.BigEndian.Uint64(sum[:])
 }
 
-func newHashProxy(backends []*backend, seed uint64) *hashProxy {
-	p := &hashProxy{backends: backends, random: rand.New(rand.NewPCG(seed, 5))}
+func newHashProxy(backends []*backend, carrier http.RoundTripper, seed uint64) *hashProxy {
+	p := &hashProxy{backends: backends, carrier: carrier, random: rand.New(rand.NewPCG(seed, 5))}
 	for _, b := range backends {
 		for v := range 64 {
 			p.ring = append(p.ring, ringPoint{hash: hashOf(fmt.Sprintf("%s#%d", b.name, v)), backend: b})
@@ -334,7 +389,7 @@ func (p *hashProxy) RoundTrip(req *http.Request) (*http.Response, error) {
 		out.URL.Scheme, out.URL.Host = "http", b.host
 		out.Body = io.NopCloser(bytes.NewReader(body))
 		out.ContentLength = int64(len(body))
-		resp, err := proxyTransport.RoundTrip(out)
+		resp, err := p.carrier.RoundTrip(out)
 		if err != nil {
 			var opErr *net.OpError
 			if req.Context().Err() != nil || !errors.As(err, &opErr) || opErr.Op != "dial" {
@@ -380,6 +435,12 @@ type clusterCall struct {
 // clusterSend makes one request, to the proxy or straight to a member.
 func clusterSend(t *testing.T, base string, call clusterCall) reply {
 	t.Helper()
+	return clusterSendBy(t, http.DefaultClient, base, call)
+}
+
+// clusterSendBy is clusterSend through client.
+func clusterSendBy(t *testing.T, client *http.Client, base string, call clusterCall) reply {
+	t.Helper()
 	var raw []byte
 	if call.body != nil {
 		raw, _ = json.Marshal(call.body)
@@ -392,7 +453,7 @@ func clusterSend(t *testing.T, base string, call clusterCall) reply {
 	if call.sessionID != "" {
 		req.Header.Set(httpapi.SessionIDHeader, call.sessionID)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return reply{status: 0, body: []byte(err.Error())}
 	}
@@ -408,7 +469,7 @@ func (c *cluster) prompt(sessionID, text string) reply {
 	if !c.coin() {
 		base = c.anyInstance().server.URL
 	}
-	return clusterSend(c.t, base, clusterCall{http.MethodPost, "/v1/sessions/" + sessionID + "/runs", map[string]any{"prompt": text}, sessionID})
+	return clusterSendBy(c.t, c.client, base, clusterCall{http.MethodPost, "/v1/sessions/" + sessionID + "/runs", map[string]any{"prompt": text}, sessionID})
 }
 
 // create makes a Session for a task. A task with a history is created on an
@@ -423,7 +484,7 @@ func (c *cluster) create(task reftasks.Task) string {
 		}
 		return s.ID
 	}
-	r := clusterSend(c.t, c.front.URL, clusterCall{http.MethodPost, "/v1/sessions", map[string]any{"agent": task.Name}, ""})
+	r := clusterSendBy(c.t, c.client, c.front.URL, clusterCall{http.MethodPost, "/v1/sessions", map[string]any{"agent": task.Name}, ""})
 	id := r.header.Get(httpapi.SessionIDHeader)
 	if r.status != http.StatusCreated || id == "" {
 		c.t.Fatalf("create = %d %s", r.status, r.body)
