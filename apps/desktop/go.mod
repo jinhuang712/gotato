@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/ebitengine/purego v0.11.1
-	github.com/egoist/mygo v1.0.0-beta.18
+	github.com/egoist/mygo v1.0.0-beta.19
 	github.com/jinhuang712/gotato v0.4.0
 	github.com/jinhuang712/gotato/harness v0.2.0
 	github.com/jinhuang712/gotato/harness/cmd v0.0.0-00010101000000-000000000000

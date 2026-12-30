@@ -316,7 +316,7 @@ The composer names the model after its provider, such as `Anthropic / Sonnet 5.5
 <a id="desktop-changelog-toolkit"></a>
 ### Toolkit
 
-Desktop now uses MyGo [`v1.0.0-beta.18`](https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.18).
+Desktop now uses MyGo [`v1.0.0-beta.19`](https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.19).
 
 The screen frame probe now waits for the numbered reply it sent. Notices in a long conversation could previously end the sample before the reply began.
 
