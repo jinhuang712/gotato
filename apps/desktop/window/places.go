@@ -71,18 +71,24 @@ func (p places) icon(dir string) *ui.SVG {
 // folder that holds it when another folder among them has the same name.
 type placeName struct{ name, near string }
 
-// names says how the places of dirs are called as they stand together. A named Workspace is
-// known by its name alone.
-func (p places) names(dirs []string) map[string]placeName {
+// names labels the groups together, using unfiled for the group without a folder.
+// A named Workspace is known by its name alone.
+func (p places) names(dirs []string, unfiled string) map[string]placeName {
+	name := func(dir string) string {
+		if dir == "" {
+			return unfiled
+		}
+		return p.name(dir)
+	}
 	count := map[string]int{}
 	for _, dir := range dirs {
 		if _, named := p.byDir(dir); !named {
-			count[p.folder(dir)]++
+			count[name(dir)]++
 		}
 	}
 	names := make(map[string]placeName, len(dirs))
 	for _, dir := range dirs {
-		n := placeName{name: p.name(dir)}
+		n := placeName{name: name(dir)}
 		if _, named := p.byDir(dir); !named && count[n.name] > 1 && dir != p.home && dir != "" {
 			n.near = p.folder(filepath.Dir(dir))
 		}

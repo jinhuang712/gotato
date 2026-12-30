@@ -39,7 +39,7 @@ func (l listing) byFolder(list []contract.SessionInfo) []sideItem {
 	for _, g := range l.emptySpaces(named) {
 		dirs, named = append(dirs, g.dir), append(named, g)
 	}
-	names := l.places.names(dirs)
+	names := l.places.names(dirs, "Conversations")
 	l.sortGroups(named, names)
 	l.sortGroups(plain, names)
 	var items []sideItem

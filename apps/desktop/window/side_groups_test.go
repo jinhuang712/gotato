@@ -68,9 +68,9 @@ func TestSideGroupsByFolder(t *testing.T) {
 	for _, c := range []struct {
 		name, sort, want string
 	}{
-		{"recent: the group with the latest activity first", sortRecent, "[zeta] a c [alpha] b e [No folder] d"},
-		{"created: the group with the newest conversation first", sortCreated, "[zeta] c a [alpha] b e [No folder] d"},
-		{"name: the folders in name order", sortName, "[alpha] b e [No folder] d [zeta] a c"},
+		{"recent: the group with the latest activity first", sortRecent, "[zeta] a c [alpha] b e [Conversations] d"},
+		{"created: the group with the newest conversation first", sortCreated, "[zeta] c a [alpha] b e [Conversations] d"},
+		{"name: the folders in name order", sortName, "[alpha] b e [Conversations] d [zeta] a c"},
 	} {
 		got := linesAs(arrange(list, listingOf(Prefs{SideSort: c.sort})))
 		if got != c.want {
@@ -88,7 +88,10 @@ func TestSideGroupsOfNamesThatMeet(t *testing.T) {
 		want string
 	}{
 		{"an empty list has no lines", nil, ""},
-		{"a Session with no folder is not in Home", []contract.SessionInfo{at("a", "", day, time.Hour), at("b", "/h", day, 2*time.Hour)}, "[No folder] a [Home] b"},
+		{"a Session with no folder is not in Home", []contract.SessionInfo{at("a", "", day, time.Hour), at("b", "/h", day, 2*time.Hour)}, "[Conversations] a [Home] b"},
+		{"a folder named Conversations shows its parent", []contract.SessionInfo{
+			at("a", "", day, time.Hour), at("b", "/h/dev/Conversations", day, 2*time.Hour),
+		}, "[Conversations] a [Conversations dev] b"},
 		{"the home folder is Home", []contract.SessionInfo{at("a", "/h", day, time.Hour)}, "[Home] a"},
 		{"equal titles keep the most recent first", []contract.SessionInfo{
 			{ID: "old", Title: "Same", Workspace: "/h/x", UpdatedAt: fixedNow.Add(-2 * time.Hour)},

@@ -124,7 +124,7 @@ func (k *keptRules) headOf(dir string) placeHead {
 		return placeHead{placeName{name: "Every project"}, iconEverywhere}
 	}
 	at := k.a.spaces.places()
-	return placeHead{at.names(rulePlaces(k.Get().Rules))[dir], at.icon(dir)}
+	return placeHead{at.names(rulePlaces(k.Get().Rules), noFolder)[dir], at.icon(dir)}
 }
 
 // placeRules builds the rules of the place dir under its name.
