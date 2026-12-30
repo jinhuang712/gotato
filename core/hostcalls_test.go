@@ -2,11 +2,9 @@ package core
 
 import (
 	"go/ast"
-	"go/importer"
 	"go/token"
 	"go/types"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/layercheck"
@@ -65,16 +63,8 @@ func checkHostCalls(t *testing.T, pkg, dir string, used map[string]bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	std := importer.ForCompiler(fset, "source", nil)
-	var imp importerFunc
-	imp = func(path string) (*types.Package, error) {
-		if dir, ok := strings.CutPrefix(path, modulePath+"/"); ok {
-			return checkDir(fset, "../"+dir, imp)
-		}
-		return std.Import(path)
-	}
 	info := &types.Info{Selections: map[*ast.SelectorExpr]*types.Selection{}}
-	if _, err := layercheck.TypeCheck(types.Config{Importer: imp}, pkg, fset, files, info); err != nil {
+	if _, err := layercheck.TypeCheck(dir, pkg, fset, files, info); err != nil {
 		t.Fatal(err)
 	}
 
@@ -166,17 +156,3 @@ func defersRecover(body *ast.BlockStmt) bool {
 	}
 	return false
 }
-
-// checkDir type-checks the non-test files of dir, which import the standard
-// library only.
-func checkDir(fset *token.FileSet, dir string, imp types.Importer) (*types.Package, error) {
-	files, err := layercheck.Files(fset, dir)
-	if err != nil {
-		return nil, err
-	}
-	return layercheck.TypeCheck(types.Config{Importer: imp}, files[0].File.Name.Name, fset, files, nil)
-}
-
-type importerFunc func(path string) (*types.Package, error)
-
-func (f importerFunc) Import(path string) (*types.Package, error) { return f(path) }

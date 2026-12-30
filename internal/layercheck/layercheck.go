@@ -11,14 +11,20 @@ package layercheck
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
+	"io"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -67,8 +73,7 @@ func Problems(c Check) ([]string, error) {
 	}
 	out := listProblems(files, c)
 	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
-	conf := types.Config{Importer: importer.ForCompiler(fset, "source", nil)}
-	pkg, err := TypeCheck(conf, c.Package, fset, files, info)
+	pkg, err := TypeCheck(c.Dir, c.Package, fset, files, info)
 	if err != nil {
 		return nil, err
 	}
@@ -106,14 +111,66 @@ func Files(fset *token.FileSet, dir string) ([]File, error) {
 	return files, nil
 }
 
-// TypeCheck checks files as one package, whose path is path, with what the
-// caller sets in conf and wants in info.
-func TypeCheck(conf types.Config, path string, fset *token.FileSet, files []File, info *types.Info) (*types.Package, error) {
+// TypeCheck checks files, which are those of dir, as one package whose path is
+// path, with what the caller wants in info.
+func TypeCheck(dir, path string, fset *token.FileSet, files []File, info *types.Info) (*types.Package, error) {
 	parsed := make([]*ast.File, len(files))
+	var imports []string
 	for i, file := range files {
 		parsed[i] = file.File
+		for _, spec := range file.Imports {
+			name, err := strconv.Unquote(spec.Path.Value)
+			if err != nil {
+				return nil, err
+			}
+			imports = append(imports, name)
+		}
 	}
+	slices.Sort(imports)
+	built, err := exportData(dir, slices.Compact(imports))
+	if err != nil {
+		return nil, err
+	}
+	conf := types.Config{Importer: importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+		return os.Open(built[path])
+	})}
 	return conf.Check(path, fset, parsed, info)
+}
+
+// exportData names the file that holds the compiled declarations of each of
+// imports and of what they import, as a package in dir sees them. The test that
+// asks was built from the same packages, so the go command finds them in its
+// cache, where a check of their source would take seconds.
+func exportData(dir string, imports []string) (map[string]string, error) {
+	built := map[string]string{}
+	if len(imports) == 0 {
+		return built, nil
+	}
+	args := []string{"list", "-export", "-deps", "-f", "{{.ImportPath}}\t{{.Export}}"}
+	if raced() {
+		args = append(args, "-race")
+	}
+	cmd := exec.Command("go", append(args, imports...)...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+			err = fmt.Errorf("%w: %s", err, exit.Stderr)
+		}
+		return nil, fmt.Errorf("go list in %q: %w", dir, err)
+	}
+	for line := range strings.Lines(string(out)) {
+		path, file, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		built[path] = file
+	}
+	return built, nil
+}
+
+// raced reports whether this program was built with the race detector, whose
+// packages the go command keeps apart from the others.
+func raced() bool {
+	info, _ := debug.ReadBuildInfo()
+	return info != nil && slices.Contains(info.Settings, debug.BuildSetting{Key: "-race", Value: "true"})
 }
 
 // listProblems says which files have no layer, and which listed files do not
