@@ -43,19 +43,36 @@
 }
 
 .tools { margin: 0 8px; padding-left: 10px; height: 30px; }
-.tools .list-view { display: flex; gap: 7px; align-items: center; margin-left: auto; padding-left: 14px; min-width: 112px; border-left: 1px solid var(--border-strong); }
+.tools .list-view { display: flex; gap: 7px; align-items: center; margin-left: auto; padding-left: 14px; min-width: 104px; }
 .tools .list-filter { flex: 1; display: flex; gap: 7px; align-items: center; background: var(--fill-2); border-radius: 9px; padding: 5px 10px; }
 .end, .squares { margin-left: auto; }
 .studies .quiet { color: var(--muted); }
 .studies .bold { font-size: var(--size-ui); font-weight: 600; color: var(--text); }
-.studies .line { position: relative; margin-top: 10px; }
-.studies .line::before {
+.studies .side .line { position: relative; margin-top: 24px; }
+.studies .line::before, .studies .line::after {
   position: absolute;
-  inset: -7px var(--rule-inset, 18px) auto;
-  height: 1px;
-  background: var(--rule-ink, var(--border));
+  top: -15px;
+  left: calc(50% - 3.5px);
+  width: 3px;
+  height: 3px;
+  border-radius: .75px;
+  background: var(--text);
+  opacity: .3;
   content: "";
 }
+.studies .line::after { left: calc(50% + .5px); }
+.studies .fold, .studies h2:hover .fold ~ .mark { display: none; }
+.studies h2:hover .fold { display: block; }
+/* The divider studies that lost to the tiles. */
+.studies .side.rules .line { margin-top: 10px; }
+.studies .rules .line::before {
+  inset: -7px var(--rule-inset, 18px) auto;
+  width: auto;
+  height: 1px;
+  background: var(--rule-ink, var(--border));
+  opacity: 1;
+}
+.studies .rules .line::after { content: none; }
 .studies .strong-rules { --rule-ink: var(--border-strong); --rule-inset: 8px; }
 .studies .short-rules { --rule-inset: 42px; }
 .conversation { margin: 0 8px 2px; border-radius: var(--radius-control); padding: 7px 10px 7px 33px; }
