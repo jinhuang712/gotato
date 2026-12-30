@@ -16,8 +16,9 @@ const (
 	// while a client stalls for a moment.
 	defaultSubscriptionBuffer = 256
 	// catchUpBatch is how many stored Events one read of the source asks for: a
-	// few reads bring back a Run, and none holds much memory.
-	catchUpBatch = 128
+	// few reads bring back a long Session, each of which a store may answer with a
+	// list of the whole Record, and none holds much memory.
+	catchUpBatch = 512
 	// catchUpRetries reads, catchUpPause apart, give a store half a second to
 	// show the write the Feed has already published, before the Events count as
 	// lost.

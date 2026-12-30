@@ -299,13 +299,13 @@ func TestACatchUpOfManyPagesLoadsTheRecordOnce(t *testing.T) {
 	store := &loadCounter{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	a := streamingRunner(t, "a", testkit.AsStore(store), -1)
 	id := runOn(t, a, "", "one").SessionID
-	// A page is 128 Events, and a Run of the echo model writes at least 5.
-	for range 60 {
+	// A page is 512 Events, and a Run of the echo model writes at least 9.
+	for range 130 {
 		runOn(t, a, id, "more")
 	}
 	before := store.loads.Load()
 	stream := streamOf(t, a, id)
-	if stream.Head < 300 {
+	if stream.Head <= 2*512 {
 		t.Fatalf("the Record holds %d Events, too few for three pages", stream.Head)
 	}
 	readNumbers(t, stream, int(stream.Head))
