@@ -47,10 +47,12 @@ func (a *App) workFold(v *streamView, key string, row func() streamRow) {
 	cv := v.cv
 	live := func() bool { return row().live }
 	open := func() bool { return (live() && !a.rolls(cv, key)) || cv.open.Has(key) }
+	// The rule of a compaction right under the header parts them already.
+	ruled := func() bool { return a.compactionUnder(cv, key, row().work) }
 	cv.fold(key, open, func(shown *ui.Animated) {
 		ui.Show(live, func() {
 			// Draw inside the header so the rule takes no height from the conversation.
-			ui.Column().Style(style.Height(toolRow), style.BorderWidth(0, 0, partedTall, 0), style.BorderColor(colors.line)).Children(func() {
+			ui.Column().Style(style.Height(toolRow), style.BorderWidth(0, 0, partedTall, 0), style.BorderColor(colors.line), style.When(ruled, style.BorderColor(style.Transparent))).Children(func() {
 				a.workingLine(v, key, shown)
 			})
 		}, func() {
@@ -137,12 +139,17 @@ func (a *App) workingLine(v *streamView, key string, shown *ui.Animated) {
 	})
 }
 
-// doing is the word for what the Run in flight does.
+// doing is the word for what the Run in flight does. A compaction says so on a
+// line of its own, under the words of a Run that works.
 func (cv *conversation) doing() string {
 	if cv.stopping() {
 		return wordStopping
 	}
-	return workWord(cv.run().Activity)
+	doing := cv.run().Activity
+	if doing == timeline.ActivityCompacting {
+		return wordWorking
+	}
+	return workWord(doing)
 }
 
 // working keeps the elapsed time beside the status. It measures the whole

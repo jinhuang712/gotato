@@ -15,15 +15,15 @@ import (
 // model wrote of what was closed, when there is one; what the model is sent
 // in full stays in the Context view.
 func (a *App) compaction(v *streamView, it *timeline.Item) {
-	cv, text := v.cv, compactionText(it.Compaction)
+	cv, text, tall := v.cv, compactionText(it.Compaction), s.Height(compactionTall)
 	if it.Text == "" {
-		a.compactionMenu(ruleWith(iconCompaction, text), cv, it)
+		a.compactionMenu(ruleWith(iconCompaction, text).Style(tall), cv, it)
 		return
 	}
 	open := func() bool { return cv.open.Has(it.ID) }
 	cv.fold(it.ID, open, func(*ui.Animated) {
 		line := ui.ButtonBase().Key("fold-" + it.ID).Label(text).Group().Children(func() {
-			ruleWith(iconCompaction, text).Style(s.When(open, s.TextColor(colors.text2)), s.GroupHover(s.TextColor(colors.text2)))
+			ruleWith(iconCompaction, text).Style(tall, s.When(open, s.TextColor(colors.text2)), s.GroupHover(s.TextColor(colors.text2)))
 		}).OnClick(func() { cv.toggle(it.ID) })
 		a.compactionMenu(line, cv, it)
 	}, func() { recapBlock(v, it.Text) })

@@ -58,6 +58,9 @@ func (a *App) movingMark(v *streamView) markAt {
 		return markAt{row: key, item: work[at].ID, rolled: rolls}
 	}
 	// The list alone can say a Run is in flight before its history arrives.
+	if v.cv.run().Activity == timeline.ActivityCompacting {
+		return markAt{} // The line of the compaction has a mark of its own.
+	}
 	if id := v.cv.run().ID; id != "" && id != v.cv.lastModelRun && v.cv.doing() == wordWorking {
 		return markAt{row: key}
 	}

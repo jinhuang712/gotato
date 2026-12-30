@@ -24,7 +24,7 @@ func (a *App) briefLine(v *streamView, key string, row func() streamRow) {
 		return 0
 	}, foldMotion)
 	shows := func() bool {
-		return a.detail() == detailBrief && !v.cv.open.Has(key) && stays.Get() > 0 && newestRecapped(row().work) != ""
+		return a.detail() == detailBrief && !v.cv.open.Has(key) && stays.Get() > 0 && (newestRecapped(row().work) != "" || newestCompaction(row().work) != nil)
 	}
 	ui.Show(shows, func() {
 		ui.Column().Style(style.Overflow(style.ClipY), style.Dynamic(func() style.Attr {
@@ -32,8 +32,55 @@ func (a *App) briefLine(v *streamView, key string, row func() streamRow) {
 				return style.Of(style.Height(toolRow * at))
 			}
 			return style.Attr{}
-		})).Children(func() { a.rollLine(v, key, row) })
+		})).Children(func() {
+			ui.DynamicOn(func() string { return compactionID(newestCompaction(row().work)) }, func(id string) {
+				if id == "" {
+					a.rollLine(v, key, row)
+					return
+				}
+				a.briefCompaction(v, itemsByID(ui.Untrack(row).work, id)[0])
+			})
+		})
 	})
+}
+
+// briefOver is the room over and under a compaction that takes the place of a call
+// at the brief level.
+const briefOver = (toolRow - compactionTall) / 2.0
+
+// briefCompaction builds the compaction that came after the last call, in the
+// room of the line of that call.
+func (a *App) briefCompaction(v *streamView, it *timeline.Item) {
+	ui.Column().Style(style.Padding(briefOver, 0)).Children(func() { a.item(v, it, markAt{}) })
+}
+
+// newestCompaction is the last compaction of work when no call came after it, and
+// nil for none.
+func newestCompaction(work []*timeline.Item) *timeline.Item {
+	at := lastFunc(work, func(it *timeline.Item) bool {
+		return it.Kind == timeline.ItemCompaction || it.Kind == timeline.ItemTool
+	})
+	if at < 0 || work[at].Kind == timeline.ItemTool {
+		return nil
+	}
+	return work[at]
+}
+
+// compactionUnder reports whether a compaction is the first line under the header of
+// the live work of the row key.
+func (a *App) compactionUnder(cv *conversation, key string, work []*timeline.Item) bool {
+	if a.rolls(cv, key) {
+		return newestCompaction(work) != nil
+	}
+	return len(work) > 0 && work[0].Kind == timeline.ItemCompaction
+}
+
+// compactionID is the ID of a compaction, or "" for none.
+func compactionID(it *timeline.Item) string {
+	if it == nil {
+		return ""
+	}
+	return it.ID
 }
 
 // rollLine builds the one line that live work shows at the brief level: the

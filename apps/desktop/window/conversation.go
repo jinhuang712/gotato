@@ -153,7 +153,7 @@ func (cv *conversation) run() timeline.Run {
 // binding that calls it follows the conversation.
 func (cv *conversation) rows() []streamRow {
 	run := cv.run()
-	return cv.withSettingsNote(streamRows(cv.shown().Items, run), run)
+	return cv.withSettingsNote(streamRows(cv.withCompacting(cv.shown().Items, run), run), run)
 }
 
 // toggle opens or closes the fold of an item, as the person clicked it,

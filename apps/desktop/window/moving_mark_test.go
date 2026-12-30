@@ -593,7 +593,8 @@ func TestTheHeaderRestsUnlessItSaysWorking(t *testing.T) {
 		s := newLiveScene(t, detail)
 		s.onlyMoves(detail+" working", s.header())
 		s.hears(core.CompactionStarted{Header: s.head()})
-		s.rests(detail + " compacting")
+		s.tt.Advance(pressTime)
+		s.headerRests(detail + " compacting")
 		s.hears(core.CompactionFailed{Header: s.head()}, core.ModelRetried{Header: s.head(), Attempt: 1, WaitMS: 43_000})
 		s.rests(detail + " waiting for the provider")
 		s.hears(core.TurnStarted{Header: s.head()})
@@ -627,6 +628,7 @@ func TestTheOpeningMarkComesOncePerRun(t *testing.T) {
 			t.Errorf("%s: the time went with the mark, which was at %v and would be at %v", detail, opening, now)
 		}
 		s.hears(core.CompactionStarted{Header: s.head()})
+		s.tt.Advance(pressTime)
 		s.headerRests(detail + " compacting")
 		s.hears(core.CompactionFailed{Header: s.head()}, core.ModelRetried{Header: s.head(), Attempt: 1, WaitMS: 43_000})
 		s.headerRests(detail + " waiting for the provider")

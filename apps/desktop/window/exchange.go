@@ -58,7 +58,7 @@ func (a *App) streamRow(v *streamView, key string) {
 	first := ui.Untrack(kept.row)
 	over := ui.NewMemo(func() float32 { return v.gapOver(kept.at()) })
 	outer := ui.Row().Style(s.Justify(s.Center), s.Dynamic(func() s.Attr { return s.Padding(over.Get(), dockPad, 0, dockPad) }))
-	if key != workingKey {
+	if key != workingKey && key != compactingID {
 		outer.Style(foldsAway)
 	}
 	outer.Children(func() {

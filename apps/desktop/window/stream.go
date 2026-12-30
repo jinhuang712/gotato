@@ -52,6 +52,9 @@ type streamView struct {
 	moving *ui.Memo[markAt]
 	markIn time.Time // when the next mark can begin to fade in
 	fading *ui.Signal[fadingMark]
+	// compactingFrom is when the compaction in flight began, and zero for one
+	// that began before this showing.
+	compactingFrom time.Time
 
 	// made is each exchange that is drawn, by its key.
 	made map[string]madeExchange
@@ -87,6 +90,7 @@ func (a *App) stream(cv *conversation) {
 		return a.movingMark(v)
 	})
 	v.fadeMarks()
+	v.timeCompacting()
 	hits := a.find.look(v)
 	a.streamList(v)
 	cv.view = v
@@ -185,6 +189,10 @@ func (a *App) item(v *streamView, it *timeline.Item, at markAt) {
 	case timeline.ItemNotice:
 		noticeLine(it)
 	case timeline.ItemCompaction:
+		if it.ID == compactingID {
+			v.compactingLine()
+			return
+		}
 		a.compaction(v, it)
 	case timeline.ItemRunEnd:
 		runEndLine(it)

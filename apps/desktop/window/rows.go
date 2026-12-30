@@ -42,7 +42,8 @@ type streamRow struct {
 	over  string
 }
 
-// workingKey names the row of a Run that has started and done nothing yet.
+// workingKey names the row of a Run that has started and done nothing yet, or
+// nothing but compact.
 const workingKey = "working"
 
 // key names a row for the list.
@@ -52,7 +53,7 @@ func (r streamRow) key() string {
 		return r.item.ID
 	case r.kind == rowRules:
 		return "rules-" + r.over
-	case len(r.work) > 0:
+	case len(r.work) > 0 && r.work[0].ID != compactingID:
 		return "work-" + r.work[0].ID
 	}
 	return workingKey

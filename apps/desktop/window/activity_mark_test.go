@@ -359,7 +359,7 @@ func TestActivityMarksLeaveWorkingAlone(t *testing.T) {
 		events []core.Event
 	}{
 		{wordWorking, nil},
-		{wordCompacting, []core.Event{core.CompactionStarted{}}},
+		{wordWorking, []core.Event{core.CompactionStarted{}}},
 		{wordWaiting, []core.Event{core.CompactionFailed{}, core.ModelRetried{RunID: "run", Attempt: 1, WaitMS: 43_000}}},
 	} {
 		for _, e := range step.events {

@@ -75,19 +75,27 @@ func rule(text string) { ruleWith(nil, text) }
 // ruleWith builds a line across the column with an optional icon before its
 // caption, returning the caption element so callers can restyle it.
 func ruleWith(glyph *ui.SVG, text string) (caption ui.Element) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose+gapTight)).Children(func() {
-		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(colors.line))
+	ruleAround(func() {
 		if glyph == nil {
 			caption = label(text)
-		} else {
-			caption = ui.Row().Style(s.Gap(gapTight-1), s.TextColor(colors.muted), s.NoShrink(true)).Children(func() {
-				ui.Icon(glyph).Style(s.Width(iconSmall), s.Height(iconSmall), s.NoShrink(true))
-				ui.Text(text).Style(s.FontSize(sizeCaption), s.SingleLine(true))
-			})
+			return
 		}
-		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(colors.line))
+		caption = ui.Row().Style(s.Gap(gapTight-1), s.TextColor(colors.muted), s.NoShrink(true)).Children(func() {
+			ui.Icon(glyph).Style(s.Width(iconSmall), s.Height(iconSmall), s.NoShrink(true))
+			ui.Text(text).Style(s.FontSize(sizeCaption), s.SingleLine(true))
+		})
 	})
 	return caption
+}
+
+// ruleAround builds a line across the column with what caption builds in its
+// middle.
+func ruleAround(caption func()) ui.Element {
+	return ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose+gapTight)).Children(func() {
+		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(colors.line))
+		caption()
+		ui.Box().Style(s.Height(1), s.Grow(1), s.Background(colors.line))
+	})
 }
 
 // tag builds a short word on a ground of its own, as Default.

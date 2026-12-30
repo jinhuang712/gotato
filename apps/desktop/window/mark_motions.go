@@ -15,6 +15,8 @@ const (
 	// points. The toolkit rounds a fill to whole pixels, but not where a
 	// transform moves it, so that a square glides between two pixels.
 	squareUnit = 8
+	// glideFrame is the time between two frames of a mark whose squares move.
+	glideFrame = markFrame / 2
 	// squareInk is how strong a square at rest is.
 	squareInk = 0.66
 )
@@ -67,14 +69,25 @@ func (m *markMotion) draw(p *ui.Painter, r ui.Rect) {
 	if r.Intersect(p.Visible()).Empty() {
 		return
 	}
+	step := markFrame
+	if m.glides {
+		step = glideFrame
+	}
+	nextFrame(p, step)
+	q := m.at(p.Now())
+	q.draw(p, r, 1)
+}
+
+// nextFrame asks for the next frame of a mark, step after the last frame of the
+// logo, or with the next one of it when that time has passed.
+func nextFrame(p *ui.Painter, step time.Duration) {
 	now := p.Now()
-	next := now.Truncate(markFrame).Add(markFrame)
-	if half := next.Add(-markFrame / 2); m.glides && now.Before(half) {
-		next = half
+	last := now.Truncate(markFrame)
+	next := last.Add(step)
+	if !now.Before(next) {
+		next = last.Add(markFrame)
 	}
 	p.RepaintAfter(next.Sub(now))
-	q := m.at(now)
-	q.draw(p, r, 1)
 }
 
 // at returns the pose at a point in time, including the instant a line stops.
