@@ -30,8 +30,14 @@ type Document struct {
 	Messages  []models.Message `json:"messages"`
 	// EarlierRuns counts the Runs whose Run records are not in Runs, such as
 	// those from before the Checkpoint the Record was loaded from.
-	EarlierRuns int               `json:"earlier_runs,omitempty"`
-	Runs        []RunInfo         `json:"runs,omitempty"`
+	EarlierRuns int       `json:"earlier_runs,omitempty"`
+	Runs        []RunInfo `json:"runs,omitempty"`
+	// LastRunEnd is when the last Run that ended did (Record.LastRunEnd), also
+	// when Runs does not hold that Run. The zero time says that none has, as in
+	// a Session that went back to before the Runs it holds. It is nil when no Run
+	// is known to have ended, and in a Document of an earlier version, where the
+	// Runs say it.
+	LastRunEnd  *time.Time        `json:"last_run_end,omitempty"`
 	Events      []core.Event      `json:"events,omitempty"`
 	Usage       models.Usage      `json:"usage"`
 	Compactions []core.Compaction `json:"compactions,omitempty"`
@@ -89,6 +95,7 @@ func (s *Record) Snapshot() Document {
 		Messages:      cloneMessages(s.messages),
 		EarlierRuns:   s.totals.baseRuns,
 		Runs:          slices.Clone(s.totals.runs),
+		LastRunEnd:    s.totals.knownEnd(),
 		Events:        slices.Clone(s.window.retained()),
 		Usage:         s.totals.usage,
 		Compactions:   slices.Clone(s.compactions),
@@ -138,9 +145,7 @@ func FromDocument(doc Document) (*Record, error) {
 	s.setMetadata(maps.Clone(doc.Metadata))
 	s.totals = runTotals{runs: slices.Clone(doc.Runs), baseRuns: doc.EarlierRuns, usage: doc.Usage, running: doc.Running}
 	s.importedRun = doc.Running
-	for _, run := range s.totals.runs {
-		s.noteEnd(run)
-	}
+	s.noteLastEnd(doc.LastRunEnd)
 	for _, event := range doc.Events {
 		s.window.retain(event)
 		s.log.last = max(s.log.last, event.Head().Number)

@@ -47,6 +47,16 @@ func (t *runTotals) forgetOpen(imported models.RunID) {
 	}
 }
 
+// knownEnd is lastRunEnd for a Document: nil when it is zero and no Run record
+// would say otherwise.
+func (t *runTotals) knownEnd() *time.Time {
+	end := t.lastRunEnd
+	if end.IsZero() && !slices.ContainsFunc(t.runs, func(run RunInfo) bool { return !run.EndedAt.IsZero() }) {
+		return nil
+	}
+	return &end
+}
+
 func runStarted(e core.RunStarted) RunInfo {
 	return RunInfo{RunID: e.RunID, Status: core.RunStatusRunning, StartedAt: e.Time.UTC(), RequestID: e.RequestID}
 }
@@ -119,6 +129,20 @@ func (s *state) noteEnd(run RunInfo) {
 			s.totals.endedReply = strings.TrimSpace(reply[:text.Cut(reply, lastReplyBytes)])
 			return
 		}
+	}
+}
+
+// noteLastEnd notes when the last Run of a Document ended, and which of its Run
+// records is that Run's, if any is. The records alone say so when end is nil.
+func (s *state) noteLastEnd(end *time.Time) {
+	for _, run := range s.totals.runs {
+		// [CONTRACT] a Session that went back still holds the Runs it left behind, and none of them is its last.
+		if end == nil || run.EndedAt.Equal(*end) {
+			s.noteEnd(run)
+		}
+	}
+	if end != nil {
+		s.totals.lastRunEnd = end.UTC()
 	}
 }
 
