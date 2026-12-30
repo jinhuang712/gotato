@@ -19,6 +19,7 @@
       /* The middle of the pane is 708.5 of the window's 1180 points; a scene ends 22 points over the line. */
       .shot canvas { position: absolute; left: 60.04%; bottom: calc((780 - 284) / 780 * 100%); transform: translateX(-50%); }
       /* A closer look at the 720 by 270 points around the line. */
+      .shot.stands canvas { bottom: calc((780 - 349.5) / 780 * 100%); }
       .crop { position: relative; display: block; aspect-ratio: 720 / 270; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 1px var(--border-strong); }
       .crop .shot { width: 163.889%; margin: -26.389% 0 0 -49.722%; border-radius: 0; box-shadow: none !important; }
       .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 20px; }
@@ -59,7 +60,7 @@
       const ROTATE_MS = 7000;
       const asked = new URLSearchParams(location.search);
       const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-      const titles = { A: "Figure alone", B: "On a faint grid", C: "A horizon as wide as the composer" };
+      const titles = { A: "Standing on the composer, under the line", B: "On a faint grid", C: "A horizon as wide as the composer" };
       let shown = Math.max(0, SCENES.findIndex((s) => s.name === asked.get("scene"))), since = 0;
 
       // A canvas holds 4 pixels for each point of a 6 point cell.
@@ -77,7 +78,8 @@
         option.type = "button";
         option.className = "option";
         option.dataset.look = look;
-        const shot = '<span class="shot"><img class="day" src="../assets/opening-light.webp" alt=""><img class="dusk" src="../assets/opening-dark.webp" alt=""></span>';
+        const base = SCENE_LOOKS[look].stands ? "opening-stand" : "opening";
+        const shot = `<span class="shot ${SCENE_LOOKS[look].stands ? "stands" : ""}"><img class="day" src="../assets/${base}-light.webp" alt=""><img class="dusk" src="../assets/${base}-dark.webp" alt=""></span>`;
         option.innerHTML = `<span><b>${look}</b> · ${title}</span>${shot}<span class="crop">${shot}</span>`;
         const canvases = [...option.querySelectorAll(".shot")].map((place) => {
           const canvas = sceneCanvas(look);
