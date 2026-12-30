@@ -217,7 +217,9 @@ func restartedHTTPServer(t *testing.T, server, fresh *sdk.Server) (*gmcp.ToolSet
 	t.Helper()
 	first := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
 	address := first.Listener.Addr().String()
-	set := newSet(t, gmcp.StreamableHTTP(first.URL))
+	// The restart takes no time here, so a kept connection could be taken for a call as it ends.
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+	set := newSet(t, gmcp.StreamableHTTP(first.URL, gmcp.WithHTTPClient(client)))
 	tools, err := set.Tools(context.Background())
 	if err != nil {
 		t.Fatal(err)
