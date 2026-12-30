@@ -830,9 +830,21 @@ On 2026-12-30 the maintainer chose C for [conversation details](prototype/screen
 | B, beside the title | Leaves too little room to distinguish conversations. |
 | C, below the title | Chosen. Keep one status icon beside the title. Use small symbols and values below it. Minimal keeps one value beside the title. |
 
+On 2026-12-30 the maintainer combined the [sidebar studies](prototype/explorations/sidebar-cards.html) into the [selected layout](prototype/screens/s4-sidebar-cards.html).
+
+| Choice | Verdict |
+| --- | --- |
+| Status A | Keep the tint on live work and unread results. Reading clears the tint. The selected card keeps its gray ground. |
+| Pinned B | Start the source icon under the title, with the source name beside it. Put the update time on the right when it fits. |
+| Headings B | Give headings and counts the secondary text color at 12 pt. |
+| Times B | Drop the clock on a lone update. Keep distinct icons for more than one time. |
+| Folding C | Put disclosure arrows before group icons. Keep the Workspace name a separate link. |
+| View D | Pair Search and View on one row. The active filter takes the place of the word View, with a separate clear button. |
+| Card layout 3 | Keep the title on its own line. Pair related values and put progress to the right of the current step. Use one rounded square per step up to nine, then show the share completed. Point to the squares for the exact count. |
+
 **Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own. 2026-12-29, offscreen. TestEachRowOfTheViewOpensItsMenu, TestTheKeysWorkTheView, TestEscapeHeldOverTheViewStopsNoRun and TestTheViewPanelHasRoomForItsWords cover the sidebar menus, focus, Escape and zoom. Light and dark snapshots checked the panel and a submenu. 2026-12-30, offscreen. TestSnapshotSidebar and TestSnapshotCards supplied light and dark views of the Details menu and cards. TestTheDetailsMenuStandsWholeBesideThePanel checks the menu at large zoom. TestSidebarDetailsFit checks every selection at each size. 2026-12-30, offscreen. Compared light and dark native sidebar captures at each size and with optional readings. TestSidebarReadingColumns checks that the icons and figures hold their columns as values grow. 2026-12-30, offscreen. Compared light and dark native frames at 1× and 2× for mixed, folded, pinned, date, ungrouped, Minimal, selected and hovered Workspace and folder groups. 2026-12-30, offscreen. Compared the Conversations header, pinned, date and ungrouped marks at 1× and 2×. Light and dark picker frames changed only inside the sidebar mark. 2026-12-30, offscreen. Compared 3×3 marks and the unchanged folder outlines in eight sidebar states in light and dark at 1× and 2×. TestSnapshotThePlacePicker covers the picker and conversation header. TestMonochromeSymbolsKeepOneTint checks the original tint on folder, key, helper and New Workspace icons.
 
-**Files** (21):
+**Files** (23):
 
 - [background.html](<prototype/explorations/background.html>) (exploration)
 - [cache.html](<prototype/explorations/cache.html>) (exploration)
@@ -844,6 +856,7 @@ On 2026-12-30 the maintainer chose C for [conversation details](prototype/screen
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [sidebar-brand.html](<prototype/explorations/sidebar-brand.html>) (exploration)
+- [sidebar-cards.html](<prototype/explorations/sidebar-cards.html>) (exploration)
 - [sidebar-details.html](<prototype/explorations/sidebar-details.html>) (exploration)
 - [sidebar-mark-spacing.html](<prototype/explorations/sidebar-mark-spacing.html>) (exploration)
 - [sidebar-view.html](<prototype/explorations/sidebar-view.html>) (exploration)
@@ -851,6 +864,7 @@ On 2026-12-30 the maintainer chose C for [conversation details](prototype/screen
 - [s4-cache.html](<prototype/screens/s4-cache.html>) (prototype)
 - [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)
 - [s4-cost.html](<prototype/screens/s4-cost.html>) (prototype)
+- [s4-sidebar-cards.html](<prototype/screens/s4-sidebar-cards.html>) (prototype)
 - [s4-sidebar-details.html](<prototype/screens/s4-sidebar-details.html>) (prototype)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
 - [s6-settings-mcp.html](<prototype/screens/s6-settings-mcp.html>) (exploration)
