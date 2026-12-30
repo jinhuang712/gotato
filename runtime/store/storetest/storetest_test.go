@@ -42,6 +42,7 @@ func mentions(problems []error, check string) bool {
 
 // The reference stores pass every suite.
 func TestTheReferenceStoresPass(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	if problems := storetest.CheckRecords(ctx, recordsOf(func(m *store.MemoryStore) store.Records { return m })); len(problems) > 0 {
 		t.Fatalf("MemoryStore records: %v", problems)
@@ -72,6 +73,7 @@ func (s rebasing) Append(ctx context.Context, id string, _ uint64, entries []rec
 }
 
 func TestTheSuiteCatchesAStoreThatRebasesStaleWrites(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckRecords(context.Background(), recordsOf(func(m *store.MemoryStore) store.Records { return rebasing{m} }))
 	if !mentions(problems, "a stale writer is refused with ErrConflict and writes nothing") {
 		t.Fatalf("problems = %v, want the stale writer check to fail", problems)
@@ -130,6 +132,7 @@ func (s *overwriting) Log(_ context.Context, id string, after uint64, limit int)
 }
 
 func TestTheSuiteCatchesAStoreThatOverwritesAPosition(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckRecords(context.Background(), func() (storetest.Open, func(), error) {
 		st := &overwriting{MemoryStore: store.NewMemoryStore(), records: map[string][]record.Entry{}}
 		return func() store.Records { return st }, nil, nil
@@ -161,6 +164,7 @@ func (s *keepingEndedRows) Beat(ctx context.Context, row store.InstanceRow, ttl 
 }
 
 func TestTheSuiteCatchesAStoreThatKeepsEndedRows(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckLiveness(context.Background(), func() (storetest.OpenLiveness, func(), error) {
 		st := &keepingEndedRows{MemoryStore: store.NewMemoryStore(), ended: map[string]bool{}}
 		return func() store.Liveness { return st }, nil, nil
@@ -198,6 +202,7 @@ func (s *cachingInstances) Instance(ctx context.Context, id string) (store.Insta
 }
 
 func TestTheSuiteCatchesAStoreThatReadsARemovedRowAsAlive(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckLiveness(context.Background(), func() (storetest.OpenLiveness, func(), error) {
 		st := &cachingInstances{MemoryStore: store.NewMemoryStore(), seen: map[string]store.InstanceState{}}
 		return func() store.Liveness { return st }, nil, nil
@@ -217,6 +222,7 @@ func (s forgettingEpoch) Load(ctx context.Context, id string) (record.Loaded, er
 }
 
 func TestTheSuiteCatchesAStoreThatDropsTheEpoch(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckRecords(context.Background(), recordsOf(func(m *store.MemoryStore) store.Records { return forgettingEpoch{m} }))
 	if !mentions(problems, "Header.Epoch is kept by Create and Append and returned by Load") {
 		t.Fatalf("problems = %v, want the epoch check to fail", problems)
@@ -242,6 +248,7 @@ func (s columns) Append(ctx context.Context, id string, after uint64, entries []
 }
 
 func TestTheSuiteCatchesAStoreThatDropsAField(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckRecords(context.Background(), recordsOf(func(m *store.MemoryStore) store.Records {
 		return columns{m, func(h *record.Header) { h.Info.Usage = models.Usage{} }}
 	}))
@@ -261,6 +268,7 @@ func (s lenientEpoch) Create(ctx context.Context, id string, entries []record.En
 }
 
 func TestTheSuiteCatchesAStoreThatAcceptsAnEmptyEpoch(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckRecords(context.Background(), recordsOf(func(m *store.MemoryStore) store.Records { return lenientEpoch{m} }))
 	if !mentions(problems, "Create and Append refuse a Header with no Epoch with invalid_argument") {
 		t.Fatalf("problems = %v, want the empty epoch check to fail", problems)
@@ -282,6 +290,7 @@ func (s lengthOnly) Append(ctx context.Context, id string, after uint64, entries
 }
 
 func TestTheSuiteCatchesAStoreThatComparesOnlyTheLength(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckRecords(context.Background(), recordsOf(func(m *store.MemoryStore) store.Records { return lengthOnly{m} }))
 	if !mentions(problems, "Append by a writer of a deleted and re-created Record is ErrNotFound") {
 		t.Fatalf("problems = %v, want the deleted writer check to fail", problems)
@@ -315,6 +324,7 @@ func (s *staleHeader) Load(ctx context.Context, id string) (record.Loaded, error
 }
 
 func TestTheSuiteCatchesALoadThatDoesNotReadInOneRead(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckRecords(context.Background(), func() (storetest.Open, func(), error) {
 		st := &staleHeader{MemoryStore: store.NewMemoryStore(), seen: map[string]record.Header{}}
 		return func() store.Records { return st }, nil, nil
@@ -360,6 +370,7 @@ func (s paging) List(ctx context.Context, q store.ListQuery) (store.ListPage, er
 }
 
 func TestTheSuiteCatchesAListerThatRepeatsOrSkipsAcrossPages(t *testing.T) {
+	t.Parallel()
 	for name, shift := range map[string]int{"repeats": -1, "skips": 1} {
 		problems := storetest.CheckLister(context.Background(), recordsOf(func(m *store.MemoryStore) store.Records { return paging{m, shift} }))
 		if !mentions(problems, "List pages by Limit and Cursor, every Record once") {
@@ -369,6 +380,7 @@ func TestTheSuiteCatchesAListerThatRepeatsOrSkipsAcrossPages(t *testing.T) {
 }
 
 func TestTheListerSuiteNeedsAListerAndAcceptsAnyCursorFormat(t *testing.T) {
+	t.Parallel()
 	problems := storetest.CheckLister(context.Background(), func() (storetest.Open, func(), error) {
 		shared := store.NewMemoryStore()
 		return func() store.Records { return onlyRecords{shared} }, nil, nil
@@ -388,6 +400,7 @@ type onlyRecords struct{ store.Records }
 // through WithAdvance. A store that does not follow the clock it was told to
 // advance fails the checks that need a row to expire.
 func TestTheLivenessSuiteAdvancesAFakeClockInsteadOfSleeping(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	now := time.Date(2026, 10, 17, 0, 0, 0, 0, time.UTC)
 	clock := func() time.Time {

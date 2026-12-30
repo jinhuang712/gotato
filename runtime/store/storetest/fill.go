@@ -1,6 +1,7 @@
 package storetest
 
 import (
+	"bytes"
 	"fmt"
 	"reflect"
 	"time"
@@ -146,9 +147,13 @@ func differStruct(got, want reflect.Value, path string) string {
 }
 
 // differSlice is differValue for a slice: its length, then each item in order.
+// Bytes that are equal are compared at once, since an Entry can hold a megabyte.
 func differSlice(got, want reflect.Value, path string) string {
 	if got.Len() != want.Len() {
 		return fmt.Sprintf("%s has %d items, want %d", path, got.Len(), want.Len())
+	}
+	if want.Type().Elem().Kind() == reflect.Uint8 && bytes.Equal(got.Bytes(), want.Bytes()) {
+		return ""
 	}
 	for i := range want.Len() {
 		if diff := differValue(got.Index(i), want.Index(i), fmt.Sprintf("%s[%d]", path, i)); diff != "" {
