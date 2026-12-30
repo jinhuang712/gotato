@@ -33,11 +33,12 @@ jobs:
               for module in models . adapters/http adapters/mcp bench/refservice eval harness harness/cmd; do
                 go -C "$module" list -race -export -test -deps ./... >/dev/null
               done
-              go list -export -test -deps ./runtime/host >/dev/null
-              go -C harness list -export -deps ./client/testdata/daemon >/dev/null
+              go list -export -test -deps ./runtime/host ./internal/workload >/dev/null
+              go -C harness list -export -test -deps ./client/testdata/daemon ./sandbox >/dev/null
               go -C harness/cmd list -export -deps ./gotato >/dev/null
               go -C bench/refservice list -export -deps -trimpath . >/dev/null
           - name: lint
+            goflags: "'-gcflags=-l -dwarf=false'"
             run: scripts/check.sh --lint-only
     steps:
       - uses: actions/checkout@v6.1.0
@@ -63,8 +64,20 @@ jobs:
           key: ${{ matrix.name }}-${{ github.sha }}
           restore-keys: ${{ matrix.name }}-
 
+      # Go marks what a build uses of the cache with the time, unless the mark is
+      # younger than an hour. All of it gets an old one here, and what still has it
+      # after the build is of an earlier revision.
+      - name: age the cache
+        run: mkdir -p ~/.cache/go-build && find ~/.cache/go-build -type f -exec touch -d '2 days ago' {} +
+
       # CI reports what is wrong with the code. Here it would only keep the cache
       # from being saved, and make the next run slow too.
       - name: build
         continue-on-error: true
+        env:
+          GOFLAGS: ${{ matrix.goflags }}
         run: ${{ matrix.run }}
+
+      # Every job of CI unpacks a cache, so it holds what main needs and no more.
+      - name: drop what the build did not use
+        run: find ~/.cache/go-build -type f -mtime +0 -delete
