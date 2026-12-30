@@ -149,11 +149,13 @@ func (h *Harness) cleanUpDeleted(id string) {
 }
 
 // forgetDeleted drops what is kept here of a Session that was deleted elsewhere,
-// at asked or later. Who deleted it stops its tasks and sweeps its folders.
+// at asked or later, and the schedules that report to it, which another Instance
+// may keep apart. Who deleted it stops its tasks and sweeps its folders.
 func (h *Harness) forgetDeleted(id string, asked time.Time) {
 	defer h.sessionLife.Lock(id)()
 	if !h.isMadeAnew(id, asked) {
 		h.dropDeleted(id)
+		h.sched.cancelForParent(id)
 	}
 }
 

@@ -78,6 +78,13 @@ func (d *deskPeer) pauses(sessions ...string) {
 	d.paused = sessions
 }
 
+// fails has the peer answer no more what it runs, or answer it again.
+func (d *deskPeer) fails(failLook bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.failLook = failLook
+}
+
 func (d *deskPeer) looked(do func()) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

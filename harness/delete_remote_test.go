@@ -30,13 +30,19 @@ type downLiveness struct {
 	splitLiveness
 
 	down atomic.Pointer[error]
+	// asked is told of each answer about an Instance before it is given.
+	asked atomic.Pointer[func()]
 }
 
 func (l *downLiveness) Instance(ctx context.Context, id string) (store.InstanceState, error) {
 	if down := l.down.Load(); down != nil {
 		return store.InstanceState{}, *down
 	}
-	return l.splitLiveness.Instance(ctx, id)
+	state, err := l.splitLiveness.Instance(ctx, id)
+	if told := l.asked.Load(); told != nil {
+		(*told)()
+	}
+	return state, err
 }
 
 // deleteCluster is two Instances on one Store that share no socket. A Client asks
@@ -350,6 +356,31 @@ func TestAForwardedDeleteIsTheWritersToMake(t *testing.T) {
 		}
 		if _, held := h.sessions.factsOf(c.parent); held {
 			t.Error("its facts are still kept")
+		}
+	})
+	t.Run("so do the schedules that report to it there", func(t *testing.T) {
+		t.Parallel()
+		c := newDeleteCluster(t, true)
+		planned := map[string]string{}
+		for _, mode := range []string{contract.SpawnModeNotify, contract.SpawnModeDetach} {
+			info, err := c.other.h.sched.add(&schedule.Entry{
+				Kind: contract.ScheduleKindOnce, Prompt: "later", Mode: mode, ParentSession: c.parent, NextRunAt: time.Now().Add(time.Hour),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			planned[mode] = info.ID
+		}
+		c.claims(t)
+		if got := <-c.deletes(t); got.status != http.StatusOK {
+			t.Fatalf("delete = %d %+v, want 200", got.status, got.body)
+		}
+		left, err := c.other.h.sched.list()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(left) != 1 || left[0].ID != planned[contract.SpawnModeDetach] {
+			t.Errorf("the schedules left are %+v, want the detached one alone", left)
 		}
 	})
 	t.Run("the writer is dead", func(t *testing.T) {

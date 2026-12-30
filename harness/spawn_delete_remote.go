@@ -45,6 +45,8 @@ func (h *Harness) helperPlace(ctx context.Context, id string, look *instanceLook
 // deleteElsewhere has the Instance that holds the helper id of the deleted Session
 // parent stop and delete it.
 func (h *Harness) deleteElsewhere(ctx context.Context, from http.Header, parent, id string) error {
+	// [OWNERSHIP] another Daemon may have begun to run it since the last look, and only a look tells its socket.
+	h.lookFresh(ctx)
 	to, err := h.helperPlace(ctx, id, h.newInstanceLook())
 	if err != nil {
 		return err

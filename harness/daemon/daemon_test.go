@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -236,6 +235,13 @@ func TestAStuckClientLeavesTheHarnessItsTimeToClose(t *testing.T) {
 	defer cancel()
 	s := startIn(ctx, t, h, runDir(t))
 	c := client.New(client.Config{Socket: s.socket})
+	// Hold a client lease through setup. This test ends Serve by cancellation,
+	// even when the Run and stream handshake are farther apart than grace.
+	notices, err := c.Notices(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = notices.Close() }()
 	session, err := c.NewSession(ctx, contract.NewSession{})
 	if err != nil {
 		t.Fatal(err)
@@ -243,13 +249,14 @@ func TestAStuckClientLeavesTheHarnessItsTimeToClose(t *testing.T) {
 	if err := c.Prompt(ctx, session.ID, contract.Prompt{Text: "tell me all of it"}); err != nil {
 		t.Fatal(err)
 	}
-	conn, err := net.Dial("unix", s.socket)
+	// Wait for the response headers but leave the oversized frame unread.
+	response, err := s.client.Get("http://daemon/v1/sessions/" + session.ID + "/stream")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close() }()
-	if _, err := fmt.Fprintf(conn, "GET /v1/sessions/%s/stream HTTP/1.1\r\nHost: daemon\r\n\r\n", session.ID); err != nil {
-		t.Fatal(err)
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("stream = %s", response.Status)
 	}
 	testkit.Eventually(t, "the Run to end", func() bool { return h.Leases().Runs == 0 })
 	rows := func() []string {

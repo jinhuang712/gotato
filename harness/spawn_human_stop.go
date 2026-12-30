@@ -56,7 +56,7 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 		// [OWNERSHIP] both the write and the stop found the Session gone, so its pending stop must not reach a later Session with this ID.
 		h.sessions.forget(id)
 	}
-	if failure := stopFailure(unstored, err, noted, owed); failure != nil {
+	if failure := stopFailure(unstored, err, noted); failure != nil {
 		WriteError(w, failure)
 		return
 	}
@@ -102,12 +102,13 @@ func (h *Harness) abortExpectedRun(ctx context.Context, id string, expectedRun m
 
 // stopFailure tells the Client what failed. A repeated stop can finish storing
 // the earlier one even when the Run has already ended.
-func stopFailure(unstored, err error, noted, owed bool) error {
+func stopFailure(unstored, err error, noted bool) error {
 	noRun := errors.Is(err, host.ErrNoRun)
 	switch {
 	case unstored != nil && (err == nil || noRun), noted && models.IsCode(err, models.CodeStoreFailure):
 		return stopNotStored(errors.Join(unstored, err))
-	case owed && noRun:
+	// [CONCURRENCY] a concurrent stop can end the Run while this stop is being stored.
+	case noted && noRun:
 		return nil
 	default:
 		return err

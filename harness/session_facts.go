@@ -216,8 +216,8 @@ func (b *sessionBook) endWrite(id string, written map[string]string, err error) 
 }
 
 // note takes update for so, though no write has stored it yet. What the store has
-// already waits for no write, unless another value did, or a Run in flight may
-// take it back.
+// already waits for no write, unless another value did, or a Run may take it back
+// or have done so. A person's stop is always written.
 func (b *sessionBook) note(id string, update map[string]string) {
 	b.read(id, func(e *sessionEntry) {
 		held := e.facts
@@ -226,9 +226,9 @@ func (b *sessionBook) note(id string, update map[string]string) {
 		}
 		left := joined(held.unstored, update)
 		for key, value := range update {
-			// [CONCURRENCY] the write of the value before may be under way, and would store a stop for good that was taken back meanwhile. A Run that starts may be about to store that the last stop is over, and the new one would be forgotten.
+			// [CONCURRENCY] the write of the value before may be under way, and would store a stop for good that was taken back meanwhile. A Run that starts may be about to store that the last stop is over, or did so and ended before that is noted here (settle), and the new one would be forgotten.
 			_, waited := held.unstored[key]
-			takenBack := key == contract.SessionHumanStopped && e.inFlight != nil
+			takenBack := key == contract.SessionHumanStopped && (e.inFlight != nil || value == metadataTrue)
 			if !waited && !takenBack && value == held.stored[key] {
 				delete(left, key)
 			}

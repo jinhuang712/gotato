@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -15,6 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -164,6 +167,8 @@ type awayHelper struct {
 	notRun       bool
 	stray        string
 	writer       *store.Writer
+	// code is that of a refused delete, or empty for the one of its status.
+	code models.ErrorCode
 
 	released, early atomic.Bool
 	stops, deletes  atomic.Int32
@@ -192,7 +197,27 @@ func (a *awayHelper) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.StatusServiceUnavailable:
 		body.Code = string(models.CodeStoreFailure)
 	}
+	if r.Method == http.MethodDelete && a.code != "" {
+		body.Code = string(a.code)
+	}
 	WriteJSON(w, status, body)
+}
+
+// newAwayHelper is a cluster whose parent has a helper that away holds.
+func newAwayHelper(t *testing.T, away *awayHelper) (c *deleteCluster, helper string) {
+	t.Helper()
+	peer := httptest.NewServer(away)
+	t.Cleanup(peer.Close)
+	c, _ = newHookedCluster(t, true)
+	helper = c.other.stores(t, map[string]string{contract.SessionParent: c.parent, contract.SessionSpawnMode: contract.SpawnModeNotify})
+	if err := c.shared.Liveness.Beat(t.Context(), store.InstanceRow{ID: "remote-peer", Address: peer.URL}, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	if away.writer, err = store.OpenWriter(t.Context(), c.shared.Records, helper, "remote-peer"); err != nil {
+		t.Fatal(err)
+	}
+	return c, helper
 }
 
 // An Instance that has a helper is asked once to stop it, and once to delete it as
@@ -220,17 +245,7 @@ func TestAHelperThatAnotherInstanceKeepsIsAskedForOnce(t *testing.T) {
 			stray := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { strayed.Add(1) }))
 			t.Cleanup(stray.Close)
 			away := &awayHelper{stop: tc.stop, remove: tc.remove, notRun: tc.notRun, stray: stray.URL}
-			peer := httptest.NewServer(away)
-			t.Cleanup(peer.Close)
-			c, _ := newHookedCluster(t, true)
-			helper := c.other.stores(t, map[string]string{contract.SessionParent: c.parent, contract.SessionSpawnMode: contract.SpawnModeNotify})
-			if err := c.shared.Liveness.Beat(t.Context(), store.InstanceRow{ID: "remote-peer", Address: peer.URL}, time.Minute); err != nil {
-				t.Fatal(err)
-			}
-			var err error
-			if away.writer, err = store.OpenWriter(t.Context(), c.shared.Records, helper, "remote-peer"); err != nil {
-				t.Fatal(err)
-			}
+			c, helper := newAwayHelper(t, away)
 			if got := deleteAnswer(t, c.deletes(t)); got.status != http.StatusOK {
 				t.Fatalf("delete = %d %+v, want 200", got.status, got.body)
 			}
@@ -247,6 +262,190 @@ func TestAHelperThatAnotherInstanceKeepsIsAskedForOnce(t *testing.T) {
 				t.Errorf("the helper that is held elsewhere: %v, want it stored", err)
 			}
 		})
+	}
+}
+
+// holdHelper claims the helper as a live writer outside the cluster.
+// No Daemon in the fixture may settle this claim while the test holds it.
+func (c *deleteCluster) holdHelper(t *testing.T, id string) *store.Writer {
+	t.Helper()
+	const instance = "holding-peer"
+	if err := c.shared.Liveness.Beat(t.Context(), store.InstanceRow{ID: instance}, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	writer, err := store.OpenWriter(t.Context(), c.shared.Records, id, instance)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return writer
+}
+
+// An Instance may refuse to delete the helper it stopped since it has it no more, or
+// is at work on it once again. The helper goes all the same.
+func TestAHelperThatIsHeldForAMomentElsewhereGoes(t *testing.T) {
+	t.Parallel()
+	for _, code := range []models.ErrorCode{host.CodeNotWriter, models.CodeBusy} {
+		t.Run("the other Instance answers "+string(code), func(t *testing.T) {
+			t.Parallel()
+			c, helper := newAwayHelper(t, &awayHelper{stop: http.StatusAccepted, remove: http.StatusConflict, notRun: true, code: code})
+			c.deletesWithHelper(t, helper)
+		})
+	}
+	// One that nothing may be sent to holds it for one write, such as the mark of a report.
+	t.Run("out of reach", func(t *testing.T) {
+		t.Parallel()
+		c, records := newHookedCluster(t, false)
+		helper := c.other.stores(t, map[string]string{contract.SessionParent: c.parent, contract.SessionSpawnMode: contract.SpawnModeNotify})
+		ask, deleting, goOn := holdOnce(c.parent)
+		t.Cleanup(goOn)
+		records.deletesWith(ask)
+		answer := c.deletes(t)
+		testkit.Receive(t, "the delete of the parent", deleting)
+		writer := c.holdHelper(t, helper)
+		// The Runner asks who holds the helper, and the Harness where that one is.
+		var asks atomic.Int32
+		told := func() {
+			if asks.Add(1) == 2 {
+				_ = writer.Release(context.Background())
+			}
+		}
+		c.liveness.asked.Store(&told)
+		goOn()
+		c.goneWithHelper(t, deleteAnswer(t, answer), helper)
+	})
+}
+
+// A helper that another Instance keeps hold of takes no time of the others: they are
+// gone before it is let go, and it goes then.
+func TestAHelperThatIsHeldElsewhereKeepsNoOther(t *testing.T) {
+	t.Parallel()
+	c, records := newHookedCluster(t, false)
+	helpers := make([]string, 4)
+	for i := range helpers {
+		helpers[i] = c.other.stores(t, map[string]string{contract.SessionParent: c.parent, contract.SessionSpawnMode: contract.SpawnModeNotify})
+	}
+	// They are deleted in this order.
+	slices.Sort(helpers)
+	ask, deleting, goOn := holdOnce(c.parent)
+	t.Cleanup(goOn)
+	records.deletesWith(ask)
+	answer := c.deletes(t)
+	testkit.Receive(t, "the delete of the parent", deleting)
+	writer := c.holdHelper(t, helpers[0])
+	goOn()
+	testkit.Eventually(t, "the other helpers to go", func() bool {
+		return !slices.ContainsFunc(helpers[1:], func(id string) bool {
+			_, err := c.other.h.runner.Record(t.Context(), id)
+			return !isNotFound(err)
+		})
+	})
+	select {
+	case got := <-answer:
+		t.Errorf("the delete was answered with %d while a helper was left", got.status)
+	default:
+	}
+	if err := writer.Release(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c.goneWithHelper(t, deleteAnswer(t, answer), helpers[0])
+}
+
+// deletesWithHelper deletes the parent, and fails the test unless the helper goes.
+func (c *deleteCluster) deletesWithHelper(t *testing.T, helper string) {
+	t.Helper()
+	c.goneWithHelper(t, deleteAnswer(t, c.deletes(t)), helper)
+}
+
+func (c *deleteCluster) goneWithHelper(t *testing.T, got deleted, helper string) {
+	t.Helper()
+	if got.status != http.StatusOK {
+		t.Fatalf("delete = %d %+v, want 200", got.status, got.body)
+	}
+	for what, id := range map[string]string{"parent": c.parent, "helper": helper} {
+		if _, err := c.other.h.runner.Record(t.Context(), id); !isNotFound(err) {
+			t.Errorf("the %s is still stored: %v", what, err)
+		}
+	}
+}
+
+// newHookedDesk is two Daemons on one data directory that know each other, the older
+// first, on a store that the test hooks into.
+func newHookedDesk(t *testing.T) (older, younger *detachRig, records *hookedStore) {
+	t.Helper()
+	// A socket's path has a limit that t.TempDir passes.
+	run, err := os.MkdirTemp("/tmp", "gd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(run) })
+	records = &hookedStore{listedStore: newListedStore()}
+	dir := t.TempDir()
+	daemon := func(own, other string) *detachRig {
+		d := newDetachRig(t, func(c *testConfig) {
+			records.use(c)
+			c.DataDir, c.Store.Records = dir, records
+			c.Peers = func() []string { return []string{filepath.Join(run, other)} }
+		})
+		serveOn(t, filepath.Join(run, own), d.h.Handler())
+		return d
+	}
+	return daemon("a", "b"), daemon("b", "a"), records
+}
+
+// A schedule may fire in one Daemon as another deletes the Session it reports to,
+// after that one last looked at who runs what. Its helper goes with the Session, and
+// so does the schedule. What is independent goes on.
+func TestADeleteReachesAHelperThatStartsMeanwhileInAnotherDaemon(t *testing.T) {
+	t.Parallel()
+	older, younger, records := newHookedDesk(t)
+	parent := older.create(t.TempDir()).ID
+	ask, deleting, goOn := holdOnce(parent)
+	t.Cleanup(goOn)
+	records.deletesWith(ask)
+	answer := make(chan int, 1)
+	go func() { answer <- older.do(http.MethodDelete, path(contract.RuntimeRouteSession, parent), nil, nil) }()
+	testkit.Receive(t, "the delete of the parent", deleting)
+
+	planned := map[string]string{}
+	for _, mode := range []string{contract.SpawnModeNotify, contract.SpawnModeDetach} {
+		info, err := younger.h.sched.add(&schedule.Entry{
+			Kind: contract.ScheduleKindInterval, Expr: "10m", Prompt: "work\nhold", Mode: mode, ParentSession: parent, Model: haiku,
+			NextRunAt: time.Now(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		planned[mode] = info.ID
+	}
+	started := map[string]string{}
+	testkit.Eventually(t, "both schedules to run", func() bool {
+		for _, id := range younger.h.sessions.admittedIDs() {
+			if younger.h.sessions.runOf(id) != "" {
+				started[younger.metadata(id)[contract.SessionSpawnMode]] = id
+			}
+		}
+		return len(started) == 2
+	})
+	goOn()
+	if status := testkit.Receive(t, "the answer to the delete", answer); status != http.StatusOK {
+		t.Fatalf("delete = %d, want 200", status)
+	}
+
+	helper, own := started[contract.SpawnModeNotify], started[contract.SpawnModeDetach]
+	if _, err := older.h.runner.Record(t.Context(), helper); !isNotFound(err) {
+		t.Errorf("the helper is still stored: %v", err)
+	}
+	if younger.h.isAdmitted(helper) {
+		t.Error("the helper still works in the other Daemon")
+	}
+	if !younger.h.isRunning(own) {
+		t.Error("the independent Session was stopped")
+	}
+	if _, there := younger.scheduled(planned[contract.SpawnModeNotify]); there {
+		t.Error("the schedule that reports to the deleted Session is still there")
+	}
+	if _, there := younger.scheduled(planned[contract.SpawnModeDetach]); !there {
+		t.Error("the independent schedule is gone")
 	}
 }
 

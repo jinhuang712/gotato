@@ -134,8 +134,8 @@ func unknown(ctx context.Context, what string, err error) error {
 
 // deleteDependents deletes what depends on the Session id, which the request r
 // just deleted: its notify schedules, and its helpers, those known from before and
-// any that came since, each once its work is ended. What cannot be deleted in time
-// stays, and the log says so.
+// any that came since, each once its work is ended. One that somebody else holds is
+// tried again. What cannot be deleted in time stays, and the log says so.
 func (h *Harness) deleteDependents(r *http.Request, id string, helpers []string, elsewhere map[string]bool) {
 	// [LIVENESS] a Client that goes away does not leave helpers behind, and one that waits is not held by work that does not end.
 	ctx, cancel := detached(r.Context())
@@ -148,19 +148,36 @@ func (h *Harness) deleteDependents(r *http.Request, id string, helpers []string,
 	}
 	var ending sync.WaitGroup
 	for _, helper := range slices.Compact(slices.Sorted(slices.Values(append(late, helpers...)))) {
-		remove := func() {
-			if err := h.deleteHelper(ctx, r.Header, id, helper); err != nil && !isNotFound(err) {
+		remove := func() error { return h.deleteHelper(ctx, r.Header, id, helper) }
+		finish := func(err error) {
+			err = retryHeldHelper(ctx, err, remove)
+			if err != nil && !isNotFound(err) {
 				log.Printf("harness: the helper %s of the deleted session %s stays: %v", helper, id, err)
 			}
 		}
 		if away, known := elsewhere[helper]; away || !known || h.isAdmitted(helper) {
 			// [LIVENESS] beside the others, so one that clings to its work does not take their time.
-			ending.Go(remove)
+			ending.Go(func() { finish(remove()) })
 			continue
 		}
-		remove()
+		if err := remove(); err != nil {
+			// [LIVENESS] beside the others too, as it may be held until ctx ends.
+			ending.Go(func() { finish(err) })
+		}
 	}
 	ending.Wait()
+}
+
+// retryHeldHelper retries a refused deletion while the original deadline holds.
+func retryHeldHelper(ctx context.Context, err error, remove func() error) error {
+	// [DATA-LOSS] only retry an explicit refusal. A lost reply may mean the helper was already deleted.
+	for models.NotRun(err) && (models.IsCode(err, host.CodeNotWriter) || models.IsCode(err, models.CodeBusy)) {
+		if waitErr := sleep(ctx, helperEndPoll); waitErr != nil {
+			return waitErr
+		}
+		err = remove()
+	}
+	return err
 }
 
 // deleteHelper ends the work of a helper of the deleted Session parent and deletes

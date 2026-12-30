@@ -93,6 +93,13 @@ func (p *peers) take(found peerLook) (were map[string]bool) {
 		were[""] = true
 	}
 	p.left = false
+	for id, run := range found.at {
+		if _, silent := found.silent[run.socket]; silent {
+			// [CONCURRENCY] a Daemon that gave no answer is known as it was before the look, and clearPaused may have heard since that its pause is over.
+			run.byPerson = run.byPerson && p.at[id].byPerson
+			found.at[id] = run
+		}
+	}
 	p.at, p.tasks, p.daemons, p.dead = found.at, found.tasks, found.daemons, found.dead
 	return were
 }

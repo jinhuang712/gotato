@@ -211,12 +211,14 @@ func TestJoiningAPauseOfAnotherDaemonFailsOnUncertainStatus(t *testing.T) {
 	remote := p.create(t.TempDir()).ID
 	peers[0].at(remote)
 	peers[0].pauses(remote)
-	p.h.look(t.Context())
+	// [CONCURRENCY] a look that the Daemon began by itself may have asked before that, and look would take its answer.
+	p.h.lookFresh(t.Context())
+	if got := p.h.peers.pausedOf([]string{remote}); !slices.Equal(got, []string{remote}) {
+		t.Fatalf("paused in another Daemon by the last look: %q", got)
+	}
 
-	peers[0].mu.Lock()
-	peers[0].paused = nil
-	peers[0].failLook = true
-	peers[0].mu.Unlock()
+	peers[0].fails(true)
+	peers[0].pauses()
 	if err := p.h.joinDesk(t.Context(), remote, near, run); err == nil {
 		t.Fatal("joinDesk succeeded on a failed peer status lookup, want an error")
 	}
@@ -224,21 +226,50 @@ func TestJoiningAPauseOfAnotherDaemonFailsOnUncertainStatus(t *testing.T) {
 		t.Errorf("helper held by %q after uncertain peer status", keys)
 	}
 
-	peers[0].mu.Lock()
-	peers[0].failLook = false
-	peers[0].mu.Unlock()
-	doneLook := make(chan struct{})
-	go func() {
-		defer close(doneLook)
-		for range 10 {
-			p.h.look(t.Context())
-		}
-	}()
+	peers[0].fails(false)
 	if err := p.h.joinDesk(t.Context(), remote, near, run); err != nil {
 		t.Fatalf("joinDesk after recovery: %v", err)
 	}
-	<-doneLook
-	if keys := p.heldBy(near); len(keys) != 0 || len(p.h.peers.pausedOf([]string{remote})) != 0 {
-		t.Errorf("stale peer pause remained after recovery: keys=%q elsewhere=%q", keys, p.h.peers.pausedOf([]string{remote}))
+	if keys := p.heldBy(near); len(keys) != 0 {
+		t.Errorf("helper held by %q after the peer recovered", keys)
+	}
+	p.h.lookFresh(t.Context())
+	if got := p.h.peers.pausedOf([]string{remote}); len(got) != 0 {
+		t.Errorf("stale peer pause of %q remained after recovery", got)
+	}
+}
+
+// A look that gets no answer goes by what was known as it began. It does not bring
+// back a pause that the Daemon itself said meanwhile is over.
+func TestALookThatFailsBringsBackNoPauseThatIsOver(t *testing.T) {
+	t.Parallel()
+	p, peers := newDeskRig(t, pausedAlready)
+	main := p.create(t.TempDir()).ID
+	near := p.helper(main, contract.SpawnModeNotify, "work near")
+	p.calling("near")
+	run := p.runsOf(near)[0]
+	peers[0].at(main)
+	peers[0].pauses(main)
+	p.h.lookFresh(t.Context())
+
+	ask, asking, answer := holdOnce("")
+	t.Cleanup(answer)
+	peers[0].fails(true)
+	peers[0].looked(func() { _ = ask("") })
+	looked := make(chan struct{})
+	go func() { defer close(looked); p.h.look(t.Context()) }()
+	testkit.Receive(t, "the look that fails", asking)
+	peers[0].fails(false)
+	peers[0].pauses()
+	if err := p.h.joinDesk(t.Context(), main, near, run); err != nil {
+		t.Fatal(err)
+	}
+	answer()
+	testkit.Receive(t, "the end of the look", looked)
+	if got := p.h.peers.pausedOf([]string{main}); len(got) != 0 {
+		t.Errorf("the look brought back the pause of %q", got)
+	}
+	if run := p.h.runElsewhere(main); run.socket != peers[0].socket {
+		t.Errorf("the Session runs in %q by the look, want the Daemon that gave no answer", run.socket)
 	}
 }
