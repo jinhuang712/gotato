@@ -47,26 +47,41 @@ jobs:
       - uses: actions/setup-go@v6.5.0
         with:
           go-version-file: apps/desktop/go.mod
-          # The cache is saved once for each set of these files. The workflow is one
-          # of them, since its -gcflags decide what is compiled.
-          cache-dependency-path: |
-            .github/workflows/desktop-macos.yml
-            apps/desktop/go.sum
-            harness/cmd/go.sum
-            harness/go.sum
-            adapters/mcp/go.sum
-            go.sum
+          cache: false
+
+      # What a run compiled is kept once for each set of these files. This one is of
+      # them, since its -gcflags decide what is compiled.
+      - uses: actions/cache/restore@v4
+        id: cache
+        with:
+          path: |
+            ~/Library/Caches/go-build
+            ~/go/pkg/mod
+          key: desktop-macos-${{ hashFiles('.github/workflows/desktop-macos.yml', '**/go.sum') }}
+          restore-keys: desktop-macos-
 
       # The race detector watches our own packages. It leaves out the toolkit that
-      # draws the window, which takes three quarters of its time, and the bytes of
-      # JSON, as in ci.yml, which says what the GOEXPERIMENT is for. Without
-      # intrinsics the toolkit's atomics are calls that the detector sees, so a value
-      # handed over by one is no race. scripts/check.sh alone leaves nothing out.
+      # draws the window and what reads and writes the bytes of pictures and of JSON,
+      # which take most of its time. ci.yml says what the GOEXPERIMENT is for. Without
+      # intrinsics the atomics of a package are calls that the detector sees, so a
+      # value handed over by one is no race. scripts/check.sh alone leaves nothing out.
       - name: Test apps/desktop
         env:
           GOEXPERIMENT: nosizespecializedmalloc
           GOFLAGS: >-
             '-gcflags=github.com/egoist/mygo/...=-race=false -d=ssa/intrinsics/off'
+            '-gcflags=image/...=-race=false -d=ssa/intrinsics/off'
+            '-gcflags=compress/...=-race=false -d=ssa/intrinsics/off'
+            '-gcflags=hash/...=-race=false -d=ssa/intrinsics/off'
             -gcflags=encoding/json/jsontext=-race=false
             -gcflags=encoding/json/internal/jsonwire=-race=false
         run: scripts/check.sh --test-only apps/desktop
+
+      # A test that fails does not make the next run compile everything again.
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            ~/Library/Caches/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.cache.outputs.cache-primary-key }}
