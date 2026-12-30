@@ -153,7 +153,7 @@ The memory store is for library use and tests. The file store keeps each Record 
  <dir>/.instances/<instance>.json                 one Liveness row per Instance
 ```
 
-A write goes to a temporary file, is synced, and is then linked to its name. Linking fails when the name exists, so two writers can never both write a position, and a crash never leaves a torn write. The epoch is in the path, so a writer of a deleted and created Record finds no directory to write into. A cold load reads the `segment_closed` Entries of every earlier file, so it is the store to try things with and not the one for a busy service.
+A write goes to a temporary file, is synced, and is then linked to its name, and the sync of the directory makes both last. On macOS the first sync is a barrier, which keeps the order and leaves the wait for the drive to the second. Linking fails when the name exists, so two writers can never both write a position, and a crash never leaves a torn write. The epoch is in the path, so a writer of a deleted and created Record finds no directory to write into. A cold load reads the `segment_closed` Entries of every earlier file, so it is the store to try things with and not the one for a busy service. A later load of the same process reads only the files that came since, whichever process wrote them.
 
 <a id="runtime-spec-store-definitions"></a>
 ## Definitions

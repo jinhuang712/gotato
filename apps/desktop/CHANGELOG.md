@@ -211,6 +211,8 @@ The sidebar and the other lists keep up while much happens at once. Each notice 
 
 The view of a Workspace shows the skills it has now. The answer of an earlier read could come last and stay.
 
+The app and its Daemon start sooner and take less memory. The logos of all providers were parsed at each start, also by the Daemon, which draws none; each is parsed as it is first drawn. The Daemon takes 28.9 MB, where it took 33.2.
+
 <a id="desktop-changelog-configuration"></a>
 ### Configuration
 

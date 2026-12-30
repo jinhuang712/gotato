@@ -205,6 +205,12 @@ Breaking Go API change. `contract.ToolMCPSearch` and `contract.ToolCallTool` are
 
 Breaking: Session Scratchpad and attachment folders now use only the encoded Session ID (unencoded legacy folders for IDs with uppercase letters are treated as orphans on sweep), and the retired internal metadata keys `mcp_tools`, `remember_tool`, and `agent_message` are no longer stripped from caller metadata in Session listings.
 
+A prompt reaches the provider sooner, above all in a long Session. After 300 Turns the request left 184 ms after the prompt, and leaves after 53 ms now; in a new Session it was 49 ms, and is 23 ms. A Session's Record is read on from where it was read last, a write waits for the drive once on macOS, and the search for instructions below a Workspace no longer lists folders that hold none.
+
+A new Session in a crowded folder starts at once. The harness read every name in each folder above the Workspace to write its path as it was made.
+
+A Daemon and a command know their build by the ID that the Go linker gave it. Each start and each look for the Daemon read the whole program, 56 MB for Desktop's. The Daemon of Desktop is ready in 18 ms, where it took 42.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 
@@ -320,6 +326,12 @@ The log of a background task stops at 64 MiB and says so in its last line, and a
 The room for the images of one result goes to the smallest first, and a larger one is shrunk until it fits. A screenshot beside some icons became a line of text though most of the room was free.
 
 Breaking HTTP change. `error` of an MCP server in a list no longer repeats its name. Before `"mcp notes: connect: connection refused"`, now `"connect: connection refused"`, beside `name`.
+
+A shell command starts and ends sooner in a large folder. The harness walks the folders of a Session before and after each command to name the files that changed. It reads four folders at a time now, and a file that is as it was keeps its hash. In a folder of 18,000 files a command waits 81 ms for that, where it waited 206. A folder of more than 100,000 files, whose changes are not named, was still walked before each command, for 0.37 seconds; it is left alone for five minutes at a time now.
+
+A file that a command writes again with the same bytes is told from a changed one for the 500 small files changed last, where it was for the first 500 by name.
+
+The result of a stopped command holds what the command printed as it ended, such as the summary of a test run. It could come back before the last output was read. A stop waits for that for 0.2 seconds at most.
 
 <a id="harness-changelog-configuration"></a>
 ### Configuration

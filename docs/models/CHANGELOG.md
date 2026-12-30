@@ -84,5 +84,6 @@ The [Models guide](specs/model.md) now explains how to use the standalone model 
 - Fixed: A reply goes back to its provider in the order the model wrote it, on the Anthropic Messages, Responses and Gemini wires. A Part says how many calls came before it (`ContentPart.AfterCalls`, `after_calls`), so what a model thinks or says between two of its calls stays between them. Every call went back after every Part. A reply that a Record already holds has no such number and goes back as before.
 - Added: `SpilledResult.NoteBytes` is how much of the end of a Tool Result that was cut tells the model how to read the rest, so a program shows the start of the result without a search for that note in the text.
 - Added: `Message.InOrder` yields the Parts and the Tool calls of a reply in the order its model wrote them, for a program that shows or sends a reply.
+- Changed: The body of a request is written once into a buffer of its size on every Wire API, and a picture is encoded straight into it. The bytes are the same. A request of 1,000 Messages takes about half the memory, and one with ten pictures of 1 MB a quarter or less.
 
 <!-- pmo-doc: 0.2.4 -->

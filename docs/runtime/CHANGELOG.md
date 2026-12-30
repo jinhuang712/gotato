@@ -75,6 +75,7 @@ The [Runtime guide](README.md) now explains which Store to use for conversations
 - Changed: What came after the last reply counts at the rate of the provider's count of the request that reply answered, at most a token a byte; it counted 4 bytes a token.
 - Fixed: `compaction.ReadBack.Tools` offers `read_segment` alongside `read_result` from Turn 1 for tool-bearing agents (returning a clean message before any Segment closes) instead of adding it after the first compaction, eliminating the Compaction #1 tool-list cache invalidation.
 - Fixed: A Tool Result of JSON over one page is spilled like text, as an MCP server's `structuredContent` or a typed `NewFuncTool` gives it; up to 4 MiB of it went whole into every request.
+- Changed: A Run goes on with the prefix hash of a request where the last one ended, so a Turn encodes only the Messages that are new. The hash has the value it had.
 
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
@@ -274,6 +275,9 @@ The [Runtime guide](README.md) now explains which Store to use for conversations
 - Added: `core.SubscribeNoDeltas` skips streaming fragments before they reach the filter or queue. Calls to a subscription’s filter still run one at a time.
 - Changed: `FileStore.List` reuses the last known header for each unchanged Session. It checks for writes and deletions by other processes before returning a copy.
 - Breaking: `record.Document.UnmarshalJSON` returns an error for an Event it cannot decode and keeps an unknown Event kind as `core.UnknownEvent`, `record.FromDocument` refuses any non-zero `SchemaVersion` other than the current one, and stored Message positions keep their written Entry number without promoting `0` to the first Entry; earlier versions dropped unreadable or unknown Events and accepted older schema versions.
+- Changed: `FileStore.Load` keeps the Records it loaded last, at most 8 MB beside the last one, and reads the files that were written since. A prompt loads its Session several times and opened every file of it each time, so it waited longer the longer the Session was.
+- Changed: A write of the `FileStore` waits for the drive once on macOS, where it waited twice. The file is written out before a barrier, so it is still whole on disk before it has its name, and the sync of the directory that follows makes both durable. A write takes 4.1 ms where it took 7.8.
+- Changed: A subscriber that catches up reads 512 stored Events at a time from its source; it read 128.
 
 <a id="runtime-changelog-http-api"></a>
 ### HTTP API
@@ -290,6 +294,7 @@ The [Runtime guide](README.md) now explains which Store to use for conversations
 - Breaking: The `message` of an error answer is what the `RuntimeError` says, for the person or the program that reads it. It repeated the code, and named the Go packages that the error came through. Before `"not_found: record: not found"`, now `"no such Session"`; `code` says the rest, as it did. No `RuntimeError` of a Gotato package starts with the name of its package any more.
 - Added: `http.WriteError` answers an error of a service's own route as the routes of the API do, with the status of the codes that the service has beside the runtime's.
 - Fixed: A browser that reconnects to a stream it opened with `after` goes on after the last Event it saw. Its `Last-Event-ID` wins over `after` now; `after` won, and the browser got again all that came since it opened the stream.
+- Changed: The Events that a Record held as a Session's stream opened go out up to 32 KB at a time, each still a frame of its own. Every Event was flushed on its own, which later ones still are. With the larger pages of a catch-up, a Session of 300 Turns is read to its end in 64 ms, where it took 180.
 
 <a id="runtime-changelog-0-3-0-2026-11-29"></a>
 ## 0.3.0 — 2026-11-29
