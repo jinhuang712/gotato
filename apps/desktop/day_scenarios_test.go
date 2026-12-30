@@ -58,21 +58,6 @@ func (d *day) ends(call modelCall, paragraphs ...string) {
 	d.over()
 }
 
-// unfolds opens the newest work of the conversation, which folded to one line
-// as its Run ended, and waits until its lines show wants.
-func (d *day) unfolds(wants ...string) {
-	d.t.Helper()
-	for _, info := range slices.Backward(d.tt.AccessAll()) {
-		if strings.HasPrefix(info.Name, "Worked") {
-			d.tt.ClickAt(info.Bounds.Center())
-			d.tt.Frame()
-			d.until(wants...)
-			return
-		}
-	}
-	d.t.Fatalf("the window shows no work that is over: %q", d.tt.Texts())
-}
-
 // ran checks which tools the conversation ran, however often each. Calls of one
 // reply may start in any order, so the order does not count.
 func (d *day) ran(want ...string) {

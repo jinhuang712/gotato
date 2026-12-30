@@ -33,7 +33,7 @@ func (a *App) work(v *streamView, key string, row func() streamRow) {
 		if ui.Untrack(row).kind == rowRules {
 			a.besideRules(row, func() {})
 		} else if lines := ui.Untrack(row).work; len(lines) > 0 {
-			a.thought(v.cv, lines[0], row)
+			a.thought(v, lines[0], row)
 		}
 	})
 	ui.Show(func() bool { return row().parted }, func() {
@@ -46,15 +46,12 @@ func (a *App) work(v *streamView, key string, row func() streamRow) {
 func (a *App) workFold(v *streamView, key string, row func() streamRow) {
 	cv := v.cv
 	live := func() bool { return row().live }
-	// At the brief level live work stands as one line that rolls to the
-	// newest call, until the person unfolds it.
-	rolls := func() bool { return live() && a.detail() == detailBrief && !cv.open.Has(key) }
-	open := func() bool { return (live() && !rolls()) || cv.open.Has(key) }
+	open := func() bool { return (live() && !a.rolls(cv, key)) || cv.open.Has(key) }
 	cv.fold(key, open, func(shown *ui.Animated) {
 		ui.Show(live, func() {
 			// Draw inside the header so the rule takes no height from the conversation.
 			ui.Column().Style(style.Height(toolRow), style.BorderWidth(0, 0, partedTall, 0), style.BorderColor(colors.line)).Children(func() {
-				a.workingLine(cv, key, shown)
+				a.workingLine(v, key, shown)
 			})
 		}, func() {
 			a.besideRules(row, func() { workedLine(cv, key, row, shown) })
@@ -63,19 +60,26 @@ func (a *App) workFold(v *streamView, key string, row func() streamRow) {
 	}, func() {
 		ui.Column().Style(style.Gap(workGap)).Children(func() {
 			ui.For(func() []*timeline.Item { return row().work }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
-				a.workItem(v, it)
+				a.workItem(v, key, it)
 			})
 		})
 	})
 }
 
-// workItem builds one line of work. What the model said on the way stands
-// among the lines with no bar of its own.
-func (a *App) workItem(v *streamView, it *timeline.Item) {
+// rolls reports whether the work of the row key, while it is live, stands as one
+// line that rolls to the newest call: at the brief level, until the person
+// unfolds it.
+func (a *App) rolls(cv *conversation, key string) bool {
+	return a.detail() == detailBrief && !cv.open.Has(key)
+}
+
+// workItem builds one line of the work of the row key. What the model said on the
+// way stands among the lines with no bar of its own.
+func (a *App) workItem(v *streamView, key string, it *timeline.Item) {
 	if !isText(it) {
 		wrap := ui.Column()
 		v.bringFoundItem(wrap, it.ID)
-		wrap.Children(func() { a.item(v, it) })
+		wrap.Children(func() { a.item(v, it, markAt{row: key, item: it.ID}) })
 		return
 	}
 	ui.Column().Style(style.Padding(gapTight, 0)).Children(func() { a.reply(v, it) })
@@ -109,30 +113,42 @@ func workedLabel(r streamRow) string {
 
 // workingLine builds the line over live work. At the brief level it carries
 // the chevron of the line the work folds to once it is over, and a click
-// unfolds every line of the work or folds them back to one.
-func (a *App) workingLine(cv *conversation, key string, shown *ui.Animated) {
+// unfolds every line of the work or folds them back to one. Its mark stands last,
+// so that nothing before it shifts as the mark comes and goes.
+func (a *App) workingLine(v *streamView, key string, shown *ui.Animated) {
+	cv := v.cv
+	mark := func() { movingSquares(v, markAt{row: key}, motionWorking) }
 	ui.Show(func() bool { return a.detail() == detailBrief }, func() {
 		line := ui.ButtonBase().Key("working").Style(style.AlignSelf(style.Start), style.Gap(gapTight), style.TextColor(colors.muted),
 			style.Hover(style.TextColor(colors.text2)))
 		line.Children(func() {
 			a.working(cv)
 			foldChevron(shown)
+			mark()
 		})
 		line.OnClick(func() {
 			cv.toggle(key)
 		})
-	}, func() { a.working(cv) })
+	}, func() {
+		ui.Row().Style(style.Gap(gapLoose)).Children(func() {
+			a.working(cv)
+			mark()
+		})
+	})
+}
+
+// doing is the word for what the Run in flight does.
+func (cv *conversation) doing() string {
+	if cv.stopping() {
+		return wordStopping
+	}
+	return workWord(cv.run().Activity)
 }
 
 // working keeps the elapsed time beside the status. It measures the whole
 // Run, including time spent compacting or waiting for the provider.
 func (a *App) working(cv *conversation) {
-	status := func() string {
-		if cv.stopping() {
-			return wordStopping
-		}
-		return workWord(cv.run().Activity)
-	}
+	status := cv.doing
 	started := func() time.Time { return cv.run().StartedAt }
 	text := style.Of(style.FontSize(sizeUI), style.TextColor(colors.text2), style.SingleLine(true))
 	ui.Row().Style(style.Height(toolRow), style.Gap(2*workGap)).Children(func() {

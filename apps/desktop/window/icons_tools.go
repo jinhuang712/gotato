@@ -13,5 +13,7 @@ var (
 	iconToolWeb   = icon(`<circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/>`)
 	iconToolPage  = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c1.7 1.5 2.6 3.4 2.6 5.6s-.9 4.1-2.6 5.6C6.3 12.1 5.4 10.2 5.4 8S6.3 3.9 8 2.4z"/>`)
 	iconToolSkill = icon(`<path d="M8 4.2C6.7 3.3 5 3 2.8 3v8.6c2.2 0 3.9.3 5.2 1.2 1.3-.9 3-1.2 5.2-1.2V3C11 3 9.3 3.3 8 4.2zM8 4.2v8.6"/>`)
+	// iconBlank keeps the place of an icon whose motion shows.
+	iconBlank     = icon(``)
 	iconToolOther = icon(`<path d="M6 2.5v3M10 2.5v3M4.5 5.5h7v2.2a3.5 3.5 0 0 1-7 0zM8 11.2v2.3"/>`)
 )

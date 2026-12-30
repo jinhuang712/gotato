@@ -68,7 +68,7 @@ func (a *App) streamRow(v *streamView, key string) {
 		v.bringFound(col, key)
 		col.Children(func() {
 			if first.kind == rowItem {
-				a.item(v, first.item)
+				a.item(v, first.item, markAt{})
 				return
 			}
 			a.work(v, key, kept.row)

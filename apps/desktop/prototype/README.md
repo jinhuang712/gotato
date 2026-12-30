@@ -91,7 +91,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 |---|---|---|---|---|
 | [states/1-client-daemon.html](states/1-client-daemon.html) | State machine 1: Client and Daemon | Reconnect, upgrade, unreachable | `CP9` | direction |
 | [states/2-session-lifecycle.html](states/2-session-lifecycle.html) | State machine 2: Session Lifecycle and crash | Set Aside, reload, and an honest crash notice | `CP9` | direction |
-| [states/3-live-activity.html](states/3-live-activity.html) | State machine 3: Live Activity | The 6 states of a running Session and its [elapsed time](explorations/working-line.html) | `CP8` | direction |
+| [states/3-live-activity.html](states/3-live-activity.html) | State machine 3: Live Activity | The 6 states of a running Session and their [elapsed time](explorations/working-line.html) and [live marks](explorations/live-pixels.html) | `CP8` | direction |
 | [states/4-queues.html](states/4-queues.html) | State machine 4: Steer and FollowUp queues | Queued, full, committed, dropped | `CP8` | direction |
 | [states/5-progress-reconciliation.html](states/5-progress-reconciliation.html) | State machine 5: Progress reconciliation | Code closes a step the Agent left open | `CP8` | direction |
 | [states/6-config-reload.html](states/6-config-reload.html) | State machine 6: Configuration reload | A change on disk counts at the next Run | `CP11` | direction |

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live work · Gotato Desktop prototypes</title>
+    <link rel="stylesheet" href="../assets/proto.css" />
+    <style>
+      .sample {
+        font-size: var(--size-ui);
+        color: var(--text-2);
+      }
+      .sample header {
+        padding-bottom: 4px;
+        border-bottom: 1px solid var(--border);
+      }
+      .sample p {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0 0;
+        min-height: 22px;
+      }
+      canvas {
+        width: 14px;
+        height: 14px;
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="proto-bar" aria-label="Prototype">
+      <a href="../index.html">Index</a>
+      <a href="../explorations/working-line.html">Previous</a>
+      <a href="../states/3-live-activity.html">Live activity</a>
+      <span class="spacer"></span>
+      <span class="switch" role="group" aria-label="Theme">
+        <button data-theme-set="system">System</button>
+        <button data-theme-set="light">Light</button>
+        <button data-theme-set="dark">Dark</button>
+      </span>
+      <details class="proto-notes">
+        <summary>Notes</summary>
+        <div class="notes">
+          Compare the same edit. The last study gives each tool its own motion. The active Run page shows all nine
+          tools.
+        </div>
+      </details>
+    </nav>
+    <main class="desk">
+      <div class="sheet" style="--sheet: 560px">
+        <template>
+          <section class="specimen">
+            <div class="caption"><b></b></div>
+            <div class="sample">
+              <header>Working for 8s</header>
+              <p>
+                <canvas width="56" height="56" aria-label="Editing"></canvas>Update startup instructions
+                <code>README.md</code>
+              </p>
+            </div>
+          </section>
+        </template>
+      </div>
+    </main>
+    <script>
+      const sample = document.querySelector("template");
+      for (const [name, key] of [
+        ["A · Four columns", "matrix"],
+        ["B · Shared highlight", "working"],
+        ["C · Four moving squares", "edit"],
+      ]) {
+        const row = sample.content.cloneNode(true);
+        row.querySelector("b").textContent = name;
+        row.querySelector("canvas").dataset.pixels = key;
+        sample.parentElement.append(row);
+      }
+    </script>
+    <script src="../assets/proto.js"></script>
+    <script src="../assets/live-pixels.js"></script>
+  </body>
+</html>

@@ -32,7 +32,7 @@ func (a *App) briefLine(v *streamView, key string, row func() streamRow) {
 				return style.Of(style.Height(toolRow * at))
 			}
 			return style.Attr{}
-		})).Children(func() { a.rollLine(v, row) })
+		})).Children(func() { a.rollLine(v, key, row) })
 	})
 }
 
@@ -40,7 +40,7 @@ func (a *App) briefLine(v *streamView, key string, row func() streamRow) {
 // newest call that carries a tool call recap, which rolls up over the one
 // before as it comes. With the system's Reduce Motion on it takes its place
 // at once.
-func (a *App) rollLine(v *streamView, row func() streamRow) {
+func (a *App) rollLine(v *streamView, key string, row func() streamRow) {
 	newest := func() string { return newestRecapped(row().work) }
 	r := newRoll(ui.Untrack(newest))
 	reduce := ui.Current().Preferences
@@ -57,7 +57,7 @@ func (a *App) rollLine(v *streamView, row func() streamRow) {
 	ui.ZStack().Key("roll").Style(style.Height(toolRow), style.Width(style.Fill), style.Justify(style.Start), style.Overflow(style.ClipY)).Children(func() {
 		ui.For(func() []*timeline.Item { return r.lines(row().work) }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
 			ui.Row().Style(style.Height(toolRow), style.Width(style.Fill), style.Dynamic(func() style.Attr { return r.offset(it.ID) })).Children(func() {
-				a.toolWords(v, it.ID, it.Tool, func() bool { return false })
+				a.toolWords(v, it.ID, it.Tool, func() bool { return false }, markAt{row: key, item: it.ID, rolled: true})
 			})
 		})
 	})

@@ -47,6 +47,8 @@ type streamView struct {
 	found *ui.Signal[foundRow]
 	// left is the first row that the next message leaves behind.
 	left *ui.Memo[int]
+	// moving is where the one moving mark is.
+	moving *ui.Memo[markAt]
 
 	// made is each exchange that is drawn, by its key.
 	made map[string]madeExchange
@@ -73,6 +75,13 @@ func (a *App) stream(cv *conversation) {
 			return at
 		}
 		return math.MaxInt
+	})
+	prefs := ui.Current().Preferences
+	v.moving = ui.NewMemo(func() markAt {
+		if prefs().ReduceMotion {
+			return markAt{}
+		}
+		return a.movingMark(v)
 	})
 	hits := a.find.look(v)
 	a.streamList(v)
@@ -157,17 +166,18 @@ func (a *App) pills(v *streamView) {
 	})
 }
 
-// item builds one item of the conversation by its kind.
-func (a *App) item(v *streamView, it *timeline.Item) {
+// item builds one item of the conversation by its kind. at is the place of its
+// mark, or nowhere for an item outside live work.
+func (a *App) item(v *streamView, it *timeline.Item, at markAt) {
 	switch it.Kind {
 	case timeline.ItemUser:
 		a.userMessage(v, it)
 	case timeline.ItemThinking:
-		thinkingLine(v.cv, it, func(line func()) { line() })
+		thinkingLine(v, it, at, func(line func()) { line() })
 	case timeline.ItemReply:
 		a.replyMessage(v, it)
 	case timeline.ItemTool:
-		a.toolLine(v, it)
+		a.toolLine(v, it, at)
 	case timeline.ItemNotice:
 		noticeLine(it)
 	case timeline.ItemCompaction:

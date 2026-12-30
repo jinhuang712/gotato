@@ -16,6 +16,8 @@ type toolKind struct {
 	did, does string
 	// mark stands in for these words in the line of a call.
 	mark *ui.SVG
+	// motion takes the place of the mark while the call is the moving line.
+	motion *markMotion
 	// onFile says that its target is one file.
 	onFile bool
 	// source is what the cost of its results counts to.
@@ -25,15 +27,15 @@ type toolKind struct {
 // toolKinds are the tools the window knows, by their IDs. The results of the
 // others count to the conversation, as those of a tool with no source here do.
 var toolKinds = map[string]toolKind{
-	contract.ToolRead:      {did: "Read", does: "Reading", mark: iconToolRead, onFile: true, source: costFromFiles},
-	contract.ToolWrite:     {did: "Wrote", does: "Writing", mark: iconToolWrite, onFile: true},
-	contract.ToolEdit:      {did: "Edited", does: "Editing", mark: iconToolEdit, onFile: true},
-	contract.ToolBash:      {did: "Ran", does: "Running", mark: iconToolBash, source: costFromCommands},
-	contract.ToolView:      {did: "Viewed", does: "Viewing", mark: iconToolView, onFile: true, source: costFromImages},
-	contract.ToolWebSearch: {did: "Searched the web for", does: "Searching the web for", mark: iconToolWeb, source: costFromWeb},
-	contract.ToolWebFetch:  {did: "Read", does: "Reading", mark: iconToolPage, source: costFromWeb},
-	contract.ToolLoadSkill: {did: "Loaded skill", does: "Loading skill", mark: iconToolSkill},
-	contract.ToolRemember:  {did: "Suggested a rule", does: "Suggesting a rule", mark: iconRule},
+	contract.ToolRead:      {did: "Read", does: "Reading", mark: iconToolRead, motion: motionRead, onFile: true, source: costFromFiles},
+	contract.ToolWrite:     {did: "Wrote", does: "Writing", mark: iconToolWrite, motion: motionWrite, onFile: true},
+	contract.ToolEdit:      {did: "Edited", does: "Editing", mark: iconToolEdit, motion: motionEdit, onFile: true},
+	contract.ToolBash:      {did: "Ran", does: "Running", mark: iconToolBash, motion: motionBash, source: costFromCommands},
+	contract.ToolView:      {did: "Viewed", does: "Viewing", mark: iconToolView, motion: motionView, onFile: true, source: costFromImages},
+	contract.ToolWebSearch: {did: "Searched the web for", does: "Searching the web for", mark: iconToolWeb, motion: motionSearch, source: costFromWeb},
+	contract.ToolWebFetch:  {did: "Read", does: "Reading", mark: iconToolPage, motion: motionFetch, source: costFromWeb},
+	contract.ToolLoadSkill: {did: "Loaded skill", does: "Loading skill", mark: iconToolSkill, motion: motionSkill},
+	contract.ToolRemember:  {did: "Suggested a rule", does: "Suggesting a rule", mark: iconRule, motion: motionRemember},
 }
 
 // toolKindOf is the kind of the tool of an ID, and for one the window does not
@@ -43,7 +45,7 @@ func toolKindOf(id string) (kind toolKind, known bool) {
 		return kind, true
 	}
 	name := toolName(id)
-	return toolKind{did: name, does: name, mark: iconToolOther}, false
+	return toolKind{did: name, does: name, mark: iconToolOther, motion: motionWorking}, false
 }
 
 // toolVerb is the word a tool call's line starts with.

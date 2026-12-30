@@ -499,7 +499,7 @@ Elapsed time above live work, a shared sidebar mark, still tool icons, ProgressC
 
 Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.
 
-**Proof**: 2026-12-22, offscreen. The window suite passed with -race: TestARunningToolLineKeepsStill, TestAClickOnAToolPathOpensTheFile, TestTheMenuOfAToolLineOpensItsFile, TestEveryToolHasItsOwnIcon. TestATaskFromTheWindowToTheFilesAndBack runs real tools through the Daemon.
+**Proof**: On 2026-12-30 a scripted offscreen window showed the Read, Edit and Bash marks in sequence in both themes. Their icons returned when each call ended. On 2026-12-22 TestAClickOnAToolPathOpensTheFile, TestTheMenuOfAToolLineOpensItsFile and TestEveryToolHasItsOwnIcon passed with -race. TestATaskFromTheWindowToTheFilesAndBack ran real tools through the Daemon.
 
 **Files** (1):
 
@@ -622,7 +622,7 @@ The maintainer chose B on 2026-12-20. Compare the same draft in the three layout
 
 State machine for streaming text, reasoning, and active tool call indicators.
 
-The maintainer requested a [text-only live header](prototype/states/3-live-activity.html) on 2026-12-28. Place a single hairline directly below it. The conversation sidebar has one animated mark below the window controls. Running rows have still rings.
+Keep the [live header](prototype/states/3-live-activity.html) free of the logo, with a single hairline directly below it. The sidebar has one animated mark below the window controls. Its running rows have still rings.
 
 | [Working time](prototype/explorations/working-line.html) | Verdict |
 | --- | --- |
@@ -630,14 +630,27 @@ The maintainer requested a [text-only live header](prototype/states/3-live-activ
 | B, opposite edges | The time sits too far from the status in a wide conversation. |
 | C, caption | Small muted digits make elapsed time harder to scan. |
 
-Show `Working` alone until the start time is available. Keep the brief view’s chevron and its click target.
+Omit the elapsed time until the start time is available. Keep the brief view’s chevron and its click target.
 
-**Proof**: On macOS, TestLiveWorkingTime checks elapsed seconds, minute rollover and stable element count. TestTheWorkSitsUnderWorkingAndFoldsToWorked checks a single hairline in Brief, Default and Verbose. TestActivityMarksPaintWithoutLayingOut checks the static header and moving sidebar mark. TestWorkingUnfoldsBriefLiveWork covers the clickable header. Offscreen, 2026-12-28.
+On 2026-12-30 the maintainer asked to implement the four moving squares. Keep the header text flush left. When no active detail line shows, put the Working mark after the status and its elapsed time.
 
-**Files** (2):
+| [Live marks](prototype/explorations/live-pixels.html) | Verdict |
+| --- | --- |
+| A, four fixed columns | Too many cells to read in a tool line. |
+| B, a shared moving highlight | Keep for Working. It gives every tool the same motion. |
+| C, four moving squares | Chosen for tools. Each action moves the same four squares in its own way. Keep the three dots for Thinking. |
 
+**Proof**: On macOS, 2026-12-30, TestEveryToolMovesInItsSlot and TestEveryMotionStaysInItsSlot cover all nine actions. TestAThoughtMovesWhileItIsWritten, TestOneMarkMovesAmongParallelCalls, TestFoldingBriefWorkMovesOneMark and TestReduceMotionLeavesLiveWorkStill check which line moves. TestAMovingMarkOnlyPaints and TestAMarkOutOfViewDrawsNothing check layout and repainting. TestLiveWorkingTime and TestWorkingUnfoldsBriefLiveWork cover the timer and chevron. Offscreen in both themes.
+
+**Files** (3):
+
+- [live-pixels.html](<prototype/explorations/live-pixels.html>) (exploration)
 - [working-line.html](<prototype/explorations/working-line.html>) (exploration)
 - [3-live-activity.html](<prototype/states/3-live-activity.html>) (prototype)
+
+**Shaped by** (1):
+
+- Only the current line of work moves
 
 <a id="state-queues"></a>
 ### 3.5 State: Steer and FollowUp queues

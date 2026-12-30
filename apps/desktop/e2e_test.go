@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -197,6 +198,21 @@ func (v *view) until(wants ...string) {
 	})
 }
 
+// unfolds opens the newest work of the conversation, which folded to one line
+// as its Run ended, and waits until its lines show wants.
+func (v *view) unfolds(wants ...string) {
+	v.t.Helper()
+	for _, info := range slices.Backward(v.tt.AccessAll()) {
+		if strings.HasPrefix(info.Name, "Worked") {
+			v.tt.ClickAt(info.Bounds.Center())
+			v.tt.Frame()
+			v.until(wants...)
+			return
+		}
+	}
+	v.t.Fatalf("the window shows no work that is over: %q", v.tt.Texts())
+}
+
 // untilGone runs what the window posted, as until does, until text no
 // longer shows.
 func (v *view) untilGone(text string) {
@@ -259,10 +275,7 @@ func TestATaskFromTheWindowToTheFilesAndBack(t *testing.T) {
 	v.tt.Type("Greet the world in notes.txt")
 	v.tt.Key(0, ui.KeyEnter)
 	v.until("Greet the world in notes.txt", "Done. The note greets the world.", "Fix the note", "Worked", "1 / 2")
-	if err := v.tt.Click("Worked"); err != nil {
-		t.Fatal(err)
-	}
-	v.until("notes.txt", "+1 \u22121", "cat notes.txt")
+	v.unfolds("notes.txt", "+1 \u22121", "cat notes.txt")
 
 	content, err := os.ReadFile(filepath.Join(d.workspace, "notes.txt"))
 	if err != nil || string(content) != "hello, world\n" {

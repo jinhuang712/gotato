@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>State machine 3: Live Activity · Gotato Desktop prototype</title>
 <link rel="stylesheet" href="../assets/proto.css">
+<style>
+  #total, #call:not([hidden]) { display:flex; align-items:center; height:22px; gap:8px; }
+  #total { border-bottom:1px solid var(--border); }
+  #call { margin-top:6px; }
+  #target { font:var(--size-code) var(--font-mono); color:var(--muted); }
+  #target:empty { display:none; }
+  canvas { width:14px; height:14px; color:var(--text); }
+</style>
 </head>
 <body>
 
@@ -15,6 +23,21 @@
   <span class="name">State machine 3: Live Activity</span>
   <span class="muted">direction, CP4.3</span>
   <span class="spacer"></span>
+  <label>Activity
+    <select id="action">
+      <option value="working" data-target="">Working</option>
+      <option value="thinking" data-target="Thinking">Thinking</option>
+      <option value="read" data-target="Check startup instructions · README.md">Read</option>
+      <option value="edit" data-target="Update startup instructions · README.md" selected>Edit</option>
+      <option value="write" data-target="Write setup notes · GUIDE.md">Write</option>
+      <option value="bash" data-target="Run tests · go test ./...">Bash</option>
+      <option value="search" data-target="Search documentation · Go workspaces">Web Search</option>
+      <option value="fetch" data-target="Read documentation · go.dev/doc">Web Fetch</option>
+      <option value="view" data-target="Check the layout · window.png">View</option>
+      <option value="skill" data-target="Load review instructions · review">Load Skill</option>
+      <option value="remember" data-target="Suggest using temporary test folders">Remember</option>
+    </select>
+  </label>
   
   <span class="switch" role="group" aria-label="Theme">
     <button type="button" data-theme-set="system">System</button>
@@ -23,14 +46,34 @@
   </span>
   <details class="proto-notes">
     <summary>Notes</summary>
-    <div class="notes"><h2>This page shows</h2><ul><li>The 6 activity states</li><li>Where the current state shows</li><li><a href="../explorations/working-line.html">Compare live headers</a></li></ul></div>
+    <div class="notes"><h2>This page shows</h2><ul><li>The 6 activity states</li><li>Where the current state shows</li><li><a href="../explorations/working-line.html">Compare live headers</a></li><li><a href="../explorations/live-pixels.html">Compare live marks</a></li></ul></div>
   </details>
 </nav>
 
 <main class="desk">
-<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">idle</span><span class="arrow">→</span><span class="state">compacting</span><span class="arrow">→</span><span class="state">waiting_model</span><span class="arrow">→</span><span class="state">streaming_reply</span><span class="arrow">↔</span><span class="state on">running_tool</span><span class="arrow">↔</span><span class="state">waiting_subagents</span><span class="arrow">→</span><span class="state">idle</span></div></div></div><div class="sees"><div class="specimen"><div class="caption"><b>What the person sees</b></div><div class="sample "><div class="workline" style="padding:3px 0 7px;border-bottom:1px solid var(--border);color:var(--text-2);font-size:var(--size-ui);font-variant-numeric:tabular-nums">Working for 1m 34s</div><details class="tool running"><summary><i class="dot"></i><span class="name">bash</span><span class="arg">go test -race ./window/...</span><span class="meta">running, 1.4s</span><svg class="icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5 9.5 7 5 11.5"/></svg></summary></details></div></div><div class="specimen"><div class="caption"><b>What holds in every state</b></div><ul class="points"><li>There are 6 states, as GLOSSARY.md names them.</li><li>The progress view&#x27;s header shows the state as code sees it.</li><li>A tool call card pulses while it runs, then shows how long it took.</li><li>An Interrupt leaves a cut-off reply.</li></ul></div></div></div>
+<div class="sheet" style="--sheet:940px"><div class="specimen"><div class="caption"><b>Transitions</b></div><div class="sample "><div class="chain"><span class="state">idle</span><span class="arrow">→</span><span class="state">compacting</span><span class="arrow">→</span><span class="state">waiting_model</span><span class="arrow">→</span><span class="state">streaming_reply</span><span class="arrow">↔</span><span class="state on">running_tool</span><span class="arrow">↔</span><span class="state">waiting_subagents</span><span class="arrow">→</span><span class="state">idle</span></div></div></div>
+<div class="sees">
+  <div class="specimen">
+    <div class="caption"><b>What the person sees</b></div>
+    <div class="sample" style="color:var(--text-2);font-size:var(--size-ui)">
+      <div id="total">Working for 8s</div>
+      <div id="call">
+        <canvas data-pixels="edit" width="56" height="56" aria-hidden="true"></canvas>
+        <span id="recap"></span><code id="target"></code>
+      </div>
+    </div>
+  </div>
+  <div class="specimen"><div class="caption"><b>Live work</b></div>
+    <ul class="points">
+      <li>Only the current line moves. A finished call returns to its own icon.</li>
+      <li>Reduce Motion keeps the marks still.</li>
+      <li>An Interrupt leaves a cut-off reply.</li>
+    </ul>
+  </div>
+</div></div>
 </main>
 
 <script src="../assets/proto.js"></script>
+<script src="../assets/live-pixels.js"></script>
 </body>
 </html>

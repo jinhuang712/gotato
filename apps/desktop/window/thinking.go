@@ -9,18 +9,21 @@ import (
 
 // thinkingLine builds the model's reasoning as one line that unfolds:
 // "Thinking" while it arrives, and how long it took once the reply follows.
-// place builds the line it is given where the line stands.
-func thinkingLine(cv *conversation, it *timeline.Item, place func(line func())) {
+// Dots move after the word while the mark at is the one that moves. place builds
+// the line it is given where the line stands.
+func thinkingLine(v *streamView, it *timeline.Item, at markAt, place func(line func())) {
+	cv := v.cv
 	open := func() bool { return cv.open.Has(it.ID) }
 	cv.fold(it.ID, open, func(*ui.Animated) {
 		place(func() {
-			line := ui.ButtonBase().Key("fold-"+it.ID).Style(s.AlignSelf(s.Start), s.Height(toolRow), s.FontSize(sizeUI),
+			line := ui.ButtonBase().Key("fold-"+it.ID).Style(s.AlignSelf(s.Start), s.Height(toolRow), s.Gap(gapTight), s.FontSize(sizeUI),
 				s.TextColor(colors.text2), s.When(open, s.TextColor(colors.text)), s.Hover(s.TextColor(colors.text)))
 			line.Children(func() {
 				ui.Text(func() string {
 					cv.state()
 					return thoughtLabel(it)
 				}).Style(s.SingleLine(true))
+				movingSquares(v, at, motionThinking)
 			})
 			line.OnClick(func() {
 				cv.toggle(it.ID)
