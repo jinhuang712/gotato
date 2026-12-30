@@ -21,41 +21,35 @@ jobs:
       matrix:
         include:
           - name: core
-            cache: |
-              models/go.mod
-              go.mod
-              adapters/http/go.mod
-              adapters/mcp/go.sum
-              bench/refservice/go.mod
-              eval/go.mod
             run: scripts/check.sh --lint-only models . adapters/http adapters/mcp bench/refservice eval && go test ./internal/workload -run '^TestALongSessionStaysWithinItsWindow$'
-          - name: app
-            cache: |
-              harness/go.sum
-              harness/cmd/go.sum
-              apps/desktop/go.sum
-            run: scripts/check.sh --lint-only harness harness/cmd apps/desktop && go -C harness test ./sandbox -run '^Test(LostDetail|View)'
+          - name: harness
+            run: scripts/check.sh --lint-only harness harness/cmd && go -C harness test ./sandbox -run '^Test(LostDetail|View)'
+          - name: desktop
+            run: scripts/check.sh --lint-only apps/desktop
     steps:
       - uses: actions/checkout@v6.1.0
 
       - uses: actions/setup-go@v6.5.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: ${{ matrix.cache }}
+          cache: false
+
+      # ci-cache.yml fills it after each run on main.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            .cache/golangci-lint
+          key: lint-${{ github.sha }}
+          restore-keys: lint-
 
       - name: install golangci-lint
         uses: golangci/golangci-lint-action@v9.2.0
         with:
           version: v2.15.0
           install-only: true
-
-      - name: cache golangci-lint
-        uses: actions/cache@v4
-        with:
-          path: .cache/golangci-lint
-          key: golangci-lint-${{ runner.os }}-${{ matrix.name }}-${{ hashFiles('.golangci.yml', '**/go.sum') }}
-          restore-keys: |
-            golangci-lint-${{ runner.os }}-${{ matrix.name }}-
+          skip-cache: true
 
       - name: check
         run: ${{ matrix.run }}
@@ -67,71 +61,62 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: models + eval
-            cache: |
-              eval/go.mod
-              harness/cmd/go.sum
-            run: go -C models test -race ./... && go -C eval test -race ./...
-          - name: adapters-mcp
-            cache: |
-              adapters/mcp/go.sum
-              harness/cmd/go.sum
-            run: go -C adapters/mcp test -race ./... && go -C harness/cmd test -race ./...
-          - name: adapters-http-cut
-            cache: |
-              adapters/http/go.mod
-              go.mod
+          - name: models + eval + mcp
+            run: >-
+              scripts/at-once.sh
+              'go -C models test -race ./...'
+              'go -C eval test -race ./...'
+              'go -C adapters/mcp test -race ./...'
+              'go -C harness/cmd test -race ./...'
+          - name: http + storage
+            run: >-
+              scripts/at-once.sh
+              "go -C adapters/http test -race ./... -skip '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$'"
+              'go -C bench/refservice test -race ./...'
+              'go test -race ./runtime/record ./runtime/store/... ./internal/cmd/gotato-workload'
+          - name: http-cut
             run: go -C adapters/http test -race ./... -run '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$'
-          - name: adapters-http + bench
-            cache: |
-              adapters/http/go.mod
-              bench/refservice/go.mod
-              go.mod
-            run: go -C adapters/http test -race ./... -skip '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$' && go -C bench/refservice test -race ./...
           - name: runtime-core
-            cache: go.mod
             run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
-          - name: runtime-storage
-            cache: go.mod
-            run: go test -race ./runtime/record ./runtime/store/... ./internal/cmd/gotato-workload
           - name: runtime-host
-            cache: go.mod
             run: go test -race ./runtime/host/...
           - name: runtime-workload-a
-            cache: go.mod
             run: go test -race ./internal/workload -run '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep)$'
           - name: runtime-workload-b
-            cache: go.mod
             run: go test -race ./internal/workload -skip '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep|ALongSessionStaysWithinItsWindow)$'
           - name: harness-core-a
-            cache: harness/go.sum
-            run: go -C harness test -race . -run '^Test[A-G]'
+            run: go -C harness test -race . -run '^TestA[A-R]'
           - name: harness-core-b
-            cache: harness/go.sum
-            run: go -C harness test -race . -run '^Test[^A-G]'
-          - name: harness-cli
-            cache: harness/go.sum
-            run: |
-              cd harness
-              go test -race -c -o /tmp/cli.test ./cli
-              /tmp/cli.test -test.run '^Test[A-C]' & p1=$!
-              /tmp/cli.test -test.run '^Test[D-M]' & p2=$!
-              /tmp/cli.test -test.run '^Test[N-S]' & p3=$!
-              /tmp/cli.test -test.run '^Test[^A-S]' & p4=$!
-              s=0
-              for p in "$p1" "$p2" "$p3" "$p4"; do wait "$p" || s=1; done
-              rm -f /tmp/cli.test
-              exit "$s"
-          - name: harness-pkgs
-            cache: harness/go.sum
-            run: cd harness && go list ./... | grep -vE '^github\.com/jinhuang712/gotato/harness(/cli)?$' | xargs go test -race -skip '^Test(LostDetail|View)'
+            run: go -C harness test -race . -run '^Test(A[^A-R]|[B-M])'
+          - name: harness-core-c
+            run: go -C harness test -race . -run '^Test[^A-M]'
+          - name: harness-local
+            run: go -C harness test -race ./local ./sandbox -skip '^Test(LostDetail|View)'
+          - name: harness-cli + rest
+            run: >-
+              scripts/at-once.sh
+              'scripts/test-shares.sh harness ./cli 4'
+              'cd harness && go list ./... | grep -vE "/harness(/(cli|local|sandbox))?$" | xargs go test -race'
     steps:
       - uses: actions/checkout@v6.1.0
 
       - uses: actions/setup-go@v6.5.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: ${{ matrix.cache }}
+          cache: false
 
+      # ci-cache.yml fills it after each run on main.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            .cache/golangci-lint
+          key: race-${{ github.sha }}
+          restore-keys: race-
+
+      # The lint jobs vet the same code, and no test reads the debug information.
       - name: test
+        env:
+          GOFLAGS: -vet=off -ldflags=-w
         run: ${{ matrix.run }}

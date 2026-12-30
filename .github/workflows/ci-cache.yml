@@ -1,0 +1,62 @@
+# Builds what the next run of CI starts from. The jobs of ci.yml only read these
+# caches, so that no run waits for a save, and a cache holds this repository's own
+# packages as main had them last. It runs once CI on main has ended, and takes no
+# runner from it.
+name: CI cache
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: race
+            # Compiles the packages and their tests, and links and runs none.
+            run: |
+              for module in models . adapters/http adapters/mcp bench/refservice eval harness harness/cmd; do
+                go -C "$module" list -race -export -test -deps ./... >/dev/null
+              done
+          - name: lint
+            run: scripts/check.sh --lint-only
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      - uses: actions/setup-go@v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: golangci/golangci-lint-action@v9.2.0
+        if: matrix.name == 'lint'
+        with:
+          version: v2.15.0
+          install-only: true
+          skip-cache: true
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+            .cache/golangci-lint
+          key: ${{ matrix.name }}-${{ github.sha }}
+          restore-keys: ${{ matrix.name }}-
+
+      - name: build
+        run: ${{ matrix.run }}

@@ -101,21 +101,13 @@ race_tests() {
     go test -race -timeout "$limit" ./...
     return
   fi
-  local slow=window rc=0 pids="" pid i dir
-  dir=$(mktemp -d "$logs/shares.XXXXXX")
-  go test -race -c -o "$dir/tests" "./$slow" || return 1
-  (cd "$slow" && "$dir/tests" -test.list .) | grep -E '^(Test|Example|Fuzz)' >"$dir/names"
-  for ((i = 0; i < shares; i++)); do
-    awk -v n="$shares" -v i="$i" 'NR % n == i' "$dir/names" | paste -sd'|' - | sed 's/.*/^(&)$/' >"$dir/pick.$i"
-    (cd "$slow" && exec "$dir/tests" -test.run "$(cat "$dir/pick.$i")" -test.timeout "$limit") >"$dir/out.$i" 2>&1 &
-    pids+=" $!"
-  done
+  local rc=0 pid
+  TEST_TIMEOUT=$limit "$root/scripts/test-shares.sh" "$1" ./window "$shares" >"$logs/window" 2>&1 &
+  pid=$!
   # shellcheck disable=SC2046 # one package per word
-  go test -race -timeout "$limit" $(go list ./... | grep -v "/$slow\$") || rc=1
-  for pid in $pids; do
-    wait "$pid" || rc=1
-  done
-  cat "$dir"/out.*
+  go test -race -timeout "$limit" $(go list ./... | grep -v '/window$') || rc=1
+  wait "$pid" || rc=1
+  cat "$logs/window"
   return "$rc"
 }
 
