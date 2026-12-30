@@ -657,7 +657,7 @@ On 2026-12-30 the maintainer chose C for [the end of a call](prototype/explorati
 | --- | --- |
 | A, original icon | Switching back to a pencil breaks the transition. |
 | B, still squares | Leaves a field of marks after a long Run. |
-| C, text alone | Chosen. Fade the mark in the margin over 140 ms and leave the words where they were. |
+| C, text alone | Chosen. Show the words at once. Wait 120 ms before bringing in the mark. Fade it in and out over 180 ms each way without moving the words. |
 
 The maintainer chose C after comparing the same sequence with and without the returning header mark.
 
@@ -667,7 +667,7 @@ The maintainer chose C after comparing the same sequence with and without the re
 | B, return after a pause | Longer pauses still send the mark back up. |
 | C, opening only | Chosen. The timer continues. The next active line gets its own motion. |
 
-**Proof**: On 2026-12-30 the native window replayed a scripted Run in light and dark appearances. The Working mark appeared once, then stayed absent through all four tool gaps while elapsed time continued. TestTheOpeningMarkComesOncePerRun, TestTheOpeningMarkFollowsTheRun and TestWithdrawnTextDoesNotRestartTheMark check handoff, continuation, a change of clock and a withdrawn reply. TestTheLastMarkGoesOutInPlace, TestAThoughtMovesWhileItIsWritten and TestReduceMotionLeavesLiveWorkStill also passed.
+**Proof**: On 2026-12-30 a native window replayed a scripted Run in light and dark appearances. The Working mark appeared once, the three short calls showed only their text, and the longer shell call faded in and out in place. TestTheOpeningMarkComesOncePerRun, TestQuickCallsStayTextOnly, TestEndingDuringFadeInKeepsTheMarkDim, TestTheLastMarkGoesOutInPlace and TestReduceMotionLeavesLiveWorkStill passed.
 
 **Files** (3):
 

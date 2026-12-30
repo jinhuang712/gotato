@@ -12,13 +12,13 @@ import (
 // nativeMotions are the motions of the built-in tools that toolKinds has no words
 // for. Their names already describe the action.
 var nativeMotions = map[string]*markMotion{
-	contract.ToolSpawn:   {2000 * time.Millisecond, true, poseSpawn},
-	contract.ToolSend:    {1850 * time.Millisecond, true, poseSend},
-	contract.ToolPeek:    {2050 * time.Millisecond, true, posePeek},
-	contract.ToolControl: {2150 * time.Millisecond, true, poseControl},
-	models.PickToolName:  {1900 * time.Millisecond, true, posePick},
-	ref.ReadResult:       {2100 * time.Millisecond, true, poseReadResult},
-	ref.ReadSegment:      {2200 * time.Millisecond, true, poseReadSegment},
+	contract.ToolSpawn:   {2800 * time.Millisecond, true, poseSpawn},
+	contract.ToolSend:    {2600 * time.Millisecond, true, poseSend},
+	contract.ToolPeek:    {2850 * time.Millisecond, true, posePeek},
+	contract.ToolControl: {3000 * time.Millisecond, true, poseControl},
+	models.PickToolName:  {2650 * time.Millisecond, true, posePick},
+	ref.ReadResult:       {2950 * time.Millisecond, true, poseReadResult},
+	ref.ReadSegment:      {3100 * time.Millisecond, true, poseReadSegment},
 }
 
 // poseSpawn parts the two columns outward and lights the right one, as the
@@ -53,10 +53,10 @@ func poseSend(t float64, q *squares) {
 func posePeek(t float64, q *squares) {
 	u := pulse(t, 0.05, 0.24, 0.76, 0.95)
 	for i := range 2 {
-		at := 0.24 + 0.24*float64(i)
+		at := 0.22 + 0.24*float64(i)
 		q[i].side -= 0.7 * u
 		q[i].y -= 1.65 * u
-		q[i].glow(pulse(t, at, at+0.1, at+0.16, at+0.26))
+		q[i].glow(pulse(t, at, at+0.15, at+0.19, at+0.34))
 		q[i+2].ink -= 0.27 * u
 	}
 }
@@ -101,7 +101,7 @@ func poseReadResult(t float64, q *squares) {
 // the two squares that meet in the middle.
 func poseReadSegment(t float64, q *squares) {
 	u := pulse(t, 0.05, 0.27, 0.73, 0.95)
-	slide := pulse(t, 0.05, 0.27, 0.38, 0.62) - pulse(t, 0.38, 0.62, 0.73, 0.95)
+	slide := pulse(t, 0.05, 0.27, 0.36, 0.64) - pulse(t, 0.36, 0.64, 0.73, 0.95)
 	q.size(3.5, u)
 	for i := range q {
 		way, lit := 1.0, slide

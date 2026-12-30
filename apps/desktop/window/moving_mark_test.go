@@ -165,9 +165,10 @@ func (s *liveScene) blue() image.Rectangle {
 // has to fit in the slot of one mark.
 func (s *liveScene) oneMark(when string) {
 	s.t.Helper()
+	// Sample the fold and the handoff, including the next mark fading in.
 	seen := false
-	for range 6 {
-		if !s.tt.Animating() {
+	for frame := 0; frame < 6 || !seen && frame < 24; frame++ {
+		if frame < 6 && !s.tt.Animating() {
 			s.t.Errorf("%s: nothing is on its way", when)
 		}
 		blue := s.blue()
@@ -314,6 +315,52 @@ func TestAMarkHangsBesideTheText(t *testing.T) {
 	}
 }
 
+// The words arrive at once. A quick call should never light the margin,
+// even in the frames after it ends.
+func TestQuickCallsStayTextOnly(t *testing.T) {
+	for _, detail := range []string{detailBrief, detailDefault, detailVerbose} {
+		s := newLiveScene(t, detail)
+		s.hears(s.replied("m2", "", "1", contract.ToolRead), s.started("m2", "1", contract.ToolRead))
+		slot := s.beside(toolKinds[contract.ToolRead].does)
+		for frame := range 20 {
+			if frame == 5 {
+				s.hears(s.ended("1"))
+			}
+			if ink := s.ink(slot); ink != 0 {
+				t.Fatalf("%s, frame %d: a quick read flashed with ink %d", detail, frame, ink)
+			}
+			s.tt.Frame()
+		}
+		s.headerRests(detail + " after the quick read")
+	}
+}
+
+// Ending a call during its fade-in must not briefly light the mark at full strength.
+func TestEndingDuringFadeInKeepsTheMarkDim(t *testing.T) {
+	s := newLiveScene(t, detailDefault)
+	s.hears(s.replied("m2", "", "1", contract.ToolBash), s.started("m2", "1", contract.ToolBash))
+	slot := s.beside(toolKinds[contract.ToolBash].does)
+	for range 11 {
+		s.tt.Frame()
+	}
+	ink := s.ink(slot)
+	if ink == 0 {
+		t.Fatal("the long call has not begun to fade in")
+	}
+	s.hears(s.ended("1"))
+	for range 14 {
+		now := s.ink(slot)
+		if now > ink {
+			t.Fatalf("an ended mark grew brighter, from %d to %d", ink, now)
+		}
+		ink = now
+		s.tt.Frame()
+	}
+	if ink != 0 {
+		t.Fatal("the mark stayed after the call")
+	}
+}
+
 // The mark of the last line that moves goes out where it is, frame by frame, over
 // text that holds still. No mark comes to the header for it, then or after.
 func TestTheLastMarkGoesOutInPlace(t *testing.T) {
@@ -332,7 +379,7 @@ func TestTheLastMarkGoesOutInPlace(t *testing.T) {
 				t.Errorf("%s: the line that rolls shows ink %d of a mark of %d", id, left, whole[id])
 			}
 			s.hears(s.ended("ca"))
-			for past := frame; past < 140*time.Millisecond-frame; past += frame {
+			for past := frame; past < markFade-frame; past += frame {
 				if now := s.ink(slot); now == 0 || now >= left {
 					t.Errorf("%s, %s: %v after the end the mark has ink %d, after %d", detail, id, past, now, left)
 				} else {
@@ -370,9 +417,8 @@ func TestTheEndOfTheRunLeavesNoMark(t *testing.T) {
 	}
 }
 
-// Of the calls that run at once the last one moves, then the ones that remain, and
-// nothing once none does. The next mark takes over at once, with nothing left of
-// the one before. A call that still waits to run never moves.
+// The last running call moves. When it ends, its mark fades out before a
+// remaining call lights up. A call that still waits to run never moves.
 func TestOneMarkMovesAmongParallelCalls(t *testing.T) {
 	const tall = 760 // all of the unfolded calls
 	for _, detail := range []string{detailDefault, detailVerbose} {
@@ -384,13 +430,42 @@ func TestOneMarkMovesAmongParallelCalls(t *testing.T) {
 			slot := s.beside(step.word)
 			s.onlyMoves(detail+" "+step.word, slot)
 			s.hears(s.ended(step.id))
-			if step.next != "" && (s.ink(slot) != 0 || s.ink(s.beside(step.next)) == 0) {
-				t.Errorf("%s: %s does not take the mark of %s over", detail, step.next, step.word)
+			if step.next != "" {
+				next := s.beside(step.next)
+				if s.ink(slot) == 0 {
+					t.Errorf("%s: the mark of %s cut out before the handoff", detail, step.word)
+				}
+				for range 20 {
+					if s.ink(slot) > 0 && s.ink(next) > 0 {
+						t.Fatalf("%s: %s and %s both lit", detail, step.word, step.next)
+					}
+					s.tt.Frame()
+				}
 			}
 			settle(s.tt)
+			if step.next != "" && s.ink(s.beside(step.next)) == 0 {
+				t.Errorf("%s: %s did not take over", detail, step.next)
+			}
 		}
 		s.headerRests(detail + " with none running")
 	}
+}
+
+// A short call in the middle of a fade must neither clip it nor light up.
+func TestQuickCallDoesNotCutOffAFade(t *testing.T) {
+	s := newLiveScene(t, detailDefault, runningCase(contract.ToolRead))
+	slot := s.beside(toolKinds[contract.ToolRead].does)
+	s.hears(s.ended("ca"))
+	s.tt.Frame()
+	s.hears(s.replied("m2", "", "b", contract.ToolBash), s.started("m2", "b", contract.ToolBash))
+	if s.ink(slot) == 0 {
+		t.Fatal("a new call cut off the previous fade")
+	}
+	s.hears(s.ended("b"))
+	if s.ink(slot) == 0 {
+		t.Fatal("the short call ending cut off the previous fade")
+	}
+	s.headerRests("after the short call")
 }
 
 // The line of brief work moves only while its own call runs, and nothing does

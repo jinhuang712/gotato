@@ -2,6 +2,7 @@ package window
 
 import (
 	"math"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -49,6 +50,7 @@ type streamView struct {
 	left *ui.Memo[int]
 	// moving is where the one moving mark is, and fading the one that goes out.
 	moving *ui.Memo[markAt]
+	markIn time.Time // when the next mark can begin to fade in
 	fading *ui.Signal[fadingMark]
 
 	// made is each exchange that is drawn, by its key.

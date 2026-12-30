@@ -39,7 +39,7 @@
       p[i][1] += u * (top ? -1.64 : 1.64);
       p[i][0] += u * (top ? -1 : 1);
       const v = top ? 1 - down : down;
-      p[i][3] = 0.66 + u * (v * 0.63 - 0.31);
+      p[i][3] = 0.66 + u * (v * 0.5 - 0.22);
       if (i % 2 === 0) p[i][4] = v * u;
     }
   }
@@ -70,21 +70,21 @@
       p[j][0] = lerp(p[j][0], 1.75 + 3.5 * i, sx);
       p[j][1] = lerp(p[j][1], 7, sy);
       const at = 0.3 + i * 0.11;
-      const ink = pulse(t, at - 0.075, at, at + 0.045, at + 0.13);
+      const ink = pulse(t, at - 0.14, at, at + 0.03, at + 0.17);
       glow(p, j, ink);
-      p[j][3] = lerp(0.66, 0.22 + 0.66 * ease(t, at - 0.08, at), u) + 0.11 * ink;
+      p[j][3] = lerp(0.66, 0.36 + 0.52 * ease(t, at - 0.14, at), u) + 0.11 * ink;
     }
   }
   function bash(t, p) {
     const u = pulse(t, 0.02, 0.22, 0.74, 0.95);
-    const step = pulse(t, 0.23, 0.34, 0.46, 0.61) + 0.72 * pulse(t, 0.55, 0.66, 0.71, 0.82);
+    const step = pulse(t, 0.21, 0.35, 0.44, 0.6) + 0.6 * pulse(t, 0.54, 0.67, 0.7, 0.84);
     size(p, 3.5, u);
     shift(p, 0, 4 + step, 2.25, u);
     shift(p, 2, 4 + step, 11.75, u);
     shift(p, 1, 8.15 + step, 7, u);
     shift(p, 3, 11.8, 11.75, u);
     for (const i of [0, 1, 2]) p[i][3] = 0.66 + 0.25 * u;
-    glow(p, 3, u * (1 - 0.82 * pulse(t, 0.38, 0.46, 0.53, 0.62)));
+    glow(p, 3, u * (1 - 0.55 * pulse(t, 0.32, 0.47, 0.51, 0.67)));
   }
   function search(t, p) {
     const u = pulse(t, 0.02, 0.18, 0.81, 0.98);
@@ -104,7 +104,7 @@
     ];
     const phase = Math.max(0, Math.min(10, (t - 0.1) * 12));
     const k = Math.min(9, Math.floor(phase)),
-      v = smooth(phase - k);
+      v = lerp(phase - k, smooth(phase - k), 0.5);
     const x = lerp(path[k][0], path[k + 1][0], v);
     const y = lerp(path[k][1], path[k + 1][1], v);
     for (let i = 0; i < 4; i++) {
@@ -121,7 +121,7 @@
       const fall = ease(t, delay, delay + 0.21);
       const y = (i < 2 ? 2 : 6.5) + fall * 5.45;
       shift(p, i, i % 2 ? 10 : 4, y, u);
-      glow(p, i, u * pulse(t, delay - 0.08, delay + 0.07, delay + 0.15, delay + 0.27));
+      glow(p, i, u * pulse(t, delay - 0.08, delay + 0.08, delay + 0.12, delay + 0.28));
     }
   }
   function view(t, p) {
@@ -129,7 +129,7 @@
     size(p, 3.5, u);
     for (let i = 0; i < 4; i++) {
       shift(p, i, i % 2 ? 12 : 2, i < 2 ? 2 : 12, u);
-      p[i][3] = 0.66 + 0.3 * pulse(t, 0.3, 0.42, 0.53, 0.7);
+      p[i][3] = 0.66 + 0.22 * pulse(t, 0.24, 0.4, 0.5, 0.72);
     }
     glow(p, 1, u);
   }
@@ -141,8 +141,8 @@
       const out = pulse(t, 0.03, 0.21, a, a + 0.16);
       p[i][2] = 4.5 - 1.45 * out;
       shift(p, i, i % 2 ? 12.2 : 1.8, i < 2 ? 1.8 : 12.2, out);
-      glow(p, i, pulse(t, a - 0.05, a + 0.09, a + 0.15, a + 0.28));
-      p[i][3] -= 0.33 * ring * out;
+      glow(p, i, pulse(t, a - 0.06, a + 0.1, a + 0.14, a + 0.3));
+      p[i][3] -= 0.25 * ring * out;
     }
   }
   function remember(t, p) {
@@ -150,7 +150,7 @@
     p[1][2] -= 0.92 * pop;
     shift(p, 1, 12, 2, pop);
     glow(p, 1, pulse(t, 0.05, 0.28, 0.77, 0.96));
-    for (const i of [0, 2, 3]) p[i][3] += 0.24 * pulse(t, 0.6, 0.71, 0.76, 0.94);
+    for (const i of [0, 2, 3]) p[i][3] += 0.2 * pulse(t, 0.54, 0.7, 0.76, 0.94);
   }
   // The first two trials kept all cell positions fixed.
   function matrix(t, p) {
@@ -163,17 +163,18 @@
       }
   }
   function working(t, p) {
+    const dim = 0.34, lit = 0.96;
     for (const [i, j] of [0, 1, 3, 2].entries()) {
-      const wave = Math.max(0, 1 - Math.abs(((t + 1.5 - i / 4) % 1) - 0.5) * 3);
+      const wave = cos(PI * (t - i / 4)) ** 4;
       glow(p, j, wave);
-      p[j][3] = 0.24 + 0.76 * wave;
+      p[j][3] = lerp(dim, lit, wave);
     }
   }
   function thinking(t, p) {
     p.length = 0;
     for (let i = 0; i < 3; i++) {
       const wave = pulse((t + 1 - 0.09 * i) % 1, 0, 0.3, 0.3, 0.64);
-      p.push([2 + i * 5, 7 - 1.4 * wave, 3, 0.31 + 0.69 * wave, Number(i === 1)]);
+      p.push([2 + i * 5, 7 - 1.4 * wave, 3, 0.42 + 0.52 * wave, Number(i === 1)]);
     }
   }
   function spawn(t, p) {
@@ -196,10 +197,10 @@
   function peek(t, p) {
     const u = pulse(t, 0.05, 0.24, 0.76, 0.95);
     for (let i = 0; i < 2; i++) {
-      const at = 0.24 + 0.24 * i;
+      const at = 0.22 + 0.24 * i;
       p[i][2] -= 0.7 * u;
       p[i][1] -= 1.65 * u;
-      glow(p, i, pulse(t, at, at + 0.1, at + 0.16, at + 0.26));
+      glow(p, i, pulse(t, at, at + 0.15, at + 0.19, at + 0.34));
       p[i + 2][3] -= 0.27 * u;
     }
   }
@@ -233,7 +234,7 @@
   }
   function readSegment(t, p) {
     const u = pulse(t, 0.05, 0.27, 0.73, 0.95);
-    const slide = pulse(t, 0.05, 0.27, 0.38, 0.62) - pulse(t, 0.38, 0.62, 0.73, 0.95);
+    const slide = pulse(t, 0.05, 0.27, 0.36, 0.64) - pulse(t, 0.36, 0.64, 0.73, 0.95);
     size(p, 3.5, u);
     for (let i = 0; i < 4; i++) {
       const x = 4.5 + 5 * (i % 2) + (i > 1 ? -2.5 : 2.5) * slide;
@@ -243,25 +244,25 @@
   }
   const motions = {
     matrix: [matrix, 1600],
-    working: [working, 1800],
-    thinking: [thinking, 1900],
-    read: [read, 2050],
-    edit: [edit, 2200],
-    write: [write, 2240],
-    bash: [bash, 1950],
-    search: [search, 2730],
-    fetch: [fetchPage, 2050],
-    view: [view, 2040],
-    skill: [skill, 2310],
-    remember: [remember, 1920],
-    spawn: [spawn, 2000],
-    send: [send, 1850],
-    peek: [peek, 2050],
-    control: [control, 2150],
-    pick: [pick, 1900],
-    result: [readResult, 2100],
-    segment: [readSegment, 2200],
-    extension: [working, 1800],
+    working: [working, 2500],
+    thinking: [thinking, 2650],
+    read: [read, 2850],
+    edit: [edit, 3050],
+    write: [write, 3150],
+    bash: [bash, 2750],
+    search: [search, 3800],
+    fetch: [fetchPage, 2850],
+    view: [view, 2850],
+    skill: [skill, 3250],
+    remember: [remember, 2700],
+    spawn: [spawn, 2800],
+    send: [send, 2600],
+    peek: [peek, 2850],
+    control: [control, 3000],
+    pick: [pick, 2650],
+    result: [readResult, 2950],
+    segment: [readSegment, 3100],
+    extension: [working, 2500],
   };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const samples = document.querySelectorAll("[data-pixels]");
@@ -317,18 +318,26 @@
     if (done || choice?.value === "gap") cancelAnimationFrame(frame);
     else paint(performance.now());
   }
-  choice?.addEventListener("change", () => {
-    done = false;
+  const markDelay = 120, markFade = 180;
+  let fade;
+  function setFinished(finished) {
+    const mark = samples[0];
+    const from = finished ? getComputedStyle(mark).opacity : 0;
+    fade?.cancel();
+    done = finished;
     update();
-  });
-  finish?.addEventListener("click", () => {
-    done = !done;
-    update();
-  });
+    if (mark.hidden || reduced.matches) return;
+    fade = mark.animate({opacity: [from, done ? 0 : 1]}, {
+      delay: done ? 0 : markDelay, duration: markFade, easing: "ease-in-out", fill: "backwards",
+    });
+  }
+  choice?.addEventListener("change", () => setFinished(false));
+  finish?.addEventListener("click", () => setFinished(!done));
   reduced.addEventListener("change", update);
   new MutationObserver(update).observe(document.documentElement, {
     attributes: true,
     attributeFilter: ["data-theme"],
   });
-  update();
+  if (choice) setFinished(false);
+  else update();
 })();

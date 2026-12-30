@@ -61,8 +61,8 @@ func TestOtherToolsMoveAsWorkDoes(t *testing.T) {
 func TestNativeMotionsKeepTheirSquaresApart(t *testing.T) {
 	const leastGap = 0.5
 	for id, m := range nativeMotions {
-		if m.period < 1800*time.Millisecond || m.period > 2200*time.Millisecond {
-			t.Errorf("%s takes %v, want 1.8s to 2.2s", id, m.period)
+		if m.period < 2500*time.Millisecond || m.period > 3200*time.Millisecond {
+			t.Errorf("%s takes %v, want 2.5s to 3.2s", id, m.period)
 		}
 		if first, last := posed(m, 0), posed(m, nativeSteps); first != restingSquares || last != restingSquares {
 			t.Errorf("%s goes from %+v to %+v, want both at rest", id, first, last)

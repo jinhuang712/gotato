@@ -46,17 +46,17 @@ type markMotion struct {
 
 // The motions of the marks: of a Run that works, of a thought, and of each tool.
 var (
-	motionWorking  = &markMotion{1800 * time.Millisecond, false, poseWorking}
-	motionThinking = &markMotion{1900 * time.Millisecond, true, poseThinking}
-	motionRead     = &markMotion{2050 * time.Millisecond, true, poseRead}
-	motionEdit     = &markMotion{2200 * time.Millisecond, true, poseEdit}
-	motionWrite    = &markMotion{2240 * time.Millisecond, true, poseWrite}
-	motionBash     = &markMotion{1950 * time.Millisecond, true, poseBash}
-	motionSearch   = &markMotion{2730 * time.Millisecond, true, poseSearch}
-	motionFetch    = &markMotion{2050 * time.Millisecond, true, poseFetch}
-	motionView     = &markMotion{2040 * time.Millisecond, true, poseView}
-	motionSkill    = &markMotion{2310 * time.Millisecond, true, poseSkill}
-	motionRemember = &markMotion{1920 * time.Millisecond, true, poseRemember}
+	motionWorking  = &markMotion{2500 * time.Millisecond, false, poseWorking}
+	motionThinking = &markMotion{2650 * time.Millisecond, true, poseThinking}
+	motionRead     = &markMotion{2850 * time.Millisecond, true, poseRead}
+	motionEdit     = &markMotion{3050 * time.Millisecond, true, poseEdit}
+	motionWrite    = &markMotion{3150 * time.Millisecond, true, poseWrite}
+	motionBash     = &markMotion{2750 * time.Millisecond, true, poseBash}
+	motionSearch   = &markMotion{3800 * time.Millisecond, true, poseSearch}
+	motionFetch    = &markMotion{2850 * time.Millisecond, true, poseFetch}
+	motionView     = &markMotion{2850 * time.Millisecond, true, poseView}
+	motionSkill    = &markMotion{3250 * time.Millisecond, true, poseSkill}
+	motionRemember = &markMotion{2700 * time.Millisecond, true, poseRemember}
 )
 
 // draw paints the mark as it is now in r, and asks for its next frame. Its frames
@@ -128,12 +128,14 @@ func (q *squares) size(side, u float64) {
 	}
 }
 
-// poseWorking chases a light around the squares, clockwise.
+// poseWorking chases a light around the squares, clockwise. The light swells and
+// fades without a corner, and the four squares together stay equally bright.
 func poseWorking(t float64, q *squares) {
+	const dim, lit = 0.34, 0.96
 	for i, j := range [...]int{0, 1, 3, 2} {
-		wave := max(0, 1-math.Abs(math.Mod(t+1.5-float64(i)/4, 1)-0.5)*3)
+		wave := math.Pow(math.Cos(math.Pi*(t-float64(i)/4)), 4)
 		q[j].glow(wave)
-		q[j].ink = 0.24 + 0.76*wave
+		q[j].ink = lerp(dim, lit, wave)
 	}
 }
 
@@ -142,7 +144,7 @@ func poseThinking(t float64, q *squares) {
 	*q = squares{}
 	for i := range 3 {
 		wave := pulse(math.Mod(t+1-0.09*float64(i), 1), 0, 0.3, 0.3, 0.64)
-		q[i] = square{x: 2 + float64(i)*5, y: 7 - 1.4*wave, side: 3, ink: 0.31 + 0.69*wave}
+		q[i] = square{x: 2 + float64(i)*5, y: 7 - 1.4*wave, side: 3, ink: 0.42 + 0.52*wave}
 	}
 	q[1].blue = 1
 }
@@ -158,7 +160,7 @@ func poseRead(t float64, q *squares) {
 		}
 		q[i].x += way * u
 		q[i].y += way * 1.64 * u
-		q[i].ink += u * (lit*0.63 - 0.31)
+		q[i].ink += u * (lit*0.5 - 0.22)
 		if i%2 == 0 {
 			q[i].blue = lit * u
 		}
@@ -186,16 +188,17 @@ func poseWrite(t float64, q *squares) {
 	for i, j := range [...]int{0, 2, 1, 3} {
 		sq, at := &q[j], 0.3+float64(i)*0.11
 		sq.x, sq.y = lerp(sq.x, 1.75+3.5*float64(i), across), lerp(sq.y, 7, level)
-		wet := pulse(t, at-0.075, at, at+0.045, at+0.13)
+		wet := pulse(t, at-0.14, at, at+0.03, at+0.17)
 		sq.glow(wet)
-		sq.ink = lerp(squareInk, 0.22+0.66*ease(t, at-0.08, at), u) + 0.11*wet
+		sq.ink = lerp(squareInk, 0.36+0.52*ease(t, at-0.14, at), u) + 0.11*wet
 	}
 }
 
-// poseBash makes a prompt of three squares, which nudges a blinking cursor.
+// poseBash makes a prompt of three squares, which nudges a cursor that
+// dims and comes back.
 func poseBash(t float64, q *squares) {
 	u := pulse(t, 0.02, 0.22, 0.74, 0.95)
-	step := pulse(t, 0.23, 0.34, 0.46, 0.61) + 0.72*pulse(t, 0.55, 0.66, 0.71, 0.82)
+	step := pulse(t, 0.21, 0.35, 0.44, 0.6) + 0.6*pulse(t, 0.54, 0.67, 0.7, 0.84)
 	q.size(3.5, u)
 	q[0].shift(4+step, 2.25, u)
 	q[1].shift(8.15+step, 7, u)
@@ -204,7 +207,7 @@ func poseBash(t float64, q *squares) {
 	for i := range 3 {
 		q[i].ink = squareInk + 0.25*u
 	}
-	q[3].glow(u * (1 - 0.82*pulse(t, 0.38, 0.46, 0.53, 0.62)))
+	q[3].glow(u * (1 - 0.55*pulse(t, 0.32, 0.47, 0.51, 0.67)))
 }
 
 // searchPath is the way the squares of a search take around the slot, as steps
@@ -214,14 +217,16 @@ var searchPath = [...][2]float64{
 	{-3.5, 0}, {-3.5, 3.5}, {0, 3.5}, {3.5, 3.5}, {0, 0},
 }
 
-// poseSearch draws the squares together and scans the slot with them.
+// poseSearch draws the squares together and scans the slot with them. They slow
+// down at each step of the way, but do not stop.
 func poseSearch(t float64, q *squares) {
 	const steps = len(searchPath) - 1
 	u := pulse(t, 0.02, 0.18, 0.81, 0.98)
 	q.size(2.85, u)
 	way := max(0, min((t-0.1)*12, float64(steps)))
 	k := min(int(way), steps-1)
-	from, to, part := searchPath[k], searchPath[k+1], ease(way-float64(k), 0, 1)
+	from, to, part := searchPath[k], searchPath[k+1], way-float64(k)
+	part = lerp(part, ease(part, 0, 1), 0.5)
 	x, y := lerp(from[0], to[0], part), lerp(from[1], to[1], part)
 	for i := range q {
 		q[i].shift(5.25+3.5*float64(i%2)+x, 5.25+3.5*float64(i/2)+y, u)
@@ -239,7 +244,7 @@ func poseFetch(t float64, q *squares) {
 			top, at = 6.5, at-0.08
 		}
 		q[i].shift(x, top+5.45*ease(t, at, at+0.21), u)
-		q[i].glow(u * pulse(t, at-0.08, at+0.07, at+0.15, at+0.27))
+		q[i].glow(u * pulse(t, at-0.08, at+0.08, at+0.12, at+0.28))
 	}
 }
 
@@ -249,7 +254,7 @@ func poseView(t float64, q *squares) {
 	q.size(3.5, u)
 	for i := range q {
 		q[i].shift(2+10*float64(i%2), 2+10*float64(i/2), u)
-		q[i].ink = squareInk + 0.3*pulse(t, 0.3, 0.42, 0.53, 0.7)
+		q[i].ink = squareInk + 0.22*pulse(t, 0.24, 0.4, 0.5, 0.72)
 	}
 	q[1].glow(u)
 }
@@ -262,14 +267,14 @@ func poseSkill(t float64, q *squares) {
 		out := pulse(t, 0.03, 0.21, at, at+0.16)
 		q[i].side -= 1.45 * out
 		q[i].shift(1.8+10.4*float64(i%2), 1.8+10.4*float64(i/2), out)
-		q[i].glow(pulse(t, at-0.05, at+0.09, at+0.15, at+0.28))
-		q[i].ink -= 0.33 * ring * out
+		q[i].glow(pulse(t, at-0.06, at+0.1, at+0.14, at+0.3))
+		q[i].ink -= 0.25 * ring * out
 	}
 }
 
 // poseRemember lifts one square out of the four, which light up as it returns.
 func poseRemember(t float64, q *squares) {
-	pop, kept := pulse(t, 0.1, 0.32, 0.5, 0.72), 0.24*pulse(t, 0.6, 0.71, 0.76, 0.94)
+	pop, kept := pulse(t, 0.1, 0.32, 0.5, 0.72), 0.2*pulse(t, 0.54, 0.7, 0.76, 0.94)
 	for i := range q {
 		q[i].ink += kept
 	}
