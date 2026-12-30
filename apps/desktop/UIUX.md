@@ -324,14 +324,17 @@ Inline popovers for the conversation header, models, efforts, send mode, folder 
 
 The conversation header follows the [selected menu design](prototype/explorations/menu-icons.html#chosen). See [Right-click menus](#menu-context-menus) for the comparison. The shortcut letters stay on one right edge.
 
+Every tooltip has the surface of a menu, option A of [the sheet](prototype/explorations/tooltips.html), chosen on 2026-12-31. A flat tint has no edge over a filled row, and a dark tooltip in Light is the only black block in the window. [The specification](specs/UIUX.md#desktop-spec-uiux-typography-theme-and) holds their place and words.
+
 The search of the models stands in a field at the top of their panel, option A of [the sheet](prototype/explorations/model-search.html), chosen on 2026-12-28 with no line under it. A field in the button would hide the model in use, and one that comes with the first letter would be hard to find.
 
 **Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu and TestThePickerTakesTheKeys passed with the race detector in three runs. TestHeaderForkAndSessionID and TestHeaderWhileRunningStillCopiesID passed offscreen on 2026-12-20. TestMenuIconColumn and TestMenuDangerColor passed offscreen on 2026-12-20, including disabled and re-enabled actions in both appearances.
 
-**Files** (3):
+**Files** (4):
 
 - [menu-icons.html](<prototype/explorations/menu-icons.html>) (exploration)
 - [model-search.html](<prototype/explorations/model-search.html>) (exploration)
+- [tooltips.html](<prototype/explorations/tooltips.html>) (exploration)
 - [popovers.html](<prototype/menus/popovers.html>) (prototype)
 
 **Delivered by** (1):

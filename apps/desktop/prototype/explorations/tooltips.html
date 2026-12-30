@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tooltips · Gotato Desktop</title>
+<link rel="stylesheet" href="../assets/proto.css">
+<style>
+  .sheet { --sheet: 1240px; }
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(370px, 1fr)); gap: 36px 28px; align-items: start; }
+  .options .caption { min-height: 38px; }
+  .stage { height: 300px; border: 1px solid var(--border); border-radius: var(--radius-block); background: var(--canvas); color: var(--text); position: relative; overflow: hidden; }
+  .side { position: absolute; inset: 0 auto 0 0; width: 150px; padding: 14px 8px; border-right: 1px solid var(--border); box-sizing: border-box; }
+  .item { padding: 6px 8px; border-radius: 7px; font-size: var(--size-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item small { display: block; color: var(--text-2); font-size: var(--size-caption); }
+  .item.on { background: var(--fill); }
+  .tip { position: absolute; max-width: 280px; padding: 5px 9px; border-radius: 7px; font-size: var(--size-caption); line-height: 1.4; box-sizing: border-box; }
+  .tip dl { display: grid; grid-template-columns: auto auto; gap: 0 14px; margin: 0; }
+  .tip dt { opacity: .62; }
+  .tip dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .look-a .tip { background: var(--raised); color: var(--text); box-shadow: var(--shadow-pop); }
+  .look-b .tip { background: light-dark(#ececee, #3a3a3d); color: var(--text); }
+  .look-c .tip { background: light-dark(#2b2b2d, #0b0b0c); color: #ededed; box-shadow: 0 0 0 .5px #ffffff29; }
+  .stage > .why { position: absolute; left: 232px; top: 262px; font-size: var(--size-caption); color: var(--text-2); }
+</style>
+</head>
+<body>
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../menus/popovers.html">Inline popovers</a>
+  <span class="name">Tooltips</span><span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+</nav>
+<main class="desk">
+  <div class="sheet">
+    <div class="options" id="options"></div>
+    <div class="caption">The place and the words are the same in all three: past the pane, a value in its own row, a sentence in one line.</div>
+  </div>
+</main>
+<script src="../assets/proto.js"></script>
+<script>
+const OPTIONS = [
+  ["look-a", "A", "The surface of a menu: raised, a hairline and a soft shadow · Selected"],
+  ["look-b", "B", "A flat tint of the ground, with no edge and no shadow"],
+  ["look-c", "C", "Dark in both appearances, as before"],
+];
+document.getElementById("options").innerHTML = OPTIONS.map(([look, letter, says]) => `
+  <section>
+    <div class="caption"><b>${letter}</b> ${says}</div>
+    <div class="stage ${look}">
+      <div class="side">
+        <div class="item">Session kept<small>09:00</small></div>
+        <div class="item on">Fix Enter while the input method composes a word<small>08:00</small></div>
+        <div class="item">Split the chat window<small>Nov 24, 2026</small></div>
+      </div>
+      <div class="tip" style="left:158px;top:62px;width:200px">Fix Enter while the input method composes a word</div>
+      <div class="tip" style="left:158px;top:138px"><dl><dt>Cache hit</dt><dd>5%</dd><dt>Cache write</dt><dd>93%</dd><dt>Not cached</dt><dd>2%</dd></dl></div>
+      <div class="tip" style="left:158px;top:226px;white-space:nowrap">Split by estimated size</div>
+      <span class="why">Estimated ⓘ</span>
+    </div>
+  </section>`).join("");
+</script>
+</body>
+</html>

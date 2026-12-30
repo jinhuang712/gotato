@@ -15,6 +15,8 @@ While the context is compacted, the conversation shows the divider that will sta
 
 Desktop skips MCP requests and hides the settings page when the Daemon has no MCP adapter. Turning off every server hides the workspace card and keeps the switches in Settings. Opening Overview and ordinary conversation updates no longer refresh the server list.
 
+Tooltips now look like the menus, in Light and in Dark. In the sidebar they open past its edge, and in the Overview's cards to the left of it, so they no longer cover the row above or a chart's title. Values stand in rows under the same names as the legend. Long explanations fit one line, and paths start with `~`. A name that shows whole no longer repeats itself in a tooltip.
+
 In Dark, conversation titles, previews, timestamps and composer hints have more contrast. Text sizes and zoom stay the same.
 
 In narrow windows, Search filters wrap and the workspace button fits the composer. Model names and switches stay together, with the context window, cost and compaction setting below when needed. Appearance keeps every choice in view. Long provider names leave room for connection errors and actions.
