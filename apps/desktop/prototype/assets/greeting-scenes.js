@@ -12,7 +12,7 @@ const SCENE_INK = { 1: 0.2, 2: 0.48, 3: 0.86, b: 1 };
 
 // A field collects the cells of one beat. A later cell covers an earlier one,
 // and "o" cuts a hole, as an eye does.
-function sceneField(half, stands) {
+function sceneField(half) {
   const cells = new Map();
   const put = (x, y, mark) => {
     if (Math.abs(x) > half || y < 0 || y >= SCENE_ROWS || mark === ".") return;
@@ -33,14 +33,7 @@ function sceneField(half, stands) {
       for (let y = SCENE_ROWS - heightOf(x); y < SCENE_ROWS; y++) put(x, y, mark);
     }
   };
-  // floor is the bare ground under a figure. A scene that stands on the composer
-  // has the composer's edge for it, and comes down by its row.
-  const field = { cells, half, put, sprite, line, hills, floored: false };
-  field.floor = (markOf = () => "1") => {
-    field.floored = true;
-    if (!stands) line(SCENE_GROUND, markOf);
-  };
-  return field;
+  return { cells, half, put, sprite, line, hills };
 }
 
 const mod = (a, n) => ((a % n) + n) % n;
@@ -55,7 +48,7 @@ const FISH = [
 ];
 
 function fish(f, t) {
-  f.floor();
+  f.line(SCENE_GROUND, () => "1");
   for (const root of [-9, 8, -23, 21, -37, 34, 46, -49]) {
     for (let y = 6; y < SCENE_GROUND; y++) f.put(root + (mod(y + Math.floor(t / 2), 4) < 2 ? 0 : 1), y, "2");
   }
@@ -87,7 +80,7 @@ function beach(f, t) {
 }
 
 function rain(f, t) {
-  f.floor((x) => (mod(x * 3 + t, 7) === 0 ? "2" : "1"));
+  f.line(SCENE_GROUND, (x) => (mod(x * 3 + t, 7) === 0 ? "2" : "1"));
   for (let i = 0; i < 6; i++) {
     const y = 5 + mod(t + i * 2, 6);
     if (y < SCENE_GROUND) f.put(-5 + i * 2, y, i % 3 === 1 ? "b" : "2");
@@ -111,7 +104,7 @@ function coffee(f, t) {
   for (let i = 0; i < 3; i++) {
     for (let y = 0; y < 4; y++) f.put(-4 + i * 3 + (mod(y + i + Math.floor(t / 2), 4) < 2 ? 0 : 1), y, y < 2 ? "1" : "2");
   }
-  f.floor();
+  f.line(SCENE_GROUND, () => "1");
   f.sprite(-6, 5, ["3333333333...", "3333333333333", "33333b3333..3", "3333333333333", ".33333333...."]);
 }
 
@@ -122,7 +115,7 @@ function potato(f, t) {
   const stage = age < 16 ? Math.floor(age / 4) : 3 + (Math.floor(age / 3) % 2);
   const leaves = SPROUT[stage];
   f.sprite([0, 0, -1, -2, -2][stage], 4 - leaves.length, leaves);
-  f.floor();
+  f.line(SCENE_GROUND, () => "1");
   f.sprite(-6, 4, ["...3333333...", ".33333333333.", "3333333333333", "3333333333333", "3333333333333", ".33333333333."]);
   const eye = age % 14 === 9 ? "2" : "o";
   f.put(-2, 6, eye);
@@ -151,7 +144,7 @@ const PINE = ["..1..", ".111.", "..1..", ".111.", "11111", "..1.."];
 function campfire(f, t) {
   for (let x = -10; Math.abs(x) <= f.half + 4; x -= 7) f.sprite(x, 4 + (mod(x, 2) ? 1 : 0), PINE);
   for (let x = 6; x <= f.half + 4; x += 7) f.sprite(x, 4 + (mod(x, 2) ? 1 : 0), PINE);
-  f.floor();
+  f.line(SCENE_GROUND, () => "1");
   f.sprite(-3, 3, at(FLAMES, t));
   f.sprite(-4, 9, ["333333333"]);
   const spark = mod(t, 9);
@@ -179,7 +172,7 @@ function snow(f, t) {
   for (let x = -f.half; x <= f.half; x += 2) f.put(x, mod(Math.floor(t / 2) + Math.floor(scatter(x) * 23), 11), "2");
   f.sprite(3 + (mod(Math.floor(t / 3), 2) ? 1 : 0), 0, ["1", "1"]);
   f.sprite(-6, 2, ["......3..33..", ".....333.33..", "....3333333..", "...333333333.", "..33333333333", "...222222222.", "...2bb222332.", "...2bb222332."]);
-  f.floor();
+  f.line(SCENE_GROUND, () => "1");
 }
 
 function balloon(f, t) {
@@ -209,43 +202,31 @@ const SCENES = [
 
 // How each option shows a scene: how many columns to each side, how strong an
 // empty cell is, over how many columns the edges fade, and whether the scene
-// stands on the composer.
+// lies on the composer, with the line over it.
 const SCENE_LOOKS = {
-  A: { half: SCENE_HALF, empty: 0, fade: 0, stands: true },
+  A: { half: SCENE_HALF, empty: 0, fade: 0 },
   B: { half: SCENE_HALF, empty: 0.055, fade: 0 },
-  C: { half: 54, empty: 0, fade: 34 },
+  C: { half: 54, empty: 0, fade: 34, stands: true },
 };
 
-function sceneAt(scene, look, beat) {
-  const f = sceneField(look.half, look.stands);
+function sceneCells(scene, half, beat) {
+  const f = sceneField(half);
   scene.draw(f, beat);
-  return f;
+  return f.cells;
 }
 
 const ease01 = (x) => x * x * (3 - 2 * x);
 
-// blend is the cells between two beats, moved down by some rows: each cell
-// fades to what it is next.
-function blend(was, now, u, down) {
+// blend is the cells between two beats: each cell fades to what it is next.
+function blend(was, now, u) {
   const out = [];
   for (const key of new Set([...was.keys(), ...now.keys()])) {
     const a = was.get(key), b = now.get(key), c = b || a;
     const ink = (a ? a.ink : 0) * (1 - u) + (b ? b.ink : 0) * u;
     const blue = (a || c).blue * (1 - u) + (b || c).blue * u;
-    out.push({ x: c.x, y: c.y + down, ink, blue });
+    out.push({ x: c.x, y: c.y, ink, blue });
   }
   return out;
-}
-
-// frameOf is the cells of a scene ms after it began, each on its way from the
-// last beat to this one.
-function frameOf(scene, look, ms, still) {
-  const beat = still ? scene.still : Math.floor(ms / SCENE_BEAT_MS);
-  const u = still ? 1 : ease01(Math.min(1, (ms / SCENE_BEAT_MS - beat) / 0.6));
-  const now = sceneAt(scene, look, beat);
-  const down = look.stands && now.floored ? 1 : 0;
-  const was = sceneAt(scene, look, Math.max(0, beat - 1));
-  return blend(was.cells, now.cells, u, down);
 }
 
 // paintScene draws a scene into a canvas of the look's shape, ms after it began.
@@ -266,7 +247,9 @@ function paintScene(canvas, scene, look, ms, still) {
   if (empty) {
     for (let y = 0; y < SCENE_ROWS; y++) for (let x = -half; x <= half; x++) cell(x, y, empty, style.color);
   }
-  for (const c of frameOf(scene, SCENE_LOOKS[look], ms, still)) {
+  const beat = still ? scene.still : Math.floor(ms / SCENE_BEAT_MS);
+  const u = still ? 1 : ease01(Math.min(1, (ms / SCENE_BEAT_MS - beat) / 0.6));
+  for (const c of blend(sceneCells(scene, half, Math.max(0, beat - 1)), sceneCells(scene, half, beat), u)) {
     if (c.blue < 1) cell(c.x, c.y, c.ink * (1 - c.blue), style.color);
     if (c.blue > 0) cell(c.x, c.y, c.ink * c.blue, "#00add8");
   }

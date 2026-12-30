@@ -60,7 +60,7 @@
       const ROTATE_MS = 7000;
       const asked = new URLSearchParams(location.search);
       const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-      const titles = { A: "Standing on the composer, under the line", B: "On a faint grid", C: "A horizon as wide as the composer" };
+      const titles = { A: "Figure alone", B: "On a faint grid", C: "A horizon on the composer, under the line" };
       let shown = Math.max(0, SCENES.findIndex((s) => s.name === asked.get("scene"))), since = 0;
 
       // A canvas holds 4 pixels for each point of a 6 point cell.
