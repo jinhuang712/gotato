@@ -269,8 +269,8 @@ func TestTheAgentsChangeOfTheRules(t *testing.T) {
 
 	r.typeRules("Typed, not saved.")
 	r.daemon.spaces.setTaxRules("The Agent wrote that.")
-	r.app.spaces.list.reload()
 	reads := r.daemon.spaces.readCount()
+	r.app.spaces.list.reload()
 	r.pump("the list is read", func() bool { return r.daemon.spaces.readCount() > reads })
 	settle(r.tt)
 	r.wantRules("with unsaved text", "Typed, not saved.")
