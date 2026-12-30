@@ -62,11 +62,9 @@ func TestBashCancelReturnsOutputBeforeTheKill(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	pidFile := filepath.Join(ws, "shell.pid")
-	go func() {
-		childPID(t, pidFile)
-		cancel()
-	}()
-	r, err := callWith(t, s, toolCall{ctx: ctx, id: contract.ToolBash, args: contract.BashArgs{Command: "trap '' TERM; echo printed; echo $$ > shell.pid; while :; do sleep 0.1; done"}})
+	// What the shell wrote is still on its way until the call has it to show.
+	heard := func(string) { cancel() }
+	r, err := callWith(t, s, toolCall{ctx: ctx, id: contract.ToolBash, progress: heard, args: contract.BashArgs{Command: "trap '' TERM; echo $$ > shell.pid; echo printed; while :; do sleep 0.1; done"}})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want canceled", err)
 	}

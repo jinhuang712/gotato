@@ -303,7 +303,9 @@ func TestResumeReachesAPeerThatWokeBeforeRootLifted(t *testing.T) {
 	main := p.create(t.TempDir()).ID
 	helperID = p.helper(main, contract.SpawnModeNotify, "hello")
 	p.done(helperID, 1)
-	testkit.Eventually(t, "the report", func() bool { return !p.h.isAdmitted(main) && p.session(main).Helpers == 0 })
+	// The report starts a Run of its own, and a root that runs here is resumed another way.
+	p.done(main, 1)
+	testkit.Eventually(t, "the report", func() bool { return p.session(main).Helpers == 0 })
 	peers[0].at(main)
 	peers[0].pauses(main)
 	p.h.look(t.Context())
