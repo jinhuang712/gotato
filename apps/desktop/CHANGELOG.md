@@ -42,7 +42,7 @@ The [Desktop guide](README.md) now explains how to open a conversation from the 
 
 The current tool line now shows four moving squares in place of its icon. Each built-in action has its own motion. When the call ends, its icon returns. Three dots move beside Thinking. Working shows a quiet four-square pattern when no active line is visible. Reduce Motion keeps the ordinary icons and text.
 
-Open a file or website from its name in a message or reply. Local pictures can appear under the reply that describes them. Right-click a file in a reply to add it to your draft. Preview pasted images, read Markdown or switch to source, and open code at a line. HTML opens as source until you choose Open in browser. Escape returns to where you were reading or typing.
+Open a file or website from its name in a message or reply. Pictures below a reply line up in pairs, even when one is taller or slower to load. In a narrow window they stack in reading order. Pictures in a Markdown table open below it, including when the last row ends in a vertical bar. Point at a picture or Tab to it to see which one will open. Right-click a file in a reply to add it to your draft. Preview pasted images, read Markdown or switch to source, and open code at a line. HTML opens as source until you choose Open in browser. Escape returns to where you were reading or typing.
 
 Each question stays close to its answer. More space before the next question makes it easier to see where a new exchange starts, even while the time and Copy button are visible.
 

@@ -1,10 +1,18 @@
 package window
 
 import (
+	"fmt"
+	"image"
+	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -53,17 +61,227 @@ func TestThePlaceOfAPicture(t *testing.T) {
 	}
 }
 
+// An image in the cache need not be on screen. Press both pictures and
+// check the links in the text before and after them.
 func TestPicturesInListsAndTables(t *testing.T) {
+	const table = "| Before | After |\n|---|---|\n| ![Old](before.png) | ![New](after.png)"
 	for _, text := range []string{
 		"- Before: ![Old](before.png)\n- After: ![New](after.png)",
-		"| Before | After |\n|---|---|\n| ![Old](before.png) | ![New](after.png) |",
+		table + " |",
+		table + " |  \n\nSee [notes](notes.md).",
+		table + "\n\nSee [notes](notes.md).",
+		"> " + strings.ReplaceAll(table, "\n", "\n> ") + " |",
+		"- " + strings.ReplaceAll(table, "\n", "\n  ") + " |",
 	} {
-		k := newReferenceTalk(t, referenceFolder(t, "before.png", "after.png"))
+		k := newReferenceTalk(t, referenceFolder(t, "before.png", "after.png", "notes.md"))
 		k.asks("Show both")
 		k.answers(text)
+		k.untilPictured()
+		if !k.isLink("Old") || !k.isLink("New") || (strings.Contains(text, "notes") && !k.isLink("notes")) {
+			t.Fatalf("missing a link in %q: %q", text, k.tt.Texts())
+		}
+		for _, file := range []string{"before.png", "after.png"} {
+			k.tt.ClickAt(middle(k.pictured(file)))
+			k.wantPreviewed("below the block", file+":0")
+		}
+	}
+}
+
+// A pipe can start another row. Wait for the table to end before showing
+// its pictures, so each new row doesn't hide them again.
+func TestPicturesWaitForTheTable(t *testing.T) {
+	k := newReferenceTalk(t, referenceFolder(t, "chart.png"))
+	k.asks("Show the results")
+	k.says("| A | B |\n|---|---|\n| ![Old](chart.png) | 1 |\n|", 0)
+	if _, ok := k.tt.AccessByRole(ui.RoleButton, "chart.png"); ok {
+		t.Fatal("the picture appeared while the next row was still arriving")
+	}
+	k.feed(core.TextDelta{Header: k.head(), MessageID: "text-1", Text: " New | 2 |\n\nDone."})
+	k.rest()
+	k.pictured("chart.png")
+}
+
+// newPictureTalk is a talk in a folder that holds a picture of each size.
+func newPictureTalk(t *testing.T, sizes map[string]image.Point) *referenceTalk {
+	t.Helper()
+	dir := referenceFolder(t)
+	for name, size := range sizes {
+		if err := os.WriteFile(filepath.Join(dir, name), pngOf(t, size.X, size.Y, teal), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	k := newReferenceTalk(t, dir)
+	k.asks("Show them")
+	return k
+}
+
+// pictured is where the picture name of a reply shows.
+func (k *referenceTalk) pictured(name string) ui.Rect {
+	k.t.Helper()
+	info, ok := k.tt.AccessByRole(ui.RoleButton, name)
+	if !ok {
+		k.t.Fatalf("no picture %q in %q", name, k.tt.Texts())
+	}
+	return info.Bounds
+}
+
+// untilPictured waits until the pictures of a reply are made, or could not be.
+func (k *referenceTalk) untilPictured() {
+	k.t.Helper()
+	k.until("the pictures are made", func() bool {
+		for _, made := range k.app.thumbs.made {
+			if made.source.Peek() == nil && !made.failed.Peek() {
+				return false
+			}
+		}
+		return true
+	})
+	k.rest()
+}
+
+// Small and tall pictures keep to two columns as large ones do, while they load
+// and after, and to one in a narrow window.
+func TestPicturesKeepTheirColumns(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"tiny.png": {X: 80, Y: 40}, "tall.png": {X: 300, Y: 900}, "wide.png": {X: 900, Y: 300}, "icon.png": {X: 32, Y: 32}})
+	for range thumbsAtOnce {
+		k.app.thumbs.slots <- struct{}{}
+	}
+	k.says("![](tiny.png) ![](tall.png) ![](wide.png) ![](icon.png)", 0)
+	inColumns := func(when string) (left, right float32) {
+		t.Helper()
+		tiny, tall, wide, small := k.pictured("tiny.png"), k.pictured("tall.png"), k.pictured("wide.png"), k.pictured("icon.png")
+		if tiny.Y != tall.Y || wide.Y != small.Y || wide.Y < tall.Y+tall.H || tiny.X != wide.X || tall.X != small.X || tall.X < wide.X+wide.W {
+			t.Errorf("%s the pictures are at %v, %v, %v and %v", when, tiny, tall, wide, small)
+		}
+		return tiny.X, tall.X
+	}
+	left, right := inColumns("while they load")
+	for range thumbsAtOnce {
+		<-k.app.thumbs.slots
+	}
+	k.untilPictured()
+	if l, r := inColumns("once made"); l != left || r != right {
+		t.Errorf("the columns move from %v and %v to %v and %v", left, right, l, r)
+	}
+	if tiny := k.pictured("tiny.png"); math.Round(float64(tiny.W)) != 80 || math.Round(float64(tiny.H)) != 40 {
+		t.Errorf("a tiny picture shows at %v by %v", tiny.W, tiny.H)
+	}
+	k.tt.Resize(440, rigHeight)
+	k.rest()
+	var above ui.Rect
+	for i, name := range []string{"tiny.png", "tall.png", "wide.png", "icon.png"} {
+		at := k.pictured(name)
+		if i > 0 && (at.X != above.X || at.Y < above.Y+above.H) {
+			t.Errorf("in a narrow window %s is at %v under %v", name, at, above)
+		}
+		above = at
+	}
+}
+
+// A picture that cannot be made leaves the one beside it in its column.
+func TestAPictureThatFailsKeepsItsColumn(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"good.png": {X: 80, Y: 40}, "more.png": {X: 80, Y: 40}})
+	if err := os.WriteFile(filepath.Join(k.dir, "bad.png"), []byte("no picture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k.says("![](bad.png) ![](good.png) ![](more.png)", 0)
+	k.untilPictured()
+	good, more, reload := k.pictured("good.png"), k.pictured("more.png"), k.pictured("Reload")
+	if good.X != more.X+pictureRoom(columnWidth, 2)+gapLoose || reload.X+reload.W > good.X || more.Y < reload.Y+reload.H {
+		t.Errorf("the pictures are at %v and %v, and Reload at %v", good, more, reload)
+	}
+}
+
+// The words of a picture stay in its column, and nearer to it than to the next.
+func TestTheWordsOfAPictureStayWithIt(t *testing.T) {
+	words := func(of string) string { return strings.TrimSpace(strings.Repeat(of+" words ", 20)) }
+	k := newPictureTalk(t, map[string]image.Point{"a.png": {X: 80, Y: 40}, "b.png": {X: 900, Y: 600}, "c.png": {X: 80, Y: 40}})
+	k.says(fmt.Sprintf("![%s](a.png) ![%s](b.png) ![](c.png)", words("first"), words("second")), 0)
+	k.untilPictured()
+	first, ok := k.tt.Find(words("first"))
+	second, found := k.tt.Find(words("second"))
+	if !ok || !found {
+		t.Fatalf("the words do not show: %q", k.tt.Texts())
+	}
+	a, b, c := k.pictured("a.png"), k.pictured("b.png"), k.pictured("c.png")
+	if second := a.X + pictureRoom(columnWidth, 2) + gapLoose; b.X != second || b.Y != a.Y {
+		t.Errorf("the second picture is at %v beside %v, want it at %v", b, a, second)
+	}
+	if first.X != a.X || first.X+first.W > b.X-2*gapLoose || second.X != b.X {
+		t.Errorf("the words are at %v and %v, the pictures at %v and %v", first, second, a, b)
+	}
+	if own, next := second.Y-(b.Y+b.H), c.Y-(second.Y+second.H); next < 2*own {
+		t.Errorf("the words are %v under their picture and %v over the next", own, next)
+	}
+}
+
+// The pointer and the keyboard each mark the picture itself, which stays in place.
+func TestAPictureUnderThePointerAndTheKeyboard(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"a.png": {X: 80, Y: 40}, "b.png": {X: 80, Y: 40}})
+	k.says("![](a.png) ![](b.png)", 0)
+	k.untilPictured()
+	at := k.pictured("a.png")
+	// over is a strip above the picture, and beside one of the empty room of its column.
+	over, beside := ui.Rect{X: at.X + at.W/2, Y: at.Y - 3, W: 1, H: 3}, ui.Rect{X: at.X + at.W + 8, Y: at.Y, W: 80, H: at.H}
+	k.tt.MoveTo(ui.Point{X: 1, Y: 1})
+	k.tt.Frame()
+	rest := k.tt.Image()
+	k.tt.MoveTo(middle(at))
+	k.tt.Frame()
+	if hovered := k.tt.Image(); repainted(rest, hovered, over) == 0 || repainted(rest, hovered, beside) != 0 || k.pictured("a.png") != at {
+		t.Errorf("the pointer does not mark the picture alone, at %v", k.pictured("a.png"))
+	}
+	k.tt.ClickAt(middle(beside))
+	k.wantPreviewed("beside a picture")
+
+	k.tt.MoveTo(ui.Point{X: 1, Y: 1})
+	focused := func() bool {
+		info, _ := k.tt.AccessByRole(ui.RoleButton, "a.png")
+		return info.Focused
+	}
+	for range 60 {
+		if focused() {
+			break
+		}
+		k.tt.Key(0, ui.KeyTab)
+	}
+	k.tt.Frame()
+	// The tooltip is over the picture, so the ring is read under it.
+	ring := k.tt.Image().RGBAAt(int(over.X), int(at.Y+at.H)+2)
+	if want := darkTheme.Resolve(referenceInk); !focused() || ring.R != want.R || ring.G != want.G || ring.B != want.B {
+		t.Errorf("the ring is %v, want %v", ring, want)
+	}
+	k.tt.Key(0, ui.KeyEnter)
+	k.wantPreviewed("on Enter", "a.png:0")
+}
+
+// Two files of one name show the folder that tells them apart, as soon as the
+// second comes, and no more of their path. Copy path gives all of it.
+func TestPicturesOfOneNameShowTheirFolders(t *testing.T) {
+	k := newReferenceTalk(t, referenceFolder(t, "old/screen.png", "new/screen.png"))
+	k.asks("Show both")
+	piece := func(text string) {
+		k.feed(core.TextDelta{Header: k.head(), MessageID: "shots", Text: text})
 		k.rest()
-		if len(k.app.thumbs.made) != 2 {
-			t.Fatalf("pictures of %q: %d, words %q", text, len(k.app.thumbs.made), k.tt.Texts())
+	}
+	piece("![](old/screen.png)\n\nAnd now:")
+	k.pictured("screen.png")
+	piece("\n\n![](new/screen.png)\n\nBoth")
+	k.untilPictured()
+	for _, name := range []string{"old/screen.png", "new/screen.png"} {
+		at, path := middle(k.pictured(name)), filepath.Join(k.dir, name)
+		k.tt.MoveTo(at)
+		k.tt.Advance(time.Second)
+		k.tt.Frame()
+		if !k.tt.HasExactText(name) || k.tt.HasExactText(path) {
+			t.Errorf("the tooltip of %s is not its name: %q", name, k.tt.Texts())
+		}
+		k.tt.RightClickAt(at)
+		if err := k.tt.ChooseMenuItem("Copy path"); err != nil {
+			t.Fatal(err)
+		}
+		if got := k.tt.Clipboard(); got != path {
+			t.Errorf("Copy path gave %q, want %q", got, path)
 		}
 	}
 }

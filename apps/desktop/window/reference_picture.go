@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,7 +24,18 @@ const (
 	pictureBytes = 64 << 20
 	// pictureWidth and pictureHeight stand for the size of one that says none.
 	pictureWidth, pictureHeight = 480, 360
+	// pictureApart is the room between two rows of pictures: enough more than over
+	// the words of a picture that they read as its own.
+	pictureApart = 2 * gapLoose
+	// pictureHalo is how far the mark of the pointer reaches around a picture, and
+	// alphaHalo how strong it is beside the ring of the keyboard.
+	pictureHalo = 2
+	alphaHalo   = 0.35
 )
+
+// pictureOver marks the picture under the pointer around its edge, so that nothing
+// moves and its colors stay as they are.
+var pictureOver = s.Hover(s.Shadow(s.BoxShadow{Spread: pictureHalo, Color: referenceInk.Alpha(alphaHalo)}))
 
 // shows reports whether a reply shows the picture at path without being asked.
 func (k known) shows(path string) bool {
@@ -77,40 +89,54 @@ func (r *replyReferences) pictures(doc *parser.Document, i int) bool {
 		}
 		shots = append(shots, reference{file: r.known.handedAt(path), words: parser.PlainText(in[k+1 : in[k].Next])})
 	}
-	row := ui.Row()
-	room := row.Size()
-	row.Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Start), s.Gap(gapLoose)).Children(func() {
+	grid := ui.Box()
+	size := grid.Size()
+	row := func() float32 { return cmp.Or(size.Get().Width, columnWidth) }
+	columns := func() s.TrackList { return s.Repeat(pictureColumns(row(), len(shots)), s.Fr(1)) }
+	room := func() float32 { return pictureRoom(row(), len(shots)) }
+	grid.Style(s.Width(s.Fill), s.Columns(columns), s.Align(s.Start), s.GapX(gapLoose), s.GapY(pictureApart)).Children(func() {
 		for _, shot := range shots {
-			r.picture(shot, func() float32 { return pictureRoom(room.Get().Width, len(shots)) })
+			r.picture(shot, room)
 		}
 	})
 	return true
 }
 
-// pictureRoom is the most a picture among count in a row is wide: half of the row,
-// or the whole of one that is too narrow for two.
-func pictureRoom(row float32, count int) float32 {
-	if row <= 0 {
-		row = columnWidth
+// pictureColumns is how many columns count pictures stand in: two, or one where the
+// row is too narrow for that.
+func pictureColumns(row float32, count int) int {
+	if count > 1 && (row-gapLoose)/2 >= pictureNarrow {
+		return 2
 	}
-	if half := (row - gapLoose) / 2; count > 1 && half >= pictureNarrow {
-		return half
+	return 1
+}
+
+// pictureRoom is the most a picture among count in a row is wide: its column.
+func pictureRoom(row float32, count int) float32 {
+	if pictureColumns(row, count) > 1 {
+		return (row - gapLoose) / 2
 	}
 	return row
 }
 
 // picture builds one picture of a reply in its own shape, no wider than room, with
-// its words under it. A press shows the file.
+// its words under it, at the left of its column. A press shows the file.
 func (r *replyReferences) picture(shot reference, room func() float32) {
 	picture := r.h.thumbs.picture(shot.file)
 	thumb := picture.source
 	width, height := float32(pictureWidth), float32(pictureHeight)
 	size := func() (float32, float32) { return pictureFit(room(), width, height, thumb.Get()) }
-	name := shot.name(0)
-	ui.Column().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
+	wide := func() float32 { w, _ := size(); return w }
+	// A file of the same name may come later in the reply, which tells the two apart
+	// by their folders.
+	name := ui.NewMemo(func() string {
+		r.cv.state()
+		return shot.distinctName(r.scan.refs)
+	})
+	ui.Column().Style(s.Align(s.Start), s.Gap(gapTight)).Children(func() {
 		ui.Show(func() bool { return picture.failed.Get() && thumb.Get() == nil }, func() {
-			ui.Column().Style(s.Width(room), s.Height(reloadHeight), s.Justify(s.Center), s.Align(s.Center), s.Background(colors.fill), s.Radius(radiusShot)).Children(func() {
-				label(name).Style(s.MaxWidth(s.Fill), s.SingleLine(true)).TruncateMiddle()
+			ui.Column().Style(s.Width(wide), s.Height(reloadHeight), s.Justify(s.Center), s.Align(s.Center), s.Background(colors.fill), s.Radius(radiusShot)).Children(func() {
+				labelOf(name.Get).Style(s.MaxWidth(s.Fill), s.SingleLine(true)).TruncateMiddle()
 				textButton("reload-"+shot.file.key, "Reload", nil, nil).OnClick(func() {
 					if r.known.shows(shot.file.Path) {
 						r.h.thumbs.load(shot.file, picture)
@@ -120,9 +146,10 @@ func (r *replyReferences) picture(shot reference, room func() float32) {
 				})
 			})
 		}, func() {
-			ui.ButtonBase().Label(name).Tooltip(shot.place()).
-				Style(s.Overflow(s.Clip), s.Radius(radiusShot), s.Background(colors.fill),
-					s.Width(func() float32 { w, _ := size(); return w }), s.Height(func() float32 { _, h := size(); return h })).
+			ui.ButtonBase().Label(name).Tooltip(name).
+				Style(s.Overflow(s.Clip), s.Radius(radiusShot), s.Background(colors.fill), pictureOver,
+					s.Width(wide), s.Height(func() float32 { _, h := size(); return h })).
+				FocusRingColor(referenceInk).
 				OnClick(func() { r.h.preview(shot.file, 0) }).
 				ContextMenu(func(m *ui.Menu) { r.h.referenceMenu(r.c, m, shot, timeline.ItemReply) }).
 				Children(func() {
@@ -132,7 +159,7 @@ func (r *replyReferences) picture(shot reference, room func() float32) {
 				})
 		})
 		if strings.TrimSpace(shot.words) != "" {
-			ui.Text(shot.words).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.MaxWidth(room))
+			ui.Text(shot.words).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.MaxWidth(room), s.Margin(0, gapLoose, 0, 0))
 		}
 	})
 }

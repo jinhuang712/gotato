@@ -59,15 +59,22 @@ func (sc *scan) placePictures(doc *parser.Document, i int, in []parser.Inline, r
 	for top.Parent != 0 {
 		top = doc.Block(top.Parent)
 	}
+	end := top.End
+	if doc.Block(top.Next-1).Kind == parser.TableCell {
+		// The parser stops at the last cell, before the closing pipe,
+		// even when the table ends a list or a quote.
+		rest, _, _ := strings.Cut(sc.src[end:], "\n")
+		end += len(rest)
+	}
 	loads := func(r reference) bool { return r.picture && r.url == "" && sc.shows(r.file.Path) }
 	alone := block.Parent == 0 && onlyPictures(in) && !slices.ContainsFunc(refs, func(r reference) bool { return !loads(r) })
-	whole := !sc.live || strings.TrimSpace(sc.src[top.End:]) != ""
+	whole := !sc.live || top.Next < doc.Len()
 	for j, r := range refs {
 		switch {
 		case alone:
-			refs[j].alone = top.End
+			refs[j].alone = end
 		case whole && loads(r):
-			refs[j].under = top.End
+			refs[j].under = end
 		}
 	}
 }
