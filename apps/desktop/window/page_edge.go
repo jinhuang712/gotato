@@ -1,0 +1,242 @@
+package window
+
+import (
+	"math"
+	"slices"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// The sizes of the left edge of an expanded page, in points.
+const (
+	// edgeGap is the ground between the conversation and the page, which holds the
+	// handle, and edgeReach how wide the handle takes the pointer.
+	edgeGap   = 10
+	edgeReach = 15
+	// edgePill is the width of the ground of the handle and edgePillTall its height.
+	edgePill     = 6
+	edgePillTall = 32
+	// edgeDots is how many dots it has, edgeDot the size of one and edgeDotGap the
+	// room between two of them.
+	edgeDots   = 3
+	edgeDot    = 3
+	edgeDotGap = 4
+	// pageRead is the width a page keeps beside the conversation while the
+	// conversation can give way, and pageLeast the narrowest it gets.
+	pageRead  = 466
+	pageLeast = overviewWidth
+)
+
+// The ink of the dots at rest, under the pointer and while they are held.
+const (
+	edgeInk     = 0.34
+	edgeInkOver = 0.62
+	edgeInkHeld = 0.9
+)
+
+// edgeName is what assistive technology calls the handle.
+const edgeName = "Conversation beside the page"
+
+// edgeShares are the shares of the frame the conversation takes beside a page,
+// and edgeUsual the one a double click opens, counted from 1.
+var edgeShares = []float32{1.0 / 3, 5.0 / 12, 1.0 / 2}
+
+const edgeUsual = 2
+
+// pageEdge is the left edge of an expanded page. The page covers the conversation
+// and the Overview, and the person drags the edge to see the conversation beside
+// it.
+type pageEdge struct {
+	panes *panes
+	// shown is how much of the conversation shows, 0 under a page that covers it.
+	shown *ui.Animated
+	// stop is where the edge rests: 0 at the start, then one of edgeShares.
+	stop *ui.Signal[int]
+	// held says the person holds the handle, and over that the pointer is on it.
+	held, over *ui.Signal[bool]
+	// frame is what the conversation and the page share.
+	frame ui.Element
+}
+
+func newPageEdge(panes *panes) pageEdge {
+	return pageEdge{panes: panes, stop: ui.NewSignal(0), held: ui.NewSignal(false), over: ui.NewSignal(false)}
+}
+
+// view builds the frame: the conversation, and an expanded page over it or beside
+// it.
+func (e *pageEdge) view(conversation, page func()) {
+	e.shown = ui.NewAnimated(0, foldMotion)
+	paged := e.panes.on(paneInspection)
+	e.frame = ui.Row().Key("frame").Style(s.Grow(1), s.MinWidth(0), s.Align(s.Stretch))
+	e.frame.Children(func() {
+		// A conversation that is coming in or going keeps the width it can be read
+		// at, and is cut off, so that its lines do not break anew all the way.
+		ui.Row().Key("beside").Hidden(func() bool { return paged() && e.shown.Get() == 0 }).
+			Style(s.Align(s.Stretch), s.Overflow(s.Clip), s.Dynamic(func() s.Attr {
+				if !paged() {
+					return s.Of(s.Grow(1), s.MinWidth(0))
+				}
+				return s.Of(s.Width(e.shown.Get()), s.NoShrink(true))
+			})).Children(func() {
+			ui.Column().Key("conversation").Style(s.Grow(1), s.Background(colors.canvas), s.Dynamic(func() s.Attr {
+				if !paged() {
+					return s.MinWidth(0)
+				}
+				return s.Of(s.MinWidth(e.least(e.frame.Size().Get().Width)), s.NoShrink(true))
+			})).Children(conversation)
+		})
+		page()
+	})
+	e.follow()
+}
+
+// follow keeps the edge where it rests as the frame changes, and puts it back as
+// the page goes.
+func (e *pageEdge) follow() {
+	size := e.frame.Size()
+	ui.Watch(size.Get, func(now, was ui.Size) {
+		if now.Width != was.Width && !e.held.Peek() {
+			e.shown.Jump(e.stops(now.Width)[e.stop.Peek()])
+		}
+	})
+	ui.Watch(e.panes.on(paneInspection), func(paged, _ bool) {
+		if !paged {
+			e.held.Set(false)
+			e.stop.Set(0)
+			e.shown.Jump(0)
+		}
+	})
+}
+
+// room is how wide the frame is.
+func (e *pageEdge) room() float32 { return e.frame.LayoutBounds().W }
+
+// beyond is what a frame leaves the conversation beside a page of the width.
+func beyond(frame, page float32) float32 { return frame - page - edgeGap - inspectionInset }
+
+// least is the narrowest the conversation gets beside a page in a frame of the
+// width: what it gets between both side panes, or less in the smallest window.
+func (e *pageEdge) least(frame float32) float32 {
+	return min(max(beyond(frame, pageRead), roomStop), roomLeast)
+}
+
+// stops are the widths of the conversation the edge rests at in a frame of the
+// width, with 0 first.
+func (e *pageEdge) stops(frame float32) []float32 {
+	least := e.least(frame)
+	most := max(least, beyond(frame, pageRead))
+	stops := []float32{0}
+	for _, share := range edgeShares {
+		stops = append(stops, float32(math.Round(float64(min(max(frame*share, least), most)))))
+	}
+	return stops
+}
+
+// beside reports whether the conversation can be used beside a page. A binding
+// that calls it follows the edge.
+func (e *pageEdge) beside() bool { return e.panes.shown() == paneInspection && e.stop.Get() > 0 }
+
+// rest sends the edge to one of its stops.
+func (e *pageEdge) rest(stop int) {
+	stops := e.stops(e.room())
+	stop = min(max(stop, 0), len(stops)-1)
+	e.stop.Set(stop)
+	e.shown.Set(stops[stop])
+}
+
+// restNear sends the edge to the stop nearest to where it stands.
+func (e *pageEdge) restNear() {
+	at, best := e.shown.Peek(), 0
+	stops := e.stops(e.room())
+	for i, stop := range stops {
+		if math.Abs(float64(stop-at)) < math.Abs(float64(stops[best]-at)) {
+			best = i
+		}
+	}
+	e.rest(best)
+}
+
+// toggle shows the conversation at its usual width, or covers it again.
+func (e *pageEdge) toggle() {
+	if e.stop.Peek() > 0 {
+		e.rest(0)
+		return
+	}
+	e.rest(edgeUsual)
+}
+
+// handle builds what the person drags: three dots in the gap before the page.
+func (e *pageEdge) handle() {
+	ink := func() float32 {
+		switch {
+		case e.held.Get():
+			return edgeInkHeld
+		case e.over.Get():
+			return edgeInkOver
+		}
+		return edgeInk
+	}
+	ui.Column().Key("page-edge").Focusable().FocusRing(false).Role(ui.RoleSplitter).Label(edgeName).Tooltip("Drag to see the conversation").
+		Range(0, 1, func() float64 { return float64(e.stop.Get()) / float64(len(edgeShares)) }).
+		Style(s.Position(s.Absolute), s.Left(0), s.Top(inspectionHeadTall), s.Bottom(0), s.Width(edgeReach), s.ZIndex(1), s.Padding(0, 0, inspectionHeadTall, (edgeGap-edgePill)/2),
+			s.Align(s.Start), s.Justify(s.Center), s.Cursor(s.CursorResizeEW)).
+		OnHover(e.over.Set).OnPointer(e.drag()).OnKey(e.key).OnFocus(e.over.Set).Children(func() {
+		ui.Column().Style(s.Width(edgePill), s.Height(edgePillTall), s.Radius(edgePill/2), s.Gap(edgeDotGap), s.Align(s.Center), s.Justify(s.Center),
+			s.Background(colors.fill.Alpha(0)), s.When(e.over, s.Background(colors.fill2)), s.When(e.held, s.Background(colors.line2)),
+			ui.Animate(&ui.Transition{Animation: fadeMotion, Colors: true})).Children(func() {
+			for range edgeDots {
+				ui.Box().Style(s.Width(edgeDot), s.Height(edgeDot), s.Radius(edgeDot/2.0), s.NoShrink(true), s.Background(colors.text),
+					s.Dynamic(func() s.Attr { return s.Opacity(ink()) }), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
+			}
+		})
+	})
+}
+
+// drag moves the edge with the pointer, and lets it go to the nearest stop.
+func (e *pageEdge) drag() func(ui.PointerEvent) {
+	var grab float32
+	return func(ev ui.PointerEvent) {
+		switch {
+		case ev.Kind == ui.PointerPress && ev.Button == 0 && ev.Clicks == 2:
+			e.toggle()
+		case ev.Kind == ui.PointerPress && ev.Button == 0:
+			grab = ev.Window.X - e.shown.Peek()
+			e.held.Set(true)
+		case ev.Kind != ui.PointerPress && e.held.Peek():
+			e.pulled(ev, grab)
+		}
+	}
+}
+
+// pulled moves the held edge to the pointer, which took it at grab, or lets it go.
+func (e *pageEdge) pulled(ev ui.PointerEvent, grab float32) {
+	if ev.Kind == ui.PointerMove {
+		e.shown.Jump(min(max(ev.Window.X-grab, 0), slices.Max(e.stops(e.room()))))
+		return
+	}
+	e.held.Set(false)
+	e.restNear()
+}
+
+// key moves the edge from stop to stop.
+func (e *pageEdge) key(k ui.KeyEvent) bool {
+	if k.Mods != 0 {
+		return false
+	}
+	switch k.Key {
+	case ui.KeyLeft:
+		e.rest(e.stop.Peek() - 1)
+	case ui.KeyRight:
+		e.rest(e.stop.Peek() + 1)
+	case ui.KeyHome:
+		e.rest(0)
+	case ui.KeyEnd:
+		e.rest(len(edgeShares))
+	case ui.KeyEnter, ui.KeySpace:
+		e.toggle()
+	default:
+		return false
+	}
+	return true
+}

@@ -31,12 +31,19 @@ func (a *App) View() {
 	a.side.clicks.follow(window)
 	window.Children(func() {
 		a.side.sidePane(bar)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(colors.canvas)).Children(func() {
+		a.prefs.keys[shortcutContext].bind(a.ToggleContext)
+		a.prefs.keys[shortcutSearch].bind(a.search.open)
+		a.shortcuts()
+		a.edge.view(func() {
 			a.header(bar)
-			a.prefs.keys[shortcutContext].bind(a.ToggleContext)
-			a.prefs.keys[shortcutSearch].bind(a.search.open)
 			a.body()
 			ui.DynamicOn(a.panes.now.Get, a.paneView)
+		}, func() {
+			ui.DynamicOn(a.panes.now.Get, func(now pane) {
+				if now.kind == paneInspection {
+					a.inspectionView(now.target)
+				}
+			})
 		})
 		ui.Show(a.room.overviewMounted, func() {
 			ui.DynamicOn(a.convs.currentID, func(string) { a.overview() })
@@ -55,13 +62,10 @@ func (a *App) View() {
 }
 
 // paneView builds the view that stands in the conversation's place, which Escape
-// leaves for the conversation.
+// leaves for the conversation. An expanded card stands over the conversation or
+// beside it, and is built apart.
 func (a *App) paneView(now pane) {
-	if now.kind == paneBody {
-		return
-	}
-	if now.kind == paneInspection {
-		a.inspectionView(now.target)
+	if now.kind == paneBody || now.kind == paneInspection {
 		return
 	}
 	a.bindEscape(a.panes.close)
@@ -85,9 +89,8 @@ func (a *App) windowWidth() float32 { return a.root.LayoutBounds().W }
 // while Settings or the Context view shows in its place, so that the
 // composer and the reader's place are as they were on the way back.
 func (a *App) body() {
-	a.shortcuts()
 	basis := ui.AnimateTo(a.startHeight, foldMotion)
-	ui.Column().Hidden(func() bool { return a.panes.shown() != paneBody }).Style(s.Grow(1), s.MinHeight(0)).
+	ui.Column().Hidden(func() bool { return a.panes.shown() != paneBody && a.panes.shown() != paneInspection }).Style(s.Grow(1), s.MinHeight(0)).
 		OnFileDrop(a.handing.handPaths).OnFileDragOver(a.handing.over.Set).Children(func() {
 		ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) })).Children(func() {
 			ui.DynamicOn(a.convs.currentID, func(id string) {
@@ -114,10 +117,14 @@ func (a *App) bindEscape(action func()) {
 	})
 }
 
+// talks reports whether the conversation is in reach: alone, or beside a page
+// whose edge was dragged. A binding that calls it follows both.
+func (a *App) talks() bool { return a.panes.shown() == paneBody || a.edge.beside() }
+
 // shortcuts takes a conversation key only while it has something to do,
 // so that it reaches what else would take it.
 func (a *App) shortcuts() {
-	ui.Show(func() bool { return a.panes.shown() == paneBody && a.convs.current() != nil }, func() {
+	ui.Show(func() bool { return a.talks() && a.convs.current() != nil }, func() {
 		a.prefs.keys[shortcutJumpToEnd].bind(a.jumpToEnd)
 		a.prefs.keys[shortcutFind].bind(a.find.show)
 	})

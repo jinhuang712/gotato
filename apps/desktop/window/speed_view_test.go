@@ -364,7 +364,7 @@ func TestSpeedCursorOverAThousandReplies(t *testing.T) {
 // and the page scrolls when the window is low.
 func TestSpeedFitsTheWindow(t *testing.T) {
 	r := recordRig(t)
-	for _, width := range []float32{480, 560, 700, 860, 1000, 1480} {
+	for _, width := range []float32{430, 480, 560, 700, 860, 1000, 1480} {
 		for _, height := range []float32{420, 900} {
 			r.tt.Resize(width, height)
 			settle(r.tt)

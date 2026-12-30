@@ -151,6 +151,9 @@ type App struct {
 	compose composerView
 	// panes is what shows under the header.
 	panes *panes
+	// edge is the edge of an expanded page, and how much of the conversation shows
+	// beside it.
+	edge pageEdge
 	// prefs are how the person likes the window to look, and the shortcuts,
 	// and popups opens the menus and the panels over it.
 	prefs  *preferences
@@ -247,6 +250,7 @@ func (a *App) initViews() {
 	a.spaces = newSpaceState(a)
 	a.search = newSearching(a)
 	a.panes = newPanes(a.convs)
+	a.edge = newPageEdge(a.panes)
 	a.models = newModelsView(a)
 	a.mcp = newMCPView(a)
 	a.sizes = newCompactSizes(a.daemon, a.now, a.prefs, a.convs, &a.picker)

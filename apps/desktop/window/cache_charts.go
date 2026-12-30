@@ -64,11 +64,11 @@ func (v *cacheView) chart(c trendChart) {
 // legend names the bands of the stack, each with its tokens while the cursor is
 // on a reply.
 func (v *cacheView) legend(l trendLayout) {
-	apart := float32(legendApart)
+	look := s.Of(s.Gap(legendApart), s.NoShrink(true))
 	if l.stacked {
-		apart = legendTight
+		look = s.Of(s.GapX(legendTight), s.GapY(0), s.Wrap(true), s.MinWidth(0))
 	}
-	ui.Row().Style(s.Gap(apart), s.NoShrink(true), s.Margin(0, 0, 0, gapTight)).Children(func() {
+	ui.Row().Style(look, s.Margin(0, 0, 0, gapTight)).Children(func() {
 		ui.DynamicOn(func() bool { return v.series.Get().writes }, func(bool) {
 			for _, kind := range v.series.Peek().kinds() {
 				ui.Row().Key(kind).Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {

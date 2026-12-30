@@ -1,0 +1,240 @@
+package window
+
+import (
+	"image"
+	"math"
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// edgeNear is how far from the place it was meant for an edge may stand.
+const edgeNear = 1
+
+// edgeAt is where a test takes the handle of the edge: its middle.
+func (r *cardRig) edgeAt() ui.Point {
+	r.t.Helper()
+	handle, ok := r.tt.AccessNamed(edgeName)
+	if !ok {
+		r.t.Fatalf("no edge to drag: %q", r.tt.Texts())
+	}
+	return ui.Point{X: handle.Bounds.X + handle.Bounds.W/2, Y: handle.Bounds.Y + handle.Bounds.H/2}
+}
+
+// pull drags the edge by dx and lets go.
+func (r *cardRig) pull(dx float32) {
+	r.t.Helper()
+	from := r.edgeAt()
+	r.tt.Drag(from, ui.Point{X: from.X + dx, Y: from.Y})
+	settle(r.tt)
+}
+
+// wantBeside checks how wide the conversation stands beside the page, and that it
+// can be read and written in only when it does.
+func (r *cardRig) wantBeside(when string, want float32) {
+	r.t.Helper()
+	if got := r.app.edge.shown.Peek(); math.Abs(float64(got-want)) > edgeNear {
+		r.t.Errorf("%s: %.0f points of the conversation show, want %.0f", when, got, want)
+	}
+	field, there := r.app.draft.field.Bounds(), false
+	for _, el := range r.tt.AccessAll() {
+		there = there || el.Bounds == field && field.W > 0
+	}
+	if there != (want > 0) {
+		r.t.Errorf("%s: the composer is in reach: %v, want %v", when, there, want > 0)
+	}
+}
+
+// everyPage opens each page there is over a conversation.
+func everyPage() map[string]inspectionTarget {
+	pages := map[string]inspectionTarget{
+		"Usage":  {card: usageTarget},
+		"a file": {file: &fileTarget{Label: "File #1", Path: "/nowhere/notes.md"}},
+	}
+	for _, kind := range cardDeck() {
+		pages[kind.title] = inspectionTarget{card: kind.name}
+	}
+	return pages
+}
+
+// Every page covers the conversation as it opens. Its edge is dragged to see the
+// conversation beside it, and comes to rest at the nearest of a few widths.
+func TestEveryPageCanBeDraggedAside(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	for name, target := range everyPage() {
+		k.app.panes.showInspection(target)
+		settle(r.tt)
+		r.wantBeside(name+" as it opens", 0)
+		frame := r.app.edge.room()
+		r.pull(frame * 0.4)
+		r.wantBeside(name+" dragged to two fifths", r.app.edge.stops(frame)[2])
+		r.pull(-frame)
+		r.wantBeside(name+" dragged back", 0)
+		r.pull(frame)
+		r.wantBeside(name+" dragged as far as it goes", r.app.edge.stops(frame)[3])
+		k.app.panes.close()
+		settle(r.tt)
+	}
+}
+
+// While the edge is held it stands where the pointer has it. Let go near the
+// start, the page covers the conversation again.
+func TestTheEdgeFollowsThePointer(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.app.panes.showInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	from := r.edgeAt()
+	r.tt.Press(from, 0)
+	for _, dx := range []float32{40, 90, 137} {
+		r.tt.MoveTo(ui.Point{X: from.X + dx, Y: from.Y + dx/2})
+		r.tt.Frame()
+		if got := r.app.edge.shown.Peek(); math.Abs(float64(got-dx)) > edgeNear {
+			t.Errorf("dragged by %.0f, the edge stands at %.0f", dx, got)
+		}
+	}
+	r.tt.Release(ui.Point{X: from.X + 137, Y: from.Y})
+	settle(r.tt)
+	r.wantBeside("let go near the start", 0)
+}
+
+// Leaving a page puts its edge back, while going from one page to another keeps
+// the conversation where it is.
+func TestTheEdgeStaysFromPageToPage(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.app.panes.showInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	r.pull(500)
+	beside := r.app.edge.shown.Peek()
+	k.app.panes.showInspection(inspectionTarget{card: cardContext})
+	settle(r.tt)
+	r.wantBeside("another page", beside)
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	if k.app.panes.shown() != paneBody {
+		t.Fatal("Escape did not close the page")
+	}
+	k.app.panes.showInspection(inspectionTarget{card: cardContext})
+	settle(r.tt)
+	r.wantBeside("a page opened anew", 0)
+}
+
+// The keyboard moves the edge between the places a drag can leave it at, and a
+// double click opens and closes it.
+func TestTheEdgeWithoutADrag(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.app.panes.showInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	if err := r.tt.Focus(edgeName); err != nil {
+		t.Fatal(err)
+	}
+	stops := r.app.edge.stops(r.app.edge.room())
+	for i, key := range []ui.Key{ui.KeyRight, ui.KeyRight, ui.KeyRight, ui.KeyRight} {
+		r.tt.Key(0, key)
+		settle(r.tt)
+		r.wantBeside("moved right", stops[min(i+1, len(stops)-1)])
+	}
+	r.tt.Key(0, ui.KeyLeft)
+	settle(r.tt)
+	r.wantBeside("moved left", stops[2])
+	r.tt.Key(0, ui.KeyHome)
+	settle(r.tt)
+	r.wantBeside("moved to the start", 0)
+	r.tt.ClickCount(r.edgeAt(), 2)
+	settle(r.tt)
+	r.wantBeside("a double click", stops[2])
+	r.tt.ClickCount(r.edgeAt(), 2)
+	settle(r.tt)
+	r.wantBeside("another double click", 0)
+}
+
+// Beside a page the conversation works as it does alone: a message is sent, a Run
+// is stopped, and Escape closes the page before it could stop one.
+func TestTheConversationWorksBesideAPage(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.app.panes.showInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	r.pull(500)
+	k.running()
+	settle(r.tt)
+	if err := r.tt.Click("Stop"); err != nil {
+		t.Fatalf("no Stop beside the page: %v", err)
+	}
+	k.until("the Run is stopped", func() bool {
+		k.daemon.mu.Lock()
+		defer k.daemon.mu.Unlock()
+		return k.daemon.aborts == 1
+	})
+	k.app.draft.focus()
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	if k.app.panes.shown() != paneBody {
+		t.Error("Escape left the page open")
+	}
+	k.daemon.mu.Lock()
+	defer k.daemon.mu.Unlock()
+	if k.daemon.aborts != 1 {
+		t.Errorf("Escape over a page stopped the Run: %d stops", k.daemon.aborts)
+	}
+}
+
+// Find opens in the conversation beside a page, and Escape closes it before the page.
+func TestFindBesideAPage(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.app.panes.showInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	find := k.app.prefs.keys[shortcutFind]
+	r.tt.Key(find.Mods, find.Key)
+	settle(r.tt)
+	if k.app.find.open.Peek() {
+		t.Error("find opened in a conversation that is covered")
+	}
+	r.pull(500)
+	r.tt.Key(find.Mods, find.Key)
+	settle(r.tt)
+	if !k.app.find.open.Peek() {
+		t.Fatal("find did not open beside the page")
+	}
+	k.app.draft.focus()
+	for _, want := range []paneKind{paneInspection, paneBody} {
+		r.tt.Key(0, ui.KeyEscape)
+		settle(r.tt)
+		if k.app.find.open.Peek() || k.app.panes.shown() != want {
+			t.Errorf("Escape left find open: %v, on pane %v, want %v", k.app.find.open.Peek(), k.app.panes.shown(), want)
+		}
+	}
+}
+
+// In every window the edge leaves both sides the room they need, and follows the
+// window as it changes.
+func TestTheEdgeInEveryWindow(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.app.panes.showInspection(inspectionTarget{card: cardFiles})
+	settle(r.tt)
+	r.pull(900)
+	for _, size := range []image.Point{{X: 1600, Y: 1000}, {X: 1100, Y: 800}, {X: 900, Y: 700}, {X: minWidth, Y: minHeight}} {
+		r.tt.Resize(float32(size.X), float32(size.Y))
+		settle(r.tt)
+		frame, beside := r.app.edge.room(), r.app.edge.shown.Peek()
+		if beside < roomStop || beyond(frame, 0)-beside < pageLeast {
+			t.Errorf("%v: the conversation has %.0f and the page %.0f", size, beside, frame-beside)
+		}
+		r.wantBeside("in another window", r.app.edge.stops(frame)[3])
+	}
+}
+
+// The conversation as it stands beside a page, for a person to look at.
+func TestSnapshotBesideAPage(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.answers("Sorted 42 invoices by month and wrote the summary.")
+	k.rest()
+	for name, size := range map[string]image.Point{"beside": pageSnapshot, "beside-narrow": narrowSnapshot} {
+		snapEach(t, name, size, func() {
+			k.app.panes.showInspection(inspectionTarget{card: cardContext})
+			k.app.View()
+		}, func(tt *ui.Tester) {
+			settle(tt)
+			k.app.edge.rest(edgeUsual)
+			tt.MoveTo((&cardRig{r.t, k.app, tt}).edgeAt())
+		})
+	}
+}

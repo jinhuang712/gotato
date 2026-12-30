@@ -246,7 +246,7 @@ func (h *handing) pasteInto(clipboard ui.Clipboard) func(text string) bool {
 // AttachFiles lets the person pick files to hand over, while the conversation
 // shows. It is what the menu's Attach Files does.
 func (a *App) AttachFiles() {
-	if a.cfg.PickFiles == nil || a.panes.shown() != paneBody {
+	if a.cfg.PickFiles == nil || !ui.Untrack(a.talks) {
 		return
 	}
 	go func() {

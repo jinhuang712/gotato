@@ -296,7 +296,7 @@ func TestCacheOfOneReply(t *testing.T) {
 func TestCacheLegendOfLargeInputs(t *testing.T) {
 	r := cacheRig(t, []models.Usage{{InputTokens: 300_000, CacheWriteTokens: 150_000}, {InputTokens: 420_000, CacheReadTokens: 310_000, CacheWriteTokens: 108_000}}, speedTestHeight)
 	r.key(0, ui.KeyRight)
-	for _, width := range []float32{480, 760, 800, 1300} {
+	for _, width := range []float32{430, 480, 760, 800, 1300} {
 		r.tt.Resize(width, speedTestHeight)
 		settle(r.tt)
 		total, first, last := r.mustFind("Input tokens 420,000"), r.mustFind("310,000"), r.mustFind("2,000")
@@ -313,7 +313,7 @@ func TestCacheFitsTheWindow(t *testing.T) {
 	r.key(0, ui.KeyLeft)
 	parts := []string{"Hit rate 92.9%", "07:22:01", "Mark misses", "Range: All 67 replies", "Hit rate chart",
 		"Input tokens 27,836", "Input tokens chart", "Total input", "Cache misses", "Cache expires in"}
-	for _, width := range []float32{480, 560, 660, 700, 860, 1000, 1480} {
+	for _, width := range []float32{430, 480, 560, 660, 700, 860, 1000, 1480} {
 		for _, height := range []float32{420, 900} {
 			r.tt.Resize(width, height)
 			settle(r.tt)

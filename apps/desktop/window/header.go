@@ -17,17 +17,19 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 		}
 		return 0
 	}, foldMotion)
-	ui.Row().Key("header").Hidden(a.panes.on(paneInspection)).DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
+	ui.Row().Key("header").DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
 		return s.Padding(0, headerPad, 0, headerPad+controls.Get())
 	})).Children(func() {
 		iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
 		a.headerTitle()
-		ui.Show(a.panes.on(paneBody), func() {
+		ui.Show(a.talks, func() {
 			ui.DynamicOn(a.convs.currentID, func(id string) {
 				if cv := a.convs.byID[id]; cv != nil {
 					a.headerMenu(cv)
 				}
 			})
+		})
+		ui.Show(a.panes.on(paneBody), func() {
 			iconButton("toggle-overview", iconOverview, "Toggle Overview").OnClick(a.ToggleOverview)
 		})
 	})
@@ -44,7 +46,7 @@ func (a *App) headerTitle() {
 		}, func() {
 			ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.LineHeight(titleLine), s.SingleLine(true), s.MaxWidth(s.Fill))
 		})
-		ui.Show(func() bool { return a.panes.shown() == paneBody && a.convs.current() != nil }, a.headerFolder)
+		ui.Show(func() bool { return a.talks() && a.convs.current() != nil }, a.headerFolder)
 	})
 }
 

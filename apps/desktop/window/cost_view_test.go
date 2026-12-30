@@ -390,7 +390,7 @@ func TestCostFitsTheWindow(t *testing.T) {
 		"By pricing", "$2.05 saved", "773,300 tokens", "By content", "Estimated", "Instructions", "Cost over time $0.972",
 		"Cumulative · 09:34:00", "Peak request", "Cumulative chart", "Per request $0.028", "Per request chart", "Newest first",
 	}
-	for _, width := range []float32{480, 560, 660, 700, 860, 1000, 1080, 1480} {
+	for _, width := range []float32{430, 480, 560, 660, 700, 860, 1000, 1080, 1480} {
 		for _, height := range []float32{420, 900} {
 			r.tt.Resize(width, height)
 			settle(r.tt)

@@ -27,7 +27,7 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 		{Role: mygo.RoleAppMenu},
 		{Label: "File", Submenu: []*mygo.MenuItem{
 			a.barItem("New Conversation", shortcutNewConversation, nil, a.NewConversation),
-			a.barItem("Attach Files…", shortcutAttachFiles, a.inBody, a.AttachFiles),
+			a.barItem("Attach Files…", shortcutAttachFiles, a.talks, a.AttachFiles),
 			a.barItem("Export Conversation as Markdown…", noShortcut, func() bool {
 				return a.inConversation() && a.cfg.SaveFile != nil
 			}, func() { a.export(a.convs.currentPeek()) }),
@@ -81,13 +81,10 @@ func (a *App) menuItem(label string, action shortcutID, enabled func() bool, run
 	return item
 }
 
-// inBody reports whether the conversation's place shows no other view.
-func (a *App) inBody() bool { return a.panes.shown() == paneBody }
-
 // inConversation reports whether a conversation shows.
 func (a *App) inConversation() bool {
 	cv := a.convs.current()
-	return a.inBody() && cv != nil && cv.read.Get()
+	return a.talks() && cv != nil && cv.read.Get()
 }
 
 func (a *App) sessionMenu() *mygo.MenuItem {
@@ -96,7 +93,7 @@ func (a *App) sessionMenu() *mygo.MenuItem {
 		a.barItem("Rename Title", noShortcut, a.inConversation, func() { a.rename.start(renameTarget{id: a.convs.selected.Peek(), inHeader: true}) }),
 		a.barItem("Fork Session", noShortcut, idle.Get, func() { a.forkWhole(a.convs.selected.Peek()) }),
 		mygo.Separator(),
-		a.bgBarItem("Stop Run", shortcutStop, func() bool { return a.inBody() && a.convs.running() }, a.abort),
+		a.bgBarItem("Stop Run", shortcutStop, func() bool { return a.talks() && a.convs.running() }, a.abort),
 		a.barItem("Compact Context Now", noShortcut, idle.Get, func() { a.compact(a.convs.currentPeek()) }),
 	}}
 }
@@ -114,7 +111,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 		}),
 		a.barItem("Paste as Quoted Context", noShortcut, func() bool {
 			a.draft.epoch.Get()
-			return a.inBody() && a.draft.field != nil && !a.draft.field.Composing()
+			return a.talks() && a.draft.field != nil && !a.draft.field.Composing()
 		}, a.pasteQuote),
 		a.barItem("Find in Conversation", shortcutFind, a.inConversation, a.find.show),
 	}}

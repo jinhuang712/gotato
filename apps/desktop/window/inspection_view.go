@@ -83,22 +83,34 @@ func listPage(build func(), look ...s.Attr) plainPage {
 
 // inspectionView builds an expanded card or a file over the conversation and the
 // Overview. The conversation stays mounted underneath, retaining its draft,
-// selection and scroll position.
+// selection and scroll position, and shows beside the page once its edge is
+// dragged.
 func (a *App) inspectionView(target inspectionTarget) {
 	cv := a.convs.currentPeek()
 	page := target.page()
 	view := page.view(a, cv, target.item)
-	a.prefs.keys[shortcutEscape].bind(func() {
-		if !view.dismiss() {
-			a.panes.close()
-		}
-	})
-	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(inspectionInset), s.Background(colors.fill)).Children(func() {
+	a.bindEscape(func() { a.leavePage(view) })
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(inspectionInset, inspectionInset, inspectionInset, edgeGap), s.Background(colors.fill)).Children(func() {
+		a.edge.handle()
 		ui.Column().Key("context-window").Style(inspectionMotion, s.Grow(1), s.MinHeight(0), s.Background(colors.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
 			a.inspectionHeader(page, cv, view)
 			view.page()
 		})
 	})
+}
+
+// leavePage closes what is open, the innermost first: something of the page, then
+// what the person began in the conversation beside it, and last the page.
+func (a *App) leavePage(view chartView) {
+	switch {
+	case view.dismiss():
+	case ui.Untrack(a.edge.beside) && ui.Untrack(a.finding):
+		a.find.close()
+	case ui.Untrack(a.edge.beside) && ui.Untrack(a.draft.goesBack):
+		a.draft.stayHere()
+	default:
+		a.panes.close()
+	}
 }
 
 func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) {
@@ -108,7 +120,7 @@ func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) 
 	ui.Row().DragWindow().Style(s.Height(inspectionHeadTall), s.NoShrink(true), s.Gap(gapLoose), s.Dynamic(func() s.Attr {
 		left := float32(inspectionPad - gapTight)
 		if !a.room.sideShown() {
-			left += bar.Get().Left
+			left += max(0, bar.Get().Left-a.edge.shown.Get())
 		}
 		return s.Padding(0, inspectionPad/2, 0, left)
 	})).Children(func() {
@@ -139,9 +151,11 @@ func (page cardPage) closeButton() ui.Element {
 	return iconButton("collapse-context", iconCollapse, "Collapse to card")
 }
 
-// inspectionTitle names the page, and the conversation beside it.
+// inspectionTitle names the page, and the conversation it covers.
 func (a *App) inspectionTitle(page cardPage) {
 	iconIn(page.icon, colors.text, contextMarkSize+1)
 	heading(page.title)
-	labelOf(a.title).Style(s.MinWidth(0), s.Margin(0, 0, 0, gapTight))
+	ui.Show(func() bool { return a.edge.shown.Get() == 0 }, func() {
+		labelOf(a.title).Style(s.MinWidth(0), s.Margin(0, 0, 0, gapTight))
+	})
 }
