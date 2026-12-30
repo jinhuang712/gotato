@@ -15,6 +15,8 @@ const (
 	toolRow = 22
 	// toolIconSize is the size of the mark beside a line, and of a small icon.
 	toolIconSize = 14
+	// A long target gives up space before the recap.
+	targetYields = 8
 )
 
 // toolLine builds one tool call where it happened, as one line of text:
@@ -52,25 +54,13 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 	kind, known := toolKindOf(t.ToolID)
 	ui.Row().Style(s.Width(s.Fill), s.Height(toolRow), s.Gap(gapLoose)).Children(func() {
 		besideLine(v, at, kind.motion)
-		// The target gives way first: what leads the line says what the call is for.
-		lead := s.Of(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
-		verb := func() string {
-			cv.state()
-			return toolVerb(t)
-		}
-		ui.Show(func() bool { return text().word != "" }, func() {
-			ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", text().word) }).Label(verb).Style(lead)
+		// Let the words share the space left by the result or timer.
+		words := ui.Row().Style(s.MinWidth(0), s.Gap(gapLoose))
+		line := toolLineText{row: words, view: v, id: id, call: t, known: known}
+		words.Children(func() {
+			line.purpose(ui.Untrack(text), strong)
+			ui.Show(func() bool { return text().target != "" }, func() { a.toolTarget(line, ui.Untrack(text), soft) })
 		})
-		ui.Show(func() bool { return recap != "" }, func() {
-			line := ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, text().beforeRecap(), recap) }).Style(lead)
-			if known {
-				// The line leaves out what the tool did.
-				line.Label(func() string { return verb() + " " + recap }).Tooltip(verb)
-			}
-		})
-		// A tool with no target draws none: an empty one would still count
-		// as an item of the row and double the gap before the fact.
-		ui.Show(func() bool { return text().target != "" }, func() { a.toolTarget(v, id, t, text, soft) })
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
 			ui.Text(a.now.ticking(func() time.Time { return t.Started })).Style(meta)
@@ -81,6 +71,95 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 			}
 			ui.Text(fact).Hidden(func() bool { return fact() == "" }).Style(meta)
 		})
+	})
+}
+
+// toolLineText is the part of a tool line that shares space and Find matches.
+type toolLineText struct {
+	row   ui.Element
+	view  *streamView
+	id    string
+	call  *timeline.ToolCall
+	known bool
+}
+
+// spans marks the matches in one part after the words before it.
+func (l toolLineText) spans(before, part string) ui.Element {
+	return ui.Spans(func() []ui.Span { return foundSpans(l.view.spot.Get(), l.id, before, part) })
+}
+
+// space keeps a short part whole. When both parts are long, each keeps
+// enough room to recognize it and, for a path, to click it.
+func (l toolLineText) space(text string, font s.Attr, shrink float32) s.Attr {
+	const share = 40 // percent of the space left by the result
+	width := ui.ShapeText(text, font, 0).Width
+	size := l.row.Size()
+	return s.Dynamic(func() s.Attr {
+		available := size.Get().Width
+		if available == 0 {
+			// A new line can use the existing reading column until its own
+			// first layout. Keep the same insets as streamRow.
+			column := min(columnWidth, l.view.list.Size().Get().Width-2*dockPad)
+			available = column - gapLoose - textWidth(toolMeta(l.call), sizeCaption)
+		}
+		if available <= 0 {
+			// When the conversation itself is new, let both parts shrink.
+			first := min(share, percent*width/columnWidth)
+			return s.Of(s.Shrink(shrink), s.MinWidth(s.Percent(first)))
+		}
+		if width <= available*share/percent {
+			return s.NoShrink(true)
+		}
+		return s.Of(s.Shrink(shrink), s.MinWidth(s.Percent(share)))
+	})
+}
+
+// toolTipIfCut shows the full text only when some of it is missing.
+func toolTipIfCut(el ui.Element, text string) {
+	cut := el.Truncated()
+	el.Tooltip(func() string {
+		if cut.Get() {
+			return text
+		}
+		return ""
+	})
+}
+
+// purpose draws the word and recap. Both stay the same at every detail
+// level. Keep their full text available when a narrow line cuts them.
+func (l toolLineText) purpose(text toolText, ink s.Attr) {
+	lead := s.Of(s.FontSize(sizeUI), ink, s.SingleLine(true))
+	verb := func() string {
+		l.view.cv.state()
+		return toolVerb(l.call)
+	}
+	if text.word != "" {
+		word := l.spans("", text.word).Label(verb).Style(lead)
+		if l.known {
+			word.Style(l.space(text.word, s.FontSize(sizeUI), 1))
+			return
+		}
+		if text.recap != "" {
+			word.Style(l.space(text.word, s.FontSize(sizeUI), targetYields))
+		}
+		toolTipIfCut(word.TruncateMiddle(), text.word)
+	}
+	if text.recap == "" {
+		return
+	}
+	line := l.spans(text.beforeRecap(), text.recap).Style(lead)
+	line.Style(l.space(text.recap, s.FontSize(sizeUI), 1))
+	if !l.known {
+		toolTipIfCut(line, text.recap)
+		return
+	}
+	label := func() string { return verb() + " " + text.recap }
+	cut := line.Truncated()
+	line.Label(label).Tooltip(func() string {
+		if cut.Get() {
+			return label()
+		}
+		return verb()
 	})
 }
 
@@ -109,16 +188,16 @@ func failed(t *timeline.ToolCall) bool {
 	return t.State == timeline.ToolFailed || t.State == timeline.ToolBlocked
 }
 
-// toolInks are the colors of a line's verb and of the rest of it: muted,
-// one step stronger under the pointer or unfolded, and red for a call that
-// failed.
+// toolInks keeps the action stronger than the target and result. They
+// brighten together under the pointer or unfolded. A failure stays red.
 func toolInks(t *timeline.ToolCall, lit bool) (ink, soft s.Color) {
 	switch {
 	case failed(t):
 		return colors.bad, colors.bad
 	case lit:
-		return colors.text, colors.text2
+		return colors.text, colors.text.Alpha(alphaSecondDark)
 	default:
-		return colors.text2, colors.muted
+		// Keep small paths legible on white as well as in the dark.
+		return colors.text.Alpha(alphaSecondDark), colors.text.Alpha(alphaMutedDark)
 	}
 }

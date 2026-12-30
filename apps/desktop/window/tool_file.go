@@ -10,30 +10,27 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// toolTarget builds the target of a tool call's line, the item id, in the
+// toolTarget builds the target of a tool call's line in the
 // code font, marking the matches of the find field. The path of a tool whose
 // target is one file is a link of its own inside the line: MyGo gives a
 // click to the innermost button alone, so a click on the path opens the file
 // and leaves the fold, and a click on the rest of the line folds it.
-func (a *App) toolTarget(v *streamView, id string, t *timeline.ToolCall, text func() toolText, soft s.Attr) {
-	cv := v.cv
+func (a *App) toolTarget(l toolLineText, text toolText, soft s.Attr) {
+	t := l.call
+	font := s.Of(s.Font("monospace"), s.FontSize(sizeCode))
 	target := func() ui.Element {
-		return ui.Spans(func() []ui.Span {
-			return foundSpans(v.spot.Get(), id, text().beforeTarget(), text().target)
-		}).Style(s.Font("monospace"), s.FontSize(sizeCode), soft, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+		return l.spans(text.beforeTarget(), text.target).Style(font, soft, s.SingleLine(true))
 	}
+	room := l.space(text.target, font, targetYields)
 	if !toolKinds[t.ToolID].onFile {
-		target()
+		toolTipIfCut(target().Style(room), t.Summary)
 		return
 	}
-	path := func() string {
-		cv.state()
-		return t.Summary
-	}
-	ui.ButtonBase().Key("tool-path-"+id).Label(path).FocusRing(false).
-		Style(s.Shrink(1), s.MinWidth(0), s.Justify(s.Start), s.Cursor(s.CursorPointer)).
-		OnClick(func() { a.opener.openFile(a.toolFile(cv, t)) }).
-		Children(func() { target().Style(s.Hover(s.Underline(true))) })
+	link := ui.ButtonBase().Key("tool-path-"+l.id).Label(t.Summary).FocusRing(false).
+		Style(room, s.Justify(s.Start), s.Cursor(s.CursorPointer)).
+		OnClick(func() { a.opener.openFile(a.toolFile(l.view.cv, t)) }).
+		Children(func() { target().TruncateStart().Style(s.Hover(s.Underline(true))) })
+	toolTipIfCut(link, t.Summary)
 }
 
 // toolFile is the file a tool call names, as a path the system finds: the
