@@ -93,6 +93,10 @@ func newDeskRig(t *testing.T) *deskRig {
 	k.rest()
 	d.until("the changes", `"invalid order"`)
 	d.until("the folder", "web")
+	k.until("the folder of the open file", func() bool {
+		_, shown := d.tt.Find("handler.go, file")
+		return shown
+	})
 	return d
 }
 
