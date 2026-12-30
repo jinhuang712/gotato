@@ -4,9 +4,9 @@ go 1.27.5
 
 require (
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
-	github.com/jinhuang712/gotato v0.3.10
-	github.com/jinhuang712/gotato/adapters/http v0.1.1
-	github.com/jinhuang712/gotato/models v0.1.1
+	github.com/jinhuang712/gotato v0.4.0
+	github.com/jinhuang712/gotato/adapters/http v0.2.0
+	github.com/jinhuang712/gotato/models v0.2.0
 	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 )

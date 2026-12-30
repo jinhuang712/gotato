@@ -3,10 +3,10 @@ module github.com/jinhuang712/gotato/harness/cmd
 go 1.27.5
 
 require (
-	github.com/jinhuang712/gotato v0.3.10
-	github.com/jinhuang712/gotato/adapters/mcp v0.1.1
-	github.com/jinhuang712/gotato/harness v0.1.1
-	github.com/jinhuang712/gotato/models v0.1.1
+	github.com/jinhuang712/gotato v0.4.0
+	github.com/jinhuang712/gotato/adapters/mcp v0.2.0
+	github.com/jinhuang712/gotato/harness v0.2.0
+	github.com/jinhuang712/gotato/models v0.2.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 )
 
@@ -14,7 +14,7 @@ require (
 	github.com/JohannesKaufmann/dom v0.3.1 // indirect
 	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
-	github.com/jinhuang712/gotato/adapters/http v0.1.1 // indirect
+	github.com/jinhuang712/gotato/adapters/http v0.2.0 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
