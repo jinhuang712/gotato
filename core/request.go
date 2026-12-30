@@ -2,9 +2,6 @@ package core
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"maps"
 	"slices"
 
@@ -31,13 +28,14 @@ import (
 func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
 	sorted := cloneToolSpecs(tools)
 	slices.SortFunc(sorted, compareSpecs)
-	return assembleRequestOrdered(built, sorted)
+	request := assembleRequestOrdered(built, sorted)
+	return request, prefixHash(request)
 }
 
 // assembleRequestOrdered lays out one ModelRequest keeping tools in the exact
 // order given (base tools sorted by ID, then dynamic ToolSource tools) so a
 // Tool of a ToolSource never shifts the definitions of the base tools.
-func assembleRequestOrdered(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
+func assembleRequestOrdered(built ModelContext, tools []models.ToolSpec) models.ModelRequest {
 	messages := ForModel(built.Messages)
 	system := built.renderSystem()
 	if system != "" {
@@ -64,7 +62,7 @@ func assembleRequestOrdered(built ModelContext, tools []models.ToolSpec) (models
 	if len(messages) > 0 {
 		request.CacheBreakpoints = append(request.CacheBreakpoints, models.CacheBreakpoint{After: models.CacheAnchorAfterMessage, Index: len(messages) - 1})
 	}
-	return request, prefixHash(request)
+	return request
 }
 
 // ForModel reduces Messages to the fields a provider needs: role, parts
@@ -139,23 +137,6 @@ func escapePartText(part models.ContentPart) string {
 	return part.Text
 }
 
-// prefixHash hashes system + tools + messages[:len-1].
-func prefixHash(request models.ModelRequest) string {
-	h := sha256.New()
-	h.Write([]byte(request.SystemInstructions))
-	h.Write([]byte{0})
-	if encoded, err := json.Marshal(request.Tools); err == nil {
-		h.Write(encoded)
-	}
-	h.Write([]byte{0})
-	if len(request.Messages) > 1 {
-		if encoded, err := json.Marshal(request.Messages[:len(request.Messages)-1]); err == nil {
-			h.Write(encoded)
-		}
-	}
-	return hex.EncodeToString(h.Sum(nil))[:16]
-}
-
 // buildContext runs the ContextBuilder under the same panic guard as an
 // Extension and falls back to the snapshot's system instructions when the
 // builder leaves them empty.
@@ -180,7 +161,6 @@ type turnBuild struct {
 	snapshot ContextSnapshot
 	built    ModelContext
 	request  models.ModelRequest
-	prefix   string
 	// tools is the view the request shows, in which the calls of its reply
 	// resolve.
 	tools *toolView
@@ -212,21 +192,22 @@ func (s *Session) assembleTurn(ctx context.Context, runID models.RunID, turn mod
 		return turnBuild{}, failure
 	}
 	tools := s.tools.view.Load()
-	request, prefix := assembleRequestOrdered(built, tools.specs())
+	request := assembleRequestOrdered(built, tools.specs())
 	request.Sampling = s.def.sampling
 	request.CacheKey = s.def.cacheKey
-	return turnBuild{snapshot: snapshot, built: built, request: request, prefix: prefix, tools: tools}, nil
+	return turnBuild{snapshot: snapshot, built: built, request: request, tools: tools}, nil
 }
 
-// contextBuilt is the ContextBuilt Event of the request, with header.
-func (b *turnBuild) contextBuilt(header Header) ContextBuilt {
+// contextBuilt is the ContextBuilt Event of the request, with header, whose
+// prefix has the hash given.
+func (b *turnBuild) contextBuilt(header Header, prefix string) ContextBuilt {
 	contextBuilt := ContextBuilt{
 		Header:           header,
 		Strategy:         b.built.Metadata[metadataStrategy],
 		Messages:         len(b.request.Messages),
 		SourceMessages:   len(b.snapshot.Messages),
 		SelectedMessages: len(b.built.Messages),
-		PrefixHash:       b.prefix,
+		PrefixHash:       prefix,
 		PrefixMessages:   max(len(b.request.Messages)-1, 0),
 		SystemBytes:      len(b.request.SystemInstructions),
 		Tools:            len(b.request.Tools),

@@ -44,6 +44,8 @@ type run struct {
 	prompt *control
 	// first is the number of Messages the Transcript held when the Run began.
 	first int
+	// prefix hashes the prefix of each request the Run sends.
+	prefix prefixDigest
 
 	usage                  models.Usage
 	toolCalls              uint32

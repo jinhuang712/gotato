@@ -105,19 +105,18 @@ func (h *sessionHistory) measure() *models.RuntimeError {
 	if failure != nil {
 		return failure
 	}
-	if len(messages) == 0 {
-		h.size = 0
-		return nil
-	}
+	// One at a time, so that a long history with its pictures is never encoded
+	// whole. The Messages and the separators between them count; commit adds the
+	// brackets.
+	h.size = uint64(max(len(messages)-1, 0))
 	for _, message := range messages {
 		h.calls.add(message)
+		encoded, err := json.Marshal(message)
+		if err != nil {
+			return runtimeError(models.CodeInternalInvariant, "Run", "cannot encode transcript", err)
+		}
+		h.size += uint64(len(encoded))
 	}
-	encoded, err := json.Marshal(messages)
-	if err != nil {
-		return runtimeError(models.CodeInternalInvariant, "Run", "cannot encode transcript", err)
-	}
-	// Exclude the surrounding brackets; commit adds them back.
-	h.size = uint64(len(encoded)) - jsonBracketsBytes
 	return nil
 }
 

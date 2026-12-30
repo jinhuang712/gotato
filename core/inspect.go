@@ -73,6 +73,6 @@ func (s *Session) inspect(ctx context.Context, read func() ([]models.Message, *m
 		SourceMessages: len(next.snapshot.Messages),
 		Context:        next.built,
 		Request:        next.request,
-		PrefixHash:     next.prefix,
+		PrefixHash:     prefixHash(next.request),
 	}, nil
 }

@@ -157,7 +157,7 @@ func (t *turn) callOnce(refused *models.RuntimeError) (modelErr, failure *models
 	// that can no longer write stops here, and the store's time stays out
 	// of the model's.
 	id := newMessageID()
-	r.s.stage(t.request.contextBuilt(r.header()), ReplyStarted{Header: r.header(), MessageID: id})
+	r.s.stage(t.request.contextBuilt(r.header(), r.prefix.of(t.request.request)), ReplyStarted{Header: r.header(), MessageID: id})
 	if err := r.flush(); err != nil {
 		return nil, err
 	}

@@ -68,6 +68,7 @@ var fileLayer = map[string]int{
 	"notice.go":           layerSession,
 	"pause.go":            layerSession,
 	"pick.go":             layerSession,
+	"prefixhash.go":       layerSession,
 	"queue.go":            layerSession,
 	"reply.go":            layerSession,
 	"request.go":          layerSession,
