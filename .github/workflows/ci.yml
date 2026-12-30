@@ -70,6 +70,7 @@ jobs:
       matrix:
         include:
           - name: models + eval + mcp
+            cache: rest
             run: >-
               scripts/at-once.sh
               'go -C models test -race ./...'
@@ -78,35 +79,48 @@ jobs:
               'go -C adapters/mcp test -race ./...'
               'go -C harness/cmd test -race ./...'
           - name: http + storage
+            cache: root
             run: >-
               scripts/at-once.sh
               'go -C adapters/http test -race ./...'
               'go -C bench/refservice test -race ./...'
               'go test -race ./runtime/record ./runtime/store/... ./internal/cmd/gotato-workload'
           - name: runtime-core
+            cache: root
             run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
           - name: runtime-host
+            cache: root
             # Many tests here and in the harness wait, so more of them run at once
             # than there are cores.
             run: go test -race -parallel 8 ./runtime/host/...
-          - name: runtime-workload
-            run: go test -race ./internal/workload
+          - name: runtime-workload-a
+            cache: root
+            run: go test -race ./internal/workload -run '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep)$'
+          - name: runtime-workload-b
+            cache: root
+            # What runtime-workload-a leaves.
+            run: go test -race ./internal/workload -skip '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep)$'
           - name: harness-core-a
+            cache: harness
             run: go -C harness test -race -parallel 8 . -run '^Test(A[A-R]|[S-Z])'
           - name: harness-core-b
-            # What harness-core-a leaves.
-            run: go -C harness test -race -parallel 8 . -skip '^Test(A[A-R]|[S-Z])'
+            cache: harness
+            # What harness-core-a leaves, and the work on the pixels of an image. That
+            # is of one goroutine, and many times slower with the race detector.
+            run: >-
+              scripts/at-once.sh
+              "go -C harness test -race -parallel 8 . -skip '^Test(A[A-R]|[S-Z])'"
+              "go -C harness test ./sandbox -run '^Test(LostDetail|View)'"
           - name: harness-local
-            # Its tests of large images are in harness-cli + rest.
+            cache: harness
+            # Its tests of large images are in harness-core-b.
             run: go -C harness test -race -parallel 8 ./local ./sandbox -skip '^Test(LostDetail|View)'
           - name: harness-cli + rest
-            # The work on the pixels of an image is of one goroutine, and is many
-            # times slower with the race detector.
+            cache: harness
             run: >-
               scripts/at-once.sh
               'scripts/test-shares.sh harness ./cli 4'
               'cd harness && go list ./... | grep -vE "/harness(/(cli|local|sandbox))?$" | xargs go test -race'
-              "go -C harness test ./sandbox -run '^Test(LostDetail|View)'"
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -122,8 +136,8 @@ jobs:
             ~/.cache/go-build
             ~/go/pkg/mod
             .cache/golangci-lint
-          key: race-${{ github.sha }}
-          restore-keys: race-
+          key: race-${{ matrix.cache }}-${{ github.sha }}
+          restore-keys: race-${{ matrix.cache }}-
 
       # The lint jobs vet the same code, and no test reads the debug information.
       # The two packages below read and write the bytes of JSON, and would take half

@@ -47,12 +47,23 @@ jobs:
       - uses: actions/setup-go@v6.5.0
         with:
           go-version-file: apps/desktop/go.mod
+          # The cache is saved once for each set of these files. The workflow is one
+          # of them, since its -gcflags decide what is compiled.
           cache-dependency-path: |
+            .github/workflows/desktop-macos.yml
             apps/desktop/go.sum
             harness/cmd/go.sum
             harness/go.sum
             adapters/mcp/go.sum
             go.sum
 
+      # The race detector watches our own packages. It leaves out the toolkit that
+      # draws the window, which takes three quarters of its time, and the bytes of
+      # JSON, as in ci.yml. scripts/check.sh alone leaves nothing out.
       - name: Test apps/desktop
+        env:
+          GOFLAGS: >-
+            -gcflags=github.com/egoist/mygo/...=-race=false
+            -gcflags=encoding/json/jsontext=-race=false
+            -gcflags=encoding/json/internal/jsonwire=-race=false
         run: scripts/check.sh --test-only apps/desktop

@@ -26,22 +26,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: race
-            goflags: >-
-              -gcflags=encoding/json/jsontext=-race=false
-              -gcflags=encoding/json/internal/jsonwire=-race=false
-            # Compiles the packages and their tests, and links and runs none.
-            # The rest is what a test job builds without the race detector.
-            run: |
-              for module in models . adapters/http adapters/mcp bench/refservice eval harness harness/cmd; do
-                go -C "$module" list -race -export -test -deps ./... >/dev/null
-              done
-              go -C harness list -export -test -deps ./client/testdata/daemon ./sandbox >/dev/null
-              go -C harness/cmd list -export -deps ./gotato >/dev/null
-              go -C bench/refservice list -export -deps -trimpath . >/dev/null
+          # Each race cache has the packages and the tests of the jobs that name it,
+          # compiled, and the programs those tests build. Nothing is linked or run.
+          - name: race-root
+            modules: models . adapters/http bench/refservice
+            more: go -C bench/refservice list -export -deps -trimpath .
+          - name: race-harness
+            modules: harness
+            more: go -C harness list -export -test -deps ./client/testdata/daemon ./sandbox
+          - name: race-rest
+            modules: models adapters/mcp eval harness/cmd
+            more: go -C harness/cmd list -export -deps ./gotato
           - name: lint
-            goflags: "'-gcflags=-l -dwarf=false'"
-            run: scripts/check.sh --lint-only
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -74,11 +70,25 @@ jobs:
 
       # CI reports what is wrong with the code. Here it would only keep the cache
       # from being saved, and make the next run slow too.
-      - name: build
+      - name: build for the tests
+        if: matrix.name != 'lint'
         continue-on-error: true
         env:
-          GOFLAGS: ${{ matrix.goflags }}
-        run: ${{ matrix.run }}
+          GOFLAGS: >-
+            -gcflags=encoding/json/jsontext=-race=false
+            -gcflags=encoding/json/internal/jsonwire=-race=false
+        run: |
+          for module in ${{ matrix.modules }}; do
+            go -C "$module" list -race -export -test -deps ./... >/dev/null
+          done
+          ${{ matrix.more }} >/dev/null
+
+      - name: lint
+        if: matrix.name == 'lint'
+        continue-on-error: true
+        env:
+          GOFLAGS: "'-gcflags=-l -dwarf=false'"
+        run: scripts/check.sh --lint-only
 
       # Every job of CI unpacks a cache, so it holds what main needs and no more.
       - name: drop what the build did not use

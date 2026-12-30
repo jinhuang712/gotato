@@ -55,7 +55,8 @@ cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
 # for each. One on a CI runner.
 at_once=$((cores / 6 > 1 ? cores / 6 : 1))
 # How many processes share the tests of a package that runs them one by one.
-shares=$((cores / 3 > 2 ? cores / 3 : 2))
+# They wait for about half of their time, so 4 of them suit 3 cores.
+shares=$((cores / 3 > 4 ? cores / 3 : 4))
 [ "$shares" -le 6 ] || shares=6
 # What the tests of one package may take. Go's 10 minutes are too few on a
 # machine of 3 or 4 cores.
