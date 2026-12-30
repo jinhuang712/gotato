@@ -1,8 +1,6 @@
 package window
 
 import (
-	"strings"
-
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -21,48 +19,13 @@ const (
 	viewLineGap = 2
 )
 
-// The sizes of the pill that names a filter, in points: its height, and the room
-// before its word and after its cross.
-const (
-	filterHeight = 22
-	filterLead   = 9
-	filterEnd    = 6
-)
+// iconRows is the icon of the size of the cards.
+var iconRows = icon(`<rect x="2.5" y="2.5" width="11" height="4" rx="1"/><rect x="2.5" y="9.5" width="11" height="4" rx="1"/>`)
 
-// iconView is the icon of the view button and of the filter in its panel: three
-// lines that shrink. iconRows is that of the size of the cards.
-var (
-	iconView = icon(`<path d="M3 4.75h10M5 8h6M7 11.25h2"/>`)
-	iconRows = icon(`<rect x="2.5" y="2.5" width="11" height="4" rx="1"/><rect x="2.5" y="9.5" width="11" height="4" rx="1"/>`)
-)
-
-// filtering says the list hides conversations. A binding that calls it
-// follows the choice.
-func (b *sidebar) filtering() bool { return viewShow.value(b.a.prefs.Get()) != showAll }
-
-// viewTip is the tooltip of the view button: its name, and what shows while
-// a filter is on, so that a person who forgot the filter is told.
-func (b *sidebar) viewTip() string {
-	if !b.filtering() {
-		return "View"
-	}
-	return "Showing: " + viewShow.labelIn(b.a.prefs.Get())
-}
-
-// viewButton builds the button that opens the panel of the view, and the
-// panel, which stands beside the sidebar so that the list stays in view. The
-// button is filled while the panel shows and while a filter is on.
-func (b *sidebar) viewButton() {
-	a := b.a
-	open := ui.NewSignal(false)
-	lit := ui.NewMemo(func() bool { return open.Get() || b.filtering() })
-	b.viewAt = ui.ButtonBase().Key("side-view").Label("View").Tooltip(b.viewTip).
-		Style(style.Width(rowHeight), style.Height(rowHeight), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Center),
-			style.TextColor(colors.text2), style.When(lit, style.Background(colors.fill)), ground).
-		OnKey(enterOnce).
-		Children(func() { ui.Icon(iconView).Style(style.Width(iconSize), style.Height(iconSize)) }).
-		OnClick(func() { open.Set(!open.Peek()) })
-	a.popups.popover(b.viewAt, open, func(panel ui.Element) {
+// viewPanel builds the panel of the view, which shows while open is true. It stands
+// beside the sidebar so that the list stays in view.
+func (b *sidebar) viewPanel(open *ui.Signal[bool]) {
+	b.a.popups.popover(b.viewAt, open, func(panel ui.Element) {
 		floating(panel, radiusPanel).Label("Conversation view").Style(style.Padding(panelPad), style.Width(viewWidth), panelMotion).FocusGroup(ui.Vertical).OnKey(enterOnce)
 		b.clicks.watch(panel)
 		b.viewRow(viewShow, iconView).AutoFocus()
@@ -173,28 +136,6 @@ func (f *fitting) field() {
 	ui.Watch(on.Get, func(v, _ bool) {
 		f.prefs.change(func(p *Prefs) { p.SideFit = v })
 	})
-}
-
-// filterPill builds the pill beside Search that names the filter in the fewest words
-// and ends it.
-func (b *sidebar) filterPill() {
-	word := func() string { return strings.TrimPrefix(viewShow.labelIn(b.a.prefs.Get()), "Last ") }
-	ui.ButtonBase().Key("side-filter").Label(func() string { return "Clear filter: " + word() }).Tooltip("Show all conversations").
-		Style(style.Height(filterHeight), style.NoShrink(true), style.Padding(0, filterEnd, 0, filterLead), style.Gap(gapTight/2), style.Radius(filterHeight/2),
-			style.FontSize(sizeCaption), style.TextColor(colors.text), style.Background(colors.fill2), style.Hover(style.Background(colors.text.Alpha(alphaLineStrong)))).
-		Children(func() {
-			ui.Text(word).Style(style.SingleLine(true))
-			iconIn(iconClose, colors.text2, iconSmall)
-		}).
-		OnClick(b.clearFilter)
-}
-
-// clearFilter shows every conversation again. The button of the view takes the
-// focus, since what ended the filter goes with it.
-func (b *sidebar) clearFilter() {
-	b.a.prefs.choose(viewShow, showAll)
-	b.viewAt.Focus()
-	b.clicks.dismissed = true
 }
 
 // [CONTRACT] Holding Enter must not activate the control that regains focus.

@@ -13,8 +13,6 @@ const (
 	// right in every row.
 	rowHeight = 30
 	rowPad    = 10
-	// sideGap is the room between an action and the button beside it.
-	sideGap = 2
 	// sideRowGap separates the top rows and the items in the conversation list.
 	sideRowGap = 4
 )
@@ -53,8 +51,8 @@ func newSidebar(a *App) sidebar {
 	}
 }
 
-// sidebar builds the left pane: New conversation, the list of conversations,
-// and at its foot Settings. It holds conversations only, and while Settings
+// sidebar builds the left pane: New conversation, Search beside View, the list of
+// conversations, and at its foot Settings. It holds conversations only, and while Settings
 // show, their pages in their place.
 func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 	a := b.a
@@ -64,19 +62,25 @@ func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 		ui.Show(a.panes.on(paneSettings), a.settingsSide, func() {
 			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.Gap(sideRowGap), style.NoShrink(true)).Children(func() {
 				b.brand()
-				ui.Row().Style(style.Gap(sideGap)).Children(func() {
-					sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
-					b.viewButton()
-				})
-				ui.Row().Style(style.Gap(sideGap)).Children(func() {
-					sideAction("search", iconSearch, "Search").Style(style.Grow(1), style.MinWidth(0), style.When(a.panes.on(paneSearch), sideOn)).OnClick(a.OpenSearch)
-					ui.Show(b.filtering, b.filterPill)
+				sideAction("new", iconCompose, "New conversation").OnClick(a.startNew)
+				ui.Row().Style(style.Gap(gapLoose)).Children(func() {
+					sideHalf(func() {
+						sideAction("search", iconSearch, "Search").Style(style.Grow(1), style.MinWidth(0), style.When(a.panes.on(paneSearch), sideOn)).OnClick(a.OpenSearch)
+					})
+					viewSplit()
+					sideHalf(b.viewControl)
 				})
 			})
 			b.conversations()
 			b.sideFoot()
 		})
 	})
+}
+
+// sideHalf builds one of two equal parts of a row. The controls stand in boxes of
+// their own, since the padding of a control would add to its part.
+func sideHalf(control func()) {
+	ui.Row().Style(style.Grow(1), style.MinWidth(0)).Children(control)
 }
 
 // sidePane builds the sidebar and the hairline after it in a pane whose

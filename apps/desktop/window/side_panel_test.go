@@ -312,9 +312,9 @@ func TestTheViewSaysWhatShrinkToFitDoes(t *testing.T) {
 	}
 }
 
-// A filter names itself in a pill beside Search. The pill and the line at the foot
-// of the list both end the filter in one click, or by the keyboard, open no search,
-// and hand the focus to View.
+// A filter names itself on the View button. The cross at its end and the line at the
+// foot of the list both end the filter in one click, or by the keyboard, open no
+// search, and hand the focus to View.
 func TestTheFilterEndsInOneClick(t *testing.T) {
 	r, path := sideRig(t)
 	click := func(label string) func() { return func() { r.clicks(label) } }
@@ -328,7 +328,7 @@ func TestTheFilterEndsInOneClick(t *testing.T) {
 		}
 	}
 	for _, c := range []struct {
-		filter, pill string
+		filter, word string
 		clear        func()
 	}{
 		{"Running", "Running", click("Clear filter: Running")},
@@ -343,16 +343,16 @@ func TestTheFilterEndsInOneClick(t *testing.T) {
 		}
 		r.view(c.filter)
 		r.closePanel()
-		pill, ok := r.tt.AccessNamed("Clear filter: " + c.pill)
+		cross, ok := r.tt.AccessNamed("Clear filter: " + c.word)
 		search, _ := r.tt.AccessNamed("Search")
-		if !ok || !r.tt.HasExactText(c.pill) || !r.tt.HasExactText("Show all") {
-			t.Fatalf("no pill says %q, or no line Show all: %q", c.pill, r.tt.Texts())
+		if !ok || !r.tt.HasExactText(c.word) || !r.tt.HasExactText("Show all") {
+			t.Fatalf("no cross ends %q, or no line Show all: %q", c.word, r.tt.Texts())
 		}
-		if a, b := search.Bounds, pill.Bounds; !apart(a, b) || b.X < a.X || !aligned(a.Y+a.H/2, b.Y+b.H/2) || !aligned(b.X+b.W, sidebarWidth-sidePad) {
-			t.Errorf("the pill %q stands at %v, and Search at %v", c.pill, b, a)
+		if a, b := search.Bounds, cross.Bounds; !apart(a, b) || b.X < a.X || !aligned(a.Y+a.H/2, b.Y+b.H/2) || !aligned(b.X+b.W, sidebarWidth-sidePad) {
+			t.Errorf("the cross of %q stands at %v, and Search at %v", c.word, b, a)
 		}
 		c.clear()
-		if _, still := r.tt.AccessNamed("Clear filter: " + c.pill); still || r.shows("not shown") || loadPrefs(path).SideShow != showAll {
+		if _, still := r.tt.AccessNamed("Clear filter: " + c.word); still || r.shows("not shown") || loadPrefs(path).SideShow != showAll {
 			t.Errorf("%q was not cleared: the file keeps %q", c.filter, loadPrefs(path).SideShow)
 		}
 		if r.app.panes.shown() != paneBody || !r.tt.Focused("View") {
@@ -403,8 +403,8 @@ func TestADoubleClickOnTheViewEndsWithItsFirst(t *testing.T) {
 		settle(r.tt)
 		switch c.choice {
 		case "Clear filter: 7 days":
-			if r.app.panes.shown() != paneSearch {
-				t.Error("a click of its own where the pill was does not open Search")
+			if !r.viewOpen() {
+				t.Error("a click of its own where the cross was does not open the panel")
 			}
 		case "Name":
 			if !r.app.prefs.Peek().SideFit {

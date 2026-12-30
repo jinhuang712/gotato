@@ -113,7 +113,7 @@ func connectButton(key string, label func() string) ui.Element {
 }
 
 // sideAction builds one action row of the sidebar: an icon and a label.
-func sideAction(key string, svg *ui.SVG, label string) ui.Element {
+func sideAction[V ui.StringValue](key string, svg *ui.SVG, label V) ui.Element {
 	return ui.ButtonBase().Key("side-"+key).
 		Style(s.Height(rowHeight), s.Padding(0, rowPad, 0, rowPad), s.Radius(radiusControl), s.TextColor(colors.text2), s.FontSize(sizeUI), ground).
 		Children(func() {
