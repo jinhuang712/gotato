@@ -269,6 +269,10 @@ func runningCase(id string) toolCase {
 	if id == contract.ToolLoadSkill {
 		return toolCase{contract.SkillTool("review"), nil, "running"}
 	}
+	if id == contract.ToolSpawn {
+		// One that starts a sub-agent now has a card.
+		args["after"] = "10m"
+	}
 	return toolCase{id, args, "running"}
 }
 

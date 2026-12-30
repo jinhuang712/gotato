@@ -36,6 +36,11 @@ type streamRow struct {
 	live bool
 	// parted says a line parts the row from the reply under it.
 	parted bool
+	// since is when work began that goes on over the end of a Run, as its
+	// sub-agents do, and zero for the work of one Run. agents is how many
+	// sub-agents it started.
+	since  time.Time
+	agents int
 	// rules are what the model was given to keep to for the answer the work
 	// led to, or, in a rowRules, for the answer over names.
 	rules []timeline.Rule
@@ -59,8 +64,8 @@ func (r streamRow) key() string {
 	return workingKey
 }
 
-// asks reports whether a row is a message of the person.
-func (r streamRow) asks() bool { return r.kind == rowItem && r.item.Kind == timeline.ItemUser }
+// asks reports whether a row is a message that begins an exchange.
+func (r streamRow) asks() bool { return r.kind == rowItem && asks(r.item) }
 
 // answers reports whether a row is something the model said.
 func (r streamRow) answers() bool { return r.kind == rowItem && isText(r.item) }
@@ -74,19 +79,20 @@ func (r streamRow) folds() bool {
 // streamRows groups a conversation's items into rows, so that what a Run
 // leaves is one run of work and the final reply under it. Between two
 // messages, every tool call, every thought and all the model said on the way
-// is that work.
-func streamRows(items []*timeline.Item, run timeline.Run) []streamRow {
-	items = visibleStreamItems(items)
+// is that work. The work goes on for as long as a sub-agent of it does, and
+// spawned says which ones do.
+func streamRows(items []*timeline.Item, run timeline.Run, spawned delegations) []streamRow {
 	var rows []streamRow
-	for len(items) > 0 {
-		n := slices.IndexFunc(items, stands)
-		if n < 0 {
-			rows = append(rows, lastRows(items, run)...)
-			break
+	parts := partsOf(visibleStreamItems(items), spawned)
+	for i, p := range parts {
+		var next *timeline.Item
+		if i+1 < len(parts) {
+			next = parts[i+1].head
 		}
-		rows = append(rows, rowsBefore(items[:n], items[n])...)
-		rows = append(rows, streamRow{item: items[n]})
-		items = items[n+1:]
+		if p.head != nil {
+			rows = append(rows, streamRow{item: p.head})
+		}
+		rows = append(rows, p.rows(next, run, spawned)...)
 	}
 	for i := range rows[:max(0, len(rows)-1)] {
 		rows[i].parted = rows[i].kind == rowWork && rows[i+1].answers()
@@ -95,6 +101,25 @@ func streamRows(items []*timeline.Item, run timeline.Run) []streamRow {
 		rows = append(rows, streamRow{kind: rowWork, live: true})
 	}
 	return withRules(rows)
+}
+
+// runRows are the rows of the items between two messages, the second of which is
+// next, or nil for the end of the conversation.
+func runRows(items []*timeline.Item, next *timeline.Item, run timeline.Run) []streamRow {
+	var rows []streamRow
+	for len(items) > 0 {
+		n := slices.IndexFunc(items, stands)
+		switch {
+		case n >= 0:
+			rows = append(append(rows, rowsBefore(items[:n], items[n])...), streamRow{item: items[n]})
+			items = items[n+1:]
+			continue
+		case next != nil:
+			return append(rows, rowsBefore(items, next)...)
+		}
+		return append(rows, lastRows(items, run)...)
+	}
+	return rows
 }
 
 // visibleStreamItems omits model-facing reply_cut_off notices from the
@@ -117,10 +142,10 @@ func isCutOffNotice(it *timeline.Item) bool {
 	return it.Kind == timeline.ItemNotice && it.NoticeKind == core.NoticeReplyCutOff
 }
 
-// stands reports whether an item is always a row of its own: a message of the
-// person, an answer, and the end of a Run that did not complete.
+// stands reports whether an item is a row of its own once no sub-agent carries the
+// work on past it: an answer, and the end of a Run that did not complete.
 func stands(it *timeline.Item) bool {
-	return it.Kind == timeline.ItemUser || it.Kind == timeline.ItemRunEnd || (it.Kind == timeline.ItemReply && it.Phase == models.TextPhaseAnswer)
+	return it.Kind == timeline.ItemRunEnd || (it.Kind == timeline.ItemReply && it.Phase == models.TextPhaseAnswer)
 }
 
 // lastRows are the rows of the items after the last one that stands. While
@@ -220,12 +245,16 @@ func lastAt(items []*timeline.Item) time.Time {
 	return items[len(items)-1].At
 }
 
-// waits reports whether a Run that goes shows nothing of it at the end of
-// the rows: no live work, and no reply being written.
+// waits reports whether a Run that goes shows nothing of it after the last
+// message: no live work, and no reply being written.
 func waits(rows []streamRow) bool {
-	if len(rows) == 0 {
-		return true
+	for i, r := range slices.Backward(rows) {
+		switch {
+		case r.live, i == len(rows)-1 && r.kind == rowItem && r.item.Streaming:
+			return false
+		case r.kind == rowItem && r.item.Kind == timeline.ItemUser:
+			return true
+		}
 	}
-	last := rows[len(rows)-1]
-	return !last.live && (last.kind != rowItem || !last.item.Streaming)
+	return true
 }

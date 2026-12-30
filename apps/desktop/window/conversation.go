@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/models"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -43,8 +44,11 @@ type conversation struct {
 	contextMessages *requestMessages
 	// budget is the segment budget the Context view read last.
 	budget segmentBudget
-	// helpers is what its sub-agents used, nil until its Cost view first opened.
-	helpers *mirror[helperCost]
+	// helpers are its sub-agents as the Daemon last listed them, nil until they are
+	// first asked for, and convs the conversations theirs are among, nil outside
+	// the window.
+	helpers *mirror[[]contract.Helper]
+	convs   *conversations
 	// servers is the MCP servers as the conversation has them, nil until their
 	// page first opened.
 	servers *ownServers
@@ -153,7 +157,7 @@ func (cv *conversation) run() timeline.Run {
 // binding that calls it follows the conversation.
 func (cv *conversation) rows() []streamRow {
 	run := cv.run()
-	return cv.withSettingsNote(streamRows(cv.withCompacting(cv.shown().Items, run), run), run)
+	return cv.withSettingsNote(streamRows(cv.withCompacting(cv.shown().Items, run), run, cv.spawned), run)
 }
 
 // toggle opens or closes the fold of an item, as the person clicked it,

@@ -99,7 +99,7 @@ func TestWorkIsOneRowAndTheFinalReplyStands(t *testing.T) {
 		{"ended so before the next", "user tool way tool user answer", "user [tool tool] | way user answer", false},
 		{"a reply cut at its limit goes on", "user tool answer notice answer", "user [tool] | answer notice answer", false},
 	} {
-		if got := rowsAs(streamRows(itemsOf(c.items), timeline.Run{Running: c.running})); got != c.want {
+		if got := rowsAs(streamRows(itemsOf(c.items), timeline.Run{Running: c.running}, nil)); got != c.want {
 			t.Errorf("%s: %s\n gives %s\n  want %s", c.name, c.items, got, c.want)
 		}
 	}
@@ -118,7 +118,7 @@ func TestAThoughtAloneStandsAsItsOwnLine(t *testing.T) {
 		{"user think", true, true},
 		{"user think tool answer", false, true},
 	} {
-		rows := streamRows(itemsOf(c.items), timeline.Run{Running: c.running})
+		rows := streamRows(itemsOf(c.items), timeline.Run{Running: c.running}, nil)
 		if len(rows) < 2 {
 			t.Fatalf("%s: %d rows, want the work in a row of its own", c.items, len(rows))
 		}
@@ -136,7 +136,7 @@ func TestWorkCountsToWhatEndedIt(t *testing.T) {
 		"user tool tool tool stop":   "Worked for 3m 00s",
 		"user tool tool user answer": "Worked for 1m 00s",
 	} {
-		rows := streamRows(itemsOf(items), timeline.Run{})
+		rows := streamRows(itemsOf(items), timeline.Run{}, nil)
 		i := slices.IndexFunc(rows, func(r streamRow) bool { return len(r.work) > 0 })
 		if got := workedLabel(rows[i]); got != want {
 			t.Errorf("%s: %q, want %q", items, got, want)

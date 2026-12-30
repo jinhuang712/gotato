@@ -164,7 +164,7 @@ func TestFindOpensASourceOnlySearchResult(t *testing.T) {
 // Each message, reply and tool line marks its own matches.
 func TestFindMarksTheWords(t *testing.T) {
 	_, cv := sampleConversation(t, nil)
-	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run())
+	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run(), nil)
 	hits := findHits(rows, "chat.go")
 	seen := newFindTexts()
 	texts := map[string]string{}
@@ -212,7 +212,7 @@ func TestFindSpot(t *testing.T) {
 // it, with no regard to case, and one inside folded work opens the fold.
 func TestFindHits(t *testing.T) {
 	_, cv := sampleConversation(t, nil)
-	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run())
+	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run(), nil)
 	hits := findHits(rows, "CHAT.GO")
 	if len(hits) != 4 {
 		t.Fatalf("found %d matches", len(hits))

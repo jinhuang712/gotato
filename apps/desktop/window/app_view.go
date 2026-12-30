@@ -17,6 +17,7 @@ func (a *App) View() {
 	a.cards.followRoom()
 	a.sizes.follow()
 	a.followRunning()
+	a.followAgents()
 	a.followSeen()
 	bar := ui.Current().TitleBar()
 	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).OnKey(a.popups.heldKey)

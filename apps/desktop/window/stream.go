@@ -179,12 +179,20 @@ func (a *App) pills(v *streamView) {
 func (a *App) item(v *streamView, it *timeline.Item, at markAt) {
 	switch it.Kind {
 	case timeline.ItemUser:
+		if reports(it) {
+			a.report(v, it)
+			return
+		}
 		a.userMessage(v, it)
 	case timeline.ItemThinking:
 		thinkingLine(v, it, at, func(line func()) { line() })
 	case timeline.ItemReply:
 		a.replyMessage(v, it)
 	case timeline.ItemTool:
+		if delegates(it) {
+			a.spawnLine(v, it, at)
+			return
+		}
 		a.toolLine(v, it, at)
 	case timeline.ItemNotice:
 		noticeLine(it)

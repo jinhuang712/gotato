@@ -53,12 +53,13 @@ func (a *App) workFold(v *streamView, key string, row func() streamRow) {
 		ui.Show(live, func() {
 			// Draw inside the header so the rule takes no height from the conversation.
 			ui.Column().Style(style.Height(toolRow), style.BorderWidth(0, 0, partedTall, 0), style.BorderColor(colors.line), style.When(ruled, style.BorderColor(style.Transparent))).Children(func() {
-				a.workingLine(v, key, shown)
+				a.workingLine(v, key, row, shown)
 			})
 		}, func() {
 			a.besideRules(row, func() { workedLine(cv, key, row, shown) })
 		})
 		a.briefLine(v, key, row)
+		a.briefAgents(v, key, row)
 	}, func() {
 		ui.Column().Style(style.Gap(workGap)).Children(func() {
 			ui.For(func() []*timeline.Item { return row().work }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
@@ -105,26 +106,30 @@ func workedLine(cv *conversation, key string, row func() streamRow, shown *ui.An
 
 // workedLabel is the one line that work which is over folds to.
 func workedLabel(r streamRow) string {
+	label := "Worked"
 	if !r.until.IsZero() {
-		if took := seconds(r.until.Sub(r.work[0].At)); took != "" {
-			return "Worked for " + took
+		if took := seconds(r.until.Sub(r.began())); took != "" {
+			label += " for " + took
 		}
 	}
-	return "Worked"
+	if r.agents > 0 {
+		label += " · " + plural(r.agents, "sub-agent")
+	}
+	return label
 }
 
 // workingLine builds the line over live work. At the brief level it carries
 // the chevron of the line the work folds to once it is over, and a click
 // unfolds every line of the work or folds them back to one. Its mark stands last,
 // so that nothing before it shifts as the mark comes and goes.
-func (a *App) workingLine(v *streamView, key string, shown *ui.Animated) {
+func (a *App) workingLine(v *streamView, key string, row func() streamRow, shown *ui.Animated) {
 	cv := v.cv
 	mark := func() { headerMark(v, key) }
 	ui.Show(func() bool { return a.detail() == detailBrief }, func() {
 		line := ui.ButtonBase().Key("working").Style(style.AlignSelf(style.Start), style.Gap(gapTight), style.TextColor(colors.muted),
 			style.Hover(style.TextColor(colors.text2)))
 		line.Children(func() {
-			a.working(cv)
+			a.working(cv, row)
 			foldChevron(shown)
 			mark()
 		})
@@ -133,7 +138,7 @@ func (a *App) workingLine(v *streamView, key string, shown *ui.Animated) {
 		})
 	}, func() {
 		ui.Row().Style(style.Gap(gapLoose)).Children(func() {
-			a.working(cv)
+			a.working(cv, row)
 			mark()
 		})
 	})
@@ -153,10 +158,16 @@ func (cv *conversation) doing() string {
 }
 
 // working keeps the elapsed time beside the status. It measures the whole
-// Run, including time spent compacting or waiting for the provider.
-func (a *App) working(cv *conversation) {
+// Run, including time spent compacting or waiting for the provider, and work with
+// sub-agents from the question on, also while they alone work.
+func (a *App) working(cv *conversation, row func() streamRow) {
 	status := cv.doing
-	started := func() time.Time { return cv.run().StartedAt }
+	started := func() time.Time {
+		if since := row().since; !since.IsZero() {
+			return since
+		}
+		return cv.run().StartedAt
+	}
 	text := style.Of(style.FontSize(sizeUI), style.TextColor(colors.text2), style.SingleLine(true))
 	ui.Row().Style(style.Height(toolRow), style.Gap(2*workGap)).Children(func() {
 		ui.Text(status).Style(text, style.NoShrink(true))

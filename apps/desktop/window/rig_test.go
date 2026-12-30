@@ -41,6 +41,7 @@ type fakeDaemon struct {
 	withdrawn   []string
 	back        contract.Withdrawn // what a message taken back holds, when set
 	aborts      int
+	holds       []string // the calls of Pause and Resume, each with its Session
 	abortErr    error
 	deleted     int
 	// deleteGate, when a test sets it, holds each delete until it is closed.
@@ -209,6 +210,20 @@ func (d *fakeDaemon) Abort(context.Context, string) error {
 	defer d.mu.Unlock()
 	d.aborts++
 	return d.abortErr
+}
+
+func (d *fakeDaemon) Pause(_ context.Context, session string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.holds = append(d.holds, "pause "+session)
+	return d.refuse
+}
+
+func (d *fakeDaemon) Resume(_ context.Context, session string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.holds = append(d.holds, "resume "+session)
+	return d.refuse
 }
 
 func (d *fakeDaemon) Compact(context.Context, string) error {

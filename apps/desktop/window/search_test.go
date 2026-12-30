@@ -44,7 +44,7 @@ func (d *fakeDaemon) asked() []string {
 func sampleFound(t *testing.T) (found contract.SessionFound, third string) {
 	t.Helper()
 	_, cv := sampleConversation(t, nil)
-	hits := findHits(streamRows(cv.live.Peek().Items(), cv.live.Peek().Run()), "chat.go")
+	hits := findHits(streamRows(cv.live.Peek().Items(), cv.live.Peek().Run(), nil), "chat.go")
 	if len(hits) != 4 || hits[2].item == hits[0].item {
 		t.Fatalf("the sample's matches are %+v", hits)
 	}
@@ -230,7 +230,7 @@ func TestASearchOfSeveralWordsFindsEachWord(t *testing.T) {
 	for _, e := range events {
 		state.Apply(e)
 	}
-	rows := streamRows(state.Items(), state.Run())
+	rows := streamRows(state.Items(), state.Run(), nil)
 	hits := findHits(rows, "split", "draws")
 	if len(hits) < 2 || len(findHits(rows, "split draws")) != 0 {
 		t.Fatalf("the sample's matches of split and draws are %+v", hits)

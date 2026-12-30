@@ -62,8 +62,11 @@ type Backend interface {
 	Send(ctx context.Context, session string, m contract.Message) (contract.Sent, error)
 	// Withdraw takes back a message that waits for the Run in flight.
 	Withdraw(ctx context.Context, session, message string) (contract.Withdrawn, error)
-	// Abort stops the Run in flight.
+	// Abort stops the Run in flight. Pause holds it and those of its sub-agents
+	// at their next safe point, and Resume lets them go on.
 	Abort(ctx context.Context, session string) error
+	Pause(ctx context.Context, session string) error
+	Resume(ctx context.Context, session string) error
 	// Workspaces lists the named Workspaces, NewWorkspace makes one,
 	// ChangeWorkspace changes the parts of one that the change gives, and
 	// RemoveWorkspace ends one.

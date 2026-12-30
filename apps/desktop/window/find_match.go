@@ -136,6 +136,9 @@ func targetHit(hits []findHit, target findTarget, id string) int {
 func (texts findTexts) text(it *timeline.Item, detail string) string {
 	switch it.Kind {
 	case timeline.ItemUser:
+		if reports(it) {
+			return "" // Its card stands for it.
+		}
 		return written(sentWords(it), byLabel(handedOf(it)))
 	case timeline.ItemReply:
 		if text, ok := texts.replies[it.Text]; ok {
@@ -149,6 +152,9 @@ func (texts findTexts) text(it *timeline.Item, detail string) string {
 	case timeline.ItemNotice:
 		return it.Text
 	case timeline.ItemTool:
+		if delegates(it) {
+			return agentName(it.Tool)
+		}
 		return toolTextOf(it.Tool, texts.recap(it.Tool), detail).drawn()
 	}
 	return ""

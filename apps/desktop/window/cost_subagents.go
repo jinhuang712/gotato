@@ -1,8 +1,6 @@
 package window
 
 import (
-	"context"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -34,24 +32,10 @@ func helperCostOf(helpers []contract.Helper) helperCost {
 	return sum
 }
 
-// helpersOf returns what the sub-agents of a conversation used as the Daemon last
-// said it, made the first time its Cost view opens.
-func helpersOf(d *daemon, cv *conversation) *mirror[helperCost] {
-	if cv.helpers == nil {
-		// [LIMITATION] what could not be read stays as it was, and is asked for again with the next request.
-		cv.helpers = newMirror(d, always(func(daemon Backend, ctx context.Context) (helperCost, error) {
-			helpers, err := daemon.Helpers(ctx, cv.id)
-			return helperCostOf(helpers), err
-		}), func(error) {})
-	}
-	return cv.helpers
-}
-
 // followHelpers reads what the sub-agents of a conversation used as the view
 // opens, at every request of the conversation and once its Run settled.
 func followHelpers(d *daemon, cv *conversation, requests func() int) {
 	helpers := helpersOf(d, cv)
-	ui.OnCleanup(helpers.leave)
 	type moment struct {
 		requests int
 		running  bool
@@ -63,7 +47,7 @@ func followHelpers(d *daemon, cv *conversation, requests func() int) {
 // helpersLine says what the sub-agents used, under how the total splits, and
 // nothing for a conversation that started none.
 func (v *costView) helpersLine() {
-	ui.DynamicOn(v.cv.helpers.Get, func(sum helperCost) {
+	ui.DynamicOn(func() helperCost { return helperCostOf(v.cv.helpers.Get()) }, func(sum helperCost) {
 		if sum.count == 0 {
 			return
 		}

@@ -90,14 +90,16 @@ func (c *conversations) running() bool {
 	return cv != nil && cv.run().Running
 }
 
-// session finds a Session of the list by its ID.
+// session finds a Session by its ID, in the list or among the sub-agents of the
+// conversations, which the list leaves out.
 func (c *conversations) session(id string) (contract.SessionInfo, bool) {
 	for _, s := range c.sessions.Get() {
 		if s.ID == id {
 			return s, true
 		}
 	}
-	return contract.SessionInfo{}, false
+	h, _, ok := c.agent(id)
+	return h.SessionInfo, ok
 }
 
 // runs reports whether a Run goes in a conversation. It reads both sources

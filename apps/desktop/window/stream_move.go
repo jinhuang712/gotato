@@ -259,7 +259,7 @@ func (v *streamView) followEnd() {
 // model works on under it. What a Run does after its answer is no work.
 func lastText(rows []streamRow) string {
 	n := len(rows)
-	if n > 1 && rows[n-1].live && len(rows[n-1].work) == 0 && rows[n-2].kind == rowItem && stands(rows[n-2].item) {
+	if n > 1 && rows[n-1].live && len(rows[n-1].work) == 0 && rows[n-2].kind == rowItem && (rows[n-2].asks() || stands(rows[n-2].item)) {
 		n--
 	}
 	if n > 0 && rows[n-1].answers() {

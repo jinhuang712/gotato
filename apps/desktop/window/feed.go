@@ -254,6 +254,7 @@ func (c *conversations) followNow(id string) {
 	if !ok {
 		cv = newConversation(id, func() {})
 		cv.listed, cv.sends, cv.onQueued, cv.onDropped = func() bool { return c.listedRunning(id) }, c.sends, c.onQueued, c.onDropped
+		c.adopt(cv)
 		c.byID[id] = cv
 		bump(c.followed)
 	}
@@ -268,12 +269,13 @@ func (c *conversations) followNow(id string) {
 // that is not followed any more says nothing of whether the conversation runs.
 func (c *conversations) letGo(id string) {
 	cv := c.byID[id]
-	if cv == nil || c.selected.Peek() == id {
+	if cv == nil || c.selected.Peek() == id || cv.started(c.selected.Peek()) {
 		return
 	}
 	if cv.feed == nil && !cv.cut() || cv.feed != nil && c.goesOn(cv) {
 		return
 	}
+	c.keepAgentEnd(cv)
 	cv.release()
 }
 
@@ -294,7 +296,7 @@ func (c *conversations) leftRunning(id string) bool {
 	return cv != nil && cv.cut() && cv.live.Peek().Run().Running
 }
 
-// listedRunning reports whether the list says a conversation is running.
+// listedRunning reports whether the Daemon says a conversation is running.
 func (c *conversations) listedRunning(id string) bool {
 	s, _ := c.session(id)
 	return s.Running

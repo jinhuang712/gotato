@@ -151,7 +151,7 @@ func TestFindSeesWhatAToolLineDraws(t *testing.T) {
 		{contract.ToolBash, map[string]string{"command": "echo ran"}, "done"},
 		{"weather_lookup", map[string]string{"tool_call_recap": "Check Paris"}, "done"},
 	})
-	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run())
+	rows := streamRows(cv.live.Peek().Items(), cv.live.Peek().Run(), nil)
 	calls := map[string]*timeline.ToolCall{}
 	for _, it := range cv.live.Peek().Items() {
 		calls[it.ID] = it.Tool

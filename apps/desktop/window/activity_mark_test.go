@@ -353,7 +353,7 @@ func TestActivityMarksLeaveWorkingAlone(t *testing.T) {
 	a := App{}
 	cv := newConversation("s1", func() {})
 	cv.state().Apply(core.RunStarted{})
-	tt := ui.NewTester(func() { a.working(cv) }, 160, 48)
+	tt := ui.NewTester(func() { a.working(cv, func() streamRow { return streamRow{} }) }, 160, 48)
 	for _, step := range []struct {
 		word   string
 		events []core.Event

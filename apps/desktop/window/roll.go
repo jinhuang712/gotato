@@ -175,12 +175,13 @@ func (r *roll) offset(id string) style.Attr {
 
 // newestRecapped is the id of the newest call of work that carries a tool
 // call recap, or of its newest call when none of them does; it is empty when
-// the work holds no call yet. A batch of calls shares the recap of its first,
-// so the line stands still while the rest of the batch runs.
+// the work holds no call yet. A sub-agent has its card under the line. A batch
+// of calls shares the recap of its first, so the line stands still while the rest
+// of the batch runs.
 func newestRecapped(work []*timeline.Item) string {
 	newest := ""
 	for _, it := range slices.Backward(work) {
-		if it.Kind != timeline.ItemTool {
+		if it.Kind != timeline.ItemTool || delegates(it) {
 			continue
 		}
 		if toolRecap(it.Tool) != "" {

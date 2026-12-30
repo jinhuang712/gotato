@@ -24,7 +24,7 @@ func runningIn(a *App, id, dir, model string) *conversation {
 // noted reports whether a conversation ends with the note of changed settings.
 func noted(cv *conversation) bool {
 	run := cv.live.Peek().Run()
-	rows := cv.withSettingsNote(streamRows(cv.live.Peek().Items(), run), run)
+	rows := cv.withSettingsNote(streamRows(cv.live.Peek().Items(), run, nil), run)
 	return len(rows) > 0 && rows[len(rows)-1].item == settingsNote
 }
 

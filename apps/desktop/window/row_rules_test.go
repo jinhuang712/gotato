@@ -38,7 +38,7 @@ func TestTheRulesOfAnAnswerStandOnOneRow(t *testing.T) {
 				it.Rules = c.rules
 			}
 		}
-		if got := rowsWithRules(streamRows(items, timeline.Run{Running: c.running})); got != c.want {
+		if got := rowsWithRules(streamRows(items, timeline.Run{Running: c.running}, nil)); got != c.want {
 			t.Errorf("%s: rows = %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -68,7 +68,7 @@ func TestEachAnswerHasItsOwnRules(t *testing.T) {
 			it.Rules = []timeline.Rule{ruleOf([]string{"first", "second"}[i/3], "")}
 		}
 	}
-	rows := streamRows(items, timeline.Run{})
+	rows := streamRows(items, timeline.Run{}, nil)
 	if len(rows) != 6 || rows[1].rules[0].Slug != "first" || rows[4].rules[0].Slug != "second" {
 		t.Errorf("rows = %+v", rows)
 	}

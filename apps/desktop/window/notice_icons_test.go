@@ -243,7 +243,7 @@ func TestACutOffReplyShowsOneConsolidatedCue(t *testing.T) {
 			{ID: "tool-1", Kind: timeline.ItemTool},
 			{ID: "final-1", Kind: timeline.ItemReply, CutOff: true, Text: "partial answer"},
 			{ID: "end-1", Kind: timeline.ItemRunEnd},
-		}, timeline.Run{})
+		}, timeline.Run{}, nil)
 		ix := indexRows(rows)
 		if !cutOffFollowedByRunEnd(ix, "note-1") || !cutOffFollowedByRunEnd(ix, "final-1") {
 			t.Fatalf("expected both commentary inside work and final cut-off reply before RunEnd to suppress Interrupted (rows=%d)", len(rows))

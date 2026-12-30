@@ -40,22 +40,21 @@ func (v *streamView) moves(at markAt) bool {
 // and its items while the next one is live, so a place names its row too.
 func (a *App) movingMark(v *streamView) markAt {
 	rows := v.index.Get().rows
-	live := slices.IndexFunc(rows, func(r streamRow) bool { return r.live })
+	live := len(rows) - 1
+	for live >= 0 && !rows[live].live {
+		live--
+	}
 	if live < 0 {
 		return markAt{}
 	}
 	key, work := rows[live].key(), rows[live].work
-	rolls, runs := a.rolls(v.cv, key), toolRuns
-	if rolls {
+	if a.rolls(v.cv, key) {
 		shown := newestRecapped(work)
-		runs = func(it *timeline.Item) bool { return it.ID == shown && toolRuns(it) }
-	}
-	at := lastFunc(work, runs)
-	if at < 0 && !rolls {
-		at = lastFunc(work, thinks)
-	}
-	if at >= 0 {
-		return markAt{row: key, item: work[at].ID, rolled: rolls}
+		if slices.ContainsFunc(work, func(it *timeline.Item) bool { return it.ID == shown && toolRuns(it) }) {
+			return markAt{row: key, item: shown, rolled: true}
+		}
+	} else if at := lineAtWork(work); at >= 0 {
+		return markAt{row: key, item: work[at].ID}
 	}
 	// The list alone can say a Run is in flight before its history arrives.
 	if v.cv.run().Activity == timeline.ActivityCompacting {
@@ -65,6 +64,16 @@ func (a *App) movingMark(v *streamView) markAt {
 		return markAt{row: key}
 	}
 	return markAt{}
+}
+
+// lineAtWork is the last of the calls of work that run, or else a thought being
+// written, and -1 for none. The card of a sub-agent has a mark of its own.
+func lineAtWork(work []*timeline.Item) int {
+	at := lastFunc(work, func(it *timeline.Item) bool { return toolRuns(it) && !delegates(it) })
+	if at < 0 {
+		at = lastFunc(work, thinks)
+	}
+	return at
 }
 
 // thinks reports whether an item is a thought still being written.

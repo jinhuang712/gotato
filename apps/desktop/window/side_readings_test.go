@@ -155,7 +155,7 @@ func told(tokens int, messages ...wording.Said) []core.Event {
 }
 
 // asks is a history of n messages of the person.
-func asks(n, tokens int) []core.Event {
+func askedFor(n, tokens int) []core.Event {
 	return told(tokens, slices.Repeat([]wording.Said{{Words: "Go on"}}, n)...)
 }
 
@@ -178,7 +178,7 @@ func TestAnIdleConversationIsReadOnceForEachChange(t *testing.T) {
 	if s.id != "s1" {
 		t.Errorf("the history of %s is read, want s1", s.id)
 	}
-	for _, e := range asks(2, 700) {
+	for _, e := range askedFor(2, 700) {
 		s.Apply(e)
 	}
 	k.app.convs.sessions.hear(slices.Clone(k.app.convs.sessions.Peek()))
@@ -206,7 +206,7 @@ func TestAnIdleConversationIsReadOnceForEachChange(t *testing.T) {
 	if got := k.says("s1"); got != "?" {
 		t.Errorf("a conversation that changed says %s, which is old", got)
 	}
-	k.opens().plays(asks(3, 900))
+	k.opens().plays(askedFor(3, 900))
 	k.wants("s1", "3 900")
 }
 
@@ -234,11 +234,11 @@ func TestAnExchangeIsAMessageOfThePerson(t *testing.T) {
 func TestAReplacedHistoryIsCountedAnew(t *testing.T) {
 	k := newReadingsRig(t, "s1")
 	s := k.opens()
-	for _, e := range asks(5, 900) {
+	for _, e := range askedFor(5, 900) {
 		s.Apply(e)
 	}
 	s.Reset()
-	s.plays(asks(1, 100))
+	s.plays(askedFor(1, 100))
 	k.wants("s1", "1 100")
 }
 
@@ -249,7 +249,7 @@ func TestAHistoryThatFailsHoldsUpNoOther(t *testing.T) {
 	first, second := k.opens(), k.opens()
 	k.opensNone("beside the two that are read")
 
-	first.Apply(asks(1, 100)[0])
+	first.Apply(askedFor(1, 100)[0])
 	first.Link(false)
 	k.ended(first)
 	third := k.opens()
@@ -257,7 +257,7 @@ func TestAHistoryThatFailsHoldsUpNoOther(t *testing.T) {
 	fourth := k.opens()
 	third.CaughtUp()
 	k.wants(third.id, "0 0")
-	fourth.plays(asks(4, 400))
+	fourth.plays(askedFor(4, 400))
 	k.wants(fourth.id, "4 400")
 	for _, s := range []*openStream{first, second} {
 		if got := k.says(s.id); got != "?" {
@@ -272,7 +272,7 @@ func TestAHistoryThatFailsHoldsUpNoOther(t *testing.T) {
 	k.app.link.Set(linkUp)
 	for range 2 {
 		s := k.opens()
-		s.plays(asks(2, 200))
+		s.plays(askedFor(2, 200))
 		k.wants(s.id, "2 200")
 	}
 	k.opensNone("for one that was read")
@@ -294,7 +294,7 @@ func TestAReadingEndsWithItsRow(t *testing.T) {
 	for len(k.posts) > 0 {
 		(<-k.posts)()
 	}
-	second.plays(asks(1, 100))
+	second.plays(askedFor(1, 100))
 	testkit.Eventually(t, "the answer to be on its way", func() bool { return len(k.posts) > 0 })
 	k.on.Set(false)
 	for len(k.posts) > 0 {
@@ -317,7 +317,7 @@ func TestAReadingOfAnOlderChangeIsDropped(t *testing.T) {
 	old := k.opens()
 	k.lists(contract.SessionInfo{ID: "s1", UpdatedAt: fixedNow.Add(time.Minute)})
 	k.ended(old)
-	k.opens().plays(asks(2, 200))
+	k.opens().plays(askedFor(2, 200))
 	k.wants("s1", "2 200")
 }
 
@@ -330,7 +330,7 @@ func TestAFollowedConversationIsNotReadTwice(t *testing.T) {
 	k.app.open("s1")
 	k.ended(once)
 	s := k.opens()
-	events := asks(2, 700)
+	events := askedFor(2, 700)
 	for _, e := range events[:2] {
 		s.Apply(e)
 	}
@@ -385,12 +385,12 @@ func TestReadingsAreBoundedByTheList(t *testing.T) {
 	k := newReadingsRig(t, "s1", "s2")
 	for range 2 {
 		s := k.opens()
-		s.plays(asks(1, 100))
+		s.plays(askedFor(1, 100))
 		k.wants(s.id, "1 100")
 	}
 	k.rows.Set([]string{"s3"})
 	k.lists(contract.SessionInfo{ID: "s3", UpdatedAt: fixedNow}, contract.SessionInfo{ID: "s2", UpdatedAt: fixedNow})
-	k.opens().plays(asks(3, 300))
+	k.opens().plays(askedFor(3, 300))
 	k.wants("s3", "3 300")
 	if kept := k.app.side.readings.kept.Peek(); len(kept) != 2 || k.says("s2") != "1 100" {
 		t.Errorf("the window keeps the readings %v, want those of s2 and s3", kept)

@@ -84,7 +84,7 @@ func TestLiveWorkingTime(t *testing.T) {
 	cv.state().Apply(core.RunStarted{Header: head})
 	tt := ui.NewTesterWith(func() {
 		ui.Current().SetThemes(lightTheme, darkTheme)
-		a.working(cv)
+		a.working(cv, func() streamRow { return streamRow{} })
 	}, 320, toolRow, ui.TesterOptions{Now: start})
 	tt.Frame()
 	label := boxOf(t, tt, "Working")
