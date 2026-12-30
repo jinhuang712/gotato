@@ -7,6 +7,14 @@
 <a id="harness-changelog-unreleased"></a>
 ## Unreleased
 
+Stored conversations can reuse their system instructions and tool declarations after a local upgrade until compaction. Tool execution still uses the current Daemon.
+
+A second stop during startup now reaches the Store even if the previous stop still appears current in memory. A delayed peer lookup can no longer restore a cleared pause. Deleting a parent now retries cleanup of busy helpers within the existing deadline and cancels notification schedules on the forwarding Daemon.
+
+Changing the default model now reports conflicting keys in `models.json` if they would hide the change. The original file stays intact.
+
+Eval keeps an `empty_reply` marker in saved traces so an empty answer can be distinguished from an explicit claim of completion.
+
 The [Harness guide](README.md) now describes which resources Sessions share and how a `spawn` call returns a subagent’s reply.
 
 ---

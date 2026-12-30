@@ -22,6 +22,8 @@ This page covers `record` in the [architecture map](ARCHITECTURE.md). The Store 
 
 A `Document` carries the ID of an open Run in `running` and the service notices still waiting in `notices`. Both fields are optional. `FromDocument` restores them even if the Events have left the window. It gives the Record a new epoch and no Claim. It starts no work. An older Document without those fields supplies neither fact.
 
+`last_run_end` preserves the last Run end time even when a Checkpoint has replaced the individual Runs. Rewinding before the first Run can leave an explicit zero time. When this field is absent, `FromDocument` uses only the Runs in the Document.
+
 When `store.CreateWriter` starts a new log from that Record, the source Run counts as history. The new log neither starts it nor declares how it ended. The first write queues the waiting service notices in order under the new log's own Event numbers.
 
 <a id="runtime-spec-record-facts-and-log"></a>
@@ -71,7 +73,7 @@ A Checkpoint stands in for everything before it, so a load starts at the last on
 
 A load writes nothing. The Instance that takes the Session over writes the answers with the code `interrupted`, so the read-back tools find in the log what the model was shown. These answers and the end of the open Run are written together. A recorded start means the Tool may have run. Recovery never retries it. A Run already ended by an older writer stays as written. Missing answers for such a Run exist in memory alone and may be unavailable after compaction. The Checkpoint names its Segments by number and does not copy them. A Claim is a Fact, and `host.md` covers how it makes one Writer.
 
-`compaction_ended` and `session_rewound` carry an optional `queued` list. Each waiting message keeps its `message_id`, `source` and, when present, original `run_id`. Its text stays in `message_queued`. A commit, withdrawal or other drop removes the ID. If the writer disappears, takeover drops the remaining messages in order with `writer_gone`, without replaying them. A load starting at an older Checkpoint cannot recover queue entries omitted there.
+`compaction_ended` and `session_rewound` carry an optional `queued` list. Each waiting message keeps its `message_id`, `source` and, when present, original `run_id`. Its text stays in `message_queued`. A commit, withdrawal or other drop removes the ID. On the next claim, the writer drops messages that no live inbox still holds, in order with `writer_gone`, without replaying them. This includes a follow-on Run stopped before it could open a warm Session. Until that claim the drop is visible only on the Instance stream. A load starting at an older Checkpoint cannot recover queue entries omitted there.
 
 <a id="runtime-spec-record-a-taskspec-in-the"></a>
 ## A TaskSpec in the Record

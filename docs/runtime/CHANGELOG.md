@@ -7,6 +7,12 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-unreleased"></a>
 ## Unreleased
 
+A ContextBuilder can reuse the system text and tool declarations from a previous request with `ModelContext.Prefix`.
+
+The next writer now records queued messages abandoned before a follow-on Run could open a warm Session. Previously those messages could survive later Checkpoints.
+
+A Document keeps the last Run end time across a Checkpoint or rewind. Older Documents still read it from the Runs they contain.
+
 The [Runtime guide](README.md) now explains which Store to use for conversations that need to survive a restart.
 
 <a id="runtime-changelog-layers"></a>

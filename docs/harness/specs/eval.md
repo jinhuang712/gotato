@@ -54,6 +54,8 @@ trace
 └── env        date, machine, the commit the agent was built from, variant, agent, model, effort, the rates used, the most trials that ran at once beside it
 ```
 
+The Gotato adapter records `empty_reply` on a completed reply that has neither visible text nor tool calls. The marker survives removal of the answer text. An interrupted stream or a request without a reply event does not set it. Older traces lack this distinction. A completed Run whose check fails still counts as a false completion.
+
 A request's parts are what the agent estimates of each part before it sends it, each with its group: fixed, mergeable by a merge of Segments, or closable by a compaction (*The Context by part*). A value an agent does not report is absent, and a metric that needs it is not reported for that agent; it is never 0.
 
 ### A fresh agent using the CLI

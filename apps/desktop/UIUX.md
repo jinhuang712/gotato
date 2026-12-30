@@ -1157,7 +1157,7 @@ The prototype opens on C. The two breakdowns sort the estimated size of enabled 
 
 **Relates** (1):
 
-- ⬜ Desktop on-demand MCP loading and zero footprint when unused
+- ✅ Desktop on-demand MCP loading and zero footprint when unused
 
 **Covered by** (1):
 

@@ -7,6 +7,8 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
+Desktop skips MCP requests and hides the settings page when the Daemon has no MCP adapter. Turning off every server hides the workspace card and keeps the switches in Settings. Opening Overview and ordinary conversation updates no longer refresh the server list.
+
 In Dark, conversation titles, previews, timestamps and composer hints have more contrast. Text sizes and zoom stay the same.
 
 In narrow windows, Search filters wrap and the workspace button fits the composer. Model names and switches stay together, with the context window, cost and compaction setting below when needed. Appearance keeps every choice in view. Long provider names leave room for connection errors and actions.
