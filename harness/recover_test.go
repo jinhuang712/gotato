@@ -357,7 +357,8 @@ func TestARunThatOutlivedItsDaemonsNameIsEnded(t *testing.T) {
 	model, release := blocked(testkit.Text("ok"))
 	defer release()
 	r := newRig(t, model, func(c *testConfig) {
-		c.DataDir, c.Heartbeat = dir, host.Heartbeat{TTL: 600 * time.Millisecond, Wait: 100 * time.Millisecond}
+		// The name goes when the test takes it. A shorter TTL also ends on a busy machine, before the model is called.
+		c.DataDir, c.Heartbeat = dir, host.Heartbeat{TTL: 3 * time.Second, Wait: 100 * time.Millisecond}
 	})
 	id := r.create(t.TempDir()).ID
 	r.do(http.MethodGet, path(contract.RuntimeRouteContext, id), nil, nil)
