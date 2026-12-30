@@ -107,8 +107,8 @@ Check the Harness, the headless command and Desktop from the repository root wit
 
 - **Work outlives the window.** Close or restart Desktop while a task runs. The Daemon can finish the Run and the window can reconnect. If the Daemon itself crashes, the saved conversation remains and the Run is marked interrupted. Check the last tool’s effects before continuing.
 - **Choose a folder.** Desktop starts with `No folder` selected. Files and commands use `~/.gotato/workspace` by default. Choose a project under the composer or change it under the conversation title. Existing conversations keep their folders.
-- **Customize conversation cards.** Choose View → Details beside New conversation. Select any combination of run status, elapsed time, last update, creation date, exchanges and context use. From the bundled CLI, `gotato config set side_details status,running,updated` selects the defaults. Use `none` to hide the optional details.
-- **Follow the work.** Watch replies stream in, inspect changed files and tool calls, and steer the next step from the window or the CLI.
+- **Customize conversation cards.** Open View beside Search, then choose Details. When a filter is on, click its name to open View or × to clear it. Select any combination of run status, elapsed time, last update, creation date, exchanges and context use. From the bundled CLI, `gotato config set side_details status,running,updated` selects the defaults. Use `none` to hide the optional details.
+- **Follow the work.** Watch replies stream in, inspect changed files and tool calls, and steer the next step from the window or the CLI. Point to the small squares beside a running step in the sidebar for the exact progress.
 - **Choose tools per conversation.** Sessions can share an MCP connection. Turning a server off in one conversation leaves it available to the others.
 
 <a id="desktop-readme-docs"></a>

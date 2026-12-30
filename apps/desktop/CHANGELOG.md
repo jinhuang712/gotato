@@ -21,9 +21,9 @@ Each Workspace now has its own 3×3 color pattern. It stays the same in the side
 
 View → Details lets you choose what conversation cards show. The default keeps a status icon, a timer for running tasks and the last update. Add the creation date, exchange count or context use, or hide every optional detail. Full and Compact show earlier dates with the year below the title. Titles stand out from the smaller icons and dates. Exchange counts and context percentages line up across cards. Minimal keeps one value beside the title. The bundled CLI accepts the same choices through `side_details`.
 
-View opens beside the sidebar and shows the current filter, grouping, sort order, details and card size. Click a row to change it. Clear a filter beside Search to restore the groups you had open. With Shrink to fit on, Max size shows how large cards can grow. The controls stay in reach at 200% zoom. A double click makes one selection. Holding Escape closes the menus without leaving Search or stopping a running task.
+Search and View now share a row. View controls filtering, grouping, sort order, details and card size. When a filter is active, click its name to reopen View or × to clear it and restore the groups you had open. With Shrink to fit on, Max size shows how large cards can grow. The controls stay in reach at 200% zoom. A double click makes one selection. Holding Escape closes the menus without leaving Search or stopping a running task.
 
-The sidebar has more space between actions, group headings and conversations. Dragging a folder across a gap between conversations no longer sends it to the end of the list.
+Group names and counts have stronger contrast, with a fold arrow on the left. Full and Compact cards pair related details under the title, including the source of a pinned conversation. The update time keeps its clock only when another time is visible. Rounded squares beside a running step show progress. Hover for the exact count. Opening a failed conversation clears its red background. Run status keeps its icon. Dragging a folder across a gap between conversations no longer sends it to the end of the list.
 
 The sidebar keeps time on long runs, drops the last step’s name when the plan is complete and labels background tasks separately. Search distinguishes title-only results from matches in messages and replies.
 
