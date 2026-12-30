@@ -84,7 +84,7 @@ func (b *sidebar) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	prefs, now := a.prefs.Get(), a.now()
 	c := cardSource{session: s, state: stateOf(s, prefs, now), now: now, details: prefs.sideDetails(), place: it.sub, tasks: a.tasks.running(s.ID)}
 	if it.sub != "" {
-		c.placeIcon = a.spaces.places().icon(s.Workspace)
+		c.placeIcon = a.spaces.places().groupIcon(s.Workspace)
 	}
 	if s.Running {
 		c.live = a.convs.live(s)

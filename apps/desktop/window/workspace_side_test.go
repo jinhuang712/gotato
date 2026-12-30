@@ -240,6 +240,10 @@ func TestWorkspaceAndFolderBoundary(t *testing.T) {
 // a Workspace and a folder share a name.
 func TestSidebarPlaceMarks(t *testing.T) {
 	a := spaceSnapApp(Prefs{})
+	places := a.spaces.places()
+	if places.groupIcon("") != iconConversations || places.icon("") != iconNoFolder {
+		t.Error("the Conversations group and the folder picker need distinct marks")
+	}
 	list := []contract.SessionInfo{
 		at("named", taxesDir, day, time.Hour),
 		at("plain", "/Users/sam/Taxes", day, time.Hour),
@@ -262,7 +266,7 @@ func TestSidebarPlaceMarks(t *testing.T) {
 			}
 			got[it.session] = line.icon
 		}
-		if got["named"] != iconWorkspace || got["plain"] != iconFolder || got["free"] != iconNoFolder {
+		if got["named"] != iconWorkspace || got["plain"] != iconFolder || got["free"] != iconConversations {
 			t.Errorf("wrong place marks for %q, %d pinned", p.SideGroup, len(p.Pinned))
 		}
 	}
