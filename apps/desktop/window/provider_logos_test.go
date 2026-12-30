@@ -3,7 +3,9 @@ package window
 import (
 	"image/color"
 	"io/fs"
+	"path"
 	"slices"
+	"strings"
 	"testing"
 
 	s "github.com/egoist/mygo/style"
@@ -47,15 +49,14 @@ func TestProviderLogosParse(t *testing.T) {
 	if total >= 2<<20 {
 		t.Errorf("logos take %d bytes, want under 2 MiB", total)
 	}
-	ids := make([]string, 0, len(providerLogos))
-	for id := range providerLogos {
-		ids = append(ids, id)
+	ids := make([]string, 0, len(names))
+	for _, name := range names {
+		ids = append(ids, strings.TrimSuffix(path.Base(name), ".svg"))
 	}
-	slices.Sort(ids)
 	tt := ui.NewTester(func() {
 		ui.Row().Style(s.Wrap(true)).Children(func() {
 			for _, id := range ids {
-				ui.Icon(providerLogos[id]).Key(id).Style(s.Width(16), s.Height(16))
+				ui.Icon(embeddedLogo(id)).Key(id).Style(s.Width(16), s.Height(16))
 			}
 		})
 	}, 800, 800)
@@ -66,7 +67,7 @@ func TestProviderLogosParse(t *testing.T) {
 // A provider finds its own logo, an alias's, or its prefix's, and an
 // unknown one finds none.
 func TestProviderLogoLookup(t *testing.T) {
-	if providerLogo(contract.ProviderChatGPT) != providerLogos["openai"] {
+	if logo := embeddedLogo("openai"); logo == nil || providerLogo(contract.ProviderChatGPT) != logo {
 		t.Error("chatgpt does not show the logo of openai")
 	}
 	for _, id := range []string{

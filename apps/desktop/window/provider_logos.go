@@ -2,9 +2,8 @@ package window
 
 import (
 	"embed"
-	"io/fs"
-	"path"
 	"strings"
+	"sync"
 
 	"github.com/egoist/mygo/ui"
 
@@ -17,8 +16,14 @@ import (
 //go:embed logos/*.svg
 var providerLogoFS embed.FS
 
-// providerLogos are the parsed logos, by provider ID.
-var providerLogos = loadProviderLogos()
+// providerLogos are the logos drawn so far, by provider ID. There are hundreds,
+// a window draws a few of them, and the Daemon and the command of the same
+// program draw none, so each is parsed as it is first drawn.
+var providerLogos = struct {
+	sync.Mutex
+
+	drawn map[string]*ui.SVG
+}{drawn: map[string]*ui.SVG{}}
 
 // providerLogoAliases name the logo of a provider that has none of its own.
 var providerLogoAliases = map[string]string{
@@ -26,22 +31,22 @@ var providerLogoAliases = map[string]string{
 	"openai-codex":           "openai",
 }
 
-// loadProviderLogos parses every embedded logo. A logo of the program that
-// does not parse is a bug of the build, so it panics as MustParseSVG does.
-func loadProviderLogos() map[string]*ui.SVG {
-	names, err := fs.Glob(providerLogoFS, "logos/*.svg")
+// embeddedLogo returns the logo embedded under a provider ID, or nil when there
+// is none. A logo of the program that does not parse is a bug of the build, so
+// it panics as MustParseSVG does.
+func embeddedLogo(id string) *ui.SVG {
+	providerLogos.Lock()
+	defer providerLogos.Unlock()
+	if logo := providerLogos.drawn[id]; logo != nil {
+		return logo
+	}
+	data, err := providerLogoFS.ReadFile("logos/" + id + ".svg")
 	if err != nil {
-		panic(err)
+		return nil
 	}
-	logos := make(map[string]*ui.SVG, len(names))
-	for _, name := range names {
-		data, err := providerLogoFS.ReadFile(name)
-		if err != nil {
-			panic(err)
-		}
-		logos[strings.TrimSuffix(path.Base(name), ".svg")] = ui.MustParseSVG(data)
-	}
-	return logos
+	logo := ui.MustParseSVG(data)
+	providerLogos.drawn[id] = logo
+	return logo
 }
 
 // providerLogo returns the logo of a provider: its own, an alias's, or that
@@ -50,10 +55,10 @@ func loadProviderLogos() map[string]*ui.SVG {
 func providerLogo(id string) *ui.SVG {
 	id = strings.ToLower(strings.TrimSpace(id))
 	for id != "" {
-		if svg := providerLogos[id]; svg != nil {
+		if svg := embeddedLogo(id); svg != nil {
 			return svg
 		}
-		if svg := providerLogos[providerLogoAliases[id]]; svg != nil {
+		if svg := embeddedLogo(providerLogoAliases[id]); svg != nil {
 			return svg
 		}
 		cut := strings.LastIndexByte(id, '-')
