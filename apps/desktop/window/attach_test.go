@@ -468,3 +468,20 @@ func TestMakeThumb(t *testing.T) {
 		t.Error("an image of 65536 by 65536 was decoded")
 	}
 }
+
+func TestReplyPictureWithLongestEdgePreview(t *testing.T) {
+	f := handed{Path: "log.jpg"}
+	for _, width := range []int{720, 1080} {
+		preview := func(_ context.Context, _ string, pixels int) (image.Image, error) {
+			height := min(pixels, 2400)
+			return image.NewRGBA(image.Rect(0, 0, height*width/2400, height)), nil
+		}
+		img, crop, err := replyThumb.makeThumb(t.Context(), f, preview)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if img.Bounds().Dx() != width || crop != 190 {
+			t.Errorf("got %v with a %g pt crop, want a %d px wide preview cropped to 190 pt", img.Bounds(), crop, width)
+		}
+	}
+}

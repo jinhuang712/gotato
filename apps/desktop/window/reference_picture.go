@@ -157,12 +157,18 @@ func pictureSize(row float32, made []*thumbnail, n int) (float32, float32) {
 		if p.failed.Get() {
 			height = reloadHeight
 		}
-	} else if beside >= reloadHeight && height > beside {
-		// Shrink a whole picture proportionally. Only a preview can be cut.
-		if p.cropHeight == 0 {
-			width *= beside / height
-		}
-		height = beside
+		return width, height
+	}
+	if beside < reloadHeight || height <= beside {
+		return width, height
+	}
+	// Only a preview can be cut. Keep a whole picture at its own
+	// height if matching a short neighbor would make it too narrow.
+	if p.cropHeight > 0 {
+		return width, beside
+	}
+	if scaled := width * beside / height; scaled >= reloadHeight {
+		return scaled, beside
 	}
 	return width, height
 }

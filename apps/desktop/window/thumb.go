@@ -182,6 +182,9 @@ func readThumb(ctx context.Context, f handed, preview previewer, edge int) (imag
 	if !plain && preview != nil {
 		img, err := preview(ctx, f.Path, edge)
 		if err == nil {
+			if edge == replyPixels {
+				img = replyPreview(ctx, f.Path, preview, img)
+			}
 			return img, nil
 		}
 	}
@@ -190,6 +193,22 @@ func readThumb(ctx context.Context, f handed, preview previewer, edge int) (imag
 		return nil, err
 	}
 	return decoded(data)
+}
+
+// Quick Look limits the longer edge. For a long screenshot, request
+// enough pixels across the short edge before cropping the top.
+func replyPreview(ctx context.Context, path string, preview previewer, img image.Image) image.Image {
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	if h < replyPixels || w >= columnWidth {
+		return img
+	}
+	edge := min(pictureEdge, replyPixels*h/max(w, 1))
+	larger, err := preview(ctx, path, edge)
+	// [LIVENESS] Keep the first preview if Quick Look cannot finish the larger one.
+	if err != nil {
+		return img
+	}
+	return larger
 }
 
 // imageData is the bytes of a file that is an image.

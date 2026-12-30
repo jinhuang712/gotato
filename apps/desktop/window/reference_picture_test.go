@@ -432,3 +432,39 @@ func TestReplyCropIsLocalToTheReply(t *testing.T) {
 		t.Errorf("reply changed to %v", got)
 	}
 }
+
+func TestReplyPictureBreaks(t *testing.T) {
+	k := known{folder: referenceFolder(t, "a.png")}
+	for src, prose := range map[string]string{
+		"Report:\\\n![a.png](a.png)":   "Report:",
+		"C:\\dir\\  \n![a.png](a.png)": "C:\\dir\\",
+		"A\n![a.png](a.png)\nB":        "A\nB",
+		"A\\\\\n![a.png](a.png)":       "A\\\\",
+	} {
+		sc := scan{src: src, refs: k.references(src)}
+		if got := sc.markdown(referenceMode{}); !strings.HasPrefix(got, prose+"\n\n![](") {
+			t.Errorf("%q became %q, want %q above the picture", src, got, prose)
+		}
+	}
+}
+
+func TestPictureLinksInsideSteps(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"before.png": {X: 640, Y: 360}, "after.png": {X: 640, Y: 360}})
+	k.answers("1. Open the list\n\n   ![before.png](before.png)\n\n2. Press Save\n\n   ![after.png](after.png)")
+	k.untilPictured()
+	for _, name := range []string{"before.png", "after.png"} {
+		if !k.isLink(name) {
+			t.Errorf("missing %s in its step", name)
+		}
+		k.pictured(name)
+	}
+}
+
+func TestPictureBesideChart(t *testing.T) {
+	k := newPictureTalk(t, map[string]image.Point{"phone.png": {X: 390, Y: 844}, "chart.png": {X: 900, Y: 300}})
+	k.answers("![](phone.png) ![](chart.png)")
+	k.untilPictured()
+	if at := k.pictured("phone.png"); at.W < 80 || at.H != pictureTall {
+		t.Errorf("phone shrank to %v beside a short chart", at)
+	}
+}

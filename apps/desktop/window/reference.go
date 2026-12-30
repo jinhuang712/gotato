@@ -34,6 +34,8 @@ type reference struct {
 	// stands under the prose naming it. Both are 0 otherwise.
 	picture      bool
 	alone, under int
+	// A nested picture needs its link to tie it to its list item or cell.
+	nested bool
 }
 
 // lineForm is how a path names a line, such as ":12", "#L12" or "#L12-L20".

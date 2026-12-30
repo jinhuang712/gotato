@@ -52,8 +52,7 @@ func iconIn(svg *ui.SVG, ink s.Color, size float32) {
 // its group. It keeps its room, so nothing moves as it shows.
 var onItsRow = s.Of(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
 
-// block builds a filled, rounded column: the look of every block of the
-// conversation's dock. It has no border.
+// block builds a filled, rounded column without a border in the conversation's dock.
 func block() ui.Element {
 	return ui.Column().Style(s.Background(colors.fill), s.Radius(radiusBlock))
 }

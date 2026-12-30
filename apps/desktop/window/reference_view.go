@@ -207,13 +207,17 @@ func (w *referenceWriter) write(r reference, name string) {
 	if r.alone > 0 && w.alone > 0 && strings.TrimSpace(gap) == "" {
 		gap = "\n"
 	}
+	omit := r.under > 0 && !r.nested && r.label == "" && w.imageLine(r)
+	if omit {
+		gap = beforePicture(gap)
+	}
 	w.out.WriteString(gap)
 	w.at, w.alone = r.end, r.alone
 	if r.alone > 0 {
 		w.out.WriteString("![" + r.label + "](<" + r.dest() + ">)")
 		return
 	}
-	if r.under == 0 || r.label != "" || !w.imageLine(r) {
+	if !omit {
 		w.out.WriteString(r.link(name))
 	}
 	if r.under > 0 {
@@ -231,6 +235,20 @@ func (w *referenceWriter) imageLine(r reference) bool {
 	start := strings.LastIndexByte(w.src[:r.start], '\n') + 1
 	after, _, _ := strings.Cut(w.src[r.end:], "\n")
 	return strings.TrimSpace(w.src[start:r.start]) == "" && strings.TrimSpace(after) == ""
+}
+
+// Removing an image line also removes its preceding Markdown break.
+// An odd last backslash belongs to that break, an escaped pair to the text.
+func beforePicture(gap string) string {
+	line, _, found := strings.CutLast(gap, "\n")
+	if !found {
+		return gap
+	}
+	line = strings.TrimSuffix(line, "\r")
+	if (len(line)-len(strings.TrimRight(line, "\\")))%2 == 1 {
+		return line[:len(line)-1]
+	}
+	return strings.TrimRight(line, " \t")
 }
 
 func (w *referenceWriter) flush() {

@@ -75,6 +75,7 @@ func (sc *scan) placePictures(doc *parser.Document, i int, in []parser.Inline, r
 			refs[j].alone = end
 		case whole && loads(r):
 			refs[j].under = end
+			refs[j].nested = block.Parent != 0
 		}
 	}
 }

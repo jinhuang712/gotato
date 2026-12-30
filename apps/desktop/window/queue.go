@@ -20,7 +20,7 @@ import (
 const (
 	// queueTrim is how much less its first line and the room under its last
 	// one take than those of the other blocks of the dock.
-	queueTrim = 4
+	queueTrim = 6
 	// queueApart is the room between the text of a message and its end.
 	queueApart = gapLoose + 2
 	// queueMaxRows caps visible queued messages before the queue scrolls.
@@ -53,17 +53,19 @@ func (c *conversations) queued() []timeline.Queued {
 func (a *App) queueBlock() {
 	ui.Show(func() bool { return len(a.convs.queued()) > 0 }, func() {
 		ui.Column().Style(
-			s.Padding(0, composerPadSide, blockFoot-queueTrim, composerPadSide),
+			s.Padding(0, 0, blockFoot-queueTrim, composerPadSide),
 			s.Overflow(s.Clip),
 			s.Dynamic(func() s.Attr { return s.MaxHeight(a.dockQueueCap()) }),
 		).Children(func() {
-			ui.Row().Style(s.Height(blockHead-queueTrim), s.Gap(gapTight)).Children(func() {
+			ui.Row().Style(s.Height(blockHead-queueTrim), s.Gap(gapTight), s.Margin(0, composerPadSide, 0, 0)).Children(func() {
 				iconIn(iconQueue, colors.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(colors.text2))
 				ui.Box().Style(s.Grow(1), s.Height(hairline), s.Margin(0, 0, 0, gapTight), s.Background(colors.line2))
 			})
-			ui.ScrollView().Style(s.Dynamic(func() s.Attr { return s.MaxHeight(a.dockQueueListCap()) })).Children(func() {
-				ui.Column().Children(func() {
+			// Keep the scrollbar's hit area in the gutter, clear of Remove.
+			list := ui.ScrollView().ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: composerPadSide})
+			list.Style(s.Dynamic(func() s.Attr { return s.MaxHeight(a.dockQueueListCap()) })).Children(func() {
+				ui.Column().Style(s.Padding(0, composerPadSide, 0, 0)).Children(func() {
 					ui.For(a.convs.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
 				})
 			})
@@ -116,7 +118,7 @@ func (a *App) queuePictures(m timeline.Queued) {
 		}
 		return thumbsIn(room, len(pictures))
 	})
-	row.Style(s.Height(s.Fill), s.Grow(1), s.Basis(queueThumbHeight+gapLoose+queueWordsLeast), s.MinWidth(0), s.Gap(gapLoose), s.Overflow(s.Clip)).Children(func() {
+	row.Style(s.Height(s.Fill), s.Grow(1), s.Basis(queueThumbWidth+gapLoose+queueWordsLeast), s.MinWidth(0), s.Gap(gapLoose), s.Overflow(s.Clip)).Children(func() {
 		for i, f := range pictures[:min(len(pictures), queueThumbs)] {
 			ui.Show(func() bool { return i < fit.Get().shown }, func() {
 				a.queueThumb(f).Style(s.Width(func() float32 { return fit.Get().width }))

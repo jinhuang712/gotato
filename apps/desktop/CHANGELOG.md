@@ -46,6 +46,8 @@ Open a file or website from its name in a message or reply. In replies, long log
 
 Each question stays close to its answer. More space before the next question makes it easier to see where a new exchange starts, even while the time and Copy button are visible.
 
+Queued messages show up to three thumbnails before the text. Hover for file names or the list of pictures that did not fit. Text-only messages keep their compact height.
+
 Stacked notices, error banners, and queued messages now scroll within bounded heights so Stop stays reachable at up to 200% zoom while keeping composer cards above the queue. Stop shows `Stopping` immediately without sending duplicate aborts. Refused messages preserve the caret across multiple returns, pasted-image thumbnails bind by queued message ID across out-of-order commits, withdrawals, and drops, Find scrolls directly to matched tool calls and mid-run notices inside folded work blocks, live tool output follows the bottom until you scroll up, and the Files diff view caches per-edit diffs.
 
 If a tool finished successfully but its result was never recorded, its line and the Markdown export now say `result unavailable`. Previously the line could imply that output was available and a file read could display the recovery message as code.

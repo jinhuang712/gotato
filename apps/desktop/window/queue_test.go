@@ -408,3 +408,31 @@ func TestQueuedPictureStaysVisibleWithOverview(t *testing.T) {
 		t.Errorf("only a count in place of the single picture: %v", shot.Bounds)
 	}
 }
+
+func TestScrollingQueueRemove(t *testing.T) {
+	k := newQueue(t)
+	k.room(roomCases[7])
+	k.queues("q1", core.MessageSourceFollowUp, "[Image #1] Check the date", covers(t, 1)...)
+	if shot := k.named("Image 1, cover.png"); shot.Bounds.H < shot.UnclippedBounds.H {
+		t.Errorf("at 200%% the picture shows %v of %v", shot.Bounds, shot.UnclippedBounds)
+	}
+	row := findIn(t, k.tt, "Check the date")
+	k.tt.MoveTo(row.Center())
+	k.rest()
+	k.tt.ClickAt(k.beside(row, "Remove").Bounds.Center())
+	if got := k.asked(1); got[0] != "q1" {
+		t.Errorf("removed %q", got)
+	}
+}
+
+func TestQueuedFirstPictureBesideTiming(t *testing.T) {
+	k := newQueue(t)
+	k.room(roomCase{"narrow", 760, minHeight, 1.25, false})
+	k.app.room.openOverview()
+	k.queues("q1", core.MessageSourceFollowUp, "[Image #1] [Image #2] Check the date", covers(t, 2)...)
+	first := k.named("Image 1, draft-1/cover.png").Bounds
+	count := findIn(t, k.tt, "+1")
+	if !apart(first, count) || !apart(count, findIn(t, k.tt, "Check the date")) {
+		t.Errorf("first picture %v or count %v overlaps its neighbor", first, count)
+	}
+}
