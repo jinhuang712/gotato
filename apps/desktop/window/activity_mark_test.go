@@ -44,6 +44,7 @@ func newMarkScene(t *testing.T) *markScene {
 	s.tt.SetScale(markScale)
 	s.tt.SetFocused(false)
 	s.run(false, false)
+	s.tt.Advance(sceneTurn)
 	return s
 }
 

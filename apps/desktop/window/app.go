@@ -125,9 +125,10 @@ type App struct {
 	// deleting records Sessions with a delete requested by this window in flight.
 	forking  bool
 	deleting map[string]bool
-	// greetings gives the line each new conversation opens with, and started
-	// counts the times the person asked for one.
+	// greetings gives the line each new conversation opens with, scenes the scene
+	// under it, and started counts the times the person asked for one.
 	greetings deck
+	scenes    deck
 	started   *ui.Signal[int]
 	// making is the new conversation the person is in, from its first message
 	// until the Daemon made it, and pendingMaking keeps detached creations whose

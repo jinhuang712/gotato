@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 
+	"github.com/jinhuang712/gotato/apps/desktop/window/scenes"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -349,14 +350,20 @@ func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.W
 	return r
 }
 
-// dealInOrder gives the App the greetings in the order they are listed, where
-// the person's window shuffles them, so that a snapshot draws the same pixels
-// on every run.
+// dealInOrder gives the App the greetings and the scenes in the order they are
+// listed, where the person's window shuffles them, so that a snapshot draws the
+// same pixels on every run.
 func dealInOrder(a *App) {
-	a.greetings.left = make([]int, len(greetings))
-	for i := range a.greetings.left {
-		a.greetings.left[i] = i
+	a.greetings.left, a.scenes.left = listOrder(len(greetings)), listOrder(len(scenes.All))
+}
+
+// listOrder are the numbers below n, from 0 on.
+func listOrder(n int) []int {
+	left := make([]int, n)
+	for i := range left {
+		left[i] = i
 	}
+	return left
 }
 
 // until runs what the App posted, as the window would on its own thread,

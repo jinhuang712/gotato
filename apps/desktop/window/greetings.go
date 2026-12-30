@@ -114,18 +114,18 @@ var greetings = []string{
 	"Pencils sharpened.",
 }
 
-// deck gives the greetings in a random order, and each once before any comes
-// again.
+// deck gives the numbers of a list in a random order, and each once before any
+// comes again.
 type deck struct{ left []int }
 
-// draw takes the next greeting.
-func (d *deck) draw() string {
+// draw takes the next of n.
+func (d *deck) draw(n int) int {
 	if len(d.left) == 0 {
-		d.left = rand.Perm(len(greetings))
+		d.left = rand.Perm(n)
 	}
 	next := d.left[0]
 	d.left = d.left[1:]
-	return greetings[next]
+	return next
 }
 
 // typed builds a greeting that is typed letter by letter, with a caret that
@@ -175,23 +175,38 @@ const (
 // tight.
 var greetingStyle = s.Of(s.FontSize(greetingSize), s.FontWeight(s.Weight(greetingWeight)), s.LetterSpacing(greetingTracking))
 
-// greeting builds the top of a new conversation: one line, right over the
-// composer, a little over the middle of the pane. Nothing else is on it.
+// greeting builds the top of a new conversation: one line, a little over the
+// middle of the pane, and under it a scene that lies on the composer. Nothing
+// else is on it.
 func (a *App) greeting() {
 	ui.Box().Style(s.Grow(1))
-	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad, startGap, dockPad)).Children(func() {
-		ui.DynamicOn(a.started.Get, func(int) { a.typed(a.greetings.draw()) })
+	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Dynamic(func() s.Attr { return s.Padding(0, dockPad, a.greetingGap(), dockPad) })).Children(func() {
+		ui.DynamicOn(a.started.Get, func(int) { a.typed(greetings[a.greetings.draw(len(greetings))]) })
 	})
+	ui.Row().Style(s.NoShrink(true), s.Justify(s.Center), s.Padding(0, dockPad)).Children(a.scenery)
+}
+
+// greetingGap is the room under the line of a new conversation: over its scene,
+// or over the composer in a window too low for one.
+func (a *App) greetingGap() float32 {
+	if a.scenic() {
+		return sceneGap
+	}
+	return startGap
 }
 
 // startHeight is the height the top of a new conversation takes before the
 // free room is shared out, and 0 in a conversation. A binding that calls it
-// follows which conversation is open.
+// follows which conversation is open and the room of the window.
 func (a *App) startHeight() float32 {
 	if a.convs.current() != nil {
 		return 0
 	}
-	return ui.ShapeText(greetings[0], greetingStyle, 0).Height + startGap
+	height := ui.ShapeText(greetings[0], greetingStyle, 0).Height + a.greetingGap()
+	if a.scenic() {
+		height += sceneHeight
+	}
+	return height
 }
 
 // startGap is the room between the line a new conversation opens with and the

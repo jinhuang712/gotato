@@ -118,7 +118,7 @@ func TestANewResultGrowsOldByTheClock(t *testing.T) {
 	a.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow.Add(-2 * time.Hour), Last: lastRun("completed", 2*time.Hour)}})
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.SetFocused(false)
-	tt.Advance(snapSettle)
+	tt.Advance(snapSettle + sceneTurn)
 	done := cardSigns[cardDone].name
 	if !tt.HasExactText(done) {
 		t.Fatalf("the window shows %q", tt.Texts())

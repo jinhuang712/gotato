@@ -8,7 +8,7 @@ Status: 💭 idea · ⬜ agreed · 📐 specced · 🟨 building · ❔ claimed 
 
 ```
 UI and UX
-├── ✅ 1 S1 Empty session — Empty conversation starter with rotating prompt line, centered floating Composer, and PlacePicker.  [screen-empty-session]
+├── ✅ 1 S1 Empty session — One line, a small moving scene on the edge of the floating Composer, and the PlacePicker.  [screen-empty-session]
 ├── ✅ 2 S2 Conversation shell — Centered reading column with streaming Markdown, the model's thoughts and tool calls as lines of work, selection/copy, Outline, and floating Composer.  [screen-conversation]
 │   ├── ✅ 2.1 ComposerInput — IME-safe composer with an expandable draft, attachments, model and effort selectors, and Run controls.  [part-composer]
 │   ├── ✅ 2.2 Stream notices — Inline thinking lines, cut-off reply notices, asynchronous pills, compaction dividers, and terminal run notices.  [part-stream-notices]
@@ -49,12 +49,23 @@ UI and UX
 
 `screen-empty-session` · ✅ verified · P1 · screen · #entry
 
-Empty conversation starter with rotating prompt line, centered floating Composer, and PlacePicker.
+One line, a small moving scene on the edge of the floating Composer, and the PlacePicker.
 
-**Proof**: 2026-12-20, offscreen. TestANewConversationOpensWithAnotherGreeting, TestThePickerListsWorkspacesAndFolders, TestEnterStartsARunInANewConversation and TestTheComposerMovesToTheFoot passed with the race detector in three runs.
+On 2026-12-31 the maintainer asked for a light animation on the grid of the logo at the top of a new conversation, in many small scenes that come at random.
 
-**Files** (1):
+| [Scenes on the Composer](prototype/explorations/greeting-scenes.html) | Verdict |
+| --- | --- |
+| A, the figure alone | Hangs in the bare page between the line and the Composer. |
+| B, on a faint grid | The same, with a box around it that says nothing. |
+| C, a horizon as wide as the Composer | Chosen. The Composer is the ground the scene stands on, and the line goes over it. |
 
+A scene plays for a minute and then rests, so that a window left open all day draws nothing. Drawn offscreen, a playing scene takes about 12 frames a second and less than a tenth of a percent of one core. The reading on a lit screen is still to be taken.
+
+**Proof**: 2026-12-31, offscreen. TestASceneLiesOnTheComposer, TestASceneRestsWhileThePersonTypes, TestASceneRestsAfterItsTurn, TestANewConversationShowsAnotherScene and TestALowWindowShowsNoScene passed, and all 30 scenes were looked at in the light and the dark window. TestANewConversationOpensWithAnotherGreeting, TestThePickerListsWorkspacesAndFolders, TestEnterStartsARunInANewConversation and TestTheComposerMovesToTheFoot still pass.
+
+**Files** (2):
+
+- [greeting-scenes.html](<prototype/explorations/greeting-scenes.html>) (exploration)
 - [s1-empty-session.html](<prototype/screens/s1-empty-session.html>) (prototype)
 
 **Delivered by** (1):

@@ -22,17 +22,18 @@ func TestAGreetingFitsTheNarrowestWindow(t *testing.T) {
 	}
 }
 
-// Each greeting comes once before any comes again.
+// Each greeting and each scene comes once before any comes again.
 func TestTheGreetingsComeRound(t *testing.T) {
+	const cards = 30
 	var d deck
 	for range 2 {
-		var round []string
-		for range greetings {
-			round = append(round, d.draw())
+		var round []int
+		for range cards {
+			round = append(round, d.draw(cards))
 		}
 		slices.Sort(round)
-		if got := len(slices.Compact(round)); got != len(greetings) {
-			t.Fatalf("a round showed %d of %d greetings", got, len(greetings))
+		if !slices.Equal(round, listOrder(cards)) {
+			t.Fatalf("a round of %d gave %v", cards, round)
 		}
 	}
 }

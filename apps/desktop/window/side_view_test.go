@@ -446,7 +446,7 @@ func TestSideListMovesOnAtMidnight(t *testing.T) {
 	})
 	tt := ui.NewTesterWith(onTesterClock(a), snapWidth, snapHeight, ui.TesterOptions{Now: start})
 	tt.SetFocused(false)
-	tt.Advance(snapSettle)
+	tt.Advance(snapSettle + sceneTurn)
 	heads := func() (today, yesterday, week bool) {
 		_, today = tt.Find("Today")
 		_, yesterday = tt.Find("Yesterday")
