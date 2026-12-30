@@ -115,7 +115,8 @@ func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string])
 	if f.Deleted && selected == nil {
 		hover = s.Of()
 	}
-	cell := rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kind.word(), hover).Tooltip(f.Path)
+	cell := rowCell("changed-"+f.Path, filepath.Base(f.Path)+", "+kind.word(), hover).Tooltip(a.short(f.Path))
+	a.room.besideOverview(cell)
 	if selected != nil {
 		cell.Style(s.When(func() bool { return selected.Get() == f.Path }, s.Background(colors.fill2)))
 		cell.OnClick(func() { selected.Set(f.Path) })

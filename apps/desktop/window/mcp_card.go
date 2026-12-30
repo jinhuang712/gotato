@@ -85,7 +85,7 @@ func (v *mcpView) face(card CardPref) {
 		case cardMedium:
 			mcpMedium(summary)
 		case cardLarge:
-			mcpLarge(list, summary)
+			v.mcpLarge(list, summary)
 		}
 	})
 }
@@ -118,7 +118,7 @@ func mcpMedium(m mcpSummary) {
 	}
 	ui.Row().Style(s.Height(mcpCardRow), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		iconIn(t.mark, t.ink, iconSize)
-		ui.Text(note).Tooltip(note).Style(s.FontSize(sizeCaption), s.TextColor(t.ink), s.SingleLine(true), s.MinWidth(0), s.Grow(1)).TruncateMiddle()
+		ui.Text(note).TooltipTruncated().Style(s.FontSize(sizeCaption), s.TextColor(t.ink), s.SingleLine(true), s.MinWidth(0), s.Grow(1)).TruncateMiddle()
 	})
 }
 
@@ -145,7 +145,7 @@ func statusCell(mark *ui.SVG, ink s.Color, text string, textInk s.Color) ui.Elem
 	})
 }
 
-func mcpLarge(list contract.MCPServerList, m mcpSummary) {
+func (v *mcpView) mcpLarge(list contract.MCPServerList, m mcpSummary) {
 	ui.Row().Style(mcpColumns, s.Height(cardHead), s.Margin(0, 0, mcpHeadGap, 0)).Children(func() {
 		ui.Row().Style(mcpNameCell).Children(func() {
 			ui.Box().Style(s.Width(cardIconSlot), s.NoShrink(true))
@@ -156,7 +156,7 @@ func mcpLarge(list contract.MCPServerList, m mcpSummary) {
 		figures("Tools", colors.text2).Style(mcpToolsCell).Tooltip("Enabled tools")
 	})
 	for _, server := range list.Servers {
-		mcpCardServer(server)
+		v.mcpCardServer(server)
 	}
 }
 
@@ -177,7 +177,7 @@ func serverLook(state contract.MCPState) (mark *ui.SVG, ink, word s.Color) {
 
 // mcpCardServer builds the row of a server on the large card. Its tools count
 // while it is connected, since an idle server may list others as it starts.
-func mcpCardServer(server contract.MCPServerInfo) {
+func (v *mcpView) mcpCardServer(server contract.MCPServerInfo) {
 	st := standingOf(server)
 	mark, ink, word := serverLook(st.state)
 	name, count, countInk := colors.text, notKnown, colors.muted
@@ -188,7 +188,7 @@ func mcpCardServer(server contract.MCPServerInfo) {
 		name = colors.text2
 	}
 	ui.Row().Style(mcpColumns, s.Height(mcpCardRow)).Children(func() {
-		ui.Text(server.Name).Tooltip(server.Name).Style(mcpNameCell, s.TextColor(name)).TruncateMiddle()
+		v.a.room.besideOverview(ui.Text(server.Name).TooltipTruncated()).Style(mcpNameCell, s.TextColor(name)).TruncateMiddle()
 		statusCell(mark, ink, st.short, word)
 		figures(count, countInk).Style(mcpToolsCell)
 	})

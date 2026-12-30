@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -204,7 +205,8 @@ func (v *cardsView) speedCurveBox(tall float32) ui.Element {
 			at.Set(-1)
 		}
 	})
-	return box.Tooltip(func() string { return speedTip(curve.Get(), at.Get()) })
+	tellValues(box, func() tipWords { return speedTip(curve.Get(), at.Get()) })
+	return v.a.room.besideOverview(box)
 }
 
 func (v *cardsView) paintSpeed(p *ui.Painter, r ui.Rect) {
@@ -224,17 +226,18 @@ func (v *cardsView) paintSpeed(p *ui.Painter, r ui.Rect) {
 	p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, colors.running)
 }
 
-func speedTip(curve []speedPoint, at int) string {
+func speedTip(curve []speedPoint, at int) tipWords {
 	if len(curve) == 0 {
-		return ""
+		return tipWords{}
 	}
 	if at < 0 {
 		at = len(curve) - 1
 	}
 	point := curve[min(at, len(curve)-1)]
-	first := ""
+	out := tipWords{lead: "Reply " + strconv.Itoa(point.turn), values: []tipValue{{"Speed", knownSpeed(point.rate)}}}
 	if t := latency(point.firstToken); t != "" {
-		first = ", first token " + t
+		out.values = append(out.values, tipValue{"First token", t})
 	}
-	return fmt.Sprintf("Reply %d: %s%s, output %d", point.turn, knownSpeed(point.rate), first, point.output)
+	out.values = append(out.values, tipValue{"Output", fmt.Sprint(point.output)})
+	return out
 }

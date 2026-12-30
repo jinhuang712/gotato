@@ -126,7 +126,7 @@ func mcpBreakdown(title string, rows []mcpSize) {
 	settingsBlock("mcp-sizes", func() {
 		for _, row := range rows {
 			ui.Row().Key(row.name).Style(s.Height(mcpUsageRow), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-				ui.Text(row.name).Tooltip(row.name).Style(s.SingleLine(true), s.FontSize(sizeUI), s.Width(0), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+				ui.Text(row.name).TooltipTruncated().Style(s.SingleLine(true), s.FontSize(sizeUI), s.Width(0), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 				ui.Box().Style(s.Width(0), s.Grow(1)).Children(func() { mcpBar(row.tokens, rows[0].tokens) })
 				figures(grouped(row.tokens), colors.text).Style(s.Width(mcpColumn), s.TextAlign(s.End), s.FontSize(sizeUI))
 			})

@@ -122,7 +122,7 @@ func (m *modelsView) providerRow(p contract.ProviderInfo) {
 		ui.Row().Style(s.MinHeight(providerRowHeight), s.Padding(providerPad, rowEnd, providerPad, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 			providerMark(p.ID, p.Name, providerMarkSize)
 			ui.Row().Style(s.Wrap(true), s.Grow(1), s.MinWidth(0), s.Gap(rowGap), s.GapY(noteGap), s.Align(s.Center)).Children(func() {
-				ui.Text(p.Name).Tooltip(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.MaxWidth(s.Fill))
+				ui.Text(p.Name).TooltipTruncated().Style(s.FontSize(sizeUI), s.SingleLine(true), s.MaxWidth(s.Fill))
 				// A note of no words would still take a line under a long name.
 				ui.Show(func() bool { w, _ := m.noteOf(p); return w != "" }, func() { m.providerNote(p) })
 			})
@@ -133,18 +133,12 @@ func (m *modelsView) providerRow(p contract.ProviderInfo) {
 }
 
 // providerNote builds the words beside a provider's name, in red with an
-// icon before them when they say what went wrong. The tooltip says that in
-// full, since two lines of a narrow row may not.
+// icon before them when they say what went wrong. The tip says them in full
+// where two lines of a narrow row do not.
 func (m *modelsView) providerNote(p contract.ProviderInfo) {
 	words := func() string { w, _ := m.noteOf(p); return w }
 	bad := func() bool { _, b := m.noteOf(p); return b }
-	wrong := func() string {
-		if bad() {
-			return words()
-		}
-		return ""
-	}
-	ui.Row().Tooltip(wrong).Style(s.Gap(noteGap), s.Align(s.Center), s.MinWidth(0), s.MaxWidth(s.Fill)).Children(func() {
+	ui.Row().TooltipTruncated().Style(s.Gap(noteGap), s.Align(s.Center), s.MinWidth(0), s.MaxWidth(s.Fill)).Children(func() {
 		ui.Show(bad, func() {
 			ui.Icon(iconAlert).Style(s.Width(noteIcon), s.Height(noteIcon), s.NoShrink(true), s.TextColor(colors.bad))
 		})

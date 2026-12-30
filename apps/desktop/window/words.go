@@ -102,9 +102,12 @@ func capitalized(text string) string {
 }
 
 // short writes a path with the home directory as "~".
-func (a *App) short(path string) string {
-	if a.cfg.Home != "" && (path == a.cfg.Home || strings.HasPrefix(path, a.cfg.Home+"/")) {
-		return "~" + strings.TrimPrefix(path, a.cfg.Home)
+func (a *App) short(path string) string { return underHome(path, a.cfg.Home) }
+
+// underHome writes a path with the directory home as "~", and any other as it is.
+func underHome(path, home string) string {
+	if home != "" && (path == home || strings.HasPrefix(path, home+"/")) {
+		return "~" + strings.TrimPrefix(path, home)
 	}
 	return path
 }

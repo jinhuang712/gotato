@@ -70,6 +70,8 @@ type known struct {
 	located bool
 	files   []contract.Attachment
 	paths   []string
+	// home is the person's home directory, which a tip writes as "~".
+	home string
 	// there keeps which paths are files while a reply streams, and nil keeps
 	// none.
 	there map[string]bool
@@ -77,7 +79,7 @@ type known struct {
 
 // knownAt is what a conversation knew at the message it.
 func (h *handing) knownAt(cv *conversation, it *timeline.Item) known {
-	k := known{files: slices.Clone(it.Files)}
+	k := known{files: slices.Clone(it.Files), home: h.home}
 	items := cv.shown().Items
 	end := slices.IndexFunc(items, func(other *timeline.Item) bool { return other.ID == it.ID })
 	if end < 0 {
@@ -260,15 +262,15 @@ func fileDest(dest string) (path string, line int, ok bool) {
 	return u.Path, line, true
 }
 
-// place is where a reference goes, as its tooltip says it.
-func (r reference) place() string {
+// place is where a reference goes, as its tip says it to a person with that home.
+func (r reference) place(home string) string {
 	switch {
 	case r.url != "":
 		return r.url
 	case r.line > 0:
-		return r.file.Path + ":" + strconv.Itoa(r.line)
+		return underHome(r.file.Path, home) + ":" + strconv.Itoa(r.line)
 	}
-	return r.file.Path
+	return underHome(r.file.Path, home)
 }
 
 // name is the file as a message names it with its last depth folders. A picture

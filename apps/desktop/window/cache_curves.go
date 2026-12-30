@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"math"
 	"slices"
 
@@ -38,7 +37,8 @@ func (v *cardsView) curveChart(tall float32) ui.Element {
 			at.Set(-1)
 		}
 	})
-	return box.Tooltip(func() string { return curveTip(a.usage.curve.Get(), at.Get()) })
+	tellValues(box, func() tipWords { return curveTip(a.usage.curve.Get(), at.Get()) })
+	return a.room.besideOverview(box)
 }
 
 // paintCurves draws a line for each kind of input through its share in each
@@ -87,15 +87,19 @@ func turnAt(x, wide float32, n int) int {
 
 // curveTip says the true shares of Turn at of the curve, and of the last one
 // where the pointer is on none.
-func curveTip(curve []tokenCounts, at int) string {
+func curveTip(curve []tokenCounts, at int) tipWords {
 	if len(curve) == 0 {
-		return ""
+		return tipWords{}
 	}
 	if at < 0 {
 		at = len(curve) - 1
 	}
 	c := curve[min(at, len(curve)-1)]
-	return fmt.Sprintf("%s read, %s written, %s not cached", shareText(c.share(tokenHit)), shareText(c.share(tokenWrite)), shareText(c.share(tokenFresh)))
+	var out tipWords
+	for _, kind := range []tokenKind{tokenHit, tokenWrite, tokenFresh} {
+		out.values = append(out.values, tipValue{tokenSigns[kind].name, shareText(c.share(kind))})
+	}
+	return out
 }
 
 // tangents are the slopes of a smooth line through points a step apart that

@@ -117,7 +117,7 @@ func (v *mcpView) row(server contract.MCPServerInfo, f *form) {
 	st := standingOf(server)
 	ui.Row().Key(server.Name).Style(s.Height(mcpRowHeight), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(noteGap)).Children(func() {
-			ui.Text(server.Name).Tooltip(server.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
+			ui.Text(server.Name).TooltipTruncated().Style(s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 			switch st.state {
 			case contract.MCPStateConnected:
 				figures(st.toolWords(), colors.text2)
@@ -169,7 +169,7 @@ func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 // failure and tells of it to a pointer that rests on it.
 func (v *mcpView) checkButton(server contract.MCPServerInfo, busy func() bool, f *form) {
 	st := standingOf(server)
-	action, hint := "Connect", st.word
+	action, hint := "Connect", ""
 	if st.state == contract.MCPStateFailed {
 		action, hint = "Retry", st.why
 	}

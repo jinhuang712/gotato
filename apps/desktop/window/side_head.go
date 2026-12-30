@@ -89,7 +89,7 @@ func (b *sidebar) folderHead(it sideItem) {
 	bar.Children(func() {
 		head := ui.ButtonBase().Key("fold").Expanded(!it.folded).Style(headLook, style.Grow(1), style.MinWidth(0), style.Height(style.Fill))
 		if it.path != "" {
-			head.Tooltip("Folder · " + b.a.short(it.path))
+			besideSidebar(head.Tooltip(b.a.short(it.path)))
 		}
 		head.Children(func() { b.folderLine(head, it) })
 		head.OnClick(func() { b.toggleFold(it.path) })
@@ -150,7 +150,7 @@ func yieldingEnd(it sideItem) {
 // newHere builds the plus over the end of a header: it starts a conversation
 // that works in the folder.
 func (b *sidebar) newHere(dir string) {
-	ui.ButtonBase().Key("here").Label("New conversation here").Tooltip("New conversation here").
+	besideSidebar(ui.ButtonBase().Key("here").Label("New conversation here").Tooltip("New conversation here")).
 		Style(style.Position(style.Absolute), style.Top((headHeight-plusSize)/2), style.Right(rowPad-padPlus), style.Width(plusSize), style.Height(plusSize),
 			style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center), style.TextColor(colors.text2), ground,
 			onItsRow).
@@ -205,7 +205,7 @@ func foldHead(it sideItem, svg *ui.SVG, toggle func()) {
 	head := ui.ButtonBase().Key(it.key).Group().Label(it.foldLabel()).Expanded(!it.folded).
 		Style(headLook, style.Height(headHeight), style.Margin(headTop, 0, 0, 0), style.NoShrink(true))
 	if it.folded {
-		head.Tooltip(it.tally.words())
+		besideSidebar(head.Tooltip(it.tally.words()))
 	}
 	head.Children(func() {
 		sideHeadLine(func() {

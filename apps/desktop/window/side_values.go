@@ -113,32 +113,54 @@ func runDuration(d time.Duration) string {
 	}
 }
 
-func (v sideValue) tip(created time.Time) string {
-	stamp := func(at time.Time) string {
-		return at.Format("Mon, Jan 2, 2006, 15:04")
-	}
+// words are what a value's tip says: what the value is, with its exact time.
+func (v sideValue) words(created time.Time) tipWords {
+	stamp := func(at time.Time) string { return at.Format("Mon, Jan 2, 2006, 15:04") }
+	var out []tipValue
 	switch v.kind {
 	case showElapsed:
-		return "Running for " + v.text + " · Started " + stamp(v.at)
+		out = []tipValue{{"Running for", v.text}, {"Started", stamp(v.at)}}
 	case showCreated:
-		return "Created " + stamp(v.at)
+		out = []tipValue{{"Created", stamp(v.at)}}
 	case showUpdated:
-		return "Last updated " + stamp(v.at)
+		out = []tipValue{{"Last updated", stamp(v.at)}}
 	case showCreated | showUpdated:
-		return "Last updated " + stamp(v.at) + "\nCreated " + stamp(created)
+		out = []tipValue{{"Last updated", stamp(v.at)}, {"Created", stamp(created)}}
 	case showExchanges:
-		if v.text == "1" {
-			return "1 exchange"
-		}
-		return v.text + " exchanges"
+		out = []tipValue{{"Exchanges", v.text}}
 	case showContext:
-		return v.text + " of context used"
+		out = []tipValue{{"Context used", v.text}}
 	}
-	return ""
+	return tipWords{values: out}
 }
 
-func (f cardFacts) tip() string {
-	lines := []string{f.title}
+// unseen is what the tip of a card says, which is what the card leaves out: cutTitle,
+// which is "" while the title shows whole, what its Run does, and what it has no
+// room for.
+func (f cardFacts) unseen(cutTitle string) tipWords {
+	var lines []string
+	if cutTitle != "" {
+		lines = append(lines, cutTitle)
+	}
+	if f.activity != "" {
+		lines = append(lines, f.activity)
+	}
+	if f.minimal && f.steps.all > 0 {
+		lines = append(lines, stepsSaid(f.steps))
+	}
+	out := tipWords{lead: strings.Join(lines, "\n")}
+	runs := f.values.with(showElapsed).kind != 0
+	for i, v := range f.values.items[:f.values.n] {
+		if f.minimal && i > 0 || !f.minimal && runs && v.kind == showUpdated {
+			out.values = append(out.values, v.words(f.values.created).values...)
+		}
+	}
+	return out
+}
+
+// described is what a screen reader reads of a card after its name.
+func (f cardFacts) described() string {
+	var lines []string
 	if f.status.name != "" {
 		lines = append(lines, f.status.name)
 	}
@@ -149,7 +171,7 @@ func (f cardFacts) tip() string {
 		lines = append(lines, stepsSaid(f.steps))
 	}
 	for _, v := range f.values.items[:f.values.n] {
-		lines = append(lines, v.tip(f.values.created))
+		lines = append(lines, v.words(f.values.created).String())
 	}
 	return strings.Join(lines, "\n")
 }

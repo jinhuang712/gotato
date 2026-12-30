@@ -64,7 +64,7 @@ func TestModelsShowUnderTheirProvider(t *testing.T) {
 	if !r.above("Test model", "DeepSeek Flash") {
 		t.Errorf("DeepSeek's models are not under Anthropic's: %q", r.tt.Texts())
 	}
-	if _, ok := r.tt.AccessNamed("$2 in, $10 out, per million tokens"); !ok {
+	if _, ok := r.tt.AccessNamed("Per million tokens\nInput $2\nOutput $10"); !ok {
 		t.Error("the cost of Sonnet 5.5 does not name its rates")
 	}
 }
@@ -204,7 +204,7 @@ func TestASizeIsTypedInItsRow(t *testing.T) {
 	r.until("the size is stated", func() bool { return len(stated()) == 1 })
 	// A size the person states gets no suggestion. The fake says its own sizes
 	// again, with the suggestion.
-	const suggested = "Use 300k: cost −6%, time +3%, compactions +32%"
+	const suggested = "Use 300k\nCost −6%\nTime +3%\nCompactions +32%"
 	r.until("the sizes are read again", func() bool { _, shows := r.tt.AccessNamed(suggested); return shows })
 	r.click(suggested, func() bool { return len(stated()) == 2 })
 	want := []contract.SetSoftCeiling{{Model: "anthropic/claude-haiku-5-5", Tokens: 300_000}, {Model: "anthropic/claude-haiku-5-5", Tokens: 300_000}}

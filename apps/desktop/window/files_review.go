@@ -74,14 +74,14 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 	})
 	local := ui.NewSignal(false)
 	ui.Row().Style(s.NoShrink(true), s.Gap(gapTight)).Children(func() {
-		ui.Text(filepath.Base(path)).Tooltip(path).Style(stressed, s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
+		ui.Text(filepath.Base(path)).Tooltip(a.short(path)).Style(stressed, s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 		ui.Spacer()
 		if reviewPath(root, path) != "" {
 			ui.Show(local.Get, func() {
 				textButton("session-edits", "Session edits", iconChevronBack, nil).Label("Session edits").OnClick(func() { local.Set(false) })
 			}, func() {
 				textButton("compare-head", "Compare with HEAD", iconCompare, nil).Label("Compare with HEAD").
-					Tooltip("Compare the local working tree with HEAD, including changes outside this session").OnClick(func() { local.Set(true) })
+					Tooltip("Includes changes outside this session").OnClick(func() { local.Set(true) })
 			})
 		}
 	})

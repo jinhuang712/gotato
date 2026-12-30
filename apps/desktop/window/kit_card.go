@@ -301,12 +301,13 @@ func rowLead(mark *ui.SVG, ink s.Color, gap float32, text func()) {
 }
 
 // rowText builds the name of a row in the color ink, and under it the text sub
-// reads, with more as its look.
-func rowText(name string, ink s.Color, sub func() string, more s.Attr) {
+// reads, with more as its look. It returns the name.
+func rowText(name string, ink s.Color, sub func() string, more s.Attr) (shown ui.Element) {
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(nameTop, 0, 0, 0)).Children(func() {
-		ui.Text(name).Style(s.FontSize(sizeUI), s.LineHeight(nameLine), s.TextColor(ink), s.SingleLine(true)).TruncateMiddle()
+		shown = ui.Text(name).Style(s.FontSize(sizeUI), s.LineHeight(nameLine), s.TextColor(ink), s.SingleLine(true)).TruncateMiddle()
 		ui.Text(sub).Style(s.FontSize(sizeUnder), s.LineHeight(underLine), s.TextColor(colors.muted), s.SingleLine(true), more).TruncateMiddle()
 	})
+	return shown
 }
 
 // launchMark builds the icon at the end of a row that opens a file, which shows

@@ -333,7 +333,7 @@ func TestSideNotShownRow(t *testing.T) {
 // says what shows, so that a person who forgot the filter is told.
 func TestSideFilterMarksItsButton(t *testing.T) {
 	r, _ := sideRig(t)
-	if got := r.app.side.viewTip(); got != "View" {
+	if got := r.app.side.viewTip(); got != "" {
 		t.Errorf("the tooltip of the button is %q", got)
 	}
 	r.view("Running")

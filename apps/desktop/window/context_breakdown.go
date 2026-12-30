@@ -12,8 +12,8 @@ import (
 )
 
 // sizeOf says a part with its exact size, for the page rounds it.
-func sizeOf(part partKind, tokens int) string {
-	return partSigns[part].name + " · " + plural(tokens, "token")
+func sizeOf(part partKind, tokens int) tipWords {
+	return tipWords{values: []tipValue{{partSigns[part].name, plural(tokens, "token")}}}
 }
 
 // openPart says whether the row of a part is open. The part of the bar opens it
@@ -27,15 +27,15 @@ func contextMeter(ctx timeline.Context, window int, height float32, rows *inspec
 		values := partTokens(ctx)
 		for _, i := range heldParts(ctx) {
 			var piece ui.Element
-			name := sizeOf(i, values[i])
+			size := func() tipWords { return sizeOf(i, values[i]) }
 			switch {
 			case rows == nil:
 				piece = ui.Box()
 			case i == partNotices:
-				piece = ui.Box().Tooltip(name)
+				piece = tellValues(ui.Box(), size)
 			default:
 				open := rows.openPart(i)
-				piece = ui.ButtonBase().Label(name).Tooltip(name).Expanded(open).OnClick(func() { open.Set(!open.Peek()) }).Style(s.Cursor(s.CursorPointer))
+				piece = tellValues(ui.ButtonBase().Label(size().String()), size).Expanded(open).OnClick(func() { open.Set(!open.Peek()) }).Style(s.Cursor(s.CursorPointer))
 			}
 			piece.Style(s.Height(s.Fill), s.Basis(0), s.Grow(float32(values[i])), s.Radius(partsRound), s.Background(partSigns[i].ink))
 		}
@@ -121,14 +121,13 @@ func (p *contextPage) breakdownRow(parts []core.ContextPart, c timeline.Context,
 	}
 	// ContextBuilt records one estimate for all notices, with no subcategories.
 	if i == partNotices {
-		ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap), s.Padding(0, iconSize+contextRowGap, 0, 0)).
-			Tooltip(sizeOf(i, tokens)).Children(line)
+		ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap), s.Padding(0, iconSize+contextRowGap, 0, 0)).Children(line)
 		return
 	}
 	inspectionRow("breakdown-"+strconv.Itoa(int(i)), sign.name, p.rows.openPart(i), line, func() {
 		for _, part := range partDetails(parts, i) {
 			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose)).Children(func() {
-				inspectionName(part.name).Tooltip(part.name)
+				inspectionName(part.name).TooltipTruncated()
 				ui.Box().Style(s.Width(contextDetailBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(colors.fill2)).Children(func() {
 					ui.Box().Style(s.Width(s.Percent(100*float32(part.tokens)/float32(tokens))), s.Height(s.Fill), s.Radius(partsRound), s.Background(sign.ink))
 				})

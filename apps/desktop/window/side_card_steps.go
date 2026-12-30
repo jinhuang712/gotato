@@ -64,7 +64,7 @@ func sideSteps(steps outOf) {
 	squares, said := stepSquares(steps), stepsSaid(steps)
 	columns := stepColumns(squares.all)
 	rows := (squares.all + columns - 1) / columns
-	ui.Box().Label(said).Tooltip(said).
+	besideSidebar(ui.Box().Label(said).Tooltip(said)).
 		Style(style.Width(stepSpan(columns)), style.Height(stepSpan(rows)), style.Margin(stepsDrop, 0, 0, 0), style.NoShrink(true)).
 		Draw(func(p *ui.Painter, r ui.Rect) {
 			for i := range squares.all {

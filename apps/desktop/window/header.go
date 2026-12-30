@@ -51,7 +51,7 @@ func (a *App) headerTitle() {
 // headerFolder builds the folder of the open conversation. A click opens the
 // panel that picks another.
 func (a *App) headerFolder() {
-	b := ui.ButtonBase().Key("folder").Tooltip(placeTip)
+	b := ui.ButtonBase().Key("folder")
 	b.Style(s.FontSize(sizeUnder), s.LineHeight(titleLine), s.TextColor(colors.muted), s.MaxWidth(s.Fill), s.Radius(radiusControl), s.Padding(1, gapTight), s.Margin(0, 0, 0, -gapTight),
 		s.When(a.spaces.pickOpen, s.Background(colors.fill)), ground)
 	b.Children(func() {
@@ -64,6 +64,7 @@ func (a *App) headerFolder() {
 			ui.Text(a.folder).Style(s.SingleLine(true), s.MinWidth(0))
 		})
 	})
+	tellPlace(b, a.folder)
 	a.spaces.placePanel(b, ui.SideBottom)
 }
 

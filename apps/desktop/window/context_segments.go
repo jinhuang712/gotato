@@ -113,7 +113,7 @@ func (p *contextPage) segmentRow(seg timeline.Segment) {
 		}
 		label(number)
 		title := segmentTitle(seg.Recap)
-		inspectionName(title).Tooltip(title)
+		inspectionName(title).TooltipTruncated()
 		if len(seg.Merged) > 0 {
 			label(mergedLabel(seg.Merged))
 		}

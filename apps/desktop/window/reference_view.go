@@ -98,7 +98,7 @@ func (h *handing) bubbleReference(v *streamView, id, before, name string, r refe
 	ui.Text(iconJoiner)
 	ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, before, name) }).
 		Style(s.TextColor(referenceInk), s.Hover(s.Underline(false), s.TextColor(referenceInkOver))).
-		OnClick(press).ContextMenu(menu).Tooltip(r.place())
+		OnClick(press).ContextMenu(menu).Tooltip(r.place(h.home))
 }
 
 // replyReferences are the references of a reply, which the toolkit draws as links
@@ -174,7 +174,7 @@ func (sc *scan) markdown(mode referenceMode) string {
 		return sc.src
 	}
 	names := shownNames(sc.refs)
-	w := referenceWriter{src: sc.src}
+	w := referenceWriter{src: sc.src, home: sc.home}
 	for i, r := range sc.refs {
 		if r.start >= w.underAt {
 			w.flush()
@@ -196,7 +196,7 @@ func (sc *scan) markdown(mode referenceMode) string {
 // referenceWriter leaves the original prose intact between references.
 // Pictures mentioned within a paragraph follow it as a group.
 type referenceWriter struct {
-	src                string
+	src, home          string
 	out                strings.Builder
 	at, alone, underAt int
 	under              []string
@@ -218,7 +218,7 @@ func (w *referenceWriter) write(r reference, name string) {
 		return
 	}
 	if !omit {
-		w.out.WriteString(r.link(name))
+		w.out.WriteString(r.link(name, w.home))
 	}
 	if r.under > 0 {
 		picture := "![](<" + r.dest() + ">)"
@@ -258,8 +258,9 @@ func (w *referenceWriter) flush() {
 	}
 }
 
-// link is the Markdown of a link to r that shows name, or its label.
-func (r reference) link(name string) string {
+// link is the Markdown of a link to r that shows name, or its label, with its place
+// in the home directory home as its title.
+func (r reference) link(name, home string) string {
 	label, dest := r.label, r.url
 	if label == "" {
 		label = escaped(name)
@@ -267,7 +268,7 @@ func (r reference) link(name string) string {
 	if dest == "" {
 		dest = r.dest()
 	}
-	return "[" + label + "](<" + dest + "> \"" + escaped(r.place()) + "\")"
+	return "[" + label + "](<" + dest + "> \"" + escaped(r.place(home)) + "\")"
 }
 
 // escaped is text as Markdown that reads as text.

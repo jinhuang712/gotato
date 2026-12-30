@@ -117,8 +117,8 @@ func TestSidebarSameDayAndAbsentValues(t *testing.T) {
 	s := contract.SessionInfo{CreatedAt: fixedNow.Add(-3 * day), UpdatedAt: fixedNow.Add(-3*day + time.Hour)}
 	c := cardSource{session: s, details: allDetails, now: fixedNow}
 	f := c.facts(sideCompact)
-	if f.values.n != 1 || f.values.items[0].kind != showCreated|showUpdated || !strings.Contains(f.tip(), "11:00") || !strings.Contains(f.tip(), "10:00") {
-		t.Fatalf("shared date lost a time or invented a reading: %q", f.tip())
+	if f.values.n != 1 || f.values.items[0].kind != showCreated|showUpdated || !strings.Contains(f.described(), "11:00") || !strings.Contains(f.described(), "10:00") {
+		t.Fatalf("shared date lost a time or invented a reading: %q", f.described())
 	}
 	c.state = cardRunning
 	if v := c.values(sideMinimal); v.n != 2 || v.items[0].kind != showUpdated || v.items[0].text != "Nov 27" {

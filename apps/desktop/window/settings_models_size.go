@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -97,14 +96,14 @@ func (m *modelsView) suggestButton(id string, size func() contract.SoftCeiling) 
 		}
 		return 0
 	}
-	tip := func() string {
+	words := func() tipWords {
 		c := size().Suggested
 		if c == nil {
-			return ""
+			return tipWords{}
 		}
-		return fmt.Sprintf("Use %s: cost %s, time %s, compactions %s", thousands(c.Tokens), changeOf(-c.CostLess), changeOf(c.TimeMore), changeOf(c.CompactionsMore))
+		return tipWords{lead: "Use " + thousands(c.Tokens), values: []tipValue{{"Cost", changeOf(-c.CostLess)}, {"Time", changeOf(c.TimeMore)}, {"Compactions", changeOf(c.CompactionsMore)}}}
 	}
-	ui.ButtonBase().Key("suggested-"+id).Label(tip).Tooltip(tip).OnClick(func() { m.setSize(id, tokens()) }).
+	tellValues(ui.ButtonBase().Key("suggested-"+id).Label(func() string { return words().String() }), words).OnClick(func() { m.setSize(id, tokens()) }).
 		Style(s.Height(suggestHeight), s.Padding(0, tagPad), s.Radius(radiusControl-2), s.Background(colors.okSoft), s.Align(s.Center), s.NoShrink(true)).
 		Children(func() {
 			ui.Text(func() string { return thousands(tokens()) }).Style(s.FontSize(sizeCaption), s.TextColor(colors.ok), s.FontFeatures("tnum"), s.SingleLine(true))

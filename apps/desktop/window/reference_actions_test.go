@@ -86,8 +86,8 @@ func TestTrayTellsFilesOfOneNameApart(t *testing.T) {
 	previewed := ""
 	r.app.handing.previewFile = func(f handed, _ int) { previewed = f.Path }
 	for label, name := range map[string]string{"Image 1": "before/cover.png", "Image 3": "after/cover.png"} {
-		if got := tile(label, name).Description; got != name {
-			t.Errorf("the tooltip of %s says %q", name, got)
+		if got := tile(label, name).Description; got != "" || !r.tt.HasExactText(name) {
+			t.Errorf("%s shows whole: %v, and its tooltip says %q again", name, r.tt.HasExactText(name), got)
 		}
 		r.choose(label+", "+name, "Copy path")
 		if err := r.tt.Click(label + ", " + name); err != nil {

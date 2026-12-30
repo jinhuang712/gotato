@@ -42,7 +42,7 @@ func shapedWidth(ctx *ui.Context, text string, look style.Attr) float32 {
 
 func drawSideMark(mark sign) {
 	if mark.mark != nil {
-		ui.Icon(mark.mark).Label(mark.name).Tooltip(mark.name).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true), style.TextColor(mark.ink))
+		besideSidebar(ui.Icon(mark.mark).Label(mark.name).Tooltip(mark.name)).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true), style.TextColor(mark.ink))
 	}
 }
 
@@ -72,7 +72,8 @@ func (c sideCard) value(part sidePart, side style.Alignment) {
 		ink = colors.running
 	}
 	row := ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Gap(valueGap), style.TextColor(ink))
-	row.Tooltip(func() string { return current().tip(c.facts.Get().values.created) }).Children(func() {
+	tellValues(row, func() tipWords { return current().words(c.facts.Get().values.created) })
+	besideSidebar(row).Children(func() {
 		switch part.icons {
 		case 0:
 		case showContext:

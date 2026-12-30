@@ -12,6 +12,7 @@ import (
 // the App's signals.
 func (a *App) View() {
 	a.followTheme()
+	ui.Current().SetTooltipStyle(tipLook)
 	a.room.follow()
 	a.cards.followRoom()
 	a.sizes.follow()

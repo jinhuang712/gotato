@@ -149,16 +149,26 @@ func (b *sidebar) sideButton(c sideCard) {
 			}
 			return overShut
 		}))
-	card.Tooltip(func() string { return c.facts.Get().tip() }).Children(func() {
+	var title ui.Element
+	card.Description(func() string { return c.facts.Get().described() }).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0)).Children(func() {
 			ui.Row().Style(style.Height(titleTall), style.Gap(headGap)).Children(func() {
 				sideMark(c)
-				b.sideTitle(c)
+				title = b.sideTitle(c)
 				c.besideTitle()
 			})
 			sideUnder(c)
 		})
 	})
+	cut := title.Truncated()
+	tellValues(card, func() tipWords {
+		f := c.facts.Get()
+		if cut.Get() {
+			return f.unseen(f.title)
+		}
+		return f.unseen("")
+	})
+	besideSidebar(card)
 	b.rowMenu(card, c.id)
 	card.OnClick(func() { b.a.open(c.id) })
 }
@@ -194,9 +204,9 @@ func headMark(mark symbol) {
 }
 
 // Titles use the primary ink. Open, active and unread cards have more weight.
-func (b *sidebar) sideTitle(c sideCard) {
+func (b *sidebar) sideTitle(c sideCard) ui.Element {
 	strong := func() bool { return b.isOpen(c) || c.facts.Get().state != cardIdle }
-	ui.Text(func() string { return c.facts.Get().title }).
+	return ui.Text(func() string { return c.facts.Get().title }).
 		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.TextColor(colors.text), style.When(strong, style.FontWeight(weightMedium)))
 }
 

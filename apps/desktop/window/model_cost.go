@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -27,8 +25,8 @@ func costMarks(r *contract.Rates) {
 		return
 	}
 	n := dollarSigns(*r)
-	tip := fmt.Sprintf("%s in, %s out, per million tokens", price(r.Input), price(r.Output))
-	ui.Row().Label(tip).Tooltip(tip).Children(func() {
+	rates := tipWords{lead: "Per million tokens", values: []tipValue{{"Input", price(r.Input)}, {"Output", price(r.Output)}}}
+	tellValues(ui.Row().Label(rates.String()), func() tipWords { return rates }).Children(func() {
 		for i := range costSteps {
 			ink := colors.text2
 			if i >= n {

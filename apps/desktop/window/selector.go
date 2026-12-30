@@ -25,12 +25,28 @@ const providerCutSlack = 0.05
 // provider name inside modelButton at providerWidth.
 var providerLabelAttrs = style.Of(style.FontSize(sizeUI), style.SingleLine(true))
 
+// tellModel gives b, the button of the model, a tip while the footer has no room for
+// all there is to say of the model: its name, and its provider or the plan.
+func (p *modelPicker) tellModel(b ui.Element, showProvider, showPlan func() bool) {
+	cut := b.Truncated()
+	b.Tooltip(func() string {
+		shown := showProvider
+		if p.onPlan() {
+			shown = showPlan
+		}
+		if shown() && !cut.Get() {
+			return ""
+		}
+		return p.modelTip()
+	})
+}
+
 // modelButton builds the control that names the model of the next Run after
 // its provider, and the panel that changes it. The button is its words, with
 // no chevron: the ground under the pointer says it opens.
-func (p *modelPicker) modelButton(showProvider func() bool) {
-	b := footerButton("model", p.modelOpen).Style(style.MinWidth(0)).
-		Tooltip(p.modelTip)
+func (p *modelPicker) modelButton(showProvider, showPlan func() bool) {
+	b := footerButton("model", p.modelOpen).Style(style.MinWidth(0))
+	p.tellModel(b, showProvider, showPlan)
 	b.Children(func() {
 		ctx := ui.Current()
 		ui.Row().Style(style.Gap(gapTight), style.MinWidth(0)).Children(func() {

@@ -24,11 +24,13 @@ func TestThePointerOnTheCurvesSaysTheTrueShares(t *testing.T) {
 		c.tt.MoveTo(ui.Point{X: chart.X + curveEdge + float32(turn)*step, Y: chart.Y + chart.H/2})
 		c.tt.Advance(time.Second)
 		want := curveTip(curve, turn)
-		if !c.shows(want) {
-			t.Errorf("the pointer on Turn %d: the window shows %q, want %q", turn+1, c.tt.Texts(), want)
+		for _, v := range want.values {
+			if !c.shows(v.name) || !c.shows(v.value) {
+				t.Errorf("the pointer on Turn %d: the window shows %q, want %q", turn+1, c.tt.Texts(), want)
+			}
 		}
 	}
-	if want := "0% read, 97% written, 3% not cached"; curveTip(curve, 0) != want {
+	if want := "Cache hit 0%\nCache write 97%\nNot cached 3%"; curveTip(curve, 0).String() != want {
 		t.Errorf("the first Turn says %q, want %q", curveTip(curve, 0), want)
 	}
 }

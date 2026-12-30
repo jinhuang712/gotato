@@ -23,14 +23,14 @@ func (a *App) toolTarget(l toolLineText, text toolText, soft s.Attr) {
 	}
 	room := l.space(text.target, font, targetYields)
 	if !toolKinds[t.ToolID].onFile {
-		toolTipIfCut(target().Style(room), t.Summary)
+		tellIfCut(target().Style(room), t.Summary)
 		return
 	}
 	link := ui.ButtonBase().Key("tool-path-"+l.id).Label(t.Summary).FocusRing(false).
 		Style(room, s.Justify(s.Start), s.Cursor(s.CursorPointer)).
 		OnClick(func() { a.opener.openFile(a.toolFile(l.view.cv, t)) }).
 		Children(func() { target().TruncateStart().Style(s.Hover(s.Underline(true))) })
-	toolTipIfCut(link, t.Summary)
+	tellIfCut(link, t.Summary)
 }
 
 // toolFile is the file a tool call names, as a path the system finds: the

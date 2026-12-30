@@ -182,7 +182,8 @@ func (v *costView) request(place int, l trendLayout) {
 		time: func() { figuresOf(func() string { return v.clock(read()) }, colors.muted) },
 		request: func() {
 			iconIn(name.mark, colors.text2, iconSize)
-			ui.Text(name.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.MinWidth(0)).Tooltip(name.full)
+			title := ui.Text(name.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.MinWidth(0))
+			tellWhole(title, title, func() string { return name.title }, name.full)
 		},
 		input:  count(func(r costRequest) uint64 { return r.tokens.input() }),
 		output: count(func(r costRequest) uint64 { return r.tokens[tokenOutput] }),

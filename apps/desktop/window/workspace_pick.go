@@ -34,11 +34,23 @@ type pickRow struct {
 // placeTip says what the button that names a conversation's place is of.
 const placeTip = "Where this conversation works"
 
+// tellPlace gives b, the button that names a conversation's place, its tip: what
+// it is of, or the whole name while it is cut.
+func tellPlace(b ui.Element, name func() string) {
+	cut := b.Truncated()
+	b.Tooltip(func() string {
+		if cut.Get() {
+			return name()
+		}
+		return placeTip
+	})
+}
+
 // placeButton builds the button that names where a new conversation works:
 // the icon and the name of the Workspace, or the folder, cut where the room
 // ends, and the panel that picks another.
 func (s *spaceState) placeButton() {
-	b := ui.ButtonBase().Key("workspace").Tooltip(func() string { return placeTip + " · " + s.a.folder() }).
+	b := ui.ButtonBase().Key("workspace").
 		Style(style.Height(controlHeight), style.MaxWidth(style.Fill), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeCaption), style.TextColor(colors.muted),
 			style.When(s.pickOpen, style.Background(colors.fill)), ground)
 	b.Children(func() {
@@ -49,6 +61,7 @@ func (s *spaceState) placeButton() {
 			ui.Text(s.a.folder).Style(style.SingleLine(true), style.MinWidth(0))
 		})
 	})
+	tellPlace(b, s.a.folder)
 	s.placePanel(b, ui.SideTop)
 }
 

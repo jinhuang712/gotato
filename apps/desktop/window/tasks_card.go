@@ -189,16 +189,20 @@ func (v *taskCard) tasksList(columns func() int) {
 func (v *taskCard) taskCell(t contract.TaskInfo) {
 	log := t.Log
 	state := taskSigns[taskStateOf(t)]
-	cell := rowCell("task-"+t.ID, t.Command+", "+state.word(), ground).Group().Tooltip(t.Command)
+	cell := rowCell("task-"+t.ID, t.Command+", "+state.word(), ground).Group()
 	if v.opener.opensLog(log) {
 		cell.OnClick(func() { v.opener.open(log) })
 	}
+	var name ui.Element
 	cell.Children(func() {
-		rowLead(state.mark, state.ink, cardMarkGap, func() { rowText(t.Command, taskInk(t), v.taskTime(t), s.FontFeatures("tnum")) })
+		rowLead(state.mark, state.ink, cardMarkGap, func() { name = rowText(t.Command, taskInk(t), v.taskTime(t), s.FontFeatures("tnum")) })
 		if t.Running {
 			v.stopButton(t.ID)
 		}
 	})
+	command := func() string { return t.Command }
+	tellWhole(cell, name, command, t.Command)
+	v.cards.a.room.besideOverview(cell)
 	v.taskMenu(cell, t)
 	v.cards.followRow(cell, "task-"+t.ID)
 }

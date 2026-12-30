@@ -25,7 +25,7 @@ const (
 
 	// The composer widths at which the footer makes room for the send
 	// controls. The plan note yields first, then the provider, the send
-	// arrow and finally the effort. The model tooltip always names the plan.
+	// arrow and finally the effort. The model tells in its tip what has no room.
 	hidePlanAt       = 600
 	hideProviderAt   = 480
 	hideSendArrowAt  = 372
@@ -197,15 +197,16 @@ func (c *composerView) composerFooter(size ui.Reader[ui.Size]) {
 		}
 		return width == 0 || width > hideEffortIdleAt
 	}
+	showPlan := func() bool {
+		return showProvider() && (!c.a.convs.running() || size.Get().Width >= hidePlanAt)
+	}
 	ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 		if c.a.cfg.PickFiles != nil {
 			iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
 		}
-		c.a.picker.modelButton(showProvider)
+		c.a.picker.modelButton(showProvider, showPlan)
 		ui.Show(showEffort, c.a.picker.effortButton)
-		ui.Show(func() bool {
-			return showProvider() && (!c.a.convs.running() || size.Get().Width >= hidePlanAt)
-		}, c.a.models.planLabel)
+		ui.Show(showPlan, c.a.models.planLabel)
 		ui.Spacer()
 		c.runControls(size)
 	})

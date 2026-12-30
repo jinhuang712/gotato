@@ -116,17 +116,6 @@ func (l toolLineText) space(text string, font s.Attr, shrink float32) s.Attr {
 	})
 }
 
-// toolTipIfCut shows the full text only when some of it is missing.
-func toolTipIfCut(el ui.Element, text string) {
-	cut := el.Truncated()
-	el.Tooltip(func() string {
-		if cut.Get() {
-			return text
-		}
-		return ""
-	})
-}
-
 // wordWidth is the width that the short words share when they stand with no recap,
 // so that the targets beside them start at one edge.
 func wordWidth() float32 { return textWidth(toolKinds[contract.ToolWebSearch].word, sizeUI) }
@@ -144,7 +133,7 @@ func (l toolLineText) action(text toolText, verb func() string, look s.Attr) {
 		if text.recap != "" {
 			word.Style(l.space(text.word, s.FontSize(sizeUI), targetYields))
 		}
-		toolTipIfCut(word.TruncateMiddle(), text.word)
+		tellIfCut(word.TruncateMiddle(), text.word)
 	}
 }
 
@@ -165,7 +154,7 @@ func (l toolLineText) purpose(text toolText, ink s.Attr) {
 	line := l.spans(text.beforeRecap(), text.recap).Style(lead)
 	line.Style(l.space(text.recap, s.FontSize(sizeUI), 1))
 	if !l.known {
-		toolTipIfCut(line, text.recap)
+		tellIfCut(line, text.recap)
 		return
 	}
 	label := func() string { return verb() + " " + text.recap }

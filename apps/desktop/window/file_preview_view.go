@@ -85,7 +85,7 @@ func (v *fileView) dismiss() bool { return v.c.ShortcutRepeated() }
 // heading names the file in place of a card's title.
 func (v *fileView) heading(func()) {
 	iconIn(referenceIcon(v.target.handed), colors.text, contextMarkSize+1)
-	ui.Text(v.name).Tooltip(v.target.Path).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
+	ui.Text(v.name).Tooltip(v.a.short(v.target.Path)).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 	if v.folder != "" {
 		label(v.folder).Style(s.MinWidth(0), s.Shrink(folderYields), s.Margin(0, 0, 0, gapTight)).TruncateMiddle()
 	}

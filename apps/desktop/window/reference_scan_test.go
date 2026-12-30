@@ -15,7 +15,7 @@ func referred(k known, dir, text string) []string {
 	refs := k.references(text)
 	var out []string
 	for i, name := range shownNames(refs) {
-		out = append(out, name+" > "+strings.TrimPrefix(refs[i].place(), dir+"/"))
+		out = append(out, name+" > "+strings.TrimPrefix(refs[i].place(""), dir+"/"))
 	}
 	return out
 }

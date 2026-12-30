@@ -87,7 +87,7 @@ func (v contextChecks) checkParts(stage string, built core.ContextBuilt, counted
 	// The part of the notices has a tooltip and no name of its own.
 	delete(sizes, "Notices")
 	for name, tokens := range sizes {
-		if want := fmt.Sprintf("%s · %s tokens", name, grouped(inCounted(built, counted, tokens))); tokens > 0 {
+		if want := fmt.Sprintf("%s %s tokens", name, grouped(inCounted(built, counted, tokens))); tokens > 0 {
 			if _, ok := v.tt.AccessNamed(want); !ok {
 				v.t.Errorf("%s: no part %q in the Context view: %q", stage, want, v.tt.Texts())
 			}

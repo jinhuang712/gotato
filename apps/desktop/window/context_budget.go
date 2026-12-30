@@ -90,7 +90,7 @@ func segmentsHeld(held *timeline.Contents, budget ui.Reader[int]) {
 			return
 		}
 		text := fineThousands(used) + " / " + fineThousands(most)
-		ui.Row().Label("Segment budget "+text).Tooltip("The active segments and the most they may hold together before the oldest are merged. Recent messages are not part of it.").
+		ui.Row().Label("Segment budget "+text).Tooltip("Oldest segments merge past this size").
 			Style(s.Align(s.Center), s.Gap(gapTight), s.NoShrink(true)).Children(func() {
 			label("Budget")
 			ui.Row().Style(s.Width(segmentBudgetBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(colors.fill2)).Children(func() {

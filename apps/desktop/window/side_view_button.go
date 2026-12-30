@@ -20,11 +20,11 @@ var iconView = icon(`<path d="M3 4.75h10M5 8h6M7 11.25h2"/>`)
 // follows the choice.
 func (b *sidebar) filtering() bool { return viewShow.value(b.a.prefs.Get()) != showAll }
 
-// viewTip is the tooltip of the View button: its name, and what shows while
-// a filter is on, so that a person who forgot the filter is told.
+// viewTip is the tip of the View button: what shows while a filter is on, so that
+// a person who forgot the filter is told.
 func (b *sidebar) viewTip() string {
 	if !b.filtering() {
-		return "View"
+		return ""
 	}
 	return "Showing: " + viewShow.labelIn(b.a.prefs.Get())
 }
@@ -54,7 +54,7 @@ func (b *sidebar) viewControl() {
 // It is filled while the panel shows and while a filter is on, whose word it then has.
 func (b *sidebar) viewButton(open *ui.Signal[bool]) ui.Element {
 	lit := ui.NewMemo(func() bool { return open.Get() || b.filtering() })
-	return sideAction("view", iconView, b.viewWord).Label("View").Value(b.filterWord).Tooltip(b.viewTip).
+	return besideSidebar(sideAction("view", iconView, b.viewWord).Label("View").Value(b.filterWord).Tooltip(b.viewTip)).
 		Style(style.Grow(1), style.MinWidth(0), style.Padding(0, filterCrossWidth, 0, rowPad), style.When(lit, sideOn)).
 		OnKey(enterOnce).
 		OnClick(func() { open.Set(!open.Peek()) })
@@ -62,7 +62,7 @@ func (b *sidebar) viewButton(open *ui.Signal[bool]) ui.Element {
 
 // filterCross builds the button that ends the filter, over the end of the View button.
 func (b *sidebar) filterCross(open *ui.Signal[bool]) {
-	ui.ButtonBase().Key("side-filter").Label(func() string { return "Clear filter: " + b.filterWord() }).Tooltip("Show all conversations").
+	besideSidebar(ui.ButtonBase().Key("side-filter").Label(func() string { return "Clear filter: " + b.filterWord() }).Tooltip("Show all conversations")).
 		Style(style.Position(style.Absolute), style.Top(0), style.Right(0), style.Width(filterCrossWidth), style.Height(rowHeight), style.Radius(filterCrossWidth/2),
 			style.Align(style.Center), style.Justify(style.Center), style.TextColor(colors.text2), style.Hover(style.TextColor(colors.text)), ground).
 		Children(func() { ui.Icon(iconClose).Style(style.Width(iconSmall), style.Height(iconSmall)) }).

@@ -67,7 +67,7 @@ func (v *costView) helpersLine() {
 		if sum.count == 0 {
 			return
 		}
-		ui.Row().Key("helpers").Label("Sub-agents").Tooltip("What the sub-agents this conversation started used, and those they started").
+		ui.Row().Key("helpers").Label("Sub-agents").Tooltip("With the sub-agents that they started").
 			Style(s.Height(controlHeight), s.Gap(gapLoose), s.NoShrink(true), s.Margin(gapTight-inspectionGap, 0, inspectionGap-gapTight, 0)).Children(func() {
 			iconIn(iconHelpers, colors.text2, iconSize)
 			ui.Text("Sub-agents").Style(s.FontSize(sizeUI), s.SingleLine(true))

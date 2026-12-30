@@ -108,7 +108,7 @@ func (v *mcpSession) bar() {
 			ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.Background(colors.fill2))
 		}
 		for _, p := range pieces.Get() {
-			ui.Box().Key(p.name).Tooltip(p.name+" · "+tokensText(p.tokens)).
+			tellValues(ui.Box().Key(p.name), func() tipWords { return tipWords{values: []tipValue{{p.name, tokensText(p.tokens)}}} }).
 				Style(s.Width(0), s.Grow(float32(p.tokens)), s.Height(s.Fill), s.Background(serverInk(p.color)))
 		}
 	})

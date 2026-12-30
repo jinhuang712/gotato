@@ -33,7 +33,7 @@ const (
 )
 
 // estimatedWhy explains the word over the contents.
-const estimatedWhy = "What a kind of content comes to is the share of the input it takes by its estimated size."
+const estimatedWhy = "Split by the estimated size of each part"
 
 // breakdown builds the total by kind of token and by content, side by side where
 // there is room.
@@ -59,7 +59,7 @@ func costByKind(series *costSeries) {
 		case series.saved.amount <= 0:
 			figures("Nothing saved yet", colors.text2)
 		default:
-			figures(money(series.saved.amount)+" saved", colors.text2).Tooltip("Against sending all input at the uncached rate")
+			figures(money(series.saved.amount)+" saved", colors.text2).Tooltip("Compared with no cache")
 		}
 	})
 	ui.Row().Style(s.Gap(ringApart), s.MinHeight(ringSize+2*gapLoose)).Children(func() {
@@ -175,7 +175,7 @@ func costContentLine(series *costSeries, content costContent, open *ui.Signal[bo
 func costToolLine(series *costSeries, tool costContent) {
 	ui.Row().Style(s.Width(contentName), s.NoShrink(true), s.Gap(gapTight), s.Padding(0, 0, 0, iconSize+gapLoose)).Children(func() {
 		iconIn(tool.mark, colors.muted, trendFigureIcon)
-		ui.Text(tool.name).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Tooltip(tool.name)
+		ui.Text(tool.name).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).TooltipTruncated()
 	})
 	contentTrack(series, tool, toolBar)
 	shareAndAmount(series, tool.amount, colors.text2)

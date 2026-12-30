@@ -109,7 +109,9 @@ func (v *tasksView) fullLog(id string) {
 		textButton("tasks-back", tasksPageTitle, iconChevronBack, nil).Style(s.AlignSelf(s.Start), s.Margin(0, 0, 0, -padControl), s.NoShrink(true)).OnClick(func() { v.dismiss() })
 		ui.DynamicOn(task.Get, func(t contract.TaskInfo) {
 			ui.Row().Style(s.Height(controlHeight), s.Gap(gapLoose), s.NoShrink(true), s.Margin(gapTight, 0, 0, 0)).Children(func() {
-				ui.Text(func() string { return v.nameOf(t) }).Tooltip(t.Command).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				name := func() string { return v.nameOf(t) }
+				title := ui.Text(name).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				tellWhole(title, title, name, t.Command)
 				iconButton("copy-command", iconCopy, "Copy command").OnClick(func() { c.WriteClipboard(t.Command) })
 				if t.Running {
 					v.stop(t.ID)
@@ -130,7 +132,7 @@ func (v *tasksView) facts(t contract.TaskInfo) {
 	ui.Row().Style(s.Gap(2*gapLoose), s.NoShrink(true), s.Margin(-gapTight, 0, gapLoose, 0)).Children(func() {
 		taskStateLine(t)
 		fact(v.card.taskTime(t))
-		fact(func() string { return t.Command }).Tooltip(t.Command).Style(s.Font("monospace"), s.FontSize(sizeCode), s.MinWidth(0), s.Shrink(1), s.NoShrink(false))
+		fact(func() string { return t.Command }).TooltipTruncated().Style(s.Font("monospace"), s.FontSize(sizeCode), s.MinWidth(0), s.Shrink(1), s.NoShrink(false))
 	})
 }
 

@@ -162,7 +162,7 @@ func (v *progressView) historyLine(row ui.Element, p timeline.Plan, list planLis
 }
 
 func planName(p timeline.Plan) {
-	ui.Text(p.Name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0)).Tooltip(p.Name)
+	ui.Text(p.Name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0)).TooltipTruncated()
 }
 
 func earlierBar(p timeline.Plan, ink s.Color) {

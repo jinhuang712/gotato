@@ -91,7 +91,7 @@ func (v *tasksView) taskBlock(t contract.TaskInfo) {
 // blockHead builds the button that folds a task: its name, its time, its latest
 // message while it is folded, and its state or Stop.
 func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
-	head := ui.ButtonBase().Key("task-" + t.ID).Label(func() string { return v.nameOf(t) + ", " + taskSigns[taskStateOf(t)].word() }).Expanded(open).Tooltip(t.Command)
+	head := ui.ButtonBase().Key("task-" + t.ID).Label(func() string { return v.nameOf(t) + ", " + taskSigns[taskStateOf(t)].word() }).Expanded(open)
 	head.Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(0, taskPad), s.Gap(gapLoose), s.Radius(radiusBlock), s.Justify(s.Start), s.Cursor(s.CursorPointer),
 		s.When(func() bool { return !open.Get() }, ground),
 		s.Height(func() float32 {
@@ -101,12 +101,14 @@ func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
 			return taskTall
 		}))
 	head.OnClick(func() { open.Set(!open.Peek()) })
+	name := func() string { return v.nameOf(t) }
+	var title ui.Element
 	head.Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapTight)).Children(func() {
 			ui.Row().Style(s.Gap(taskNameGap)).Children(func() {
 				ui.Row().Style(s.Gap(gapTight), s.MinWidth(0), s.Shrink(1)).Children(func() {
 					foldMark(open, iconSize)
-					ui.Text(func() string { return v.nameOf(t) }).Style(s.FontSize(sizeTask), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
+					title = ui.Text(name).Style(s.FontSize(sizeTask), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
 				})
 				ui.Text(v.card.taskTime(t)).Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 			})
@@ -116,6 +118,7 @@ func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
 		})
 		v.stopOrState(t)
 	})
+	tellWhole(head, title, name, t.Command)
 	v.card.taskMenu(head, t)
 }
 

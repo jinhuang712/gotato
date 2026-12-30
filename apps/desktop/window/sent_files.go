@@ -124,7 +124,7 @@ func (h *handing) shot(f handed, available func() float32) {
 				textButton("reload-"+f.Label, "Reload", nil, nil).OnClick(func() { h.thumbs.load(f, picture) })
 			})
 		}, func() {
-			h.opens(f, f.displayName).Style(filling, s.Radius(radiusShot)).Children(func() {
+			h.opens(f, f.displayName).Tooltip(f.displayName()).Style(filling, s.Radius(radiusShot)).Children(func() {
 				ui.Show(func() bool { return picture.source.Get() != nil }, func() {
 					pictureOf(picture.source, ui.Contain)
 				}, func() {
@@ -151,7 +151,7 @@ func pictureOf(src *ui.Signal[ui.ImageSource], fit ui.Fit) {
 
 // fileLine keeps a name available when there is no sentence to carry it.
 func (h *handing) fileLine(f handed) {
-	h.opens(f, f.displayName).Key("shot-"+f.Label).Style(s.Height(controlHeight), s.MaxWidth(bubbleWidth)).Children(func() {
+	h.opens(f, f.displayName).TooltipTruncated().Key("shot-"+f.Label).Style(s.Height(controlHeight), s.MaxWidth(bubbleWidth)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight), s.MinWidth(0)).Children(func() {
 			iconIn(referenceIcon(f), referenceInk, iconSize)
 			ui.Text(f.displayName()).Style(s.FontSize(sizeBody), s.TextColor(referenceInk), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()

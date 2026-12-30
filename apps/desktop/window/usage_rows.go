@@ -34,8 +34,9 @@ type usageRow struct {
 // its title and the tip on it, its number, "" for a compaction's, and when it
 // was sent.
 type usageRequest struct {
-	mark                   *ui.SVG
-	title, tip, ref, stamp string
+	mark              *ui.SVG
+	title, ref, stamp string
+	tip               tipWords
 }
 
 // usageRows are the rows of the usage table: the heads, one row per
@@ -79,18 +80,31 @@ func (a *App) requestRow(i int, t timeline.TurnUsage) usageRow {
 
 func (a *App) usageRequestOf(t timeline.TurnUsage, name string) *usageRequest {
 	out := &usageRequest{mark: usageGlyph(t)}
-	out.title, out.tip = usageIdentity(t, name)
+	out.title, out.tip.lead = usageIdentity(t, name)
 	if !t.IsCompaction() {
 		out.ref = "#" + name
 	}
 	if !t.StartedAt.IsZero() {
 		out.stamp = a.now.second(t.StartedAt)
-		out.tip += "\n" + a.now.moment(t.StartedAt)
+		out.tip.values = append(out.tip.values, tipValue{"Sent", a.now.moment(t.StartedAt)})
 	}
 	if model := cmp.Or(t.Model, t.Asked); model != "" {
-		out.tip += "\n" + model
+		out.tip.values = append(out.tip.values, tipValue{"Model", model})
 	}
 	return out
+}
+
+// tell gives the title of the request, title, its tip: the title only while it is
+// cut or says less than there is, and then when it was sent and to what model.
+func (of usageRequest) tell(title ui.Element) {
+	cut := title.Truncated()
+	tellValues(title, func() tipWords {
+		words := of.tip
+		if words.lead == of.title && !cut.Get() {
+			words.lead = ""
+		}
+		return words
+	})
 }
 
 func failedCompactionName(cause models.ErrorCode) string {
@@ -181,7 +195,7 @@ func usageLine(r usageRow, l usageLayout) {
 	case l.request < usageRequestWidth:
 		ui.Row().Style(s.Gap(gapLoose), s.Margin(gapLoose, 0, 0, 0)).Children(func() {
 			iconIn(of.mark, colors.text2, iconSize)
-			ui.Text(of.title).Style(s.SingleLine(true), s.FontSize(sizeUI), s.TextColor(r.color), s.Grow(1), s.MinWidth(0)).Tooltip(of.tip)
+			of.tell(ui.Text(of.title).Style(s.SingleLine(true), s.FontSize(sizeUI), s.TextColor(r.color), s.Grow(1), s.MinWidth(0)))
 			label(of.stamp).Style(s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 		usageCells(r, l, func() { label(cmp.Or(of.ref, compactionRow)).Style(s.FontFeatures("tnum")) })
@@ -195,7 +209,7 @@ func usageTitle(of usageRequest, ink s.Color) {
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		iconIn(of.mark, colors.text2, iconSize)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(of.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true)).Tooltip(of.tip)
+			of.tell(ui.Text(of.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true)))
 			under := of.ref
 			if under != "" && of.stamp != "" {
 				under += " · "

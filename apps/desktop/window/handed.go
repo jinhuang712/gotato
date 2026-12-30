@@ -43,6 +43,8 @@ type handing struct {
 	convs  *conversations
 	thumbs *thumbs
 	opener *opener
+	// home is the person's home directory, which a tip writes as "~".
+	home string
 
 	// files are the files the draft may name, by label.
 	files *ui.Signal[map[string]handed]

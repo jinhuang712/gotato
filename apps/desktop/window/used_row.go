@@ -76,8 +76,9 @@ func (it usedItem) key() string {
 // usedCell builds one item of what the conversation used in its card: the icon
 // of its kind, and its name over a second line.
 func (v *cardsView) usedCell(card string, it usedItem) {
-	v.usedButton(card, it, func() {
-		rowLead(it.kind.mark, it.kind.ink, cardMarkGap, func() { rowText(it.title, colors.text, v.usedUnder(it), s.Of()) })
+	v.usedButton(card, it, func() (name ui.Element) {
+		rowLead(it.kind.mark, it.kind.ink, cardMarkGap, func() { name = rowText(it.title, colors.text, v.usedUnder(it), s.Of()) })
+		return name
 	})
 }
 
@@ -86,20 +87,21 @@ func (v *cardsView) usedCell(card string, it usedItem) {
 // nothing without it. The name gives way first, and the end takes at most half
 // of the line.
 func (v *cardsView) usedLine(card string, it usedItem, side func() string) {
-	v.usedButton(card, it, func() {
+	v.usedButton(card, it, func() ui.Element {
 		iconIn(it.kind.mark, it.kind.ink, iconSize)
-		ui.Text(it.title).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+		name := ui.Text(it.title).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		if side != nil {
 			figuresOf(side, colors.muted).Style(s.MaxWidth(s.Percent(sideMost))).TruncateMiddle()
 		}
+		return name
 	}).Style(s.Height(pageRow), s.Align(s.Center))
 }
 
 // usedButton builds the row of an item of what the conversation used, with a
 // click that opens it where it can be opened. An item that opens nothing has no
 // ground under the pointer. A right click offers what the item has and what the
-// card's own menu does.
-func (v *cardsView) usedButton(card string, it usedItem, inside func()) ui.Element {
+// card's own menu does. inside builds what the row shows and returns its name.
+func (v *cardsView) usedButton(card string, it usedItem, inside func() ui.Element) ui.Element {
 	act := v.usedActOf(it)
 	hover := s.Of()
 	if act.click != nil {
@@ -107,18 +109,20 @@ func (v *cardsView) usedButton(card string, it usedItem, inside func()) ui.Eleme
 	}
 	key := card + "-" + it.key()
 	cell := rowCell(key, it.title+", "+it.kind.word(), hover)
-	switch {
-	case card == cardFiles:
-		cell.Tooltip(it.detail)
-	case it.address != "":
-		cell.Tooltip(it.address)
-	default:
-		cell.Tooltip(it.title)
-	}
 	if act.click != nil {
 		cell.OnClick(act.click)
 	}
-	cell.Children(inside)
+	var name ui.Element
+	cell.Children(func() { name = inside() })
+	switch {
+	case card == cardFiles:
+		cell.Tooltip(v.a.short(it.detail))
+	case it.address != "":
+		cell.Tooltip(it.address)
+	default:
+		tellWhole(cell, name, func() string { return it.title }, it.title)
+	}
+	v.a.room.besideOverview(cell)
 	v.cardRowMenu(cell, card, act.menu)
 	v.followRow(cell, key)
 	return cell

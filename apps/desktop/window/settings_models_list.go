@@ -240,7 +240,7 @@ func (m *modelsView) modelRow(x contract.ShownModel) {
 		if x.Shown {
 			ink = colors.text
 		}
-		ui.Text(name).Tooltip(name).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0))
+		ui.Text(name).TooltipTruncated().Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0))
 		m.modelValues(x, name, compact, lit, typing)
 		modelCell(colDefault, s.Justify(s.End), func() { m.defaultCell(x, hovered) }).Style(s.MinHeight(makeDefaultHeight))
 		modelCell(colSwitch, s.Justify(s.End), func() { m.showSwitch(x, name) })

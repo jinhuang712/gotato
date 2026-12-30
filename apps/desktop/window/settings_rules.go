@@ -133,7 +133,7 @@ func (k *keptRules) placeRules(dir string, f *form) {
 		ui.DynamicOn(func() placeHead { return k.headOf(dir) }, func(h placeHead) {
 			partHeadRow(h.icon, h.name, func() {
 				if h.near != "" {
-					ui.Text("in "+h.near).Tooltip(dir).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true))
+					ui.Text("in "+h.near).Tooltip(k.a.short(dir)).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true))
 				}
 			})
 		})

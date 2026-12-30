@@ -97,7 +97,7 @@ func (h *handing) tile(f handed, names ui.Reader[map[string]string]) {
 			}
 		})
 	row.Children(func() {
-		open := h.opens(f, shown.Get)
+		open := h.opens(f, shown.Get).TooltipTruncated()
 		h.tiles[f.Label] = open
 		ui.OnCleanup(func() {
 			if h.tiles[f.Label] == open {
@@ -136,7 +136,7 @@ func (f handed) displayName() string {
 func fileIcon(f handed) { iconIn(referenceIcon(f), colors.text2, iconSize) }
 
 // opens previews a file on a click, including a paste with no path yet. shown
-// is the name it shows, which the label says after its number.
+// is the name it goes by, which the label says after its number.
 func (h *handing) opens(f handed, shown func() string) ui.Element {
 	spoken := func() string {
 		if name := shown(); name != f.Plain() {
@@ -144,7 +144,7 @@ func (h *handing) opens(f handed, shown func() string) ui.Element {
 		}
 		return f.Plain() + ", " + f.name()
 	}
-	b := ui.ButtonBase().Label(spoken).Tooltip(shown).Style(s.Overflow(s.Clip))
+	b := ui.ButtonBase().Label(spoken).Style(s.Overflow(s.Clip))
 	if f.Path != "" {
 		h.opener.pathMenu(b, f.Path)
 	}
