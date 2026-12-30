@@ -110,7 +110,11 @@ func TestAResultThatComesBehindAnotherApp(t *testing.T) {
 // A result nobody looked at stops being new as its 7 days end, with nothing
 // else going on, and an idle window draws nothing until then.
 func TestANewResultGrowsOldByTheClock(t *testing.T) {
-	a := cardApp(t, Prefs{SideSize: sideFull})
+	var prefs Prefs
+	if !setSetting(&prefs, "side_details", "status") {
+		t.Fatal("status only")
+	}
+	a := cardApp(t, prefs)
 	a.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow.Add(-2 * time.Hour), Last: lastRun("completed", 2*time.Hour)}})
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.SetFocused(false)
@@ -125,7 +129,7 @@ func TestANewResultGrowsOldByTheClock(t *testing.T) {
 		t.Errorf("an idle window drew %d frames before the 7 days ended, and shows %q", after.Frames-before.Frames, tt.Texts())
 	}
 	tt.Advance(2 * time.Hour)
-	if tt.HasExactText(done) {
+	if tt.HasExactText(done) || !tt.HasExactText("Last run completed") {
 		t.Errorf("after 7 days the window shows %q", tt.Texts())
 	}
 }

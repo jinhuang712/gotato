@@ -351,13 +351,13 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	if got, want := a.side.fit.folds().others, (cardFold{quiet: sideCompact, busy: sideFull}); got != want {
 		t.Errorf("in a room between the two the cards are drawn at %+v, want %+v", got, want)
 	}
-	if !tt.HasExactText("3 of 5 · 核对金额和日期") {
+	if !tt.HasExactText("核对金额和日期") {
 		t.Errorf("the card that runs lost its steps: %q", tt.Texts())
 	}
 	if tt.HasText("写了三个版本") {
 		t.Errorf("an idle card kept its line: %q", tt.Texts())
 	}
-	if tt.scrolls("3 of 5 · 核对金额和日期") {
+	if tt.scrolls("核对金额和日期") {
 		t.Error("the fitted list is taller than its room")
 	}
 	p.SideFit = false
@@ -366,7 +366,7 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	if got := a.side.fit.folds().others; got != foldOf(sideFull) || !tt.HasText("写了三个版本") {
 		t.Errorf("with shrink to fit off the cards are drawn at %+v: %q", got, tt.Texts())
 	}
-	if !tt.scrolls("3 of 5 · 核对金额和日期") {
+	if !tt.scrolls("核对金额和日期") {
 		t.Error("the list of every card at its size fits the room")
 	}
 }

@@ -15,7 +15,9 @@ The sidebar, queued messages, cards and Settings now align labels with their hea
 
 Escape closes Find even after you click back in the composer. Previously it could stop a running task while leaving Find open.
 
-View opens beside the sidebar and shows the current filter, grouping, sort order and card size. Click a row to change it. Clear a filter beside Search to restore the groups you had open. With Shrink to fit on, Max size shows how large cards can grow. The controls stay in reach at 200% zoom. A double click makes one selection. Holding Escape closes the menus without leaving Search or stopping a running task.
+View → Details lets you choose what conversation cards show. The default keeps a status icon, a timer for running tasks and the last update. Add the creation date, exchange count or context use, or hide every optional detail. Full and Compact use the title width for the title and show earlier dates with the year. Minimal keeps one value beside the title. The bundled CLI accepts the same choices through `side_details`.
+
+View opens beside the sidebar and shows the current filter, grouping, sort order, details and card size. Click a row to change it. Clear a filter beside Search to restore the groups you had open. With Shrink to fit on, Max size shows how large cards can grow. The controls stay in reach at 200% zoom. A double click makes one selection. Holding Escape closes the menus without leaving Search or stopping a running task.
 
 The sidebar has more space between actions, group headings and conversations. Dragging a folder across a gap between conversations no longer sends it to the end of the list.
 

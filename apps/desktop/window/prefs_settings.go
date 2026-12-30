@@ -10,8 +10,8 @@ import (
 // ErrInvalidSetting reports an unknown preference, invalid choice or conflicting shortcut.
 var ErrInvalidSetting = errors.New("invalid setting")
 
-// The names of the settings that are no row of windowSettings: a card, their
-// order, and the chord of an action.
+// The names of the settings that are no row of windowSettings, beside
+// detailsSetting: a card, their order, and the chord of an action.
 const (
 	cardSetting   = "cards"
 	orderSetting  = "order"
@@ -47,6 +47,7 @@ func SettingsHelp() string {
 		}
 		line(names, values)
 	}
+	line(detailsSetting, noDetails+", or any of "+allDetails.String())
 	line(cardSetting+".NAME", "sidebar.small, sidebar.medium, sidebar.large,")
 	line("", "composer.small or composer.large")
 	line(cardSetting+"."+orderSetting, "all card names, comma-separated in display order")
@@ -81,6 +82,7 @@ func (p Prefs) settings() map[string]any {
 			values[s.name] = s.value(p)
 		}
 	}
+	values[detailsSetting] = p.sideDetails().String()
 	for id, b := range p.activeKeys() {
 		values[keymapSetting+"."+string(id)] = b.name
 	}
@@ -102,6 +104,9 @@ func setSetting(p *Prefs, name, value string) bool {
 	}
 	if card, ok := strings.CutPrefix(name, cardSetting+"."); ok {
 		return setCardSetting(p, card, value)
+	}
+	if name == detailsSetting {
+		return setDetails(p, value)
 	}
 	s, ok := settingOf(name)
 	return ok && s.set(p, value)

@@ -82,6 +82,7 @@ const wantPreferenceHelp = `Window preferences (applied on next launch)
   side_sort    recent | created | name
   side_show    all | running | 7days | 30days
   side_size    full | compact | minimal
+  side_details  none, or any of status,running,updated,created,exchanges,context
   cards.NAME   sidebar.small, sidebar.medium, sidebar.large,
                composer.small or composer.large
   cards.order  all card names, comma-separated in display order

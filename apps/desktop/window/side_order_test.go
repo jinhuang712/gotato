@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -214,8 +213,9 @@ func TestADraggedFolderScrollsTheList(t *testing.T) {
 	if at := slices.Index(order, "/work/f00"); len(order) != folders || at < folders-3 {
 		t.Errorf("the folder went to place %d of %q", at, order)
 	}
-	if n := strings.Count(strings.Join(r.tt.Texts(), "\n"), "Task 0\n"); n > 1 || r.app.side.order.up.Peek() != nil {
-		t.Errorf("the group still shows on the pointer: %d times", n)
+	shown := countText(r.tt.Texts(), "Task 0")
+	if shown > 1 || r.app.side.order.up.Peek() != nil {
+		t.Errorf("the group still shows on the pointer: %d times", shown)
 	}
 }
 

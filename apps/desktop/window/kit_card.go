@@ -43,15 +43,6 @@ const (
 	underLine = 1.3
 )
 
-// The sizes and corner radii of the completion and failure marks, in points.
-const (
-	tickRound  = 13
-	tickRadius = tickRound / 2.0
-	tickSize   = 12
-	failSize   = 7
-	failRadius = failSize / 2.0
-)
-
 // The measures of the icons with counts that a card shows, in points.
 const (
 	// kindGap is the room between an icon and its count, and kindApart between
@@ -319,26 +310,5 @@ func launchMark() {
 		onItsRow)
 }
 
-// iconTick is the tick in the mark of a result that is new.
-var iconTick = icon(`<path d="m4.6 8.3 2.3 2.3 4.5-4.9"/>`)
-
-// stateMark builds the mark of a state: a ring, a tick or a dot,
-// each with the state's word, so that color alone never tells it. An idle card
-// has none.
-func stateMark(state cardState) {
-	var mark ui.Element
-	ink := cardSigns[state].ink
-	switch state {
-	case cardRunning:
-		mark = ui.Icon(iconNow).Style(s.Width(headIcon), s.Height(headIcon), s.NoShrink(true), s.TextColor(ink))
-	case cardDone:
-		mark = ui.Box().Style(s.Width(tickRound), s.Height(tickRound), s.Radius(tickRadius), s.Background(ink), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-			ui.Icon(iconTick).Style(s.Width(tickSize), s.Height(tickSize), s.TextColor(colors.chrome))
-		})
-	case cardFailed:
-		mark = ui.Box().Style(s.Width(failSize), s.Height(failSize), s.Radius(failRadius), s.Background(ink))
-	default:
-		return
-	}
-	mark.Label(cardSigns[state].name)
-}
+// stateMark gives a folded group the same mark as the conversation.
+func stateMark(state cardState) { drawSideMark(cardSigns[state].sign) }

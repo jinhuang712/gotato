@@ -47,6 +47,8 @@ func (k *talk) plans(labels []string, marks, status string) {
 func planView(t *testing.T, labels []string, marks, status string) *talk {
 	t.Helper()
 	k := newTalk(t)
+	// Keep the step label unique to Progress when looking it up by text.
+	k.app.prefs.change(func(p *Prefs) { p.SideSize = sideMinimal })
 	k.tt.Resize(snapWidth, snapHeight)
 	k.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
 	k.asks("Keep the drafts")

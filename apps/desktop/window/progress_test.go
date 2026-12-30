@@ -57,6 +57,8 @@ func (k *talk) tells(update contract.SessionUpdate) {
 // under way stands in its middle as the Agent goes on.
 func TestALongProgressScrolls(t *testing.T) {
 	k := newTalk(t)
+	// Keep the step label unique to Progress when looking it up by text.
+	k.app.prefs.change(func(p *Prefs) { p.SideSize = sideMinimal })
 	k.tt.Resize(snapWidth, snapHeight)
 	k.asks("A long task")
 	height := func() float32 { return k.app.convs.byID["s1"].view.list.LayoutBounds().H }

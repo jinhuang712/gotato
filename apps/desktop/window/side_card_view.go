@@ -46,11 +46,10 @@ var (
 )
 
 // sideCard is the card of one conversation as it is drawn: the conversation's ID,
-// what the card shows, and the clock its age follows.
+// and what the card shows.
 type sideCard struct {
 	id    string
 	facts *ui.Memo[cardFacts]
-	tick  *ui.Signal[int]
 }
 
 // sideCardOf returns the card of a line of the list. Its facts follow the Session,
@@ -58,7 +57,10 @@ type sideCard struct {
 // result grows old.
 func (b *sidebar) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 	id := it.session
-	return sideCard{id: id, tick: tick, facts: ui.NewMemo(func() cardFacts {
+	b.followReadings(id, func() bool {
+		return b.a.prefs.Get().sideDetails()&(showExchanges|showContext) != 0 && b.a.room.sideShown()
+	})
+	return sideCard{id: id, facts: ui.NewMemo(func() cardFacts {
 		c := b.cardSourceOf(it, tick)
 		return c.facts(c.sizeIn(b.fit.folds().of(it)))
 	})}
@@ -72,11 +74,31 @@ func (b *sidebar) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	tick.Get()
 	s, _ := a.convs.session(it.session)
 	s = a.convs.withEvents(s)
-	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.now()), place: it.sub, pinned: it.pinned, tasks: a.tasks.running(s.ID)}
+	prefs, now := a.prefs.Get(), a.now()
+	c := cardSource{session: s, state: stateOf(s, prefs, now), now: now, details: prefs.sideDetails(), place: it.sub, pinned: it.pinned, tasks: a.tasks.running(s.ID)}
 	if s.Running {
 		c.live = a.convs.live(s)
 	}
+	if c.details&(showExchanges|showContext) != 0 {
+		var tokens int
+		c.exchanges, tokens, c.known = b.readingsOf(s)
+		if c.details&showContext != 0 && tokens > 0 {
+			c.share = b.contextShare(s.ID, s.Model, tokens)
+		}
+	}
 	return c
+}
+
+func (b *sidebar) contextShare(id, model string, tokens int) float64 {
+	a := b.a
+	if a.convs.selected.Get() == id {
+		model = a.picker.model()
+	}
+	m, _ := a.catalog.info(model)
+	if m.WindowTokens == 0 {
+		return 0
+	}
+	return float64(tokens) / float64(m.WindowTokens)
 }
 
 // isOpen reports whether the card is that of the open conversation.
@@ -87,7 +109,13 @@ func (b *sidebar) isOpen(c sideCard) bool { return b.a.convs.selected.Get() == c
 // conversation.
 func (b *sidebar) sideGround(c sideCard, fill func()) {
 	ctx := ui.Current()
-	soft := func() style.Color { return cardSigns[c.facts.Get().state].ground }
+	soft := func() style.Color {
+		f := c.facts.Get()
+		if f.paused {
+			return cardSigns[cardIdle].ground
+		}
+		return cardSigns[f.state].ground
+	}
 	faded := ui.NewAnimatedColor(ui.Untrack(soft), fadeMotion)
 	ui.Watch(soft, func(to, _ style.Color) {
 		if ctx.Preferences().ReduceMotion {
@@ -114,12 +142,12 @@ func (b *sidebar) sideButton(c sideCard) {
 			}
 			return overShut
 		}))
-	card.Children(func() {
+	card.Tooltip(func() string { return c.facts.Get().tip() }).Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0)).Children(func() {
 			ui.Row().Style(style.Height(titleTall), style.Gap(headGap)).Children(func() {
 				sideMark(c)
 				b.sideTitle(c)
-				b.sideAge(c)
+				c.besideTitle()
 			})
 			sideUnder(c)
 		})
@@ -144,7 +172,7 @@ func (b *sidebar) sideField(c sideCard) {
 // sideMark builds the mark of a card's state in the column before its title,
 // which is there in every state so that the title never moves.
 func sideMark(c sideCard) {
-	markSlot(func() { ui.DynamicOn(func() cardState { return c.facts.Get().state }, stateMark) })
+	markSlot(func() { ui.DynamicOn(func() sign { return c.facts.Get().status }, drawSideMark) })
 }
 
 // markSlot builds the column before the text of a row of the list, with what
@@ -166,32 +194,9 @@ func (b *sidebar) sideTitle(c sideCard) {
 		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.When(strong, style.TextColor(colors.text), style.FontWeight(weightMedium)))
 }
 
-// sideAge builds a card's age, which follows the clock and the list: how long
-// its Run has gone, or how long ago the conversation last changed. The smallest
-// card says its state in the age's color too.
-func (b *sidebar) sideAge(c sideCard) {
-	a := b.a
-	told := func() bool { return c.facts.Get().minimal && c.facts.Get().state != cardIdle }
-	ink := func() style.Color {
-		if told() {
-			return cardSigns[c.facts.Get().state].ink
-		}
-		return colors.muted
-	}
-	ui.Text(func() string {
-		c.tick.Get()
-		a.convs.sessions.Get()
-		since := c.facts.Get().since
-		if since.IsZero() {
-			return ""
-		}
-		return age(a.now().Sub(since))
-	}).Style(style.FontSize(sizeCaption), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"),
-		style.When(told, style.FontWeight(weightMedium)))
-}
-
 // sideUnder builds the lines under a card's title, in line with it.
 func sideUnder(c sideCard) {
+	c.belowTitle()
 	type shown struct {
 		state cardState
 		lines [cardLinesMost]cardLine
@@ -212,13 +217,17 @@ func sideUnder(c sideCard) {
 // its end. ink is the color of the card's state.
 func sideLine(at int, line cardLine, ink style.Color) {
 	over, look := lineOver(line.kind), lineLook(line.kind, ink)
-	ui.Row().Key(at).Style(style.Margin(over, 0, 0, rowIndent), style.Gap(gapTight), style.NoShrink(true)).Children(func() {
+	indent, gap := float32(rowIndent), float32(gapTight)
+	if line.pin {
+		indent, gap = 0, headGap
+	}
+	ui.Row().Key(at).Style(style.Margin(over, 0, 0, indent), style.Gap(gap), style.NoShrink(true)).Children(func() {
+		if line.pin {
+			markSlot(func() { iconIn(iconFolder, colors.muted, iconSmall) })
+		}
 		ui.Text(line.text).Style(look, style.LineHeight(leading), style.Grow(1), style.MinWidth(0))
 		if line.end != "" {
 			ui.Text(line.end).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"))
-		}
-		if line.pin {
-			ui.Icon(iconPin).Label("Pinned").Style(style.Width(pinSize), style.Height(pinSize), style.NoShrink(true), style.TextColor(colors.muted))
 		}
 	})
 }

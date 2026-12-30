@@ -68,29 +68,29 @@ func TestCardLines(t *testing.T) {
 		want map[string]string
 	}{
 		{"running", cardSource{state: cardRunning, live: live}, map[string]string{
-			sideFull: "Reading a.go | 3 of 5 · Check | On it.", sideCompact: "Reading a.go 3/5", sideMinimal: ""}},
+			sideFull: "Check 3/5 | On it.", sideCompact: "Check 3/5", sideMinimal: ""}},
 		{"running, at the last step", cardSource{state: cardRunning, live: ending}, map[string]string{
-			sideFull: "Working | 4 of 5 · Report", sideCompact: "Working 4/5"}},
+			sideFull: "Report 4/5", sideCompact: "Report 4/5"}},
 		{"running, every step done", cardSource{state: cardRunning, live: through}, map[string]string{
-			sideFull: "Working | 3 of 3", sideCompact: "Working 3/3", sideMinimal: ""}},
+			sideFull: "Working 3/3", sideCompact: "Working 3/3", sideMinimal: ""}},
 		{"running, nothing known", cardSource{state: cardRunning}, map[string]string{sideFull: "", sideCompact: "", sideMinimal: ""}},
 		{"running, with no steps", cardSource{state: cardRunning, live: liveFacts{doing: "Working"}}, map[string]string{sideFull: "Working", sideCompact: "Working"}},
 		{"done", cardSource{session: done, state: cardDone}, map[string]string{
-			sideFull: "Done | All done: - see a.go", sideCompact: "All done: - see a.go", sideMinimal: ""}},
+			sideFull: "All done: - see a.go", sideCompact: "All done: - see a.go", sideMinimal: ""}},
 		{"failed", cardSource{session: failed, state: cardFailed}, map[string]string{
-			sideFull: "Failed | Interrupted.", sideCompact: "Interrupted.", sideMinimal: ""}},
+			sideFull: "Interrupted.", sideCompact: "Interrupted.", sideMinimal: ""}},
 		{"idle", cardSource{session: done}, map[string]string{sideFull: "All done: - see a.go", sideCompact: "", sideMinimal: ""}},
 		{"idle, no Run", cardSource{}, map[string]string{sideFull: "", sideCompact: ""}},
 		{"with its place", cardSource{session: done, state: cardDone, place: "Home"}, map[string]string{
-			sideFull: "Home | Done | All done: - see a.go", sideCompact: "Home | All done: - see a.go", sideMinimal: ""}},
+			sideFull: "Home | All done: - see a.go", sideCompact: "Home | All done: - see a.go", sideMinimal: ""}},
 		{"running with its place", cardSource{state: cardRunning, live: live, place: "Home"}, map[string]string{
-			sideFull: "Home | Reading a.go | 3 of 5 · Check | On it."}},
+			sideFull: "Home | Check 3/5 | On it."}},
 		{"idle, a task runs", cardSource{session: done, tasks: 1}, map[string]string{
 			sideFull: "1 background task | All done: - see a.go", sideCompact: "1 background task", sideMinimal: ""}},
 		{"done, tasks run", cardSource{session: done, state: cardDone, tasks: 2}, map[string]string{
-			sideFull: "Done | 2 background tasks | All done: - see a.go", sideCompact: "All done: - see a.go"}},
+			sideFull: "2 background tasks | All done: - see a.go", sideCompact: "All done: - see a.go"}},
 		{"running, a task runs", cardSource{state: cardRunning, live: live, place: "Home", tasks: 1}, map[string]string{
-			sideFull: "Home | Reading a.go | 3 of 5 · Check | 1 background task | On it.", sideCompact: "Home | Reading a.go 3/5"}},
+			sideFull: "Home | Check 3/5 | 1 background task | On it.", sideCompact: "Home | Check 3/5"}},
 	} {
 		for size, want := range c.want {
 			if got := cardSays(c.card.facts(size)); got != want {

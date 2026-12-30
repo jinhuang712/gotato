@@ -37,6 +37,8 @@ type sidebar struct {
 	fit fitting
 	// folds are the groups of the list that are folded.
 	folds listFolds
+	// readings is what the cards say of whole conversations.
+	readings sideReadings
 	// viewAt receives focus after clearing the filter.
 	viewAt ui.Element
 	clicks viewClicks
@@ -46,7 +48,8 @@ func newSidebar(a *App) sidebar {
 	return sidebar{
 		a: a, hold: newOrderHold(), order: newOrdering(a.prefs, &a.side),
 		fit: newFitting(a.prefs, &a.side), folds: newListFolds(a.prefs),
-		clicks: viewClicks{swallow: ui.NewSignal(false)},
+		readings: newSideReadings(),
+		clicks:   viewClicks{swallow: ui.NewSignal(false)},
 	}
 }
 

@@ -6,28 +6,43 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// untilAgeChange is the time left before the next change to the displayed age.
-func untilAgeChange(d time.Duration) time.Duration {
-	unit, _ := ageUnit(d)
-	return d.Truncate(unit) + unit - d
-}
-
-// nextAge is how long until the next age of a row under an hour changes,
-// and false when no row shows one: an age in hours waits for the list to
-// change.
-func nextAge(sessions []contract.SessionInfo, now time.Time) (time.Duration, bool) {
+// Dates in the sidebar leave "now" after a minute and the clock at local
+// midnight. Earlier days need no further wake-ups.
+func nextDateChange(sessions []contract.SessionInfo, now time.Time, show sideDetail) (time.Duration, bool) {
+	if show&(showCreated|showUpdated) == 0 {
+		return 0, false
+	}
+	midnight := untilMidnight(now)
+	start := now.Add(midnight).AddDate(0, 0, -1)
 	var wait time.Duration
-	found := false
-	for _, s := range sessions {
-		elapsed := now.Sub(s.UpdatedAt)
-		if s.Running || elapsed >= time.Hour {
-			continue
+	check := func(at time.Time) {
+		next := dateWait(at, start, now, midnight)
+		if next == 0 {
+			return
 		}
-		if next := untilAgeChange(elapsed); !found || next < wait {
-			wait, found = next, true
+		if wait == 0 || next < wait {
+			wait = next
 		}
 	}
-	return wait, found
+	for _, s := range sessions {
+		if show&showUpdated != 0 {
+			check(s.UpdatedAt)
+		}
+		if show&showCreated != 0 {
+			check(s.CreatedAt)
+		}
+	}
+	return wait, wait > 0
+}
+
+func dateWait(at, start, now time.Time, midnight time.Duration) time.Duration {
+	if at.Before(start) {
+		return 0
+	}
+	if age := now.Sub(at); age < time.Minute {
+		return min(midnight, time.Minute-age)
+	}
+	return midnight
 }
 
 // createdOf is when a Session was made, or when it last changed when the
@@ -46,3 +61,6 @@ func latest(a, b time.Time) time.Time {
 	}
 	return a
 }
+
+// untilAgeChange is the delay to the next whole minute of the running timer.
+func untilAgeChange(d time.Duration) time.Duration { return time.Minute - max(0, d)%time.Minute }

@@ -11,8 +11,8 @@ import (
 // conversations builds the list of conversations as the view arranges it:
 // grouped, ordered and filtered by the person's choices, which the list
 // follows at once. The list is virtual, so a person with thousands of
-// conversations has only the rows in view made. The ages it shows follow the
-// clock: tick changes as the next age under an hour or of a Run changes, as a
+// conversations has only the rows in view made. The details follow the
+// clock: tick changes as a date or a running time changes, as a
 // new result grows old, and as the day does.
 func (b *sidebar) conversations() {
 	tick := ui.NewSignal(0)
@@ -63,34 +63,41 @@ func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 	return arrange(a.convs.sessions.Get(), l)
 }
 
-// followClock moves tick on as the next age of a row under an hour or of a Run
-// changes, as a new result grows old, and as the day changes while the view
-// counts days. It waits for nothing while there is none of these.
+// followClock schedules one wake-up for dates, elapsed minutes and expiring results.
 func (b *sidebar) followClock(tick *ui.Signal[int]) {
 	a := b.a
 	c := ui.Current()
-	starts := ui.NewMemoFunc(a.convs.runStarts, slices.Equal[[]time.Time])
+	starts := ui.NewMemoFunc(func() []time.Time {
+		if a.prefs.Get().sideDetails()&showElapsed == 0 {
+			return nil
+		}
+		return a.convs.runStarts()
+	}, slices.Equal[[]time.Time])
 	var wait pause
 	ui.OnCleanup(wait.end)
 	ui.Watch(func() time.Time {
 		tick.Get()
-		now := a.now()
-		wait, ok := nextChange(a.convs.sessions.Get(), now, a.prefs.Get())
-		for _, at := range starts.Get() {
-			if next := untilAgeChange(now.Sub(at)); !ok || next < wait {
-				wait, ok = next, true
-			}
-		}
-		if !ok {
-			return time.Time{}
-		}
-		return now.Add(wait)
+		return a.nextSideTick(starts.Get())
 	}, func(at, _ time.Time) {
 		wait.end()
 		if !at.IsZero() {
 			wait.after(c, at.Sub(a.now()), func() { bump(tick) })
 		}
 	})
+}
+
+func (a *App) nextSideTick(starts []time.Time) time.Time {
+	now := a.now()
+	wait, ok := nextChange(a.convs.sessions.Get(), now, a.prefs.Get())
+	for _, at := range starts {
+		if next := untilAgeChange(now.Sub(at)); !ok || next < wait {
+			wait, ok = next, true
+		}
+	}
+	if !ok {
+		return time.Time{}
+	}
+	return now.Add(wait)
 }
 
 // openIn is the open conversation, and the folder it works in.

@@ -179,7 +179,11 @@ func headTall(it sideItem) float32 {
 func (f *fitting) cardTall(c *ui.Context, it sideItem, fold cardFold, tick *ui.Signal[int]) float32 {
 	src := f.side.cardSourceOf(it, tick)
 	tall := float32(cardBelow + 2*rowPadY + titleTall)
-	for _, line := range src.facts(src.sizeIn(fold)).lines {
+	facts := src.facts(src.sizeIn(fold))
+	if !facts.minimal {
+		tall += facts.values.layout(c).height()
+	}
+	for _, line := range facts.lines {
 		if line.kind != lineNone {
 			tall += lineOver(line.kind) + f.lineTall(c, line)
 		}

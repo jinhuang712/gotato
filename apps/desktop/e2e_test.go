@@ -285,4 +285,19 @@ func TestATaskFromTheWindowToTheFilesAndBack(t *testing.T) {
 	if err != nil || len(sessions) != 1 || sessions[0].Title != "Fix the note" || sessions[0].Workspace != d.workspace {
 		t.Fatalf("after a restart the Daemon lists %+v (%v)", sessions, err)
 	}
+	// Before the person opens it, the four requests and the tool results
+	// still count as one exchange. Reading the figures must not touch the Session.
+	if err := window.Configure(filepath.Join(d.data, "window.json"), map[string]string{"side_details": "exchanges,context"}); err != nil {
+		t.Fatal(err)
+	}
+	idle := openWindow(t, c2, d)
+	defer idle.app.Close()
+	idle.until("Fix the note", "%")
+	if !idle.tt.HasExactText("1") {
+		t.Errorf("expected one exchange after restart, got %q", idle.tt.Texts())
+	}
+	after, err := c2.Sessions(t.Context())
+	if err != nil || len(after) != 1 || !after[0].UpdatedAt.Equal(sessions[0].UpdatedAt) {
+		t.Errorf("reading an idle card changed its listing from %+v to %+v (%v)", sessions, after, err)
+	}
 }

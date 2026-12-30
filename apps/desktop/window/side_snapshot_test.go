@@ -83,13 +83,21 @@ func TestSnapshotSidebar(t *testing.T) {
 			settle(tt)
 		}
 	})
+	snapSide(t, "side-panel-details", sideApp(sideSample(), Prefs{}), func(tt *ui.Tester) {
+		for _, label := range []string{"View", "Details"} {
+			if err := tt.Click(label); err != nil {
+				t.Fatal(err)
+			}
+			settle(tt)
+		}
+	})
 	snapSide(t, "side-hover", sideApp(sideSample(), Prefs{Folded: []string{"/Users/sam/照片"}}), func(tt *ui.Tester) {
 		if err := tt.Hover("my-site"); err != nil {
 			t.Fatal(err)
 		}
 	})
-	snapSide(t, "side-hover-folded", sideApp(sideSample(), Prefs{Folded: []string{"/Users/sam/照片"}}), func(tt *ui.Tester) {
-		if err := tt.Hover("照片"); err != nil {
+	snapSide(t, "side-hover-folded", sideApp(sideSample(), Prefs{Folded: []string{"/Users/sam/发票"}}), func(tt *ui.Tester) {
+		if err := tt.Hover("发票"); err != nil {
 			t.Fatal(err)
 		}
 	})

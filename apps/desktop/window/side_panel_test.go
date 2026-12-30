@@ -3,6 +3,7 @@ package window
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,11 +14,11 @@ import (
 const (
 	viewPanelName = "Conversation view"
 	idleFirst     = "Idle conversations shrink first."
-	alreadyLeast  = "Minimal already shows titles only."
+	alreadyLeast  = "Minimal is already one line."
 )
 
 // viewRows are the titles of the rows of the panel that open a menu, from the top.
-var viewRows = []string{"Show", "Group by", "Sort by", "Size"}
+var viewRows = []string{"Show", "Group by", "Sort by", "Details", "Size"}
 
 // panel is the panel of the view, which has to show.
 func (r *rig) panel() ui.AccessInfo {
@@ -29,19 +30,20 @@ func (r *rig) panel() ui.AccessInfo {
 	return at
 }
 
-// offers are the choices of the menu that shows over the panel, and the one with
-// the check mark.
+// offers are the choices of the menu that shows over the panel, and those with a
+// check mark: one, or in the menu of the details any number.
 func (r *rig) offers() (labels []string, checked string) {
+	var on []string
 	for _, a := range r.tt.AccessAll() {
-		if a.Role != ui.RoleMenuItemRadio {
+		if a.Role != ui.RoleMenuItemRadio && a.Role != ui.RoleMenuItemCheckBox {
 			continue
 		}
 		labels = append(labels, a.Name)
 		if a.Checked {
-			checked = a.Name
+			on = append(on, a.Name)
 		}
 	}
-	return labels, checked
+	return labels, strings.Join(on, ", ")
 }
 
 // wantOffers fails the test when the menu over the panel is not this one. A menu
@@ -67,6 +69,7 @@ func TestEachRowOfTheViewOpensItsMenu(t *testing.T) {
 		{"Show", "All conversations", []string{"All conversations", "Running", "Last 7 days", "Last 30 days"}},
 		{"Group by", "Folder", []string{"Folder", "Date", "No grouping"}},
 		{"Sort by", "Last updated", []string{"Last updated", "Date created", "Name"}},
+		{"Details", usualLabels, detailLabels},
 		{"Size", "Full", []string{"Full", "Compact", "Minimal"}},
 	} {
 		// The menu of the row before is still open, and leaves the icons in view.
@@ -110,11 +113,11 @@ func TestTheRowsOfTheViewSayWhatIsChosen(t *testing.T) {
 		}
 		return got
 	}
-	if got, want := values(), []string{"All", "Folder", "Last updated", "Full"}; !slices.Equal(got, want) {
+	if got, want := values(), []string{"All", "Folder", "Last updated", "3 selected", "Full"}; !slices.Equal(got, want) {
 		t.Errorf("at first the rows say %q, want %q", got, want)
 	}
 	r.view("Last 30 days", "No grouping", "Date created", "Minimal")
-	if got, want := values(), []string{"Last 30 days", "No grouping", "Date created", "Minimal"}; !slices.Equal(got, want) {
+	if got, want := values(), []string{"Last 30 days", "No grouping", "Date created", "3 selected", "Minimal"}; !slices.Equal(got, want) {
 		t.Errorf("after the choices the rows say %q, want %q", got, want)
 	}
 }
@@ -240,8 +243,8 @@ func TestTheViewPanelHasRoomForItsWords(t *testing.T) {
 		at := r.panel()
 		shownWhole(t, c.name+": the panel", at, (sidebarWidth+panelGap)*c.zoom, c.width)
 		box, end := at.UnclippedBounds, c.height-panelGap/2*c.zoom
-		if want := float32(sidebarWidth+panelGap) * c.zoom; !aligned(box.X, want) || !aligned(box.W, 240*c.zoom) || !aligned(box.H, 207*c.zoom) {
-			t.Errorf("%s: the panel stands at %v, want 240 by 207 points from %v", c.name, box, want)
+		if want := float32(sidebarWidth+panelGap) * c.zoom; !aligned(box.X, want) || !aligned(box.W, 240*c.zoom) || !aligned(box.H, 230*c.zoom) {
+			t.Errorf("%s: the panel stands at %v, want 240 by 230 points from %v", c.name, box, want)
 		}
 		if want := min(button.UnclippedBounds.Y, end-box.H); !aligned(box.Y, want) {
 			t.Errorf("%s: the top of the panel is at %v, want %v", c.name, box.Y, want)
@@ -252,9 +255,10 @@ func TestTheViewPanelHasRoomForItsWords(t *testing.T) {
 		for _, row := range viewRows {
 			r.clicks(row)
 			offers, _ := r.offers()
-			for _, label := range offers {
-				choice, _ := r.tt.AccessByRole(ui.RoleMenuItemRadio, label)
-				shownWhole(t, c.name+": "+label, choice, 0, c.width)
+			for _, choice := range r.tt.AccessAll() {
+				if choice.Role == ui.RoleMenuItemRadio {
+					shownWhole(t, c.name+": "+choice.Name, choice, 0, c.width)
+				}
 			}
 			r.wantWhole(c, sizeUI, offers...)
 			r.clicks(row)
@@ -368,6 +372,7 @@ func TestADoubleClickOnTheViewEndsWithItsFirst(t *testing.T) {
 		{"Group by", "Date", "Group by"},
 		{"Group by", "No grouping", "Group by"},
 		{"Sort by", "Date created", "Sort by"},
+		{"Sort by", "Name", "Sort by"},
 		{"Size", "Full", "Size"},
 		{"Size", "Minimal", "Size"},
 	} {
@@ -401,7 +406,7 @@ func TestADoubleClickOnTheViewEndsWithItsFirst(t *testing.T) {
 			if r.app.panes.shown() != paneSearch {
 				t.Error("a click of its own where the pill was does not open Search")
 			}
-		case "Date created":
+		case "Name":
 			if !r.app.prefs.Peek().SideFit {
 				t.Error("a click of its own on the switch does not turn it")
 			}

@@ -22,7 +22,7 @@ func TestTheViewListsTheRulesOfAFolderBoundByALink(t *testing.T) {
 	r.until("the list loads", func() bool { return len(r.app.spaces.list.Peek().Workspaces[2].Folders) == 1 })
 	r.app.spaces.open("taxes")
 	r.until("the rule shows", func() bool { return r.shows(theirs) })
-	if texts := r.tt.Texts(); countText(texts, "Bills") != 2 || r.shows("2026") {
+	if texts := r.tt.Texts(); countText(texts, "Bills") != 2 || r.tt.HasExactText("2026") || r.shows(place) {
 		t.Errorf("the folder is not named as the person named it: %q", texts)
 	}
 }

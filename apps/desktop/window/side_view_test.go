@@ -48,6 +48,7 @@ func sideRig(t *testing.T) (*rig, string) {
 // bottom margin, even when it has no preview.
 func TestSidebarRowSpacing(t *testing.T) {
 	r, _ := sideRig(t)
+	r.app.prefs.change(func(p *Prefs) { p.SideSize = sideMinimal })
 	settle(r.tt)
 	if gap := r.headAt("Search").Y - r.headAt("New conversation").Y - rowHeight; gap != 4 {
 		t.Errorf("gap between actions = %v pt, want 4", gap)
@@ -235,7 +236,7 @@ func TestSideFoldedGroupShowsARun(t *testing.T) {
 	r.app.convs.sessions.hear(list)
 	r.app.side.toggleFold(alphaDir)
 	settle(r.tt)
-	if r.shows("2") || !r.shows("1 running, 1 idle") {
+	if r.tt.HasExactText("2") || !r.shows("1 running, 1 idle") {
 		t.Errorf("a folded group with a Run does not say what goes on in it: %q", r.tt.Texts())
 	}
 	if !r.shows("Running") {

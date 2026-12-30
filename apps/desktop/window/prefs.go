@@ -46,6 +46,9 @@ type Prefs struct {
 	SideSort  string `json:"side_sort"`
 	SideShow  string `json:"side_show"`
 	SideSize  string `json:"side_size"`
+	// SideDetails are the details that a card shows, by their names in the order of
+	// cardDetails with a comma between them, or noDetails. Empty is the usual ones.
+	SideDetails string `json:"side_details"`
 	// SideOrder are the folders in the order the person dragged their groups
 	// to. The group of any other comes after these.
 	SideOrder []string `json:"side_order,omitempty"`
@@ -116,6 +119,9 @@ func (p Prefs) known() Prefs {
 		if !s.set(&p, fmt.Sprint(s.slot.read(p))) {
 			s.slot.write(&p, fmt.Sprint(s.slot.read(usual)))
 		}
+	}
+	if !setDetails(&p, p.SideDetails) {
+		p.SideDetails = usual.SideDetails
 	}
 	p.Cards = knownCards(p.Cards)
 	return p

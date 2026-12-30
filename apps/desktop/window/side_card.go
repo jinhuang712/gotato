@@ -52,9 +52,9 @@ var cardSigns = [cardStates]struct {
 	ground style.Color
 }{
 	cardIdle:    {name: "Idle", ink: colors.muted, ground: style.RGBA(0, 0, 0, 0)},
-	cardRunning: {name: "Running", ink: colors.running, ground: colors.runningSoft},
-	cardDone:    {name: "Done", ink: colors.ok, ground: colors.okSoft},
-	cardFailed:  {name: "Failed", ink: colors.bad, ground: colors.badSoft},
+	cardRunning: {name: "Running", mark: iconNow, ink: colors.running, ground: colors.runningSoft},
+	cardDone:    {name: "Done", mark: iconCheck, ink: colors.ok, ground: colors.okSoft},
+	cardFailed:  {name: "Failed", mark: iconAlert, ink: colors.bad, ground: colors.badSoft},
 }
 
 // stateOf is the state of a Session's card, given p, the Prefs that say which
@@ -66,7 +66,11 @@ func stateOf(s contract.SessionInfo, p Prefs, now time.Time) cardState {
 	case s.Last == nil || p.looked(s.ID, s.Last.EndedAt, now):
 		return cardIdle
 	}
-	switch core.RunStatus(s.Last.Status) {
+	return resultState(s.Last.Status)
+}
+
+func resultState(status string) cardState {
+	switch core.RunStatus(status) {
 	case core.RunStatusCompleted:
 		return cardDone
 	case core.RunStatusFailed, core.RunStatusDeadlineExceeded:
@@ -99,20 +103,19 @@ type cardLine struct {
 }
 
 // cardLinesMost is the most lines a card has under its title.
-const cardLinesMost = 5
+const cardLinesMost = 4
 
 // cardFacts is what one card shows. It holds only values that can be compared,
 // so that a card is drawn again only as what it shows changes.
 type cardFacts struct {
-	state cardState
-	title string
-	// since is the time the card's age is counted from, and zero for a card
-	// that shows none.
-	since time.Time
-	lines [cardLinesMost]cardLine
-	// minimal says the card is drawn at the smallest size, which says its
-	// state in the color of its age.
-	minimal bool
+	state    cardState
+	title    string
+	status   sign
+	values   sideValues
+	activity string
+	lines    [cardLinesMost]cardLine
+	minimal  bool
+	paused   bool
 }
 
 // cardSource is what a card is made from: its Session, the state of it, what
@@ -120,12 +123,17 @@ type cardFacts struct {
 // the place it works in, or "", whether it stands under Pinned, and how many
 // background tasks of its conversation run.
 type cardSource struct {
-	session contract.SessionInfo
-	state   cardState
-	live    liveFacts
-	place   string
-	pinned  bool
-	tasks   int
+	session   contract.SessionInfo
+	state     cardState
+	live      liveFacts
+	place     string
+	pinned    bool
+	tasks     int
+	now       time.Time
+	details   sideDetail
+	exchanges int
+	known     bool
+	share     float64
 }
 
 // sizeIn is the size the card is drawn at in a fold. A card is quiet while
@@ -148,9 +156,14 @@ func (c cardSource) tasksLine() cardLine {
 
 // facts are what the card shows at a size.
 func (c cardSource) facts(size string) cardFacts {
-	f := cardFacts{state: c.state, title: titleOf(c.session), since: c.session.UpdatedAt, minimal: size == sideMinimal}
-	if c.state == cardRunning {
-		f.since = c.live.since
+	minimal := size == sideMinimal
+	f := cardFacts{
+		state: c.state, title: titleOf(c.session), status: c.statusMark(),
+		minimal: minimal, paused: c.session.Pause == contract.PausePaused, values: c.values(size),
+	}
+
+	if c.state == cardRunning && !f.paused && (minimal || c.live.hasStep()) {
+		f.activity = c.live.doing
 	}
 	n := 0
 	for _, line := range c.lines(size) {
@@ -166,27 +179,41 @@ func (c cardSource) facts(size string) cardFacts {
 // left out of the card.
 func (c cardSource) lines(size string) []cardLine {
 	place, tasks := cardLine{kind: linePlace, text: c.place, pin: c.pinned}, c.tasksLine()
-	switch size {
-	case sideFull:
-		word := cardLine{kind: lineState, text: cardSigns[c.state].name}
-		switch c.state {
-		case cardRunning:
-			word.text = c.live.doing
-			return []cardLine{place, word, {kind: lineQuiet, text: c.live.progress()}, tasks, {kind: lineText, text: c.live.text}}
-		case cardIdle:
-			return []cardLine{place, tasks, {kind: lineQuiet, text: c.result()}}
+	if size == sideMinimal {
+		return nil
+	}
+	if c.state == cardRunning {
+		work := c.workLine()
+		if size == sideCompact {
+			return []cardLine{place, work}
 		}
-		return []cardLine{place, word, tasks, {kind: lineText, text: c.result()}}
-	case sideCompact:
-		switch c.state {
-		case cardRunning:
-			return []cardLine{place, {kind: lineState, text: c.live.doing, end: c.live.count()}}
-		case cardIdle:
+		return []cardLine{place, work, tasks, {kind: lineQuiet, text: c.live.text}}
+	}
+	if c.state == cardIdle {
+		if size == sideCompact {
 			return []cardLine{place, tasks}
 		}
-		return []cardLine{place, {kind: lineText, text: c.result()}}
+		return []cardLine{place, tasks, {kind: lineQuiet, text: c.result()}}
 	}
-	return nil
+	result := cardLine{kind: lineText, text: c.result()}
+	if size == sideCompact {
+		return []cardLine{place, result}
+	}
+	return []cardLine{place, tasks, result}
+}
+
+func (c cardSource) workLine() cardLine {
+	work := cardLine{kind: lineState, text: c.live.doing, end: c.live.count()}
+	if c.session.Pause == contract.PausePaused {
+		work.text = ""
+	}
+	if c.live.hasStep() {
+		work.text = c.live.step
+	}
+	if work.text == "" && work.end != "" {
+		work.text, work.end = work.end, ""
+	}
+	return work
 }
 
 // result is what the last Run came to: why it failed while that is new, else
@@ -260,22 +287,12 @@ func isWide(r rune) bool {
 		(r >= cjkPunctuationFrom && r <= cjkPunctuationTo) || (r >= fullWidthFrom && r <= fullWidthTo)
 }
 
+func (l liveFacts) hasStep() bool { return l.step != "" && l.steps.n < l.steps.all }
+
 // count is how far the plan is in a few characters, and "" without steps.
 func (l liveFacts) count() string {
 	if l.steps.all == 0 {
 		return ""
 	}
 	return l.steps.tight()
-}
-
-// progress is how far the plan is and the step a card names, which is none once
-// every step is done, and "" without steps.
-func (l liveFacts) progress() string {
-	if l.steps.all == 0 {
-		return ""
-	}
-	if l.steps.n == l.steps.all {
-		return l.steps.words()
-	}
-	return l.steps.words() + " · " + l.step
 }

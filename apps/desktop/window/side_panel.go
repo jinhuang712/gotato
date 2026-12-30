@@ -16,6 +16,9 @@ const (
 	viewNote      = 22
 	viewIcon      = 16
 	viewMenuWidth = 170
+	// viewLineGap is the room over and under a line between two groups. The panel
+	// then fits the lowest window at the largest zoom.
+	viewLineGap = 2
 )
 
 // The sizes of the pill that names a filter, in points: its height, and the room
@@ -66,6 +69,7 @@ func (b *sidebar) viewButton() {
 		viewLine()
 		b.viewRow(viewGroup, iconLayers)
 		b.viewRow(viewSort, iconSort)
+		b.detailsRow()
 		viewLine()
 		b.viewRow(viewSize, iconRows)
 		b.fit.field()
@@ -74,42 +78,64 @@ func (b *sidebar) viewButton() {
 
 // viewLine builds the line between two groups of the panel's rows.
 func viewLine() {
-	ui.Box().Style(style.Height(1), style.NoShrink(true), style.Margin(menuLineGap, menuPad), style.Background(colors.line))
+	ui.Box().Style(style.Height(1), style.NoShrink(true), style.Margin(viewLineGap, menuPad), style.Background(colors.line))
 }
 
-// viewRow builds one choice of the panel: its icon, its title and what is chosen,
-// in the color of the text when that is not the usual. A click opens the menu of
-// its values.
+// viewRow builds the row of a setting, whose menu, under it, offers the values.
 func (b *sidebar) viewRow(v setting, svg *ui.SVG) ui.Element {
 	prefs := b.a.prefs
+	return b.viewMenu(viewEntry{
+		name: v.name, icon: svg, chevron: iconChevronDown,
+		title: func() string {
+			if v.name == viewSize.name && prefs.Get().SideFit {
+				return "Max size"
+			}
+			return v.title
+		},
+		chosen: func() string {
+			if v.name == viewShow.name && !b.filtering() {
+				return "All"
+			}
+			return v.labelIn(prefs.Get())
+		},
+		changed: func() bool { return v.value(prefs.Get()) != v.usual },
+		place:   ui.Placement{Side: ui.SideBottom, Align: style.End, Offset: menuPlaceGap},
+		fill: func(open *ui.Signal[bool]) {
+			for _, c := range v.choices {
+				b.viewChoice(v, c, open)
+			}
+		},
+	})
+}
+
+// viewEntry is a row of the panel that opens a menu: its key, its icon and the
+// chevron at its end, its title and what is chosen, whether that is not the usual,
+// and where its menu stands and what fills it.
+type viewEntry struct {
+	name          string
+	icon, chevron *ui.SVG
+	title, chosen func() string
+	changed       func() bool
+	place         ui.Placement
+	fill          func(open *ui.Signal[bool])
+}
+
+// viewMenu builds a row that opens a menu. What is chosen has the color of the text
+// when it is not the usual.
+func (b *sidebar) viewMenu(e viewEntry) ui.Element {
 	open := ui.NewSignal(false)
-	title := func() string {
-		if v.name == viewSize.name && prefs.Get().SideFit {
-			return "Max size"
-		}
-		return v.title
-	}
-	chosen := func() string {
-		if v.name == viewShow.name && !b.filtering() {
-			return "All"
-		}
-		return v.labelIn(prefs.Get())
-	}
-	changed := func() bool { return v.value(prefs.Get()) != v.usual }
-	row := menuRowOf(v.name, func() {
-		iconIn(svg, colors.text2, viewIcon)
-		ui.Text(title).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-		ui.Text(chosen).Style(style.SingleLine(true), style.FontSize(sizeCaption), style.TextColor(colors.text2), style.When(changed, style.TextColor(colors.text)))
-		iconIn(iconChevronDown, colors.muted, iconSmall)
-	}).Role(ui.RolePopUpButton).Label(title).Value(chosen).
+	row := menuRowOf(e.name, func() {
+		iconIn(e.icon, colors.text2, viewIcon)
+		ui.Text(e.title).Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+		ui.Text(e.chosen).Style(style.SingleLine(true), style.FontSize(sizeCaption), style.TextColor(colors.text2), style.When(e.changed, style.TextColor(colors.text)))
+		iconIn(e.chevron, colors.muted, iconSmall)
+	}).Role(ui.RolePopUpButton).Label(e.title).Value(e.chosen).
 		Style(style.Height(viewRowHeight), style.When(open, style.Background(colors.fill2))).
 		OnClick(func() { open.Set(!open.Peek()) })
 	b.a.popups.popover(row, open, func(menu ui.Element) {
 		floating(menu, radiusPanel).Role(ui.RoleMenu).Style(style.Padding(panelPad), style.Width(viewMenuWidth), panelMotion).FocusGroup(ui.Vertical).OnKey(enterOnce)
-		for _, c := range v.choices {
-			b.viewChoice(v, c, open)
-		}
-	}, ui.Placement{Side: ui.SideBottom, Align: style.End, Offset: menuPlaceGap})
+		e.fill(open)
+	}, e.place)
 	return row
 }
 
@@ -140,7 +166,7 @@ func (f *fitting) field() {
 	}).Style(style.Height(viewRowHeight))
 	labelOf(func() string {
 		if viewSize.value(f.prefs.Get()) == sideMinimal {
-			return "Minimal already shows titles only."
+			return "Minimal is already one line."
 		}
 		return "Idle conversations shrink first."
 	}).Style(style.Height(viewNote), style.Padding(0, menuPad), style.TextColor(colors.text2))

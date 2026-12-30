@@ -309,7 +309,7 @@ func TestSideNextChange(t *testing.T) {
 		want  time.Duration
 		ok    bool
 	}{
-		{"nothing to wait for", old, Prefs{}, 0, false},
+		{"the clock becomes a date", old, Prefs{}, 10 * time.Minute, true}, {"past dates stay still", []contract.SessionInfo{{UpdatedAt: now.Add(-day)}}, Prefs{}, 0, false},
 		{"midnight", old, byDay, 10 * time.Minute, true},
 		{"an age, which comes first", fresh, byDay, 30 * time.Second, true},
 		{"an age with no days", fresh, Prefs{}, 30 * time.Second, true},

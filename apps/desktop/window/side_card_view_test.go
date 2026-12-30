@@ -150,7 +150,7 @@ func TestCardStateIsSaid(t *testing.T) {
 	a := cardApp(t, Prefs{SideSize: sideMinimal})
 	tt := ui.NewTester(a.View, sideSnapWidth, sideSnapHeight)
 	settle(tt)
-	for _, name := range []string{"Running 整理发票 2m", "Done 修登录页的报错 12m", "Failed 升级依赖 5h", "做一份报销单模板 3d"} {
+	for _, name := range []string{"Running 整理发票 2 min", "Done 修登录页的报错 09:48", "Failed 升级依赖 05:00", "Stopped 做一份报销单模板 Nov 27"} {
 		if _, ok := tt.AccessByRole(ui.RoleButton, name); !ok {
 			t.Errorf("no card reads %q; the buttons are %v", name, buttonNames(tt))
 		}
@@ -184,7 +184,7 @@ func TestCardsChangeInPlace(t *testing.T) {
 		a.convs.sessions.hear(next)
 		settle(tt)
 	}
-	tt.Scroll(ui.Point{X: sidebarWidth / 2, Y: sideSnapHeight / 2}, 0, 600)
+	tt.Scroll(ui.Point{X: sidebarWidth / 2, Y: sideSnapHeight / 2}, 0, 1200)
 	settle(tt)
 	before, ok := tt.Find("Talk 25")
 	if !ok {
@@ -239,11 +239,11 @@ func TestARunsAgeFollowsTheClock(t *testing.T) {
 	a.convs.sessions.hear(list)
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.Advance(time.Second)
-	if !tt.HasExactText("2m") {
+	if !tt.HasExactText("2 min") {
 		t.Fatalf("the window shows %q", tt.Texts())
 	}
 	tt.Advance(3 * time.Minute)
-	if !tt.HasExactText("5m") {
+	if !tt.HasExactText("5 min") {
 		t.Errorf("3 minutes later the window shows %q", tt.Texts())
 	}
 }

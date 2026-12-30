@@ -9,12 +9,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// iconPin is the pin of the group at the top and of a card in it.
+// iconPin is the pin of the group at the top.
 var iconPin = icon(`<path d="M5.6 2.5h4.8M6.4 2.5v3.8L4.6 9.5h6.8L9.6 6.3V2.5M8 9.5v4"/>`)
-
-// pinSize is the size of the pin at the end of a pinned card's place, in
-// points.
-const pinSize = 11
 
 // split parts the Sessions into those the person pinned and the others.
 // A pinned conversation shows once, under Pinned, whatever the filter says:

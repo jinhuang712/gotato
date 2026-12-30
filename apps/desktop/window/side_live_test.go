@@ -89,7 +89,7 @@ func TestARunningConversationIsFollowedUnopened(t *testing.T) {
 	w.CaughtUp()
 	cv := r.app.convs.byID["s1"]
 	r.applied(cv)
-	for _, want := range []string{"Reading 2026-05.pdf", "3 of 5 · 核对金额和日期", "2m"} {
+	for _, want := range []string{"核对金额和日期", "3/5", "2 min"} {
 		if !r.tt.HasExactText(want) {
 			t.Errorf("the card does not say %q: %q", want, r.tt.Texts())
 		}
@@ -184,7 +184,7 @@ func TestACardIgnoresAStreamingText(t *testing.T) {
 		r.applied(cv)
 	}
 	delta()
-	if !r.shows("五月的发票分好了，正在核对金额。") || !r.shows("3 of 5 · 核对金额和日期") {
+	if !r.shows("五月的发票分好了，正在核对金额。") || !r.shows("核对金额和日期") {
 		t.Fatalf("the card shows %q", r.tt.Texts())
 	}
 	before := r.tt.Stats().Made
@@ -221,32 +221,10 @@ func TestTheAgeOfARunGoesOnPastAnHour(t *testing.T) {
 	for _, c := range []struct {
 		after time.Duration
 		want  string
-	}{{59 * time.Minute, "59m"}, {time.Hour, "1h"}, {2*time.Hour - time.Minute, "1h"}, {2 * time.Hour, "2h"}, {3*time.Hour + 5*time.Minute, "3h"}} {
+	}{{59 * time.Minute, "59 min"}, {time.Hour, "1 hr 00 min"}, {2*time.Hour - time.Minute, "1 hr 59 min"}, {2 * time.Hour, "2 hr 00 min"}, {3*time.Hour + 5*time.Minute, "3 hr 05 min"}} {
 		gone(c.after)
 		if !slices.Contains(sideSays(k.rig), c.want) {
 			t.Errorf("%v into the Run the sidebar says %q, want %s", c.after, sideSays(k.rig), c.want)
-		}
-	}
-}
-
-// The next age of a Run comes as the last digit of the one shown changes.
-func TestUntilAgeChange(t *testing.T) {
-	for _, c := range []struct{ gone, want time.Duration }{
-		{0, time.Minute},
-		{59*time.Minute + 50*time.Second, 10 * time.Second},
-		{time.Hour, time.Hour},
-		{23*time.Hour + 10*time.Minute, 50 * time.Minute},
-		{day, day},
-		{6*day + 20*time.Hour, 4 * time.Hour},
-		{week, week},
-		{2*week + day, week - day},
-	} {
-		got := untilAgeChange(c.gone)
-		if got != c.want {
-			t.Errorf("%v into a Run the next age is in %v, want %v", c.gone, got, c.want)
-		}
-		if was, just, next := age(c.gone), age(c.gone+got-1), age(c.gone+got); just != was || next == was {
-			t.Errorf("%v into a Run the age goes %s, %s, %s", c.gone, was, just, next)
 		}
 	}
 }
@@ -271,7 +249,7 @@ func TestACardFollowsTheEventsAheadOfTheList(t *testing.T) {
 	for _, e := range events[:at] {
 		r.daemon.events <- e
 	}
-	r.until("the card says that the Run goes", func() bool { return says("Reading 2026-05.pdf") })
+	r.until("the card says that the Run goes", func() bool { return says("核对金额和日期") })
 	if says("The answer before.") {
 		t.Errorf("the card of a Run that goes says what the Run before answered: %q", sideSays(r))
 	}
@@ -279,7 +257,7 @@ func TestACardFollowsTheEventsAheadOfTheList(t *testing.T) {
 		r.daemon.events <- e
 	}
 	r.until("the card says what the Run came to", func() bool { return says("全部核对好了。") })
-	if says("The answer before.") || says("Reading 2026-05.pdf") {
+	if says("The answer before.") || says("核对金额和日期") {
 		t.Errorf("the card of a Run that ended says something else too: %q", sideSays(r))
 	}
 }
@@ -305,5 +283,31 @@ func TestDockFollowsAllRunningSessions(t *testing.T) {
 	tt.Frame()
 	if !slices.Equal(changes, []bool{false, true, false, true, false}) {
 		t.Fatalf("Dock changes %v", changes)
+	}
+}
+
+// A running timer ticks each minute, including across hour and day boundaries.
+func TestUntilAgeChange(t *testing.T) {
+	for _, d := range []time.Duration{0, 59*time.Minute + 50*time.Second, time.Hour, 23*time.Hour + 10*time.Minute, day, 6*day + 20*time.Hour, week} {
+		change := untilAgeChange(d)
+		if change <= 0 || change > time.Minute || runDuration(d) != runDuration(d+change-1) || runDuration(d) == runDuration(d+change) {
+			t.Errorf("timer after %v changes in %v", d, change)
+		}
+	}
+}
+
+// The open conversation retains its timeline on a failed follow. A later
+// Run in the list must not inherit that timeline's start or activity.
+func TestSidebarDropsTheClockOfAFailedFollow(t *testing.T) {
+	a := cardApp(t, Prefs{})
+	c := a.convs
+	s := c.sessions.Peek()[0]
+	cv := c.byID[s.ID]
+	if c.live(s).since.IsZero() || len(c.runStarts()) != 1 {
+		t.Fatal("missing the running clock")
+	}
+	cv.unread.Set("lost the stream")
+	if got := c.live(s); got != (liveFacts{}) || len(c.runStarts()) != 0 {
+		t.Errorf("a cut stream still supplies a clock or activity: %+v", got)
 	}
 }

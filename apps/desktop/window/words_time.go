@@ -87,7 +87,7 @@ func age(d time.Duration) string {
 	return fmt.Sprintf("%d%s", d/unit, suffix)
 }
 
-// ageUnit keeps the displayed age and the sidebar's next refresh in step.
+// ageUnit chooses the unit for a short relative age.
 func ageUnit(d time.Duration) (time.Duration, string) {
 	switch {
 	case d < time.Hour:

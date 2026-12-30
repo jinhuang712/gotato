@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Gotato · 会话卡片 · C</title>
+<style>
+/* Tokens and sidebar styles follow reference/sidebar-view.html */
+:root{
+  color-scheme:dark;
+  --ground:#1e1e1f;--paper:#2a2a2c;--ink:#ededed;--soft:#b4b4b8;--quiet:#adadad;--dim:#9b9b9f;--rgb:255 255 255;
+  --blue:#96b4d9;--bluebg:#293139;--sage:#9cbf93;--sagebg:#2b332a;--rose:#e0a19b;--rosebg:#382b2b;
+  --desk:#141415;--thumb:#39393c;--logo:#dadada;--logo2:#fcfcfc;--word:#f4f4f4;
+  --shadow:0 0 0 1px #ffffff12,inset 0 1px 0 #ffffff0b,0 10px 26px -4px #0006,0 2px 6px #0002;
+}
+:root[data-theme=light]{
+  color-scheme:light;
+  --ground:#fff;--paper:#fff;--ink:#1a1a1b;--soft:#616164;--quiet:#5c5c60;--dim:#69696d;--rgb:26 26 27;
+  --blue:#4b6889;--bluebg:#edf1f6;--sage:#4b7041;--sagebg:#edf2ec;--rose:#98453f;--rosebg:#f8eeed;
+  --desk:#efeff1;--thumb:#fff;--logo:#535353;--logo2:#232323;--word:#1a1a1b;
+  --shadow:0 0 0 1px #11131a10,0 10px 26px -3px #11131a24,0 2px 6px #11131a0a;
+}
+*{box-sizing:border-box}
+body{--fill:rgb(var(--rgb)/.05);--select:rgb(var(--rgb)/.08);--line:rgb(var(--rgb)/.09);
+  margin:0;color:var(--ink);background:var(--desk);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+button{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border:none;border-radius:6px;
+  background:none;padding:0;color:inherit;font:inherit;line-height:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid color-mix(in srgb,var(--ink) 60%,transparent);outline-offset:1px;z-index:2}
+button:hover{background:var(--fill);color:var(--ink)}
+button:active{background:var(--select)}
+svg{display:block;flex:none}
+.flex{display:flex;align-items:center}
+.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* Review page */
+main{width:min(828px,100%);margin:auto;padding:18px 20px 40px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin-bottom:20px}
+h1{font-size:15px;font-weight:600;margin:0}
+.frozen{flex:1 1 0;color:var(--soft);font-size:12px}
+.break{flex-basis:100%;height:0;margin-top:-10px}
+#theme{width:30px;height:30px;color:var(--soft)}
+.tabs{color:var(--soft);font-size:12px;display:flex;gap:2px;padding:3px;background:var(--fill);border-radius:9px}
+.tabs button{height:26px;padding:0 9px}
+.tabs button[aria-pressed=true]{background:var(--thumb);box-shadow:0 1px 3px #0002;color:var(--ink);font-weight:550}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{height:28px;padding:0 11px 0 9px;gap:5px;border-radius:8px;font-size:12px;color:var(--soft)}
+.chips [data-detail]{box-shadow:inset 0 0 0 1px var(--line)}
+.chips [aria-pressed=true]{background:var(--thumb);color:var(--ink);font-weight:550}
+#clear{padding:0 9px}
+#clear[aria-disabled=true]{opacity:.45;cursor:default;background:none}
+#samples{display:flex;flex-wrap:wrap;justify-content:center;gap:32px 40px}
+.sample{position:relative;width:236px;display:flex;flex-direction:column}
+.sample:has(.panel){z-index:5}
+h2{display:flex;align-items:center;gap:9px;margin:0 0 10px;font-size:14px;font-weight:600;line-height:18px}
+h2 small{font-size:12px;font-weight:400;color:var(--soft);margin-left:auto}
+
+/* Sidebar */
+aside{flex:1;min-height:500px;display:flex;flex-direction:column;padding:10px 9px 0 8px;user-select:none;
+  background:var(--ground);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 15px 44px -16px #0003}
+.brand{height:28px;padding-left:9px;margin-bottom:6px}
+.action{height:30px;padding:0 2px 0 10px;gap:14px;flex-shrink:0;color:var(--soft);font-weight:500}
+.action+.action{margin-top:4px}
+.action>svg{margin-right:-2px}
+.trigger{width:30px;height:30px;border-radius:9px;margin:0 -2px 0 auto;color:var(--soft)}
+.trigger:hover,.trigger[aria-expanded=true]{background:var(--select);color:var(--ink)}
+.settings{height:46px}
+.list{flex:1;margin-top:8px}
+.group{display:flex;flex-direction:column;gap:6px;padding-top:9px}
+.group:first-child{padding-top:0}
+.headline{display:flex;align-items:center;gap:11px;height:27px;margin-bottom:-2px;padding:0 10px;color:var(--quiet);font-size:12px;font-weight:600}
+.empty{color:var(--quiet);text-align:center;padding:28px 12px;font-size:12px}
+
+/* Cards: 13/18 title, 12/17 caption, 7px vertical padding, 3px to each line */
+.convo{--color:var(--quiet);display:block;width:100%;padding:7px 10px;border-radius:10px;text-align:left;white-space:normal;font-size:12px;line-height:17px;color:var(--quiet)}
+.run,.paused{--color:var(--blue)}
+.run{background:var(--bluebg)}
+.done{--color:var(--sage);background:var(--sagebg)}
+.failed{--color:var(--rose);background:var(--rosebg)}
+.convo[aria-current=true]{background:var(--select)}
+.convo:hover{color:var(--quiet);box-shadow:inset 0 0 0 400px var(--fill)}
+.convo.run:not([aria-current=true]):hover{background:var(--bluebg)}
+.convo.done:not([aria-current=true]):hover{background:var(--sagebg)}
+.convo.failed:not([aria-current=true]):hover{background:var(--rosebg)}
+.item,.line{display:flex;align-items:baseline;gap:10px}
+.item{line-height:18px}
+.item strong{flex:1;color:var(--ink);font-size:13px;font-weight:540;letter-spacing:-.1px}
+.mark{width:16px;flex:none;align-self:center;color:var(--color)}
+.line{margin:3px 0 0 26px}
+.text{flex:1;min-width:0}
+.preview{color:var(--dim)}
+.step{color:var(--soft)}
+.count{color:var(--quiet);font-variant-numeric:tabular-nums}
+.result .text{color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* Facts: 13px symbol, 3px, value; 8px between facts; counts right-aligned in shared columns */
+.facts,.usage,.fact{display:flex;align-items:center}
+.facts{flex-wrap:wrap;gap:1px 8px}
+.usage{gap:8px;margin-left:auto}
+.fact{flex:none;gap:3px;font-size:12px;line-height:17px;color:var(--quiet);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fact svg{opacity:.85}
+.fact.running{color:var(--blue)}
+.usage .fact span{min-width:14px;text-align:right}
+.usage .context span{min-width:25px}
+.usage.first{margin-left:0}
+.usage.first .fact span{min-width:0}
+.item .fact{align-items:baseline;line-height:16px}
+.item .fact svg{align-self:center}
+.place .fact{flex:0 1 auto;min-width:0}
+
+/* View popover */
+.panel{position:absolute;width:240px;padding:6px;border-radius:11px;background:var(--paper);box-shadow:var(--shadow);
+  font-size:13px;line-height:17px;letter-spacing:-.06px;user-select:none}
+.panel hr{margin:4px 8px;height:1px;border:none;background:var(--line)}
+.panel button{font-weight:450}
+.panel [aria-checked=true]{font-weight:550}
+.panel [aria-disabled]{cursor:default;background:none}
+.cell{position:relative}
+.row{width:100%;height:31px;padding:0 8px;gap:9px;justify-content:flex-start}
+.row>svg{color:var(--soft)}
+.row[aria-expanded=true]{background:var(--select)}
+.value{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--soft);font-size:12.5px}
+.value svg{color:var(--quiet)}
+.dropdown{position:absolute;right:-2px;top:34px;min-width:152px;padding:4px;border-radius:8px;background:var(--paper);box-shadow:var(--shadow);z-index:3}
+.dropdown button{width:100%;height:28px;justify-content:flex-start;gap:7px;padding:0 9px 0 5px;color:var(--soft)}
+.dropdown button[aria-checked=true]{color:var(--ink)}
+.dropdown button:is(:hover,:focus-visible){background:var(--select)}
+.tick{width:15px;flex:none}
+.fit{width:100%;height:30px;margin-top:1px;padding:0 8px;justify-content:space-between}
+.track{width:29px;height:17px;border-radius:17px;padding:2px;background:rgb(var(--rgb)/.19)}
+.track:after{content:"";display:block;width:13px;height:13px;border-radius:50%;background:var(--paper);box-shadow:0 1px 2px #0002}
+[data-theme=dark] .track:after{background:#ccc}
+.hint{color:var(--soft);font-size:12px;line-height:16px;padding:0 8px 6px}
+</style>
+<body>
+<main>
+  <header>
+    <h1>会话卡片 · C</h1>
+    <span class="frozen">示例时间 12 月 30 日 14:20　选择仅保存在浏览器中</span>
+    <div class="tabs" role="group" aria-label="示例" data-quick="example"></div>
+    <button id="theme"></button>
+    <span class="break"></span>
+    <div class="chips" role="group" aria-label="显示内容，可多选" data-quick="details"></div>
+  </header>
+  <div id="samples"></div>
+</main>
+<script>
+const $=(sel,root=document)=>root.querySelector(sel);
+const $$=(sel,root=document)=>[...root.querySelectorAll(sel)];
+const icons={
+  settings:'M2.1 5h6.6m3 0h2.2m-11.8 6h2.2m3 0h6.6M11.7 5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M7.3 11a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+  edit:'M7 3H4.7A2.1 2.1 0 0 0 2.6 5.1v6.2a2.1 2.1 0 0 0 2.1 2.1h6.2a2.1 2.1 0 0 0 2.1-2.1V9 M6 10l.4-2.8 5.4-5.4 2.4 2.4-5.4 5.4z',
+  search:'M11.4 6.8a4.6 4.6 0 1 1-9.2 0 4.6 4.6 0 0 1 9.2 0M10 10l3.5 3.5',
+  stopped:'M13.5 8A5.5 5.5 0 1 1 2.5 8a5.5 5.5 0 1 1 11 0M6.4 6.4h3.2v3.2H6.4zM6.4 8h3.2',
+  timer:'M13.2 9.2A5.2 5.2 0 1 1 2.8 9.2a5.2 5.2 0 1 1 10.4 0M8 6.4v2.8M6.3 1.6h3.4',
+  history:'M2.4 2.9v3.4h3.4M2.7 6.2A5.6 5.6 0 1 1 2.6 9.6M8 5v3.2l2.2 1.4',
+  created:'M3.8 3.4h8.4a1.4 1.4 0 0 1 1.4 1.4v7.4a1.4 1.4 0 0 1-1.4 1.4H3.8a1.4 1.4 0 0 1-1.4-1.4V4.8a1.4 1.4 0 0 1 1.4-1.4M5.2 1.8v2.6M10.8 1.8v2.6M8 6.7v4.2M5.9 8.8h4.2',
+  down:'M4.5 6.3 8 9.8l3.5-3.5',done:'m3 8 3 3.2L13 4.6',
+  sun:'M11.4 8A3.4 3.4 0 1 1 4.6 8a3.4 3.4 0 1 1 6.8 0M8 1.1v1.3M8 13.6v1.3M1.1 8h1.3m11.2 0h1.3M3 3l1 1m8 8 1 1M3 13l1-1m8-8 1-1',
+  moon:'M13.9 10.2A6.2 6.2 0 0 1 5.8 2.1a6.2 6.2 0 1 0 8.1 8.1Z',
+  folder:'M1.9 4.5A1.5 1.5 0 0 1 3.4 3h2.7l1.5 1.7h4.8a1.6 1.6 0 0 1 1.6 1.6v5.1a1.6 1.6 0 0 1-1.6 1.6H3.5a1.6 1.6 0 0 1-1.6-1.6Z',
+  pin:'M5.6 2.5h4.8M6.4 2.5v3.8L4.6 9.5h6.8L9.6 6.3V2.5M8 9.5v4',
+  run:'M13.5 8A5.5 5.5 0 1 1 2.5 8a5.5 5.5 0 1 1 11 0M9 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+  failed:'M13.5 8A5.5 5.5 0 1 1 2.5 8a5.5 5.5 0 1 1 11 0M8 5.2v3.2M8 10.7v.1',
+  exchange:'M4.2 2.8h7.6a1.8 1.8 0 0 1 1.8 1.8v4.6a1.8 1.8 0 0 1-1.8 1.8H8l-3 2.6V11h-.8a1.8 1.8 0 0 1-1.8-1.8V4.6a1.8 1.8 0 0 1 1.8-1.8Z',paused:'M13.5 8A5.5 5.5 0 1 1 2.5 8a5.5 5.5 0 1 1 11 0M6.6 6.2v3.6M9.4 6.2v3.6',
+  show:'M2.3 4h11.4M4.4 8h7.2m-5.2 4h3.2',group:'M2 4.5 8 2l6 2.5L8 7zM2 8l6 2.5L14 8M2 11.5 8 14l6-2.5',
+  sort:'M2 3.5h7m-7 4H7m-5 4h4m5.5-8v10m-2.4-2.4 2.4 2.4 2.4-2.4',
+  details:'M2.3 4h6m-6 4h6m-6 4h6M11.7 4h2m-2 4h2m-2 4h2',size:'M2.5 2.5h11v4h-11Zm0 7h11v4h-11Z'
+};
+const icon=(key,n=16)=>`<svg width="${n}" height="${n}" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.45"><path d="${icons[key]}"/></svg>`;
+const dots=[[484,100],[356,100],[228,100],[100,228],[100,356],[100,484],[228,612],[356,612],[484,612],[484,356,'var(--logo2)'],[612,356,'var(--logo2)'],[612,484,'var(--logo2)'],[356,356,'#00add8']];
+const logo=`<svg viewBox="0 0 333 92.5" width="82" role="img" aria-label="gotato"><g transform="translate(4.5 10.5) scale(.085737) translate(-100 -100)">${dots.map(([x,y,c='var(--logo)'])=>`<rect x="${x}" y="${y}" width="112" height="112" rx="28" fill="${c}"/>`).join('')}</g><g transform="translate(78.5 43.25)" fill="none" stroke="var(--word)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/><circle cx="64" r="16"/><path d="M98-28V5Q98 18 110 15M90-15H109"/><circle cx="137" r="16"/><path d="M153-16V16"/><path d="M173-28V5Q173 18 185 15M165-15H184"/><circle cx="211" r="16"/></g><circle cx="322.5" cy="57" r="7" fill="#00add8"/></svg>`;
+
+// Fixtures, all invented. startedAt exists only for a run whose start is known.
+// status: Running | Paused | Done | Failed | Stopped, '' or missing when there is nothing to show.
+// unread drives the tint and coloured glyph; the outcome itself stays after the card is opened.
+const NOW=new Date(2026,11,30,14,20);
+const at=(month,day,hour,minute,year=2026)=>new Date(year,month-1,day,hour,minute);
+const fixtures={
+  Regular:()=>[
+    {title:'Release checklist',folder:'gotato',pin:true,status:'Done',createdAt:at(12,14,9,30),updatedAt:at(12,28,11,5),exchanges:14,context:38,text:'Both builds passed locally.'},
+    {title:'Build testreport CLI',folder:'testreport',status:'Running',createdAt:at(12,28,10,20),startedAt:at(12,30,14,8),updatedAt:at(12,30,14,18),exchanges:4,context:27,step:[3,4,'Run tests'],text:'Checking the parser against the sample report.'},
+    {title:'排查 slow imports',folder:'testreport',status:'Stopped',createdAt:at(12,30,13,25),updatedAt:at(12,30,14,2),exchanges:7,context:61,text:'Two import paths still miss the cache.'},
+    {title:'Retry failed uploads',folder:'testreport',status:'Failed',unread:true,createdAt:at(12,29,16,10),updatedAt:at(12,30,13,31),exchanges:11,context:84,text:'The proxy closed the connection after two retries.'},
+    {title:'补充 JSON 输出测试',folder:'gotato',status:'Done',unread:true,createdAt:at(12,30,12,48),updatedAt:at(12,30,13,5),exchanges:3,context:19,text:'Added JSON output and tests for empty reports.'},
+    {title:'Migrate session store',folder:'gotato',status:'Paused',createdAt:at(12,25,15,0),updatedAt:at(12,30,11,40),exchanges:6,context:73,step:[2,5,'Dry run'],text:'Waiting for you to approve the new schema.'},
+    {title:'Tighten sidebar 间距',folder:'gotato',status:'Done',open:true,createdAt:at(12,29,10,15),updatedAt:at(12,30,8,11),exchanges:9,context:52,text:'Aligned the icons and title baselines.'},
+    {title:'Test session recovery',folder:'gotato',status:'Failed',createdAt:at(12,22,14,35),updatedAt:at(12,29,17,46),exchanges:5,context:33,text:'The draft was missing after a restart.'},
+    {title:'Draft 更新日志 for 1.8',folder:'relay',status:'',createdAt:at(12,18,9,12),updatedAt:at(12,18,9,20),exchanges:0,context:0,text:'Draft saved, not sent yet.'}
+  ],
+  Edge:()=>[
+    {title:'整理 Q1 roadmap 与 release notes 的双语版本',folder:'gotato-desktop-client-experiments',pin:true,status:'Stopped',createdAt:at(11,3,10,15,2025),updatedAt:at(12,29,9,40),exchanges:1284,context:100,text:'中文和 English 两版已经对齐。'},
+    {title:'把会话索引 migrate 到 SQLite WAL 并回填历史记录',folder:'gotato',status:'Running',createdAt:at(12,29,18,2),startedAt:at(12,30,13,16),updatedAt:at(12,30,14,18),exchanges:312,context:97,step:[3,4,'Backfill 2024 and 2025 records'],text:'Copying 48,210 rows, 索引重建完成后会再次校验 checksum。'},
+    {title:'Reattached run with an unknown start',folder:'gotato',status:'Running',updatedAt:at(12,30,14,20),exchanges:2,text:'Reconnected after the app restarted.'},
+    {title:'Reproduce the intermittent WebSocket reconnect failure',folder:'gotato',status:'Failed',unread:true,createdAt:at(12,24,18,50),updatedAt:at(12,24,19,5),exchanges:96,context:71,text:'Timed out waiting for the staging relay to accept the connection.'},
+    {title:'修复 SidebarView 在 236px 下的 title overlap 问题',folder:'gotato',status:'Stopped',open:true,createdAt:at(12,23,9,0),updatedAt:at(12,29,23,58),exchanges:147,context:8,text:'标题现在会先截断，图标保持完整可读。'},
+    {title:'Old import from last year',folder:'archive',status:'Done',createdAt:at(11,3,10,15,2025),updatedAt:at(11,3,10,40,2025),exchanges:48,text:'Imported from the previous version.'},
+    {title:'No preview, only a title',folder:'archive',status:'Done',createdAt:at(12,18,15,28),updatedAt:at(12,18,15,30),exchanges:2,context:4},
+    {title:'Recovered session without any metadata',folder:'archive',text:'Outcome, dates and usage are missing.'},
+    {title:'Recovered draft with nothing else saved',folder:'archive'}
+  ],
+  Empty:()=>[]
+};
+
+// Formatting
+const minutes=d=>Math.max(0,Math.floor((NOW-d)/6e4));
+const dayNumber=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5;
+const fullDate=d=>d.toLocaleString('en-US',{weekday:'short',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function when(d){
+  const m=minutes(d),h=Math.floor(m/60),days=Math.floor(h/24);
+  const ago=days?days+(days===1?' day ago':' days ago'):h?h+(h===1?' hour ago':' hours ago'):m?m+' min ago':'just now';
+  return fullDate(d)+' ('+ago+')';
+}
+function calendar(d,size){
+  const days=dayNumber(NOW)-dayNumber(d),show=options=>d.toLocaleString('en-US',options);
+  if(minutes(d)<1)return 'now';
+  if(days<1)return show({hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  return show({month:'short',day:'numeric',year:size==='Minimal'?undefined:'numeric'});
+}
+function elapsed(d){
+  const m=minutes(d);
+  if(m===0)return 'Under 1 min';
+  return m<60?m+' min':`${Math.floor(m/60)} hr ${String(m%60).padStart(2,'0')} min`;
+}
+
+const samples={Full:['完整','明细、步骤和预览'],Compact:['紧凑','只展开进行中和未读结果'],Minimal:['极简','一行，右侧最多一项']};
+const details={ // in display order
+  status:['Run status','运行结果','run'],running:['Running for','已运行','timer'],updated:['Last updated','更新时间','history'],
+  created:['Created','创建时间','created'],exchanges:['Exchanges','对话轮数','exchange'],context:['Context','上下文','context']
+};
+const examples={Regular:'日常',Edge:'极端情况',Empty:'空列表'};
+const preference='gotato.sidebar.preview.details';
+const defaults=['status','running','updated'];
+function selectedDetails(){
+  try {
+    const keys=JSON.parse(localStorage.getItem(preference));
+    if(Array.isArray(keys))return keys.filter(key=>Object.hasOwn(details,key));
+  } catch {} // A local preview can run without browser storage.
+  return defaults;
+}
+const state={details:new Set(selectedDetails()),example:'Regular'};
+function rememberDetails(){
+  try {localStorage.setItem(preference,JSON.stringify([...state.details]))} catch {}
+}
+let rows,opened='',menu='';
+const load=()=>rows=fixtures[state.example]();
+
+// Cards
+const outcomes={Running:['run','Running now'],Paused:['paused','Paused, waiting to continue'],Done:['done','Last run completed'],Failed:['failed','Last run failed'],Stopped:['stopped','Last run was stopped']};
+const ring=(percent,n=13)=>`<svg width="${n}" height="${n}" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="8" cy="8" r="5.6" opacity=".3"/><circle cx="8" cy="8" r="5.6" pathLength="100" stroke-dasharray="${percent} 100" transform="rotate(-90 8 8)"/></svg>`;
+const symbol=(key,n=13)=>key==='context'?ring(65,n):icon(details[key][2],n);
+// One slot: the outcome when Run status is on, otherwise only the usual running and unread marks
+function glyph(r){
+  const known=outcomes[r.status],live=r.status==='Running'||r.status==='Paused';
+  if(!known||!(live||r.unread||state.details.has('status')))return null;
+  return {name:known[0],label:known[1]+(r.unread?', not opened yet':''),tone:live||r.unread?known[0]:''};
+}
+function facts(r,size){
+  const n=r.exchanges,c=r.context,count=n?.toLocaleString('en-US'),on=key=>state.details.has(key);
+  const updated=r.updatedAt&&'Last updated '+when(r.updatedAt),created=r.createdAt&&'Created '+when(r.createdAt);
+  const same=size!=='Minimal'&&updated&&created&&on('updated')&&on('created')&&calendar(r.updatedAt,size)===calendar(r.createdAt,size); // one value, both symbols
+  return [
+    r.status==='Running'&&r.startedAt&&['running',elapsed(r.startedAt),`Running for ${elapsed(r.startedAt)}, started ${fullDate(r.startedAt)}`],
+    updated&&['updated',calendar(r.updatedAt,size),same?updated+'. '+created:updated],
+    created&&!same&&['created',calendar(r.createdAt,size),created],
+    n!=null&&['exchanges',count,`${count} exchange${n===1?'':'s'}`,'One per request you start. Tool calls are not counted.'],
+    c!=null&&['context',c+'%',c+'% of context used','How full the context window is now.']
+  ].filter(f=>f&&on(f[0])).map(([key,text,label,hint])=>({key,label,
+    html:`<span class="fact ${key}" role="img" aria-label="${label}" title="${hint?label+'\n'+hint:label}">${key==='context'?ring(c):symbol(key)}${same&&key==='updated'?symbol('created'):''}<span>${text}</span></span>`}));
+}
+function card(r,size,index){
+  const mark=glyph(r),all=facts(r,size),lines=[],isUsage=f=>f.key==='exchanges'||f.key==='context';
+  const join=list=>list.map(f=>f.html).join('');
+  const line=(cls,text,end='')=>lines.push(`<span class="line ${cls}"><span class="text ${cls==='result'?'':'trunc'}">${text}</span>${end}</span>`);
+  if(size!=='Minimal'){
+    const usage=all.filter(isUsage);
+    if(all.length)lines.push(`<span class="line facts">${join(all.filter(f=>!isUsage(f)))}${usage.length?`<span class="usage">${join(usage)}</span>`:''}</span>`);
+    if(r.pin)lines.push(`<span class="line place"><span class="fact" title="Folder ${r.folder}">${icon('folder',13)}<span class="trunc">${r.folder}</span></span></span>`);
+    if(r.step)line('step',r.step[2],`<span class="count" role="img" aria-label="Step ${r.step[0]} of ${r.step[1]}" title="Step ${r.step[0]} of ${r.step[1]}">${r.step[0]}/${r.step[1]}</span>`);
+    if(r.text&&(size==='Full'||r.unread))line(r.unread?'result':'preview',r.text);
+  }
+  return `<button class="convo ${mark?.tone||''}" aria-current="${!!r.open}" data-chat="${index}" title="${[r.title,mark?.label,...all.map(f=>f.label)].filter(Boolean).join('\n')}">
+    <span class="item"><span class="mark" ${mark?`role="img" aria-label="${mark.label}" title="${mark.label}"`:''}>${mark?icon(mark.name,16):''}</span><strong class="trunc">${r.title}</strong>${size==='Minimal'?join(all.slice(0,1)):''}</span>
+    ${lines.join('')}
+  </button>`;
+}
+function list(size){
+  const groups=Object.groupBy(rows,r=>r.pin?'Pinned':r.folder);
+  return Object.entries(groups).map(([name,items])=>`<div class="group">
+    <div class="headline">${icon(name==='Pinned'?'pin':'folder',15)}<span class="trunc">${name}</span></div>
+    ${items.map(r=>card(r,size,rows.indexOf(r))).join('')}</div>`).join('')||'<div class="empty">No conversations yet</div>';
+}
+
+// View popover: only Details is live, each column keeps its own size
+function row(key,label,value,items){
+  return `<div class="cell"><button class="row" ${items?`data-menu="${key}" aria-haspopup="menu" aria-expanded="${menu===key}"`:'aria-disabled="true" tabindex="-1" title="此处固定不变"'}>
+    ${icon(key)}${label}<span class="value">${value}${icon('down',13)}</span></button>
+    ${items&&menu===key?`<div class="dropdown" role="menu" aria-label="${label}">${items}</div>`:''}</div>`;
+}
+function panel(size){
+  const on=[...state.details],value=on.length>1?on.length+' selected':on.length?details[on[0]][0]:'None';
+  const items=Object.entries(details).map(([key,[name]])=>`<button role="menuitemcheckbox" aria-checked="${state.details.has(key)}" tabindex="-1" data-detail="${key}"><span class="tick">${state.details.has(key)?icon('done',14):''}</span>${symbol(key,14)}${name}</button>`).join('');
+  return `<div class="panel" role="dialog" aria-label="Conversation view">
+    ${row('show','Show','All')}<hr>${row('group','Group by','Folder')}${row('sort','Sort by','Last updated')}<hr>
+    ${row('details','Details',value,items)}${row('size','Size',size)}
+    <button class="fit" role="switch" aria-checked="false" aria-disabled="true" tabindex="-1" title="此处固定不变">Shrink to fit<span class="track"></span></button>
+    <div class="hint">${size==='Minimal'?'Minimal is already one line each.':'Idle conversations shrink first.'}</div></div>`;
+}
+
+function render(focus){
+  $('[data-quick=example]').innerHTML=Object.entries(examples).map(([value,name])=>`<button data-example="${value}" aria-pressed="${state.example===value}">${name}</button>`).join('');
+  $('[data-quick=details]').innerHTML=Object.entries(details).map(([key,[,name]])=>`<button data-detail="${key}" aria-pressed="${state.details.has(key)}">${symbol(key)}${name}</button>`).join('')
+    +`<button id="clear" aria-disabled="${!state.details.size}">清空</button>`;
+  $('#samples').innerHTML=Object.entries(samples).map(([size,[name,note]])=>`<section class="sample" data-id="${size}">
+    <h2>${name}<small>${note}</small></h2>
+    <aside lang="en"><div class="brand flex">${logo}</div>
+      <div class="action flex">${icon('edit')}New conversation<button class="trigger" aria-label="View" title="View" aria-haspopup="dialog" aria-expanded="${opened===size}">${icon('show')}</button></div>
+      <div class="action flex">${icon('search')}Search</div>
+      <div class="list" aria-label="Conversations">${list(size)}</div>
+      <div class="action settings flex">${icon('settings')}Settings</div></aside>
+    ${opened===size?panel(size):''}</section>`).join('');
+  // Counts sit in a right-hand column, or start the row when they are first on it
+  for(const usage of $$('.usage')){
+    const before=usage.previousElementSibling,below=()=>!before||before.offsetTop!==usage.offsetTop;
+    usage.classList.toggle('first',below());
+    if(!below())usage.style.marginLeft='auto'; // without column padding it may fit beside the times after all
+  }
+  place();
+  if(focus)$(focus)?.focus({preventScroll:true});
+}
+// Beside the sidebar as in the app, on the other side or under the icon when there is no room
+function place(){
+  const el=$('.panel');
+  if(!el)return;
+  const host=el.parentElement,edge=host.getBoundingClientRect(),right=document.documentElement.clientWidth-edge.right>=256,left=edge.left>=256;
+  el.style.left=(right?244:left?-248:-4)+'px';
+  el.style.top=$('.trigger',host).offsetTop+(right||left?0:34)+'px';
+}
+function theme(next){
+  document.documentElement.dataset.theme=next;
+  const button=$('#theme');
+  button.title=next==='dark'?'切换浅色':'切换深色';
+  button.setAttribute('aria-label',button.title);
+  button.innerHTML=icon(next==='dark'?'sun':'moon',17);
+}
+const rowOf=key=>`[data-menu="${key||'details'}"]`;
+const triggerOf=id=>`[data-id="${id}"] .trigger`;
+function setMenu(key){const last=menu;menu=key;render(key?'.dropdown button':rowOf(last));reveal()}
+function setOpen(id,keys){
+  const last=opened;opened=id;menu='';
+  render(id&&keys?rowOf():triggerOf(id||last));reveal();
+}
+function reveal(){($('.dropdown')||$('.panel'))?.scrollIntoView({block:'nearest'})}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'),id=e.target.closest('.sample')?.dataset.id;
+  if(b?.id==='theme')return theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+  if(b?.id==='clear'){state.details.clear();rememberDetails();return render('#clear')}
+  if(b?.dataset.detail){ // leaves the submenu open for the next choice
+    const key=b.dataset.detail;
+    if(!state.details.delete(key))state.details.add(key);
+    rememberDetails();
+    return render(`${b.closest('.panel')?'.dropdown':'.chips'} [data-detail="${key}"]`);
+  }
+  if(b?.dataset.example){state.example=b.dataset.example;load();return render(`[data-example="${state.example}"]`)}
+  if(b?.classList.contains('trigger'))return setOpen(opened===id?'':id,!e.detail);
+  if(b?.dataset.menu)return setMenu(menu===b.dataset.menu?'':b.dataset.menu);
+  if(e.target.closest('.panel'))return menu&&setMenu('');
+  if(e.target.closest('header'))return;
+  if(b?.dataset.chat){
+    rows.forEach((r,i)=>r.open=i===+b.dataset.chat);
+    rows[b.dataset.chat].unread=false; // reading clears the mark and background, not the outcome
+    opened=menu='';
+    return render(`[data-id="${id}"] [data-chat="${b.dataset.chat}"]`);
+  }
+  if(opened){opened=menu='';render()}
+});
+document.addEventListener('keydown',e=>{
+  if(!opened&&!(e.key==='ArrowDown'&&e.target.matches('.trigger'))||e.altKey||e.metaKey||e.ctrlKey)return;
+  const inside=e.target.closest('.panel'),b=e.target.closest('button'),tab=e.key==='Tab';
+  const step={ArrowDown:1,ArrowUp:-1,Tab:e.shiftKey?-1:1}[e.key];
+  if(e.key==='Escape')return menu?setMenu(''):setOpen('');
+  if(!inside){
+    if(step&&(e.target===document.body||e.target.matches('.trigger'))){e.preventDefault();setOpen(e.target.closest('.sample')?.dataset.id||opened,true)}
+    return;
+  }
+  if(e.key==='ArrowRight'&&b.dataset.menu||menu&&(e.key==='ArrowLeft'||tab)){e.preventDefault();return setMenu(menu?'':b.dataset.menu)}
+  if(!step)return;
+  e.preventDefault();
+  const all=$$(menu?'.dropdown button':'[data-menu]',inside);
+  all[(all.indexOf(b)+step+all.length)%all.length].focus({preventScroll:true});
+});
+addEventListener('resize',place);
+theme('dark');load();render();
+</script>
+</body>
+</html>

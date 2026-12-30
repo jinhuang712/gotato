@@ -781,9 +781,17 @@ On 2026-12-29 the maintainer chose A for the [sidebar view](prototype/exploratio
 | B, direct choices | One click per change, but every alternative takes space even when checking a single value. |
 | C, folding sections | Shows match counts, but moving from filtering to card size shifts the rows. |
 
-**Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own. 2026-12-29, offscreen. TestEachRowOfTheViewOpensItsMenu, TestTheKeysWorkTheView, TestEscapeHeldOverTheViewStopsNoRun and TestTheViewPanelHasRoomForItsWords cover the sidebar menus, focus, Escape and zoom. Light and dark snapshots checked the panel and a submenu.
+On 2026-12-30 the maintainer chose C for [conversation details](prototype/screens/s4-sidebar-details.html), then asked for fewer words, a separate running timer and a full date on the detail line.
 
-**Files** (19):
+| [Conversation details](prototype/explorations/sidebar-details.html) | Verdict |
+| --- | --- |
+| A, split between title and preview | Keeps more rows visible but shortens both title and preview. |
+| B, beside the title | Leaves too little room to distinguish conversations. |
+| C, below the title | Chosen. Keep one status icon beside the title. Use small symbols and values below it. Minimal keeps one value beside the title. |
+
+**Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own. 2026-12-29, offscreen. TestEachRowOfTheViewOpensItsMenu, TestTheKeysWorkTheView, TestEscapeHeldOverTheViewStopsNoRun and TestTheViewPanelHasRoomForItsWords cover the sidebar menus, focus, Escape and zoom. Light and dark snapshots checked the panel and a submenu. 2026-12-30, offscreen. TestSnapshotSidebar and TestSnapshotCards supplied light and dark views of the Details menu and cards. TestTheDetailsMenuStandsWholeBesideThePanel checks the menu at large zoom. TestSidebarDetailsFit checks every selection at each size.
+
+**Files** (21):
 
 - [background.html](<prototype/explorations/background.html>) (exploration)
 - [cache.html](<prototype/explorations/cache.html>) (exploration)
@@ -795,12 +803,14 @@ On 2026-12-29 the maintainer chose A for the [sidebar view](prototype/exploratio
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
 - [sidebar-brand.html](<prototype/explorations/sidebar-brand.html>) (exploration)
+- [sidebar-details.html](<prototype/explorations/sidebar-details.html>) (exploration)
 - [sidebar-mark-spacing.html](<prototype/explorations/sidebar-mark-spacing.html>) (exploration)
 - [sidebar-view.html](<prototype/explorations/sidebar-view.html>) (exploration)
 - [s4-background.html](<prototype/screens/s4-background.html>) (prototype)
 - [s4-cache.html](<prototype/screens/s4-cache.html>) (prototype)
 - [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)
 - [s4-cost.html](<prototype/screens/s4-cost.html>) (prototype)
+- [s4-sidebar-details.html](<prototype/screens/s4-sidebar-details.html>) (prototype)
 - [s4-workbench.html](<prototype/screens/s4-workbench.html>) (prototype)
 - [s6-settings-mcp.html](<prototype/screens/s6-settings-mcp.html>) (exploration)
 - [s7-context-profile.html](<prototype/screens/s7-context-profile.html>) (prototype)
@@ -809,13 +819,14 @@ On 2026-12-29 the maintainer chose A for the [sidebar view](prototype/exploratio
 
 - ✅ Sessions and search
 
-**Shaped by** (5):
+**Shaped by** (6):
 
 - Keep MCP recovery in Settings
 - Link Cost charts to individual requests
 - Keep uncached input on the baseline
 - Follow output in each background task
 - Keep the sidebar filter visible outside View
+- Keep conversation details independent of unread state
 
 **Draws** (5):
 

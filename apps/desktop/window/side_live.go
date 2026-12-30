@@ -23,12 +23,18 @@ type liveFacts struct {
 	text  string
 }
 
+// A cut follow can leave an earlier Run on screen. Only a current history
+// can supply the sidebar with a start time, progress or readings.
+func (cv *conversation) cardReady() bool {
+	return cv != nil && cv.read.Get() && cv.unread.Get() == "" && !cv.down.Get()
+}
+
 // live is what the window knows of the Run of a Session the list says is
 // running. A binding that calls it follows the conversation's Events.
 func (c *conversations) live(s contract.SessionInfo) liveFacts {
 	c.followed.Get()
 	cv := c.byID[s.ID]
-	if cv == nil {
+	if !cv.cardReady() {
 		return liveFacts{}
 	}
 	return liveOf(cv.state(), s.UpdatedAt)
@@ -41,7 +47,7 @@ func (c *conversations) live(s contract.SessionInfo) liveFacts {
 func (c *conversations) withEvents(s contract.SessionInfo) contract.SessionInfo {
 	c.followed.Get()
 	cv := c.byID[s.ID]
-	if cv == nil || cv.unread.Get() != "" {
+	if !cv.cardReady() {
 		return s
 	}
 	return eventsAhead(s, cv.state())
@@ -140,13 +146,16 @@ func lastSaid(items []*timeline.Item) string {
 // runStarts is when each Run in flight started, as far as the window knows. A
 // binding that calls it follows the list, and the Events of what runs.
 func (c *conversations) runStarts() []time.Time {
+	c.followed.Get()
 	var starts []time.Time
 	for _, s := range c.sessions.Get() {
-		if !s.Running {
+		cv := c.byID[s.ID]
+		if !cv.cardReady() || s.Pause == contract.PausePaused {
 			continue
 		}
-		if at := c.live(s).since; !at.IsZero() {
-			starts = append(starts, at)
+		run := cv.state().Run()
+		if run.Running && !run.StartedAt.IsZero() {
+			starts = append(starts, run.StartedAt)
 		}
 	}
 	return starts

@@ -134,27 +134,18 @@ func TestAnIdleWindowWithNothingRunningDrawsNothing(t *testing.T) {
 	}
 }
 
-// idleSidebar is the sample conversation drawn offscreen without the
-// keyboard, with the App's clock the tester's, started at the App's time,
-// and the sidebar holding sessions, their times taken as against fixedNow.
+// idleSidebar draws a list on the tester's clock without keyboard focus.
 func idleSidebar(t *testing.T, sessions []contract.SessionInfo) *ui.Tester {
 	t.Helper()
-	a, _ := sampleConversation(t, nil)
-	base := a.cfg.Now()
-	moved := slices.Clone(sessions)
-	for i := range moved {
-		moved[i].UpdatedAt = base.Add(moved[i].UpdatedAt.Sub(fixedNow))
-	}
-	a.convs.sessions.hear(moved)
-	tt := ui.NewTesterWith(onTesterClock(a), snapWidth, snapHeight, ui.TesterOptions{Now: base})
+	a := sideApp(sessions, Prefs{})
+	tt := ui.NewTesterWith(onTesterClock(a), snapWidth, snapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.SetFocused(false)
 	tt.Advance(snapSettle)
 	return tt
 }
 
-// The ages in the sidebar follow the clock while the window is idle: a
-// minute writes the age that changed and makes no element, and a sidebar
-// with no age under an hour runs no binding.
+// After the first minute the clock replaces "now" without rebuilding the row.
+// Later minutes need no work until the calendar day changes.
 func TestTheSidebarAgesFollowTheClock(t *testing.T) {
 	now := func(d time.Duration) time.Time { return fixedNow.Add(-d) }
 	tt := idleSidebar(t, []contract.SessionInfo{
@@ -169,7 +160,7 @@ func TestTheSidebarAgesFollowTheClock(t *testing.T) {
 	if n := tt.Stats().Made - before.Made; n != 0 {
 		t.Errorf("an idle minute made %d elements", n)
 	}
-	if _, ok := tt.Find("1m"); !ok {
+	if _, ok := tt.Find("10:00"); !ok {
 		t.Errorf("the row's age stood still after a minute: %q", tt.Texts())
 	}
 	tt = idleSidebar(t, []contract.SessionInfo{{ID: "s3", Title: "Measure", UpdatedAt: now(2 * time.Hour)}})
