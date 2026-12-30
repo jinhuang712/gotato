@@ -59,11 +59,14 @@ jobs:
 
       # The race detector watches our own packages. It leaves out the toolkit that
       # draws the window, which takes three quarters of its time, and the bytes of
-      # JSON, as in ci.yml. scripts/check.sh alone leaves nothing out.
+      # JSON, as in ci.yml, which says what the GOEXPERIMENT is for. Without
+      # intrinsics the toolkit's atomics are calls that the detector sees, so a value
+      # handed over by one is no race. scripts/check.sh alone leaves nothing out.
       - name: Test apps/desktop
         env:
+          GOEXPERIMENT: nosizespecializedmalloc
           GOFLAGS: >-
-            -gcflags=github.com/egoist/mygo/...=-race=false
+            '-gcflags=github.com/egoist/mygo/...=-race=false -d=ssa/intrinsics/off'
             -gcflags=encoding/json/jsontext=-race=false
             -gcflags=encoding/json/internal/jsonwire=-race=false
         run: scripts/check.sh --test-only apps/desktop

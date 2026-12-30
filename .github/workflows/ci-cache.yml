@@ -74,6 +74,7 @@ jobs:
         if: matrix.name != 'lint'
         continue-on-error: true
         env:
+          GOEXPERIMENT: nosizespecializedmalloc
           GOFLAGS: >-
             -gcflags=encoding/json/jsontext=-race=false
             -gcflags=encoding/json/internal/jsonwire=-race=false

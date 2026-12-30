@@ -88,11 +88,15 @@ jobs:
           - name: runtime-core
             cache: root
             run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
-          - name: runtime-host
+          - name: runtime-host-a
             cache: root
             # Many tests here and in the harness wait, so more of them run at once
             # than there are cores.
-            run: go test -race -parallel 8 ./runtime/host/...
+            run: go test -race -parallel 8 ./runtime/host -run '^TestA'
+          - name: runtime-host-b
+            cache: root
+            # What runtime-host-a leaves.
+            run: go test -race -parallel 8 ./runtime/host/... -skip '^TestA'
           - name: runtime-workload-a
             cache: root
             run: go test -race ./internal/workload -run '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep)$'
@@ -143,9 +147,15 @@ jobs:
       # The two packages below read and write the bytes of JSON, and would take half
       # the time of the tests with the race detector. It still sees a value that two
       # goroutines share, in encoding/json, which reads and writes the value itself.
-      # scripts/check.sh leaves nothing out. ci-cache.yml has the same -gcflags.
+      # scripts/check.sh leaves nothing out. ci-cache.yml has the same -gcflags and
+      # the same GOEXPERIMENT.
+      #
+      # Go gives a package without the race detector an allocator that does not say
+      # what memory is new, and the detector then reports a race with whoever had it
+      # before. The GOEXPERIMENT has them all use the one that does.
       - name: test
         env:
+          GOEXPERIMENT: nosizespecializedmalloc
           GOFLAGS: >-
             -vet=off -ldflags=-w
             -gcflags=encoding/json/jsontext=-race=false
