@@ -3,6 +3,8 @@ package mcppool
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,8 +22,11 @@ import (
 func TestFailedConnectBacksOffUntilCheck(t *testing.T) {
 	stop := make(chan struct{})
 	var dials atomic.Int32
-	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		dials.Add(1)
+	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		// The notice that the first attempt was given up arrives after it, and is no dial.
+		if body, _ := io.ReadAll(r.Body); !strings.Contains(string(body), "notifications/") {
+			dials.Add(1)
+		}
 		<-stop
 	}))
 	defer func() {
@@ -65,6 +70,16 @@ func TestFailedConnectBacksOffUntilCheck(t *testing.T) {
 	}
 	if dials.Load() <= firstDials {
 		t.Fatalf("Check did not bypass failure backoff (dials=%d)", dials.Load())
+	}
+}
+
+func TestTimeoutOfTheAdapterStartsTheBackoffToo(t *testing.T) {
+	p := newPool(t, t.TempDir())
+	s := p.newServer(contract.MCPServer{Name: "svc"})
+	notDone := context.Background()
+	_ = s.recordFailure(nil, notDone, notDone, fmt.Errorf("connect: %w", context.DeadlineExceeded))
+	if s.cachedFailure() == nil {
+		t.Fatal("a connect that ran out of time is not remembered")
 	}
 }
 
@@ -286,8 +301,9 @@ func TestStdioCloseDoesNotWaitForGrandchildHoldingStderr(t *testing.T) {
 	if err := p.Close(); err != nil {
 		t.Fatalf("Close returned unexpected error: %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("Close with connected grandchild holding stderr took %v, want <2s", elapsed)
+	// The group has two seconds between SIGTERM and SIGKILL, and the grandchild holds stderr for ten.
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("Close with connected grandchild holding stderr took %v, want <5s", elapsed)
 	}
 }
 

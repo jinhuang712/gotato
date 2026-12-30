@@ -2,6 +2,7 @@ package mcppool
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -109,7 +110,8 @@ func (s *server) recordFailure(set *mcp.ToolSet, caller, connectCtx context.Cont
 	}
 	// [FAILURE-CLASS] a caller that gave up, such as a Run that was stopped, says nothing of the server.
 	if caller.Err() == nil {
-		timedOut := connectCtx.Err() != nil
+		// [CONCURRENCY] the adapter's own bound ends with connectCtx and can be the first to say so.
+		timedOut := connectCtx.Err() != nil || errors.Is(err, context.DeadlineExceeded)
 		s.update(func() {
 			if s.set == set {
 				s.state, s.errText = contract.MCPStateFailed, text
