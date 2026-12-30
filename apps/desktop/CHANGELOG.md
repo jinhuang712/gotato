@@ -7,6 +7,12 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
+Every sub-agent now has a card of its own among the tool calls. The card says what its sub-agent does, how it ended and how long it took. Several work side by side, each with a mark that moves. The work of a question goes on until its last sub-agent is done, also after the Agent has answered, and then folds to `Worked for 20s · 3 sub-agents`. Before, `spawn` was a tool line, and each report of a sub-agent in the background started new work under a message of its own.
+
+Click the card to open the conversation of the sub-agent. The card grows into it, and `‹` or `⌘[` leads back to where you were. Write to the sub-agent there as in any conversation. Right-click the card to pause, resume or stop it.
+
+The sidebar no longer shows a check mark while sub-agents still work. It says `2 sub-agents work`.
+
 Pause at the edge or corner of the window to see three small squares. The middle square turns blue while you resize the window. All three disappear when you release the mouse. Cards show small squares near two of their corners, six to move the card and three to resize it, which part and light up while you hold it. The title, figures and bars of a card no longer shift under the pointer.
 
 While you drag files over the window, the composer opens the place where they will land and says `Drop to attach` there. Before, a dark label covered its upper edge.

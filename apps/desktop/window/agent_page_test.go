@@ -143,3 +143,15 @@ func TestTheMenuOfAnOpenedSubAgent(t *testing.T) {
 		t.Errorf("the Daemon was asked to %q", r.daemon.holds[0])
 	}
 }
+
+// A message that the Daemon refused for a sub-agent stays with it. The list of
+// conversations leaves sub-agents out, and one it does not know is gone.
+func TestARefusedMessageStaysWithItsSubAgent(t *testing.T) {
+	r := newRig(t)
+	r.openAgents(allAgents(t))
+	r.app.unsent.Set([]unsent{{session: "h2", text: "Keep them short."}, {session: "gone", text: "Hello."}})
+	r.app.reconcileUnsentSessions([]contract.SessionInfo{{ID: "s1"}})
+	if got := r.app.unsent.Peek(); got[0].session != "h2" || got[1].session != "" {
+		t.Errorf("the refused messages are of %q and %q, want of the sub-agent and of none", got[0].session, got[1].session)
+	}
+}

@@ -102,7 +102,7 @@ func (a *App) openAgent(id, item string) {
 	if id == "" {
 		return
 	}
-	if ui.Untrack(func() bool { _, _, started := a.convs.agent(id); return !started }) {
+	if !a.convs.isAgent(id) {
 		a.open(id)
 		return
 	}

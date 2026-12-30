@@ -7,6 +7,8 @@
 <a id="harness-changelog-unreleased"></a>
 ## Unreleased
 
+A `Helper` now says which `spawn` call started it (`spawn_call`) and how long its finished Runs took together (`worked_ms`), so a Client can show a sub-agent at its call while it works. The `spawn` tool asks the model to name each Session it starts, in `tool_call_recap`.
+
 Stored conversations can reuse their system instructions and tool declarations after a local upgrade until compaction. Tool execution still uses the current Daemon.
 
 A second stop during startup now reaches the Store even if the previous stop still appears current in memory. A delayed peer lookup can no longer restore a cleared pause. Deleting a parent now retries cleanup of busy helpers within the existing deadline and cancels notification schedules on the forwarding Daemon.

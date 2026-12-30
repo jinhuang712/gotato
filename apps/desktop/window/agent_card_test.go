@@ -129,7 +129,7 @@ func allAgents(t *testing.T) []anAgent {
 			begins(l)
 			l.events = append(l.events, core.ModelRetried{Header: l.head(), Attempt: 1, WaitMS: 43_000})
 		}, "", "Waiting for the provider 1m 20s"},
-		{"Rewrite the guide", contract.SpawnModeNotify, run(contract.SessionInfo{Pause: contract.PausePaused}), func(l *eventsOf) { begins(l) }, ok, "Paused"},
+		{"Rewrite the guide of the store and its prices", contract.SpawnModeNotify, run(contract.SessionInfo{Pause: contract.PausePaused}), func(l *eventsOf) { begins(l) }, ok, "Paused"},
 		{"Read the changelog", "", over(last(core.RunStatusCompleted, "The changelog names **every** change.\n\nIt has nine.", "")), nil, ok, "Done The changelog names every change. It has nine. 12s"},
 		{"Build the image", "", over(last(core.RunStatusFailed, "", string(models.CodeModelFailure))), nil, models.ToolResultStatusFailed, "Failed The model could not answer. 12s"},
 		{"Try the other branch", "", over(last(core.RunStatusCanceled, "", "")), nil, models.ToolResultStatusCanceled, "Stopped 12s"},
@@ -246,7 +246,7 @@ func TestTheMenuOfACard(t *testing.T) {
 	r := newRig(t)
 	r.openAgents(allAgents(t))
 	r.choose("Run the tests", "Pause")
-	r.choose("Rewrite the guide", "Resume")
+	r.choose("Rewrite the guide of the store and its prices", "Resume")
 	r.choose("Move the store", "Stop")
 	r.until("the Daemon hears of each", func() bool {
 		return r.daemon.count(func() int { return len(r.daemon.holds) + r.daemon.aborts }) == 3

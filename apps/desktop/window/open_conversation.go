@@ -231,7 +231,8 @@ func (a *App) reconcileUnsentSessions(list []contract.SessionInfo) {
 	next := slices.Clone(a.unsent.Peek())
 	changed := false
 	for i := range next {
-		if next[i].session != "" && !present[next[i].session] {
+		// The list leaves out the sub-agents, which the window knows from their conversation.
+		if id := next[i].session; id != "" && !present[id] && !a.convs.isAgent(id) {
 			next[i].session = ""
 			changed = true
 		}

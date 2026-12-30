@@ -115,7 +115,7 @@ func (a *App) agentCard(v *streamView, id string, call *timeline.Item) {
 		line.Children(func() {
 			a.agentLine(facts, s.When(func() bool { return a.page.opens.Get() == door }, s.Opacity(0)), func() {
 				ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", name) }).
-					Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Shrink(1), s.MaxWidth(s.Percent(agentNameMost)), doorLook(doorName(door)))
+					Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Shrink(1), s.MinWidth(0), doorLook(doorName(door)))
 			})
 		})
 	})
@@ -145,7 +145,8 @@ func (a *App) agentLine(facts *ui.Memo[agentFacts], look s.Attr, name func()) {
 			ui.Text(agentSigns[now].name).Style(small, s.FontWeight(weightMedium), s.TextColor(agentSigns[now].ink), fresh())
 		})
 	})
-	ui.Row().Style(s.MinWidth(0), s.Grow(1), s.Shrink(targetYields), look).Children(func() {
+	speaks := func() bool { return facts.Get().said != "" }
+	ui.Row().Style(s.MinWidth(0), s.When(speaks, s.MinWidth(s.Percent(agentSaidLeast))), s.Grow(1), s.Shrink(targetYields), look).Children(func() {
 		ui.DynamicOn(func() string { return facts.Get().said }, func(said string) {
 			ink := colors.text2
 			if ui.Untrack(facts.Get).told {
@@ -158,9 +159,9 @@ func (a *App) agentLine(facts *ui.Memo[agentFacts], look s.Attr, name func()) {
 	stands = true
 }
 
-// agentNameMost is the most of the card a long name takes, in percent, so that the
-// state and the start of the sentence show beside it.
-const agentNameMost = 45
+// agentSaidLeast is the least of the card that the sentence keeps beside a long name,
+// in percent. A card with no sentence leaves the room to the name.
+const agentSaidLeast = 22
 
 // agentMark builds the mark of a state. That of one that works moves.
 func agentMark(now agentState, fresh s.Attr) {

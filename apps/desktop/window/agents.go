@@ -98,6 +98,11 @@ func (c *conversations) agent(id string) (h contract.Helper, of *conversation, o
 	return contract.Helper{}, nil, false
 }
 
+// isAgent reports whether the window knows a Session as a sub-agent, for a handler.
+func (c *conversations) isAgent(id string) bool {
+	return ui.Untrack(func() bool { _, _, ok := c.agent(id); return ok })
+}
+
 // adopt makes a conversation one of c, which knows its sub-agents.
 func (c *conversations) adopt(cv *conversation) {
 	cv.convs = c
