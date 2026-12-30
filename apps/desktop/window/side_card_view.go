@@ -83,8 +83,11 @@ func (b *sidebar) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	if it.sub != "" {
 		c.placeIcon = a.spaces.places().groupIcon(s.Workspace)
 	}
-	if s.Running {
+	switch {
+	case s.Running:
 		c.live = a.convs.live(s)
+	case s.Helpers > 0:
+		c.live = liveFacts{doing: agentsWork(s.Helpers), text: c.result()}
 	}
 	if c.details&(showExchanges|showContext) != 0 {
 		var tokens int

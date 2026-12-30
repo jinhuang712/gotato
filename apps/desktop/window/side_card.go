@@ -36,7 +36,8 @@ type cardState int
 const (
 	// cardIdle is a conversation with nothing new to say.
 	cardIdle cardState = iota
-	// cardRunning is one with a Run in flight.
+	// cardRunning is one with a Run in flight, or with sub-agents that work on after
+	// it.
 	cardRunning
 	// cardDone and cardFailed are how a Run ended whose result the person has
 	// not looked at.
@@ -57,11 +58,15 @@ var cardSigns = [cardStates]struct {
 	cardFailed:  {name: "Failed", mark: iconAlert, ink: colors.bad, ground: colors.badSoft},
 }
 
+// atWork reports whether there is more to come of a Session by itself: a Run goes, or
+// a sub-agent whose report is still to come.
+func atWork(s contract.SessionInfo) bool { return s.Running || s.Helpers > 0 }
+
 // stateOf is the state of a Session's card, given p, the Prefs that say which
 // results the person looked at. A Run the person stopped is nothing new.
 func stateOf(s contract.SessionInfo, p Prefs, now time.Time) cardState {
 	switch {
-	case s.Running:
+	case atWork(s):
 		return cardRunning
 	case s.Last == nil || p.looked(s.ID, s.Last.EndedAt, now):
 		return cardIdle
@@ -152,13 +157,18 @@ func (c cardSource) sizeIn(f cardFold) string {
 	return f.size(c.state)
 }
 
-// tasksLine says how many background tasks of the conversation run, and nothing
-// when none does.
-func (c cardSource) tasksLine() cardLine {
-	if c.tasks == 0 {
-		return cardLine{}
+// behindLine says what goes on beside the Run: the sub-agents and the background
+// tasks of the conversation. It says nothing when there are none.
+func (c cardSource) behindLine() cardLine {
+	var parts []string
+	// Without a Run the line of the work names them.
+	if n := c.session.Helpers; n > 0 && c.session.Running {
+		parts = append(parts, plural(n, "sub-agent"))
 	}
-	return cardLine{kind: lineQuiet, text: plural(c.tasks, "background task")}
+	if c.tasks > 0 {
+		parts = append(parts, plural(c.tasks, "background task"))
+	}
+	return cardLine{kind: lineQuiet, text: strings.Join(parts, " · ")}
 }
 
 // facts are what the card shows at a size.
@@ -196,25 +206,25 @@ func (c cardSource) lines(size string) []cardLine {
 	if size == sideMinimal {
 		return nil
 	}
-	place, tasks := cardLine{kind: linePlace, text: c.place, icon: c.placeIcon}, c.tasksLine()
+	place, behind := cardLine{kind: linePlace, text: c.place, icon: c.placeIcon}, c.behindLine()
 	if c.state == cardRunning {
 		work := c.workLine()
 		if size == sideCompact {
 			return []cardLine{place, work}
 		}
-		return []cardLine{place, work, tasks, {kind: lineQuiet, text: c.live.text}}
+		return []cardLine{place, work, behind, {kind: lineQuiet, text: c.live.text}}
 	}
 	if c.state == cardIdle {
 		if size == sideCompact {
-			return []cardLine{place, tasks}
+			return []cardLine{place, behind}
 		}
-		return []cardLine{place, tasks, {kind: lineQuiet, text: c.result()}}
+		return []cardLine{place, behind, {kind: lineQuiet, text: c.result()}}
 	}
 	result := cardLine{kind: lineText, text: c.result()}
 	if size == sideCompact {
 		return []cardLine{place, result}
 	}
-	return []cardLine{place, tasks, result}
+	return []cardLine{place, behind, result}
 }
 
 // workLine says what the Run does: the step under way, or its activity when no

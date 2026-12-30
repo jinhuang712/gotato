@@ -312,3 +312,19 @@ func TestSidebarDropsTheClockOfAFailedFollow(t *testing.T) {
 		t.Errorf("a cut stream still supplies a clock or activity: %+v", got)
 	}
 }
+
+// A conversation whose sub-agents work on after its Run is not done: its card in the
+// sidebar says that they work, and shows the result once they are done.
+func TestACardIsNotDoneWhileSubAgentsWork(t *testing.T) {
+	r := newRig(t)
+	at := r.app.cfg.Now()
+	session := contract.SessionInfo{ID: "s1", Title: "A task", UpdatedAt: at, Last: &contract.LastRun{Status: "completed", StartedAt: at, EndedAt: at, Reply: "The tests go on."}}
+	for helpers, want := range map[int]string{3: "3 sub-agents work", 1: "1 sub-agent works", 0: "Done"} {
+		session.Helpers = helpers
+		r.app.convs.sessions.hear([]contract.SessionInfo{session, {ID: "s2", Title: "Another"}})
+		settle(r.tt)
+		if !r.shows(want) || r.shows("Running") != (helpers > 0) || !r.shows("The tests go on.") {
+			t.Errorf("with %d sub-agents at work the card shows %q", helpers, r.tt.Texts())
+		}
+	}
+}

@@ -102,6 +102,9 @@ func doingNow(st *timeline.State) string {
 	switch activity {
 	case timeline.ActivityRunningTool:
 		if at := lastFunc(items, toolRuns); at >= 0 {
+			if delegates(items[at]) {
+				return agentsWork(agentsWaitedFor(items))
+			}
 			return toolNow(items[at].Tool)
 		}
 	case timeline.ActivityStreamingReply:
@@ -110,6 +113,25 @@ func doingNow(st *timeline.State) string {
 		}
 	}
 	return workWord(activity)
+}
+
+// agentsWaitedFor is how many calls of sub-agents run.
+func agentsWaitedFor(items []*timeline.Item) int {
+	n := 0
+	for _, it := range items {
+		if toolRuns(it) && delegates(it) {
+			n++
+		}
+	}
+	return n
+}
+
+// agentsWork says that n sub-agents work.
+func agentsWork(n int) string {
+	if n == 1 {
+		return "1 sub-agent works"
+	}
+	return plural(n, "sub-agent") + " work"
 }
 
 // toolRuns reports whether an item is a tool call that runs.
@@ -161,8 +183,8 @@ func (c *conversations) runStarts() []time.Time {
 	return starts
 }
 
-// anyRunning reports whether any conversation runs, whatever the window shows.
+// anyRunning reports whether any conversation is at work, whatever the window shows.
 // A binding that calls it follows the list.
 func (a *App) anyRunning() bool {
-	return a.link.Get() == linkUp && slices.ContainsFunc(a.convs.sessions.Get(), func(s contract.SessionInfo) bool { return s.Running })
+	return a.link.Get() == linkUp && slices.ContainsFunc(a.convs.sessions.Get(), atWork)
 }

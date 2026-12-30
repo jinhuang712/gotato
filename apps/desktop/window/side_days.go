@@ -40,7 +40,7 @@ func (l listing) dayFolded(day dayGroup, rows []contract.SessionInfo) bool {
 		return folded
 	}
 	return day >= daysOpen && viewShow.value(l.prefs) == showAll && (l.hold == nil || !l.hold.open[day]) &&
-		!slices.ContainsFunc(rows, func(s contract.SessionInfo) bool { return s.Running || s.ID == l.keep })
+		!slices.ContainsFunc(rows, func(s contract.SessionInfo) bool { return atWork(s) || s.ID == l.keep })
 }
 
 // The days that the two longer groups and the filters reach back.

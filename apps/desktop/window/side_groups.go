@@ -51,12 +51,12 @@ func arrange(all []contract.SessionInfo, l listing) []sideItem {
 }
 
 // filter splits the Sessions into those the listing shows, in a list of its
-// own, and the number it hides. The open conversation and a running one are
+// own, and the number it hides. The open conversation and one at work are
 // shown whatever the filter says.
 func (l listing) filter(all []contract.SessionInfo) (kept []contract.SessionInfo, hidden int) {
 	show := viewShow.value(l.prefs)
 	for _, s := range all {
-		if s.Running || s.ID == l.keep || l.within(show, s) {
+		if atWork(s) || s.ID == l.keep || l.within(show, s) {
 			kept = append(kept, s)
 		} else {
 			hidden++

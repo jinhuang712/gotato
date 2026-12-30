@@ -100,6 +100,8 @@ func TestCardLines(t *testing.T) {
 			sideFull: "2 background tasks | All done: - see a.go", sideCompact: "All done: - see a.go"}},
 		{"running, a task runs", cardSource{state: cardRunning, live: live, place: "Home", tasks: 1}, map[string]string{
 			sideFull: "Home | Check [3 of 5] | 1 background task | On it.", sideCompact: "Home | Check [3 of 5]"}},
+		{"running, with sub-agents in the background", cardSource{session: contract.SessionInfo{Running: true, Helpers: 2}, state: cardRunning, live: live, tasks: 1}, map[string]string{
+			sideFull: "Check [3 of 5] | 2 sub-agents · 1 background task | On it.", sideCompact: "Check [3 of 5]"}},
 	} {
 		for size, want := range c.want {
 			if got := cardSays(c.card.facts(size)); got != want {
