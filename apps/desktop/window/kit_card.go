@@ -78,8 +78,13 @@ type tally struct {
 // says writes a tally in words, "2 running".
 func (t tally) says() string { return t.count() + " " + t.word }
 
-// count writes how many there are.
-func (t tally) count() string { return grouped(t.n) }
+// count writes how many there are, or notKnown for a number below 0.
+func (t tally) count() string {
+	if t.n < 0 {
+		return notKnown
+	}
+	return grouped(t.n)
+}
 
 // wordsOf writes the tallies in words, "2 running, 1 done".
 func wordsOf(tallies []tally) string {

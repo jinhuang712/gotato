@@ -19,8 +19,7 @@ const (
 	mcpPowerWidth = 72
 )
 
-// turn is the only write from Settings. Retry and starting an idle
-// server just check the connection, leaving the file untouched.
+// turn is the only write from Settings.
 func (v *mcpView) turn(f *form, server contract.MCPServerInfo, target contract.MCPState) {
 	f.asks()
 	var info contract.MCPServerInfo
@@ -87,21 +86,16 @@ func unchanged(err error) (failed string, why error) {
 	return "The server could not be changed", err
 }
 
-// changeConnection turns a server on or off in the file where target asks for
-// it, and connects one that is to be on. The server it returns is as the last
-// of the two that went left it.
+// changeConnection turns a server on or off in the file, and connects one that
+// is to be on. The server it returns is as the last of the two that went left it.
 func changeConnection(ctx context.Context, daemon Backend, server contract.MCPServerInfo, target contract.MCPState) (contract.MCPServerInfo, error) {
-	var saved contract.MCPServerInfo
 	off := target == contract.MCPStateOff
-	if off || server.Disabled {
-		info, err := daemon.ChangeMCPServer(ctx, server.Name, contract.ChangeMCPServer{Disabled: &off})
-		if err != nil {
-			return saved, err
-		}
-		if off || info.Disabled {
-			return info, nil
-		}
-		saved = info
+	saved, err := daemon.ChangeMCPServer(ctx, server.Name, contract.ChangeMCPServer{Disabled: &off})
+	if err != nil {
+		return contract.MCPServerInfo{}, err
+	}
+	if saved.Disabled {
+		return saved, nil
 	}
 	info, err := daemon.CheckMCPServer(ctx, server.Name)
 	// [FAILURE-CLASS] enabling the server may already have succeeded.
@@ -126,6 +120,8 @@ func (v *mcpView) row(server contract.MCPServerInfo, f *form) {
 					iconIn(iconAlert, colors.bad, noteIcon)
 					figures(st.word, colors.bad)
 				})
+			case contract.MCPStateIdle:
+				figures(st.word, colors.text2).Tooltip("Starts with the next task")
 			default:
 				figures(st.word, colors.text2)
 			}
@@ -134,8 +130,9 @@ func (v *mcpView) row(server contract.MCPServerInfo, f *form) {
 	})
 }
 
-// connection keeps power in the same place in every state. Connected
-// is just a status. Starting or retrying an enabled server leaves the file alone.
+// connection keeps power in the same place in every state. Connected is just a
+// status. An idle server needs no button, since the next Run starts it, and one
+// that failed is tried again then too, so the button beside it asks the Agent.
 func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 	busy := func() bool { return v.pending(server) != "" }
 	switch server.State {
@@ -144,8 +141,9 @@ func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 			ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(colors.ok))
 			figures(standingOf(server).word, colors.text2)
 		})
-	case contract.MCPStateFailed, contract.MCPStateIdle:
-		v.checkButton(server, busy, f)
+	case contract.MCPStateFailed:
+		textButton("fix-"+server.Name, mcpFix, nil, nil).Label("Fix " + server.Name + " with the agent").
+			Style(s.NoShrink(true)).OnClick(func() { v.a.askAgent(mcpFixDraft(server.Name)) })
 	}
 
 	action, target := "Turn off", contract.MCPStateOff
@@ -153,31 +151,14 @@ func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 		action, target = "Turn on", contract.MCPStateConnected
 	}
 	connectButton("power-"+server.Name, func() string {
-		if v.pending(server) == contract.MCPStateOff {
+		switch v.pending(server) {
+		case contract.MCPStateOff:
 			return "Turning off…"
-		}
-		if server.Disabled && busy() {
+		case contract.MCPStateConnected:
 			return "Turning on…"
 		}
 		return action
 	}).Label(action+" "+server.Name).Disabled(busy).
 		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), s.TextColor(colors.text)).
 		OnClick(func() { v.turn(f, server, target) })
-}
-
-// checkButton builds the button that connects a server, or tries again after a
-// failure and tells of it to a pointer that rests on it.
-func (v *mcpView) checkButton(server contract.MCPServerInfo, busy func() bool, f *form) {
-	st := standingOf(server)
-	action, hint := "Connect", ""
-	if st.state == contract.MCPStateFailed {
-		action, hint = "Retry", st.why
-	}
-	textButtonOf("check-"+server.Name, func() string {
-		if v.pending(server) == contract.MCPStateConnected {
-			return "Connecting…"
-		}
-		return action
-	}, nil, nil).Label(action + " " + server.Name).Tooltip(hint).Disabled(busy).
-		OnClick(func() { v.turn(f, server, contract.MCPStateConnected) })
 }

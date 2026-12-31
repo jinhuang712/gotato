@@ -61,6 +61,11 @@ func (st mcpStanding) works() bool {
 	return st.state == contract.MCPStateConnected || st.state == contract.MCPStateIdle
 }
 
+// listed says that the server told its tools, now or before it went idle.
+func (st mcpStanding) listed() bool {
+	return st.state == contract.MCPStateConnected || st.tools > 0
+}
+
 // toolWords says how many of the tools are enabled.
 func (st mcpStanding) toolWords() string {
 	switch {
@@ -90,24 +95,34 @@ func withOff(list contract.MCPServerList, off []string) contract.MCPServerList {
 
 // mcpSummary counts the servers and the tools a conversation has.
 type mcpSummary struct {
-	// connected is how many of the servers are.
-	connected     outOf
+	// ready is how many of the servers work.
+	ready outOf
+	// tools is how many of their tools are on, and -1 while no server that works
+	// has listed any.
 	tools, failed int
 	// failure is the first server that failed.
 	failure string
 }
 
+// readyWords says how many of the servers are ready.
+func (m mcpSummary) readyWords() string { return m.ready.tight() + " ready" }
+
 func mcpSummaryOf(list contract.MCPServerList) mcpSummary {
-	result := mcpSummary{connected: outOf{all: len(list.Servers)}}
+	result := mcpSummary{ready: outOf{all: len(list.Servers)}}
+	listed := false
 	for _, server := range list.Servers {
-		switch st := standingOf(server); st.state {
-		case contract.MCPStateConnected:
-			result.connected.n++
+		switch st := standingOf(server); {
+		case st.works():
+			result.ready.n++
 			result.tools += st.enabled
-		case contract.MCPStateFailed:
+			listed = listed || st.listed()
+		case st.state == contract.MCPStateFailed:
 			result.failed++
 			result.failure = cmp.Or(result.failure, server.Name)
 		}
+	}
+	if result.ready.n > 0 && !listed {
+		result.tools = -1
 	}
 	return result
 }

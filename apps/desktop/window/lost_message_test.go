@@ -267,7 +267,7 @@ func TestAskingTheAgentKeepsTheDraft(t *testing.T) {
 		label, text string
 	}{
 		{pageRules, rulesAsk, rulesDraftText},
-		{pageMCP, mcpAsk, "Help me set up or change an MCP server"},
+		{pageMCP, mcpAsk, mcpDraftText},
 		{pageModels, "", "Help me connect a provider or model"},
 	} {
 		for _, editing := range []bool{false, true} {

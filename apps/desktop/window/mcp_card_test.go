@@ -19,8 +19,8 @@ func TestMCPCardIcons(t *testing.T) {
 }
 
 // The card opens the servers of the conversation, which leads to Settings, and
-// neither offers a retry or touches a connection.
-func TestMCPOverviewLeadsToSettingsWithoutRetry(t *testing.T) {
+// neither offers a repair or touches a connection.
+func TestMCPOverviewLeadsToSettingsWithoutARepair(t *testing.T) {
 	r := newRig(t)
 	r.app.room.overviewShown.Set(true)
 	r.running()
@@ -31,15 +31,15 @@ func TestMCPOverviewLeadsToSettingsWithoutRetry(t *testing.T) {
 	r.daemon.mcp.list = mcpSample()
 	r.daemon.mcp.mu.Unlock()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeMCPServers})
-	r.until("the shared server status", func() bool { return r.shows("1/3 connected") && r.shows("tracker · Failed") })
-	if r.shows("Retry") {
-		t.Fatal("Overview offers Retry")
+	r.until("the shared server status", func() bool { return r.shows("1/3 ready") && r.shows("tracker · Failed") })
+	if r.shows(mcpFix) {
+		t.Fatal("Overview offers a repair")
 	}
 	r.click("MCP servers card", func() bool { return r.shows("Connection failed") && r.shows("Manage in Settings") })
-	if r.shows("Retry") {
-		t.Fatal("the servers of a conversation offer Retry")
+	if r.shows(mcpFix) {
+		t.Fatal("the servers of a conversation offer a repair")
 	}
-	r.click("Manage in Settings", func() bool { return r.tt.HasExactText("Retry") && r.shows("Context usage") })
+	r.click("Manage in Settings", func() bool { return r.tt.HasExactText(mcpFix) && r.shows("Context usage") })
 	if changes, checked := r.daemon.mcp.sent(); len(changes)+len(checked) != 0 {
 		t.Fatal("opening Settings touched the connection")
 	}
@@ -51,7 +51,7 @@ func TestMCPCardTracksEnabledToolsAndResizes(t *testing.T) {
 	list.Servers = list.Servers[:2]
 	r.app.mcp.list.hear(list)
 	settle(r.tt)
-	if !r.shows("2 tools enabled") || !r.shows("1/2 connected") {
+	if !r.shows("2 tools enabled") || !r.shows("1/2 ready") {
 		t.Fatalf("wrong totals: %q", r.tt.Texts())
 	}
 	for _, test := range []struct{ place, size, want string }{
@@ -62,6 +62,54 @@ func TestMCPCardTracksEnabledToolsAndResizes(t *testing.T) {
 		if !r.shows(test.want) {
 			t.Errorf("%v missing %q in %q", test, test.want, r.tt.Texts())
 		}
+	}
+}
+
+// An idle server starts with the next task, so it is as ready as a connected one,
+// and its tools count as it last listed them. Before any server listed its tools
+// their number is not known, which is not 0.
+func TestAnIdleServerIsReadyOnTheCard(t *testing.T) {
+	idle := func(name string, tools ...contract.MCPTool) contract.MCPServerInfo {
+		return contract.MCPServerInfo{Name: name, State: contract.MCPStateIdle, Tools: tools}
+	}
+	ping, pong := contract.MCPTool{Name: "ping"}, contract.MCPTool{Name: "pong", Disabled: true}
+	for _, test := range []struct {
+		name                       string
+		servers                    []contract.MCPServerInfo
+		medium, small, line, large []string
+	}{
+		{
+			"listed before", []contract.MCPServerInfo{idle("notes", ping, pong), idle("vault")},
+			[]string{"2/2 ready", "1 tool enabled"}, []string{"2", "/ 2", "1 tool"}, []string{"2/2", "1"}, []string{"2/2", "1", notKnown},
+		},
+		{
+			"never started", []contract.MCPServerInfo{idle("notes"), idle("vault")},
+			[]string{"2/2 ready", notKnown + " tools enabled"}, []string{"2", notKnown + " tools"}, []string{"2/2", notKnown}, []string{"2/2", notKnown},
+		},
+		{
+			"connected with no tools", []contract.MCPServerInfo{{Name: "notes", State: contract.MCPStateConnected}},
+			[]string{"1/1 ready", "0 tools enabled"}, []string{"1", "0 tools"}, []string{"1/1", "0"}, []string{"1/1", "0"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := newCardRig(t)
+			r.app.mcp.list.hear(contract.MCPServerList{Servers: test.servers})
+			for _, look := range []struct {
+				place, size string
+				want        []string
+			}{
+				{placeSidebar, cardMedium, test.medium}, {placeSidebar, cardSmall, test.small},
+				{placeComposer, cardSmall, test.line}, {placeSidebar, cardLarge, test.large},
+			} {
+				r.app.cards.setCard(CardPref{cardMCP, look.place, look.size})
+				settle(r.tt)
+				for _, want := range look.want {
+					if !r.tt.HasExactText(want) {
+						t.Errorf("%s %s misses %q in %q", look.place, look.size, want, r.tt.Texts())
+					}
+				}
+			}
+		})
 	}
 }
 
@@ -115,7 +163,7 @@ func TestMCPCardColumnAlignment(t *testing.T) {
 			r.app.mcp.list.hear(list)
 			r.app.cards.setCard(CardPref{cardMCP, place, cardLarge})
 			settle(r.tt)
-			title, state, tools := r.mustFind("MCP servers"), r.mustFind("3/6"), r.mustFind("Tools")
+			title, state, tools := r.mustFind("MCP servers"), r.mustFind("4/6"), r.mustFind("Tools")
 			for _, text := range []string{"Connected", "Off", "Failed", "Idle"} {
 				if r.mustFind(text).X != state.X {
 					t.Errorf("%q is outside the state column", text)

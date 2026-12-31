@@ -68,7 +68,7 @@ func TestAServerIsTurnedOffForOneConversation(t *testing.T) {
 
 	v.app.ToggleOverview()
 	v.tt.Frame()
-	v.until("1/1 connected")
+	v.until("1/1 ready")
 	v.openCardOf("MCP servers card")
 	v.until("vault", "Connected · 1 of 1 tool", "Remote", "Manage in Settings")
 	v.press("Tools")
@@ -77,7 +77,7 @@ func TestAServerIsTurnedOffForOneConversation(t *testing.T) {
 	v.press("vault in this conversation")
 	v.until("Off")
 	v.tt.Key(0, ui.KeyEscape)
-	v.until("0/1 connected")
+	v.until("0/1 ready")
 
 	if got := ask("And the word now?", "No vault now."); !strings.Contains(got, "no longer: vault.word") {
 		t.Errorf("the model is not told that the tool went: %q", got)

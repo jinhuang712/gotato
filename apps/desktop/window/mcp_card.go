@@ -15,7 +15,7 @@ var (
 // mcpTitle names the MCP servers: their card and their page of Settings.
 const mcpTitle = "MCP servers"
 
-// mcpCard is the card of the shared MCP servers: how many are connected and how
+// mcpCard is the card of the shared MCP servers: how many are ready and how
 // many tools they have, and in the large one each server. A click opens what
 // they take of the Context.
 func mcpCard() cardKind {
@@ -38,7 +38,7 @@ func (v *mcpView) here() contract.MCPServerList {
 	return withOff(v.list.Get(), info.MCPOff)
 }
 
-// mcpTally is what the card counts: the connections that failed, or the enabled
+// mcpTally is what the card counts: the servers that failed, or the enabled
 // tools when none did.
 func mcpTally(m mcpSummary) tally {
 	if m.failed > 0 {
@@ -48,11 +48,11 @@ func mcpTally(m mcpSummary) tally {
 }
 
 // lineWidth is the width of the card on one line: its name, how many servers
-// are connected, and its tally.
+// are ready, and its tally.
 func (v *mcpView) lineWidth() float32 {
 	m := mcpSummaryOf(v.here())
 	t := mcpTally(m)
-	return iconSize + kindGap + 2*gapLoose + textWidth("MCP", sizeCaption) + textWidth(m.connected.tight(), sizeCaption) + textWidth(t.count(), sizeCaption)
+	return iconSize + kindGap + 2*gapLoose + textWidth("MCP", sizeCaption) + textWidth(m.ready.tight(), sizeCaption) + textWidth(t.count(), sizeCaption)
 }
 
 // The sizes of the medium and the large card, in points, and the shares of the
@@ -94,12 +94,12 @@ func mcpSmall(card CardPref, m mcpSummary) {
 	t := mcpTally(m)
 	if card.Place == placeComposer {
 		lineFaceWith("MCP", func() {
-			figures(m.connected.tight(), colors.text2).Tooltip(m.connected.tight() + " connected")
+			figures(m.ready.tight(), colors.text2).Tooltip(m.readyWords())
 			tallyCell(t, iconSize, kindGap)
 		})
 		return
 	}
-	cardFigure(mcpTitle, grouped(m.connected.n), m.connected.after(), colors.text)
+	cardFigure(mcpTitle, grouped(m.ready.n), m.ready.after(), colors.text)
 	ui.Row().Style(s.Height(cardHead), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		iconIn(t.mark, t.ink, iconSize)
 		figures(t.says(), t.ink)
@@ -107,7 +107,7 @@ func mcpSmall(card CardPref, m mcpSummary) {
 }
 
 func mcpMedium(m mcpSummary) {
-	headLine(mcpTitle, func() { figures(m.connected.tight()+" connected", colors.text2) })
+	headLine(mcpTitle, func() { figures(m.readyWords(), colors.text2) })
 	t := mcpTally(m)
 	note := t.says() + " enabled"
 	switch {
@@ -152,7 +152,7 @@ func (v *mcpView) mcpLarge(list contract.MCPServerList, m mcpSummary) {
 			figures(mcpTitle, colors.text2)
 			expandHint().Style(s.Margin(0, 0, 0, gapTight))
 		})
-		statusCell(nil, colors.text2, m.connected.tight(), colors.text2).Tooltip(m.connected.tight() + " connected")
+		statusCell(nil, colors.text2, m.ready.tight(), colors.text2).Tooltip(m.readyWords())
 		figures("Tools", colors.text2).Style(mcpToolsCell).Tooltip("Enabled tools")
 	})
 	for _, server := range list.Servers {
@@ -175,16 +175,16 @@ func serverLook(state contract.MCPState) (mark *ui.SVG, ink, word s.Color) {
 	return iconClock, look.muted, look.text2
 }
 
-// mcpCardServer builds the row of a server on the large card. Its tools count
-// while it is connected, since an idle server may list others as it starts.
+// mcpCardServer builds the row of a server on the large card. The tools of an
+// idle server count as it last listed them.
 func (v *mcpView) mcpCardServer(server contract.MCPServerInfo) {
 	st := standingOf(server)
 	mark, ink, word := serverLook(st.state)
 	name, count, countInk := colors.text, notKnown, colors.muted
-	switch st.state {
-	case contract.MCPStateConnected:
+	switch {
+	case st.works() && st.listed():
 		count, countInk = grouped(st.enabled), colors.text
-	case contract.MCPStateOff:
+	case st.state == contract.MCPStateOff:
 		name = colors.text2
 	}
 	ui.Row().Style(mcpColumns, s.Height(mcpCardRow)).Children(func() {

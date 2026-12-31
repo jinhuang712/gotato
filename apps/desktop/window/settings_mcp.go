@@ -1,7 +1,6 @@
 package window
 
 import (
-	"cmp"
 	"path/filepath"
 	"slices"
 
@@ -11,8 +10,19 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// mcpAsk is the word of the button that has the Agent set a server up.
-const mcpAsk = "Set up with the agent"
+// mcpAsk and mcpFix are the ways from the page to the Agent, to set a server up
+// and to repair one that failed. mcpDraftText is what the first writes in a new
+// conversation's composer.
+const (
+	mcpAsk       = "Set up with the agent"
+	mcpFix       = "Fix with the agent"
+	mcpDraftText = "Help me set up or change an MCP server. Ask what I want to connect or change first. Make the change with gotato config mcp, and check that the server connects."
+)
+
+// mcpFixDraft is what mcpFix writes in a new conversation's composer.
+func mcpFixDraft(server string) string {
+	return "The MCP server " + server + " does not connect. Find out why with gotato config mcp, and fix it. Ask me before you remove or replace the server."
+}
 
 var iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
 
@@ -31,7 +41,7 @@ func (v *mcpView) page() {
 				settingsBlock("empty", func() {
 					ui.Row().Style(s.Height(actionRowHeight), s.Align(s.Center)).Children(func() {
 						ui.Text("No servers configured").Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.Grow(1))
-						textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(v.askAgent)
+						textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(func() { a.askAgent(mcpDraftText) })
 					})
 				})
 				return
@@ -53,25 +63,8 @@ func (v *mcpView) actions(list contract.MCPServerList) {
 			figures(mcpTokenLabel(estimateMCP(list).total), colors.text2)
 			iconIn(iconChevronRight, colors.muted, noteIcon)
 		})
-		settingsAction("mcp-ask", iconCompose, mcpAsk, v.askAgent, nil)
+		settingsAction("mcp-ask", iconCompose, mcpAsk, func() { a.askAgent(mcpDraftText) }, nil)
 	})
-}
-
-// askAgent opens a new conversation whose composer asks the Agent to set up
-// an MCP server, and names the file the servers are listed in.
-func (v *mcpView) askAgent() {
-	v.a.askAgent(mcpDraft(v.file()))
-}
-
-// file is the path of the file the servers are listed in: the one the
-// Daemon names, else the one in the configuration folder.
-func (v *mcpView) file() string {
-	return cmp.Or(v.list.Peek().Path, filepath.Join(v.a.globalDir(), contract.MCPFile))
-}
-
-// mcpDraft is what asking the Agent writes in a new conversation's composer.
-func mcpDraft(file string) string {
-	return "Help me set up or change an MCP server in " + file + ". Ask what I want to connect or change first. In mcp.json, mcpServers maps names to entries with command and args or a url."
 }
 
 // problems are what is wrong in the file the servers are listed in, which goes by

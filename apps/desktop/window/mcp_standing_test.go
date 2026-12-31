@@ -13,7 +13,7 @@ func TestAnIdleServerIsIdleEverywhere(t *testing.T) {
 		{Name: "notes", Kind: contract.MCPKindStdio, State: contract.MCPStateIdle, Tools: []contract.MCPTool{{Name: "find", Tokens: 9}}},
 	}}
 	r := mcpRig(t, list)
-	if !r.tt.HasExactText("Idle") || !r.tt.HasExactText("Connect") {
+	if !r.tt.HasExactText("Idle") || !r.tt.HasExactText("Turn off") || r.tt.HasExactText("Connect") {
 		t.Errorf("Settings shows %q", r.tt.Texts())
 	}
 	st := standingOf(list.Servers[0])

@@ -151,7 +151,7 @@ func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 	r := mcpRig(t, mcpSample())
 	for _, want := range []string{
 		"github", "2 of 3 tools enabled", "Connected", "Turn off", "notes", "Off", "Turn on",
-		"tracker", "Connection failed", "Retry", "Context usage", "≈ 680 tokens", mcpAsk,
+		"tracker", "Connection failed", mcpFix, "Context usage", "≈ 680 tokens", mcpAsk,
 	} {
 		if !r.tt.HasExactText(want) {
 			t.Errorf("missing %q in %q", want, r.tt.Texts())
@@ -165,11 +165,31 @@ func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 			t.Errorf("the server list exposed %q", hidden)
 		}
 	}
-	r.click("Retry tracker", func() bool {
-		return !r.tt.HasExactText("Retry") && r.tt.HasExactText("1 tool enabled") && r.tt.HasExactText("≈ 720 tokens")
-	})
-	if changes, checked := r.daemon.mcp.sent(); len(changes) != 0 || !slices.Equal(checked, []string{"tracker"}) {
-		t.Fatalf("retry changed %q and checked %q", changes, checked)
+	for _, gone := range []string{"Retry", "Connect"} {
+		if r.tt.HasExactText(gone) {
+			t.Errorf("the page still offers %s", gone)
+		}
+	}
+}
+
+// A server that failed is the Agent's to repair: the button beside it opens a
+// new conversation whose composer names the server and the command, and neither
+// the reason, which can quote an address, nor any change goes with it.
+func TestTheAgentIsAskedToFixAServer(t *testing.T) {
+	r := mcpRig(t, mcpSample())
+	if err := r.tt.Click("Fix tracker with the agent"); err != nil {
+		t.Fatal(err)
+	}
+	settle(r.tt)
+	draft := r.app.draft.Peek()
+	if r.app.panes.shown() == paneSettings || !strings.Contains(draft, "tracker") || !strings.Contains(draft, "gotato config mcp") {
+		t.Errorf("asking left Settings shown %v with the draft %q", r.app.panes.shown() == paneSettings, draft)
+	}
+	if strings.Contains(draft, "401") {
+		t.Errorf("the draft quotes the failure: %q", draft)
+	}
+	if changes, checked := r.daemon.mcp.sent(); len(changes)+len(checked) != 0 {
+		t.Errorf("asking changed %q and checked %q", changes, checked)
 	}
 }
 
@@ -230,7 +250,7 @@ func TestTheMCPButtonTurnsAServerOffAndOn(t *testing.T) {
 }
 
 // Any other change is the Agent's: the last row opens a new conversation
-// whose composer asks for it and names the file the servers are listed in,
+// whose composer asks for it and names the command that makes it, not the file,
 // also on a page with no server.
 func TestTheMCPPageAsksTheAgentForAnyOtherChange(t *testing.T) {
 	for _, list := range []contract.MCPServerList{mcpSample(), {}} {
@@ -243,7 +263,7 @@ func TestTheMCPPageAsksTheAgentForAnyOtherChange(t *testing.T) {
 		}
 		settle(r.tt)
 		draft := r.app.draft.Peek()
-		if r.app.panes.shown() == paneSettings || !strings.Contains(draft, "MCP server") || !strings.Contains(draft, "/.config/gotato/mcp.json") || !strings.Contains(draft, "mcpServers") {
+		if r.app.panes.shown() == paneSettings || !strings.Contains(draft, "MCP server") || !strings.Contains(draft, "gotato config mcp") || strings.Contains(draft, contract.MCPFile) {
 			t.Errorf("asking the Agent left Settings shown %v with the draft %q", r.app.panes.shown() == paneSettings, draft)
 		}
 	}
@@ -311,16 +331,6 @@ func mcpPictured() contract.MCPServerList {
 		{Name: "tracker", Kind: contract.MCPKindHTTP, URL: "https://tracker.example/mcp", HeaderNames: []string{"Authorization"},
 			State: contract.MCPStateFailed, Error: "the server answered 401"},
 	}}
-}
-
-func TestMCPIdleServerCanConnectWithoutEditingTheFile(t *testing.T) {
-	list := mcpSample()
-	list.Servers[0].State = contract.MCPStateIdle
-	r := mcpRig(t, list)
-	r.click("Connect github", func() bool { return r.tt.HasExactText("Connected") && r.shows("Turn off github") })
-	if changes, checks := r.daemon.mcp.sent(); len(changes) != 0 || !slices.Equal(checks, []string{"github"}) {
-		t.Fatalf("idle server changed %q and checked %q", changes, checks)
-	}
 }
 
 // The file can change before a connection fails. A broken follow-up read
