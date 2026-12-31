@@ -11,6 +11,8 @@ Every sub-agent now has a card of its own among the tool calls. The card says wh
 
 Click the card to open the conversation of the sub-agent. The card grows into it, and `‹` or `⌘[` leads back to where you were. Write to the sub-agent there as in any conversation. Right-click the card to pause, resume or stop it.
 
+The card starts with the state, and the names stand in one line under each other. A long name shows in full. A card with a lock is a sub-agent that the Agent keeps to its task: its conversation has no composer, and you can still pause or stop it.
+
 The sidebar no longer shows a check mark while sub-agents still work. It says `2 sub-agents work`.
 
 `Worked for` now counts the wait for the answer too. Before, a slow provider made it fall from the `1m 43s` that the header had counted to `14s`.

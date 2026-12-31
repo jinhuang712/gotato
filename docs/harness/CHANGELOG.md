@@ -9,6 +9,8 @@
 
 A `Helper` now says which `spawn` call started it (`spawn_call`) and how long its finished Runs took together (`worked_ms`), so a Client can show a sub-agent at its call while it works. The `spawn` tool takes a `title` in the place of a `tool_call_recap`: the Agent names each Session it starts, and the Session, its card and the schedules carry that name. Before, a Session was named by the first line of its task.
 
+`spawn` takes `locked`, for a sub-agent whose reply must answer its prompt alone. It takes no messages from the person or from another Session, and can still be paused and stopped. `SessionInfo` and `ScheduleInfo` say `locked`, and a message to a locked Session is refused with `invalid_state`.
+
 Stored conversations can reuse their system instructions and tool declarations after a local upgrade until compaction. Tool execution still uses the current Daemon.
 
 A second stop during startup now reaches the Store even if the previous stop still appears current in memory. A delayed peer lookup can no longer restore a cleared pause. Deleting a parent now retries cleanup of busy helpers within the existing deadline and cancels notification schedules on the forwarding Daemon.
