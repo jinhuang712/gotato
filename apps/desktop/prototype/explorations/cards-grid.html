@@ -259,6 +259,7 @@
         display: flex;
         align-items: center;
         gap: 16px;
+        min-height: 60px;
         margin-top: 6px;
       }
       .beside .rows {
@@ -316,13 +317,6 @@
         min-width: 34px;
         text-align: right;
       }
-      .flat .row {
-        height: 20px;
-      }
-      .flat {
-        margin-top: 6px;
-        min-height: 60px;
-      }
       .wide .value {
         min-width: 42px;
       }
@@ -370,7 +364,7 @@
           <dt>小号</dt>
           <dd>只画形状，一种颜色。</dd>
           <dt>中号</dt>
-          <dd>100 格是总量，看花在哪里。</dd>
+          <dd>100 格是总量，看花在哪里。Speed 画曲线。</dd>
           <dt>大号</dt>
           <dd>一列是一次请求，看何时花的。</dd>
         </dl>
@@ -581,7 +575,7 @@
         const medium = {
           cost: beside(fifty),
           cache: beside(fifty),
-          speed: (c, l) => rows(c.table(l).slice(0, 2), 'flat'),
+          speed: (c, l) => `<div class="beside">${lines(speedOf(l), 110, 58, 1.75)}${rows(c.table(l).slice(0, 2))}</div>`,
           tokens: beside(hundred),
         };
         const plot = (svg, table) => `<div class="plot">${svg}</div>${table}`;
