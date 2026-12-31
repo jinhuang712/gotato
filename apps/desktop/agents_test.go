@@ -1,6 +1,7 @@
 package desktop_test
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -73,6 +74,18 @@ func (d *day) works() (going, over int) {
 	return going, over
 }
 
+// worked waits until the conversation shows one work, which is over: a Run ends a
+// moment after its answer.
+func (d *day) worked() {
+	d.t.Helper()
+	d.wait(func() string {
+		if going, over := d.works(); going != 0 || over != 1 {
+			return fmt.Sprintf("showed one work that is over: %d go and %d are over", going, over)
+		}
+		return ""
+	})
+}
+
 // Two sub-agents work side by side, a card each, while the Agent waits for them.
 // Each card says what its sub-agent does and how it ended, and stays once the work is
 // over.
@@ -103,9 +116,7 @@ func TestTheCardsOfSubAgentsThatAreWaitedFor(t *testing.T) {
 		d.until("The release is ready.")
 		d.says(tests, "Done All 214 tests pass.")
 		d.says(notes, "Done The changelog names every change.")
-		if going, over := d.works(); going != 0 || over != 1 {
-			t.Errorf("after the answer, %d works go and %d are over, want one that is over: %q", going, over, d.tt.Texts())
-		}
+		d.worked()
 	}
 	stay()
 	// A window opened later finds the same cards, whose Events it never followed.
@@ -147,9 +158,7 @@ func TestTheWorkGoesOnWhileASubAgentIsInTheBackground(t *testing.T) {
 	d.until("The release is ready.")
 	d.untilGone("1 sub-agent works")
 	d.says(tests, "Done All 214 tests pass.")
-	if going, over := d.works(); going != 0 || over != 1 {
-		t.Errorf("after the answer, %d works go and %d are over, want one that is over: %q", going, over, d.tt.Texts())
-	}
+	d.worked()
 }
 
 // menuOf chooses an entry of the menu of the card of the sub-agent named name.
@@ -193,9 +202,7 @@ func TestAPersonWritesToASubAgent(t *testing.T) {
 	again.wantHolds(t, "The quick tests pass.", "Now the slow ones.")
 	d.press("Back")
 	d.says(tests, "Working You: Now the slow ones.")
-	if going, over := d.works(); going != 0 || over != 1 {
-		t.Errorf("the person called the sub-agent, and %d works go and %d are over, want the one that is over: %q", going, over, d.tt.Texts())
-	}
+	d.worked()
 	again.reply <- testkit.Text("The slow tests pass.")
 	d.says(tests, "Done The slow tests pass.")
 }
