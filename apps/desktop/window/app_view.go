@@ -97,7 +97,7 @@ func (a *App) windowWidth() float32 { return a.root.LayoutBounds().W }
 func (a *App) body() {
 	basis := ui.AnimateTo(a.startHeight, foldMotion)
 	ui.Column().Hidden(func() bool { return a.panes.shown() != paneBody && a.panes.shown() != paneInspection }).Style(s.Grow(1), s.MinHeight(0)).
-		OnFileDrop(a.handing.handPaths).OnFileDragOver(a.handing.over.Set).Children(func() {
+		OnFileDrop(a.takeFiles).OnFileDragOver(a.handing.over.Set).Children(func() {
 		over := ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) }))
 		a.page.over = over
 		over.Children(a.pages)
@@ -132,7 +132,7 @@ func (a *App) shortcuts() {
 	ui.Show(func() bool { return a.finding() && a.unpaneled() }, func() { a.bindEscape(a.find.close) })
 	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() && !a.finding() }, func() { a.bindEscape(a.draft.stayHere) })
 	ui.Show(func() bool { return a.stoppable() && !a.finding() }, func() { a.bindEscape(a.abort) })
-	ui.Show(a.stoppable, func() { a.prefs.keys[shortcutInterrupt].bind(func() { a.send(contract.MessageInterrupt) }) })
+	ui.Show(func() bool { return a.stoppable() && !a.convs.locked() }, func() { a.prefs.keys[shortcutInterrupt].bind(func() { a.send(contract.MessageInterrupt) }) })
 }
 
 // finding says the find field is open in the conversation. Escape closes it

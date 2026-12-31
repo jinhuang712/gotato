@@ -61,6 +61,8 @@ type agentFacts struct {
 	// else that came last, which told says.
 	said string
 	told bool
+	// locked says that it takes no messages.
+	locked bool
 	// since is when it began, less the time that it did nothing between two Runs,
 	// and zero when that is not known. took is how long one that ended worked.
 	since time.Time
@@ -186,8 +188,17 @@ func scheduled(t *timeline.ToolCall) bool {
 	if t.Metadata[contract.MetaScheduleID] != "" {
 		return true
 	}
+	args := spawnArgs(t)
+	return cmp.Or(args.After, args.Every, args.Cron) != ""
+}
+
+// spawnArgs are the arguments of a spawn call, and none for one that is not whole.
+func spawnArgs(t *timeline.ToolCall) contract.SpawnArgs {
 	var args contract.SpawnArgs
-	return json.Unmarshal(t.Args, &args) == nil && cmp.Or(args.After, args.Every, args.Cron) != ""
+	if json.Unmarshal(t.Args, &args) != nil {
+		return contract.SpawnArgs{}
+	}
+	return args
 }
 
 // helperOf finds the sub-agent of a spawn call, as the Daemon and its Events say it.
@@ -322,7 +333,7 @@ func (cv *conversation) agentFacts(it *timeline.Item) agentFacts {
 	if listed && (h.Running || h.Last != nil) {
 		return cv.convs.factsOf(h, cv.id)
 	}
-	f := agentFacts{id: cmp.Or(h.ID, t.Metadata[contract.MetaSessionID])}
+	f := agentFacts{id: cmp.Or(h.ID, t.Metadata[contract.MetaSessionID]), locked: h.Locked || spawnArgs(t).Locked}
 	switch {
 	case callGoes(t):
 		f.since = t.Started
@@ -352,7 +363,7 @@ func spawnReply(result string) string {
 // conversation by started.
 func (c *conversations) factsOf(h contract.Helper, by string) agentFacts {
 	worked := time.Duration(h.WorkedMS) * time.Millisecond
-	f := agentFacts{id: h.ID, took: worked}
+	f := agentFacts{id: h.ID, took: worked, locked: h.Locked}
 	if !h.Running {
 		f.state, f.said = agentEnd(h.Last)
 		return f

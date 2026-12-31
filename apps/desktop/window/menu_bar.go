@@ -113,7 +113,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 		}),
 		a.barItem("Paste as Quoted Context", noShortcut, func() bool {
 			a.draft.epoch.Get()
-			return a.talks() && a.draft.field != nil && !a.draft.field.Composing()
+			return a.talks() && !a.convs.locked() && a.draft.field != nil && !a.draft.field.Composing()
 		}, a.pasteQuote),
 		a.barItem("Find", shortcutFind, func() bool { return a.inConversation() || a.pageFindable() }, a.findHere),
 	}}

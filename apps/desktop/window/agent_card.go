@@ -13,14 +13,21 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// The sizes of the card of a sub-agent, in points: it is one line high, and as wide
-// as the column when that is narrower.
+// The sizes of the card of a sub-agent, in points: it is one line high. A long name
+// makes it wider, up to the width of the column.
 const (
 	agentCardWide = 400
-	agentCardTall = 28
-	agentCardPad  = 10
+	// agentStateWide is the room of the word of the state, which stands before the name,
+	// so that the names stand under each other.
+	agentStateWide = 50
+	agentCardTall  = 28
+	agentCardPad   = 10
 	// agentCardGap is the room over and under it, beside that of two lines of work.
 	agentCardGap = 2
+	// agentLockSize is the size of the lock on a card, and agentLockNear how much
+	// closer to the name it stands than the state does.
+	agentLockSize = 12
+	agentLockNear = 3
 	// agentCardRise is how far under its place a new one comes in.
 	agentCardRise = 6
 )
@@ -75,16 +82,20 @@ func (cv *conversation) callOf(id string) *timeline.Item {
 }
 
 // agentCard builds the card of the sub-agent that call started, for the item id of
-// the stream: its name, its state, one sentence and its time. A click opens its
+// the stream: its state, its name, one sentence and its time. A click opens its
 // conversation, which the card grows into.
 func (a *App) agentCard(v *streamView, id string, call *timeline.Item) {
 	name, door := agentName(call.Tool), agentDoor{v.cv.id, id}
 	facts := ui.NewMemo(func() agentFacts { return v.cv.agentFacts(call) })
 	card := ui.ButtonBase().Key("agent-" + id).Label(func() string {
 		f := facts.Get()
-		return name + ", " + strings.TrimSpace(agentSigns[f.state].name+" "+f.said)
+		said := name + ", " + strings.TrimSpace(agentSigns[f.state].name+" "+f.said)
+		if f.locked {
+			said += ", locked"
+		}
+		return said
 	})
-	card.Style(s.AlignSelf(s.Start), s.Width(agentCardWide), s.MaxWidth(s.Fill), s.Height(agentCardTall), s.Margin(agentCardGap, 0), s.Align(s.Start), s.Justify(s.Start), s.Overflow(s.Clip),
+	card.Style(s.AlignSelf(s.Start), s.MaxWidth(s.Fill), s.Height(agentCardTall), s.Margin(agentCardGap, 0), s.Align(s.Start), s.Justify(s.Start), s.Overflow(s.Clip),
 		s.Radius(radiusControl), s.Background(colors.fill), s.Hover(s.Background(colors.fill2)), s.When(func() bool { return a.page.lit.Get() == door }, s.Background(colors.fill2)),
 		doorLook(doorCard(door)))
 	if a.now().Sub(call.Tool.Started) < agentFresh {
@@ -92,11 +103,16 @@ func (a *App) agentCard(v *streamView, id string, call *timeline.Item) {
 	}
 	card.Children(func() {
 		// The line keeps its size while the card grows.
-		line := ui.Row().Style(s.Width(agentCardWide), s.MaxWidth(s.Fill), s.Height(agentCardTall), s.NoShrink(true), s.Padding(0, agentCardPad), s.Gap(gapLoose), s.Align(s.Center))
-		line.Children(func() {
-			a.agentLine(facts, s.When(func() bool { return a.page.opens.Get() == door }, s.Opacity(0)), func() {
-				ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", name) }).
-					Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Shrink(1), s.MinWidth(0), doorLook(doorName(door)))
+		ui.Column().Style(s.MaxWidth(s.Fill), s.NoShrink(true)).Children(func() {
+			// The width comes from a box of no height, since a least width would push the
+			// card out of a column that is narrower.
+			ui.Box().Style(s.Width(agentCardWide), s.MaxWidth(s.Fill))
+			line := ui.Row().Style(s.MaxWidth(s.Fill), s.Height(agentCardTall), s.Padding(0, agentCardPad), s.Gap(gapLoose), s.Align(s.Center))
+			line.Children(func() {
+				a.agentLine(facts, s.When(func() bool { return a.page.opens.Get() == door }, s.Opacity(0)), func() {
+					ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", name) }).
+						Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.MinWidth(0), doorLook(doorName(door)))
+				})
 			})
 		})
 	})
@@ -120,14 +136,17 @@ func (a *App) agentLine(facts *ui.Memo[agentFacts], look s.Attr, name func()) {
 	ui.Row().Style(kept).Children(func() {
 		ui.DynamicOn(state, func(now agentState) { agentMark(now, fresh()) })
 	})
-	name()
-	ui.Row().Style(kept).Children(func() {
+	ui.Row().Style(kept, s.Width(agentStateWide)).Children(func() {
 		ui.DynamicOn(state, func(now agentState) {
 			ui.Text(agentSigns[now].name).Style(small, s.FontWeight(weightMedium), s.TextColor(agentSigns[now].ink), fresh())
 		})
 	})
-	speaks := func() bool { return facts.Get().said != "" }
-	ui.Row().Style(s.MinWidth(0), s.When(speaks, s.MinWidth(s.Percent(agentSaidLeast))), s.Grow(1), s.Shrink(targetYields), look).Children(func() {
+	name()
+	ui.Show(func() bool { return facts.Get().locked }, func() {
+		ui.Row().Style(kept, s.Margin(0, 0, 0, -agentLockNear)).Children(func() { iconIn(iconLock, colors.muted, agentLockSize) })
+	})
+	// The sentence takes the room that the name leaves, and asks for none.
+	ui.Row().Style(s.Width(0), s.MinWidth(0), s.Grow(1), s.Overflow(s.Clip), look).Children(func() {
 		ui.DynamicOn(func() string { return facts.Get().said }, func(said string) {
 			ink := colors.text2
 			if ui.Untrack(facts.Get).told {
@@ -139,10 +158,6 @@ func (a *App) agentLine(facts *ui.Memo[agentFacts], look s.Attr, name func()) {
 	ui.Row().Style(kept).Children(func() { a.agentTime(facts, small) })
 	stands = true
 }
-
-// agentSaidLeast is the least of the card that the sentence keeps beside a long name,
-// in percent. A card with no sentence leaves the room to the name.
-const agentSaidLeast = 22
 
 // agentMark builds the mark of a state. That of one that works moves.
 func agentMark(now agentState, fresh s.Attr) {

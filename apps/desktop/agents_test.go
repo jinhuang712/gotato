@@ -230,3 +230,41 @@ func TestAPersonHoldsAndStopsASubAgent(t *testing.T) {
 	d.until("The tests did not finish.")
 	d.says(tests, "Stopped")
 }
+
+// The Agent locks a sub-agent as it starts it, so its result answers its task alone. A
+// person opens it and has no way to write to it, and stops it there.
+func TestAPersonCannotWriteToALockedSubAgent(t *testing.T) {
+	const tests, notes = "Run the tests", "Read the changelog"
+	locked := func(id, name string) models.ToolCall {
+		return toolCall(t, id, contract.ToolSpawn, contract.SpawnArgs{Title: name, Prompt: "Task: " + name, Locked: true})
+	}
+	d, _ := newDay(t)
+	d.say("Check the release", 0, ui.KeyEnter)
+	d.asked().reply <- testkit.ToolCalls(locked("c1", tests), locked("c2", notes))
+	calls := d.askedOf(tests, notes)
+	calls[0].runs(t, "a1", "touch started; until [ -e go ]; do sleep 0.02; done; echo passed")
+	d.file("started")
+
+	d.press(tests)
+	d.until("Task: "+tests, "The Agent locked this sub-agent, so it takes no messages")
+	d.say("Skip the slow ones.", 0, ui.KeyEnter)
+	d.write("go", "")
+	told := d.asked()
+	told.wantHolds(t, "passed", "Task: "+tests)
+	if told.holds("Skip the slow ones.") {
+		t.Error("a locked sub-agent read what the person typed")
+	}
+	told.reply <- testkit.Text("All 214 tests pass.")
+	d.until("All 214 tests pass.")
+	d.press("Back")
+	d.says(tests, "Done All 214 tests pass., locked")
+
+	d.press(notes)
+	d.until("Task: " + notes)
+	d.press("Stop")
+	d.press("Back")
+	d.says(notes, "Stopped, locked")
+	d.asked().reply <- testkit.Text("The release is ready.")
+	d.until("The release is ready.")
+	d.worked()
+}

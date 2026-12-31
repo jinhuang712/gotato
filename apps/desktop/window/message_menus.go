@@ -21,9 +21,11 @@ func (a *App) userMenu(message ui.Element, cv *conversation, it *timeline.Item) 
 			return
 		}
 		m.Separator()
-		running := a.convs.menuRunning(cv.id)
-		m.Item("Edit", ui.KeyE).Icon(iconEdit).DisabledWhen(running).OnClick(func() { a.editMessage(it) })
-		m.Item("Rewind to here", ui.KeyR).DisabledWhen(running).OnClick(func() { a.draft.rewindTo(it) })
+		if !ui.Untrack(a.convs.locked) {
+			running := a.convs.menuRunning(cv.id)
+			m.Item("Edit", ui.KeyE).Icon(iconEdit).DisabledWhen(running).OnClick(func() { a.editMessage(it) })
+			m.Item("Rewind to here", ui.KeyR).DisabledWhen(running).OnClick(func() { a.draft.rewindTo(it) })
+		}
 		m.Item("Fork from here", ui.KeyF).Icon(iconFork).OnClick(func() { a.forkFrom(cv, it) })
 	})
 }
@@ -37,7 +39,9 @@ func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 		m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(cmp.Or(selected, plainText(it.Text))) })
 		m.Item("Copy as Markdown", ui.KeyM).OnClick(func() { c.WriteClipboard(it.Text) })
 		m.Separator()
-		m.Item("Quote in the composer", ui.KeyQ).Icon(iconQuote).OnClick(func() { a.quote(cmp.Or(selected, it.Text)) })
+		if !ui.Untrack(a.convs.locked) {
+			m.Item("Quote in the composer", ui.KeyQ).Icon(iconQuote).OnClick(func() { a.quote(cmp.Or(selected, it.Text)) })
+		}
 		if len(cv.live.Peek().Requests()) > 0 {
 			m.Item("Open usage", ui.KeyO).Icon(iconUsage).OnClick(func() { a.panes.showInspection(inspectionTarget{card: usageTarget}) })
 		}

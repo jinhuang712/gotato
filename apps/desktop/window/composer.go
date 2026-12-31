@@ -56,7 +56,10 @@ func (c *composerView) dock() {
 	dock.Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(columnWidth), s.Gap(gapLoose)).Children(func() {
 			c.a.dockBlocks()
-			c.composerCard(dock.Size())
+			// The composer stays built, with the draft it holds.
+			c.composerCard(dock.Size()).Hidden(c.a.convs.locked)
+			ui.Show(c.a.convs.locked, c.lockLine)
+			c.followLock()
 			c.folderPicker()
 		})
 	})
@@ -148,7 +151,7 @@ func (c *composerView) composerHint() string {
 
 // composerCard builds the composer: the text the person types and, under
 // it, the controls of a message.
-func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
+func (c *composerView) composerCard(dock ui.Reader[ui.Size]) ui.Element {
 	card := ui.Column().Style(s.Padding(composerPadTop, composerPadSide-padControl, composerPadFoot, composerPadSide-padControl), s.Gap(gapLoose))
 	floating(card, radiusComposer)
 	c.focusAfterPanels()
@@ -166,6 +169,7 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 		c.composerFooter(size)
 		c.a.handing.dropRing()
 	})
+	return card
 }
 
 // trackChrome records the composer card height excluding the draft field so

@@ -39,6 +39,7 @@ var (
 	iconSort      = icon(`<path d="M5 3v10M2.8 10.8 5 13l2.2-2.2M11 13V3M8.8 5.2 11 3l2.2 2.2"/>`)
 	iconReconnect = icon(`<path d="M3.2 7.2A5 5 0 0 1 12 4.8M12.8 3.2v2.2h-2.2"/><path d="M12.8 8.8A5 5 0 0 1 4 11.2M3.2 12.8v-2.2h2.2"/>`)
 	iconDropped   = icon(`<path d="M5.6 3.5 2.8 6.3l2.8 2.8"/><path d="M3 6.3h6.6a3.3 3.3 0 1 1 0 6.6H6.2"/>`)
+	iconLock      = icon(`<rect x="3.4" y="7" width="9.2" height="6.4" rx="1.6"/><path d="M5.6 7V5.2a2.4 2.4 0 0 1 4.8 0V7"/>`)
 	iconQueue     = icon(`<path d="M2.6 4.8 4.9 7.1 2.6 9.4M7.4 4.6h6M7.4 8h6M3.2 11.4h10.2"/>`)
 )
 

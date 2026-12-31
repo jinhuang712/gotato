@@ -51,8 +51,10 @@ func (a *App) userMessage(v *streamView, it *timeline.Item) {
 					a.barTime(cv, it)
 					barCopy(it.ID, func() string { return contract.PlainMarks(it.Text, it.Files) })
 					if it.StartsRun {
-						a.barAction("edit-"+it.ID, iconEdit, "Edit").OnClick(func() { a.editMessage(it) })
-						a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.draft.rewindTo(it) })
+						if !ui.Untrack(a.convs.locked) {
+							a.barAction("edit-"+it.ID, iconEdit, "Edit").OnClick(func() { a.editMessage(it) })
+							a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.draft.rewindTo(it) })
+						}
 						barButton("fork-"+it.ID, iconFork, "Fork from here").OnClick(func() { a.forkFrom(cv, it) })
 					}
 				})

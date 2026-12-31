@@ -41,6 +41,14 @@ func (h *handing) handPaths(paths []string) {
 	h.hand(files)
 }
 
+// takeFiles hands over the files at paths, unless the open conversation takes no
+// messages.
+func (a *App) takeFiles(paths []string) {
+	if !ui.Untrack(a.convs.locked) {
+		a.handing.handPaths(paths)
+	}
+}
+
 // hand keeps attachments in the strip. An insertion in existing words
 // also leaves marks at the caret, so the sentence can refer to each file.
 func (h *handing) hand(files []newFile) {
@@ -246,11 +254,11 @@ func (h *handing) pasteInto(clipboard ui.Clipboard) func(text string) bool {
 // AttachFiles lets the person pick files to hand over, while the conversation
 // shows. It is what the menu's Attach Files does.
 func (a *App) AttachFiles() {
-	if a.cfg.PickFiles == nil || !ui.Untrack(a.talks) {
+	if a.cfg.PickFiles == nil || !ui.Untrack(a.talks) || ui.Untrack(a.convs.locked) {
 		return
 	}
 	go func() {
 		paths := a.cfg.PickFiles(a.cfg.Home)
-		a.daemon.post(func() { a.handing.handPaths(paths) })
+		a.daemon.post(func() { a.takeFiles(paths) })
 	}()
 }

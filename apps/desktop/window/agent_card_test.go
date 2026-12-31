@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
@@ -183,7 +184,7 @@ func agentsApp(t *testing.T, agents []anAgent) *App {
 	return a
 }
 
-// agentCardOf is what the card of the sub-agent named name says after its name, with its
+// agentCardOf is what the card of the sub-agent named name says beside its name, with its
 // time, and "" without one.
 func agentCardOf(tt *ui.Tester, name string) string {
 	texts := tt.Texts()
@@ -191,8 +192,8 @@ func agentCardOf(tt *ui.Tester, name string) string {
 	if at < 0 {
 		return ""
 	}
-	// The label, the name and the word of the state, then what it says and the time.
-	said := []string{texts[at+2]}
+	// The label, the word of the state and the name, then what it says and the time.
+	said := []string{texts[at+1]}
 	for _, text := range texts[at+3 : min(at+5, len(texts))] {
 		if text != "" {
 			said = append(said, text)
@@ -202,7 +203,7 @@ func agentCardOf(tt *ui.Tester, name string) string {
 }
 
 // Each sub-agent has a card of its own among the tool lines, in the order of the
-// calls. It says its name, its state, one sentence and its time.
+// calls. It says its state, its name, one sentence and its time.
 func TestACardSaysWhatItsSubAgentDoes(t *testing.T) {
 	agents := allAgents(t)
 	a := agentsApp(t, agents)
@@ -218,6 +219,44 @@ func TestACardSaysWhatItsSubAgentDoes(t *testing.T) {
 			t.Errorf("the card of %q is at %v, want it under the last one at %v", one.name, at.Y, under)
 		}
 		under = at.Y
+	}
+}
+
+// The name of a sub-agent comes before all else on its card: the names stand in one
+// line behind the states, and each is whole while the column has the room. A narrower
+// column holds the whole card.
+func TestTheNameComesFirstOnACard(t *testing.T) {
+	agents := allAgents(t)
+	a := agentsApp(t, agents)
+	tt := ui.NewTester(a.View, snapWidth, snapHeight)
+	settle(tt)
+	line := boxOf(t, tt, agents[0].name).X
+	for _, one := range agents {
+		alone := ui.NewTester(func() {
+			ui.Row().Children(func() {
+				ui.Text(one.name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true))
+			})
+		}, snapWidth, snapHeight)
+		if at, whole := boxOf(t, tt, one.name), boxOf(t, alone, one.name).W; at.X != line || at.W < whole {
+			t.Errorf("the name %q is at %v and %v wide, want it at %v and %v wide", one.name, at.X, at.W, line, whole)
+		}
+	}
+
+	a.room.overviewShown.Set(true)
+	tt.Resize(minWidth, snapHeight)
+	settle(tt)
+	cards := 0
+	for _, in := range tt.AccessAll() {
+		if !slices.ContainsFunc(agents, func(one anAgent) bool { return strings.HasPrefix(in.Name, one.name+", ") }) {
+			continue
+		}
+		cards++
+		if in.Bounds.W < in.UnclippedBounds.W || in.Bounds.X+in.Bounds.W > minWidth-overviewWidth {
+			t.Errorf("a narrow column cuts the card %q: %v of %v", in.Name, in.Bounds, in.UnclippedBounds)
+		}
+	}
+	if cards != len(agents) {
+		t.Errorf("a narrow column has %d cards, want %d", cards, len(agents))
 	}
 }
 
