@@ -47,7 +47,8 @@ type part struct {
 	told  bool
 	// heard are the sub-agents whose report came, wherever that was.
 	heard map[string]bool
-	// after is how many items came before the last of those reports.
+	// after is how many items came before the end of the last call or report of a
+	// sub-agent.
 	after int
 	// runs says that the Run which goes is one of the part.
 	runs bool
@@ -75,7 +76,7 @@ func partsOf(items []*timeline.Item, spawned delegations) []part {
 			parts, from = append(parts, part{head: it, heard: heard}), i+1
 		case it.Kind == timeline.ItemTool && spawned != nil:
 			if d, ok := spawned(it.Tool); ok {
-				p.calls = append(p.calls, d)
+				p.calls, p.after = append(p.calls, d), len(p.items)+i-from+1
 			}
 		}
 	}
@@ -115,7 +116,7 @@ func (p *part) rows(next *timeline.Item, run timeline.Run) []streamRow {
 	var rows []streamRow
 	p.runs = next == nil && run.Running
 	switch {
-	case p.goesOn(next == nil):
+	case p.goesOn(next == nil), p.runs && p.said() < 0:
 		rows = p.openRows()
 	case !p.told:
 		rows = runRows(p.items, next, run)
@@ -132,8 +133,8 @@ func (p *part) rows(next *timeline.Item, run timeline.Run) []streamRow {
 	return rows
 }
 
-// said is the index of the last thing the model said to the person since the last
-// report, or -1.
+// said is the index of the last thing the model said to the person since it last
+// started a sub-agent or got the report of one, or -1.
 func (p *part) said() int {
 	at := lastFunc(p.items, func(it *timeline.Item) bool {
 		return isText(it) && (!it.Labeled || it.Phase == models.TextPhaseAnswer)
@@ -144,8 +145,9 @@ func (p *part) said() int {
 	return at
 }
 
-// openRows are the rows of work that a sub-agent holds open. It stays unfolded, and
-// what the model said stands under it until the work goes on past that.
+// openRows are the rows of work that a sub-agent holds open, or whose Run has yet to
+// speak since the last one ended. It stays unfolded, and what the model said stands
+// under it until the work goes on past that.
 func (p *part) openRows() []streamRow {
 	work, after := p.items, []*timeline.Item(nil)
 	if !p.runs {
@@ -157,13 +159,10 @@ func (p *part) openRows() []streamRow {
 	return append([]streamRow{{kind: rowWork, work: work, live: true}}, each(after)...)
 }
 
-// goingRows are the rows of work that goes on after a report, as lastRows has them:
-// one run of work until the model speaks.
+// goingRows are the rows of work that goes on after a report and in which the model
+// spoke since, as lastRows has them.
 func (p *part) goingRows() []streamRow {
 	said := p.said()
-	if said < 0 {
-		return []streamRow{{kind: rowWork, work: p.items, live: true}}
-	}
 	rows := append(settled(p.items[:said], saidAt(p.items[said])), streamRow{item: p.items[said]})
 	if rest := p.items[said+1:]; len(rest) > 0 {
 		rows = append(rows, streamRow{kind: rowWork, work: rest, live: true})

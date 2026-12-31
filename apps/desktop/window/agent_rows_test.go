@@ -57,6 +57,10 @@ func TestTheWorkGoesOnWithItsSubAgents(t *testing.T) {
 		running                       bool
 	}{
 		{"called and waited for", "user tool spawnA spawnB", "AB", "", "user [tool spawnA spawnB live]", true},
+		{"with a word before them", "user way tool spawnA", "A", "", "user [way tool spawnA live]", true},
+		{"which ended", "user way tool spawnA", "", "", "user [way tool spawnA live]", true},
+		{"and the Run works on", "user way spawnA tool", "", "", "user [way spawnA tool live]", true},
+		{"until it speaks", "user way spawnA tool text", "", "", "user [way spawnA tool] | text", true},
 		{"and answered", "user tool spawnA spawnB answer", "", "", "user [tool spawnA spawnB] | answer", false},
 		{"in the background, and the Run says so", "user spawnA answer", "A", "A", "user [spawnA live] | answer", false},
 		{"while that is written", "user spawnA text", "A", "A", "user [spawnA live] | text", true},
