@@ -1,7 +1,10 @@
 package window
 
 import (
+	"image/color"
 	"testing"
+
+	s "github.com/egoist/mygo/style"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -19,6 +22,28 @@ func TestAnIdleServerIsIdleEverywhere(t *testing.T) {
 	st := standingOf(list.Servers[0])
 	if line := serverLine(contract.SessionMCPServer{MCPServerInfo: list.Servers[0]}, mcpUses{}); st.short != "Idle" || line.under != "Idle · 1 of 1 tool" {
 		t.Errorf("the card says %q and the page %q", st.short, line.under)
+	}
+}
+
+// A server that is on is green, connected or idle, and one that is off is gray, on
+// the card and in Settings, where the two buttons differ as well.
+func TestOnAndOffDifferInColor(t *testing.T) {
+	inkOf := func(state contract.MCPState) s.Color {
+		_, ink, _ := serverLook(state)
+		return ink
+	}
+	if on, idle, off := inkOf(contract.MCPStateConnected), inkOf(contract.MCPStateIdle), inkOf(contract.MCPStateOff); on != colors.ok || idle != colors.ok || off != colors.muted {
+		t.Errorf("the card draws connected %v, idle %v and off %v", on, idle, off)
+	}
+	r := mcpRig(t, mcpSample())
+	settle(r.tt)
+	groundOf := func(button string) color.RGBA {
+		box := boxOf(t, r.tt, button)
+		return r.tt.Image().RGBAAt(int(box.X)+4, int(box.Center().Y))
+	}
+	on, off := groundOf("Turn on notes"), groundOf("Turn off github")
+	if on.G <= on.R || on.G <= on.B || off.R != off.G {
+		t.Errorf("Turn on stands on %v and Turn off on %v", on, off)
 	}
 }
 

@@ -12,12 +12,16 @@ import (
 )
 
 // The sizes of a server's row in Settings, in points: its height, the dot of
-// one that is connected, and the least width of the button that turns it on.
+// its state, and the least width of the button that turns it on.
 const (
 	mcpRowHeight  = 58
 	mcpDot        = 6
 	mcpPowerWidth = 72
 )
+
+// turnOnLook is the green of the button that turns a server on, a step stronger
+// under the pointer. The one that turns it off stays gray.
+var turnOnLook = s.Of(s.TextColor(colors.ok), s.Background(colors.okSoft), s.Hover(s.Background(colors.okWord)), s.Pressed(s.Background(colors.okWord)))
 
 // turn is the only write from Settings.
 func (v *mcpView) turn(f *form, server contract.MCPServerInfo, target contract.MCPState) {
@@ -105,13 +109,25 @@ func changeConnection(ctx context.Context, daemon Backend, server contract.MCPSe
 	return info, nil
 }
 
+// dotted builds a state as a dot and its word.
+func dotted(ink s.Color, word string) ui.Element {
+	return ui.Row().Style(s.NoShrink(true), s.Gap(gapTight), s.Align(s.Center)).Children(func() {
+		ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(ink))
+		figures(word, colors.text2)
+	})
+}
+
 // row keeps the second line for the enabled count or the reason there
-// is no live count. The connection control stays in the same place.
+// is no live count. The connection control stays in the same place. The dot of a
+// server that is on is green, and that of one that is off gray, as is its name.
 func (v *mcpView) row(server contract.MCPServerInfo, f *form) {
-	st := standingOf(server)
+	st, name := standingOf(server), colors.text
+	if server.Disabled {
+		name = colors.text2
+	}
 	ui.Row().Key(server.Name).Style(s.Height(mcpRowHeight), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(noteGap)).Children(func() {
-			ui.Text(server.Name).TooltipTruncated().Style(s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
+			ui.Text(server.Name).TooltipTruncated().Style(s.FontSize(sizeUI), s.TextColor(name), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 			switch st.state {
 			case contract.MCPStateConnected:
 				figures(st.toolWords(), colors.text2)
@@ -121,9 +137,9 @@ func (v *mcpView) row(server contract.MCPServerInfo, f *form) {
 					figures(st.word, colors.bad)
 				})
 			case contract.MCPStateIdle:
-				figures(st.word, colors.text2).Tooltip("Starts with the next task")
+				dotted(colors.ok, st.word).Tooltip("Starts with the next task")
 			default:
-				figures(st.word, colors.text2)
+				dotted(colors.muted, st.word)
 			}
 		})
 		v.connection(server, f)
@@ -137,18 +153,15 @@ func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 	busy := func() bool { return v.pending(server) != "" }
 	switch server.State {
 	case contract.MCPStateConnected:
-		ui.Row().Style(s.NoShrink(true), s.Gap(gapTight), s.Align(s.Center), s.Margin(0, gapTight, 0, 0)).Children(func() {
-			ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(colors.ok))
-			figures(standingOf(server).word, colors.text2)
-		})
+		dotted(colors.ok, standingOf(server).word).Style(s.Margin(0, gapTight, 0, 0))
 	case contract.MCPStateFailed:
 		textButton("fix-"+server.Name, mcpFix, nil, nil).Label("Fix " + server.Name + " with the agent").
 			Style(s.NoShrink(true)).OnClick(func() { v.a.askAgent(mcpFixDraft(server.Name)) })
 	}
 
-	action, target := "Turn off", contract.MCPStateOff
+	action, target, look := "Turn off", contract.MCPStateOff, s.TextColor(colors.text)
 	if server.Disabled {
-		action, target = "Turn on", contract.MCPStateConnected
+		action, target, look = "Turn on", contract.MCPStateConnected, turnOnLook
 	}
 	connectButton("power-"+server.Name, func() string {
 		switch v.pending(server) {
@@ -159,6 +172,6 @@ func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 		}
 		return action
 	}).Label(action+" "+server.Name).Disabled(busy).
-		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), s.TextColor(colors.text)).
+		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), look).
 		OnClick(func() { v.turn(f, server, target) })
 }

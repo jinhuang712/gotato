@@ -161,7 +161,8 @@ func (v *mcpView) mcpLarge(list contract.MCPServerList, m mcpSummary) {
 }
 
 // serverLook is how a card shows the state of a server: its mark, the mark's ink,
-// and the ink of the word beside it.
+// and the ink of the word beside it. A server that is on is green, one that is off
+// gray, and one that failed red.
 func serverLook(state contract.MCPState) (mark *ui.SVG, ink, word s.Color) {
 	look := colors
 	switch state {
@@ -172,7 +173,7 @@ func serverLook(state contract.MCPState) (mark *ui.SVG, ink, word s.Color) {
 	case contract.MCPStateOff:
 		return iconPower, look.muted, look.text2
 	}
-	return iconClock, look.muted, look.text2
+	return iconClock, look.ok, look.text2
 }
 
 // mcpCardServer builds the row of a server on the large card. The tools of an
