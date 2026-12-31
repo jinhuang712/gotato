@@ -9,6 +9,7 @@ import (
 	"time"
 
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
@@ -81,7 +82,7 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	k := newReferenceTalk(t, dir)
 	k.hands("Look at [Image #1]", contract.Attachment{Label: "Image #1", Path: filepath.Join(dir, "shot.png")})
 	k.says("改了window/chip.go:12，见[Image #1]、[the page](site/index.html)和 https://example.com/a?b=1。\n\n[guide](https://example.com/g#x) [run](javascript:alert(1))", 0)
-	for _, name := range []string{"chip.go" + chipGlue + gridLine + "12", "the page"} {
+	for _, name := range []string{"chip.go" + chipGlue + lineMark + "12", "the page"} {
 		k.tt.ClickAt(middle(k.link(name)))
 	}
 	k.wantPreviewed("on a press", "window/chip.go, line 12", "site/index.html")
@@ -93,7 +94,7 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	}
 	k.wantPreviewed("on an address")
 
-	k.tt.RightClickAt(middle(k.link("chip.go" + chipGlue + gridLine + "12")))
+	k.tt.RightClickAt(middle(k.link("chip.go" + chipGlue + lineMark + "12")))
 	if got := k.tt.Menu(); !slices.Contains(got, "Add to follow-up") {
 		t.Fatalf("the menu has %q", got)
 	}
@@ -103,7 +104,7 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	if !slices.Equal(k.added, []string{"window/chip.go"}) {
 		t.Errorf("the window adds %q", k.added)
 	}
-	k.tt.RightClickAt(middle(k.link("chip.go" + chipGlue + gridLine + "12")))
+	k.tt.RightClickAt(middle(k.link("chip.go" + chipGlue + lineMark + "12")))
 	if err := k.tt.ChooseMenuItem("Copy path"); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func TestTheKeyboardOpensAReference(t *testing.T) {
 	k.asks("Which?")
 	k.says("It is `a.go:3`.", 0)
 	focused := func() bool {
-		at, ok := k.tt.AccessByRole(ui.RoleLink, "a.go"+chipGlue+gridLine+"3")
+		at, ok := k.tt.AccessByRole(ui.RoleLink, "a.go"+chipGlue+lineMark+"3")
 		return ok && at.Focused
 	}
 	for range 60 {
@@ -347,7 +348,7 @@ func TestTheLineOfAReference(t *testing.T) {
 	const words = "See a.go:3 and a.go#L12-L20 now"
 	k.asks(words)
 	k.says(words, 0)
-	const lines = chipGlue + gridLines + "12–20"
+	const lines = chipGlue + lineMark + "12" + lineTo + "20"
 	var drawn []ui.Rect
 	for _, a := range k.tt.AccessAll() {
 		if a.Role == ui.RoleLink && a.Name == "a.go"+lines {
@@ -382,12 +383,50 @@ func TestTheLineOfAReference(t *testing.T) {
 	}
 }
 
+// A copy has none of the marks of a reference, also where the selection cuts one in two.
+func TestACopyOfAPartOfAReference(t *testing.T) {
+	const text = "See a.go" + chipGlue + lineMark + "12" + lineTo + "20 now"
+	for from, want := range map[int]string{0: "See a.go:12-20 now", len("See a.go" + "_"): "12–20 now"} {
+		data := copyWords([]ui.SelectedText{{Text: text, Start: from, End: len([]rune(text))}})
+		if got, err := data.Read(transfer.Text); err != nil || string(got) != want {
+			t.Errorf("copied %q from %d with %v, want %q", got, from, err, want)
+		}
+	}
+}
+
+// The name of a file and the lines after it stay on one line at every width of the window,
+// in a reply as in a message of the person.
+func TestTheLinesOfAReferenceStayWithItsName(t *testing.T) {
+	const narrow, wide, step = 400, 640, 4
+	k := newReferenceTalk(t, referenceFolder(t, "routes.go"))
+	const words = "The routes of the orders end at routes.go:150-152, which is near the end of the file"
+	k.asks(words)
+	k.says(words, 0)
+	for width := float32(narrow); width < wide; width += step {
+		k.tt.Resize(width, 700)
+		k.rest()
+		links := 0
+		for _, a := range k.tt.AccessAll() {
+			if a.Role != ui.RoleLink {
+				continue
+			}
+			links++
+			if a.Bounds.H > 2*k.app.prefs.bodySize() {
+				t.Errorf("%q is on two lines in a window %v wide", a.Name, width)
+			}
+		}
+		if links != 2 {
+			t.Fatalf("%d links in a window %v wide, want 2", links, width)
+		}
+	}
+}
+
 // The person's message names its files and addresses as a reply does.
 func TestAMessageOpensItsReferences(t *testing.T) {
 	dir := referenceFolder(t, "window/chip.go", "report.html")
 	k := newReferenceTalk(t, dir)
 	k.hands("请看[File #1]、window/chip.go:9和 https://example.com/x，[here](https://example.com/y)。", contract.Attachment{Label: "File #1", Path: filepath.Join(dir, "report.html")})
-	for _, name := range []string{"report.html", "chip.go" + chipGlue + gridLine + "9", "https://example.com/x", "here"} {
+	for _, name := range []string{"report.html", "chip.go" + chipGlue + lineMark + "9", "https://example.com/x", "here"} {
 		k.tt.ClickAt(middle(k.link(name)))
 	}
 	k.wantPreviewed("on a press", "report.html", "window/chip.go, line 9")

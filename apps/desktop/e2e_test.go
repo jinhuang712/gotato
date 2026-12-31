@@ -175,9 +175,9 @@ func openWindow(t *testing.T, c *client.Client, d desk) *view {
 
 // The text of a line includes its icon and word joiner. Its accessible
 // name already omits the icon, leaving just the joiner. The line of a file
-// follows a small grid after its name, where the message has a colon.
+// follows a small square after its name, where the message has a colon.
 func sentence(text string) string {
-	return strings.NewReplacer("\ufffc\u2060", "", "\u2060", "", "\u00a0\U000F0001", ":", "\u00a0\U000F0002", ":").Replace(text)
+	return strings.NewReplacer("\ufffc\u2060", "", "\u2060", "", "\u00a0\U000F0001", ":").Replace(text)
 }
 
 // shows reports whether any text on screen holds want.

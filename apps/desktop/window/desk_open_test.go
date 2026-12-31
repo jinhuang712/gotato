@@ -82,7 +82,7 @@ func TestTheFilesThatAReplyNames(t *testing.T) {
 		}
 		return link(name)
 	}
-	before := toMiddle("handler.go" + chipGlue + gridLine + "17")
+	before := toMiddle("handler.go" + chipGlue + lineMark + "17")
 	if before.Empty() || !link("gone.go").Empty() {
 		t.Fatalf("the links are %v and %v", before, link("gone.go"))
 	}
@@ -92,14 +92,14 @@ func TestTheFilesThatAReplyNames(t *testing.T) {
 	d.wantWay("a line that a reply names", "Code")
 	d.tt.Key(0, ui.KeyEscape)
 	settle(d.tt)
-	if got := link("handler.go" + chipGlue + gridLine + "17"); d.app.panes.shown() != paneBody || got != before {
+	if got := link("handler.go" + chipGlue + lineMark + "17"); d.app.panes.shown() != paneBody || got != before {
 		t.Errorf("after Escape the link is at %v, want %v", got, before)
 	}
 	d.app.edge.rest(edgeUsual)
-	d.tt.ClickAt(toMiddle("handler.go" + chipGlue + gridLine + "17").Center())
+	d.tt.ClickAt(toMiddle("handler.go" + chipGlue + lineMark + "17").Center())
 	d.until("the file", `"invalid order"`)
 	d.k.rest()
-	d.tt.ClickAt(toMiddle("routes.go" + chipGlue + gridLines + "150–152").Center())
+	d.tt.ClickAt(toMiddle("routes.go" + chipGlue + lineMark + "150" + lineTo + "152").Center())
 	d.until("the next file", "A line of the routes.")
 	for _, line := range []string{"Line 150", "Line 151", "Line 152"} {
 		d.until("its lines", line)
@@ -107,7 +107,7 @@ func TestTheFilesThatAReplyNames(t *testing.T) {
 	if _, ok := d.tt.AccessNamed("Line 153"); ok {
 		t.Error("a line that the reply does not name is marked")
 	}
-	if link("handler.go" + chipGlue + gridLine + "17").Empty() {
+	if link("handler.go" + chipGlue + lineMark + "17").Empty() {
 		t.Error("the conversation is gone beside the page")
 	}
 }

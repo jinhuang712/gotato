@@ -62,15 +62,16 @@ func splitLine(target string) (string, lineRange) {
 	return path, lines
 }
 
-// The characters of marksFont that stand between the name of a file and the lines that a
-// message names in it: a small grid, with a row lit for one line and every row for several.
+// lineMark is the character of marksFont that stands between the name of a file and the
+// lines that a message names in it: a small square. lineTo stands between the first of
+// several and the last, and keeps the two on one line.
 const (
-	gridLine  = "\U000F0001"
-	gridLines = "\U000F0002"
+	lineMark = "\U000F0001"
+	lineTo   = "–\u2060"
 )
 
 // shownLines finds the lines of a file as shown writes them. Its groups are their numbers.
-var shownLines = regexp.MustCompile(chipGlue + "[" + gridLine + gridLines + `]([0-9]+)(?:–([0-9]+))?`)
+var shownLines = regexp.MustCompile(chipGlue + lineMark + `([0-9]+)(?:` + lineTo + `([0-9]+))?`)
 
 // numbers are the lines by their numbers, as "17" or "17–19".
 func (r lineRange) numbers() string {
@@ -82,13 +83,10 @@ func (r lineRange) numbers() string {
 
 // shown are the lines as they stand after the name of their file, and "" for none.
 func (r lineRange) shown() string {
-	switch r.to - r.from {
-	case 0:
+	if r == (lineRange{}) {
 		return ""
-	case 1:
-		return chipGlue + gridLine + r.numbers()
 	}
-	return chipGlue + gridLines + r.numbers()
+	return chipGlue + lineMark + strings.Replace(r.numbers(), "–", lineTo, 1)
 }
 
 // said are the lines in words after the path of their file, and "" for none.

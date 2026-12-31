@@ -5,7 +5,7 @@
 
 Gotato Desktop names a file the person hands over by an icon and a name in the
 sentence. A text field holds only text, so the icons are the glyphs of a font.
-The line of a file that a message names follows a small grid of the same font.
+The lines of a file that a message names follow a small square of the same font.
 Run it from the repository root with: uv run scripts/desktop-marks.py
 """
 
@@ -42,31 +42,20 @@ ICONS = {
     ]),
 }
 
-# A grid of three rows of three squares, the lit rows of which say whether one line is
-# named or several. The squares of the others are small. Its characters are private ones:
-# they are never copied, and a screen reader passes over them.
-GRIDS = {0xF0001: ("line", {1}), 0xF0002: ("lines", {0, 1, 2})}
-PITCH, LIT, DIM, CORNER = 4.7, 3.4, 1.6, 0.7
-# ROOM is the width of a grid with the room before the number, in the size of the text.
-ROOM = 1.06
+# The square between the name of a file and the lines that a message names in it, of SIDE
+# with corners of CORNER in the box above, and ROOM wide with the space around it, in the
+# size of the text. Its character is a private one, which is never copied.
+SQUARE = 0xF0001
+SIDE, CORNER, ROOM = 6, 1.2, 0.6
 
 
-def grid(lit):
-    """The squares of a grid as filled paths, at the left of the box."""
-    middle = LIT / 2 + 0.4
-    paths = []
-    for row in range(3):
-        side = LIT if row in lit else DIM
-        round_ = CORNER * side / LIT
-        for column in range(3):
-            left, top = middle + column * PITCH - side / 2, BOX / 2 + (row - 1) * PITCH - side / 2
-            flat = side - 2 * round_
-            arc = f"a{round_} {round_} 0 0 1"
-            paths.append(
-                f"M{left + round_} {top}h{flat}{arc} {round_} {round_}v{flat}{arc} {-round_} {round_}"
-                f"h{-flat}{arc} {-round_} {-round_}v{-flat}{arc} {round_} {-round_}Z"
-            )
-    return paths
+def square():
+    """The square as a filled path, at the left of the box and on the middle of a capital."""
+    flat, arc = SIDE - 2 * CORNER, f"a{CORNER} {CORNER} 0 0 1"
+    return (
+        f"M{CORNER} {(BOX - SIDE) / 2}h{flat}{arc} {CORNER} {CORNER}v{flat}{arc} {-CORNER} {CORNER}"
+        f"h{-flat}{arc} {-CORNER} {-CORNER}v{-flat}{arc} {CORNER} {-CORNER}Z"
+    )
 
 
 def glyph(lines, filled=False):
@@ -89,16 +78,15 @@ def glyph(lines, filled=False):
 
 def main():
     """Writes the font with one glyph for each icon."""
-    names = [name for name, _ in (ICONS | GRIDS).values()]
+    names = {code: name for code, (name, _) in ICONS.items()} | {SQUARE: "line"}
     glyphs = {".notdef": TTGlyphPen(None).glyph()} | {name: glyph(lines) for name, lines in ICONS.values()}
-    glyphs |= {name: glyph(grid(lit), filled=True) for name, lit in GRIDS.values()}
+    glyphs["line"] = glyph([square()], filled=True)
     font = FontBuilder(EM, isTTF=True)
-    font.setupGlyphOrder([".notdef", *names])
-    font.setupCharacterMap({code: name for code, (name, _) in (ICONS | GRIDS).items()})
+    font.setupGlyphOrder([".notdef", *names.values()])
+    font.setupCharacterMap(names)
     font.setupGlyf(glyphs)
-    width = round(SIZE * EM)
-    wide = {name: round(ROOM * EM) for name, _ in GRIDS.values()}
-    font.setupHorizontalMetrics({name: (wide.get(name, width), glyphs[name].xMin if glyphs[name].numberOfContours else 0) for name in glyphs})
+    widths = dict.fromkeys(glyphs, round(SIZE * EM)) | {"line": round(ROOM * EM)}
+    font.setupHorizontalMetrics({name: (widths[name], glyphs[name].xMin if glyphs[name].numberOfContours else 0) for name in glyphs})
     top, bottom = round((MIDDLE + SIZE / 2) * EM), round((MIDDLE - SIZE / 2) * EM)
     font.setupHorizontalHeader(ascent=top, descent=bottom)
     font.setupNameTable({"familyName": "Gotato Marks", "styleName": "Regular"})

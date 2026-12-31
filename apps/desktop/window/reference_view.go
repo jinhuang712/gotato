@@ -40,7 +40,9 @@ func copyWords(parts []ui.SelectedText) transfer.Data {
 	for i, p := range parts {
 		lines[i] = string([]rune(p.Text)[p.Start:p.End])
 	}
-	return transfer.TextData(pathLines(strings.NewReplacer(iconRune, "", iconJoiner, "").Replace(strings.Join(lines, "\n"))))
+	// A selection can start at the mark, which then has no name before it.
+	marks := strings.NewReplacer(iconRune, "", iconJoiner, "", lineMark, "")
+	return transfer.TextData(marks.Replace(pathLines(strings.Join(lines, "\n"))))
 }
 
 // finding reports whether the find field marks what a stream shows. It looks in

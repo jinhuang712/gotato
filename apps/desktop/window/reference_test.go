@@ -61,7 +61,7 @@ func TestReferencesStayOnThisMachine(t *testing.T) {
 func TestAReferenceInTheHomeFolder(t *testing.T) {
 	dir := referenceFolder(t, "notes/a.md")
 	t.Setenv("HOME", dir)
-	if got := referred(known{}, dir, "in ~/notes/a.md:4"); !slices.Equal(got, []string{"a.md" + chipGlue + gridLine + "4 > notes/a.md, line 4"}) {
+	if got := referred(known{}, dir, "in ~/notes/a.md:4"); !slices.Equal(got, []string{"a.md" + chipGlue + lineMark + "4 > notes/a.md, line 4"}) {
 		t.Errorf("it refers to %q", got)
 	}
 }
