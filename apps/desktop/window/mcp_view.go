@@ -16,6 +16,8 @@ type mcpView struct {
 	// a is the App the view belongs to.
 	a    *App
 	list *mirror[contract.MCPServerList]
+	// keyEntry is the field of a server's key in Settings.
+	keyEntry
 	// by is how the context that the servers take is grouped.
 	by *ui.Signal[int]
 	// loadError is why the servers could not be read.
@@ -35,6 +37,7 @@ func newMCPView(a *App) mcpView {
 				a.mcp.closeInspection()
 			}
 		}),
+		keyEntry:  newKeyEntry(),
 		by:        ui.NewSignal(0),
 		loadError: loadError,
 		changed:   ui.NewSignal(uint64(0)),

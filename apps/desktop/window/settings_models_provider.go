@@ -3,7 +3,6 @@ package window
 import (
 	"context"
 	"slices"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -128,7 +127,7 @@ func (m *modelsView) providerRow(p contract.ProviderInfo) {
 			})
 			ui.Show(func() bool { return m.keyOpen.Get() != p.ID }, func() { m.providerEnd(p) })
 		})
-		ui.Show(func() bool { return m.keyOpen.Get() == p.ID }, func() { m.keyField(p) })
+		ui.Show(func() bool { return m.keyOpen.Get() == p.ID }, func() { m.providerKey(p) })
 	})
 }
 
@@ -218,67 +217,33 @@ func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 
 // openKey opens the key field of a provider, empty.
 func (m *modelsView) openKey(id string) {
-	m.keyGen++
-	m.keySaving.Set(false)
-	m.keyDraft.Set("")
-	m.keyOpen.Set(id)
+	m.showKey(id)
 	m.form.asks()
 }
 
-// closeKey closes the open key field and discards any unsaved key draft.
-func (m *modelsView) closeKey() {
-	m.keyGen++
-	m.keySaving.Set(false)
-	m.keyDraft.Set("")
-	m.keyOpen.Set("")
-}
-
-// saveKey submits the trimmed key draft for provider id, keeping the draft on
-// failure and ignoring stale completions after cancel or provider switch.
+// saveKey saves the key typed for the provider id.
 func (m *modelsView) saveKey(id string) {
-	if m.keySaving.Peek() {
+	key, saved, ok := m.takeKey()
+	if !ok {
 		return
 	}
-	value := strings.TrimSpace(m.keyDraft.Peek())
-	if value == "" {
-		m.closeKey()
-		return
-	}
-	m.keyGen++
-	gen := m.keyGen
-	m.keySaving.Set(true)
-	done := m.told("The key could not be saved", id, func() {
-		if m.keyGen == gen && m.keyOpen.Peek() == id && strings.TrimSpace(m.keyDraft.Peek()) == value {
-			m.closeKey()
-		}
-	})
+	done := m.told("The key could not be saved", id, func() {})
 	m.a.catalog.change(change[contract.Catalog]{
-		send: func(daemon Backend, ctx context.Context) error { return daemon.SetKey(ctx, id, value) },
+		send: func(daemon Backend, ctx context.Context) error { return daemon.SetKey(ctx, id, key) },
 	}, func(err error) {
-		if m.keyGen == gen {
-			m.keySaving.Set(false)
-		}
+		saved(err)
 		done(err)
 	})
 }
 
-// keyField builds the masked field a provider's key is typed into, under its
-// name, with Add, or Save for a key that replaces one, and Cancel. Saving
-// keeps the masked draft until the Daemon accepts it so a failed save does not
-// force re-pasting; success or cancel clears the draft immediately.
-func (m *modelsView) keyField(p contract.ProviderInfo) {
-	save := func() { m.saveKey(p.ID) }
+// providerKey builds the key field of a provider under its name, with Add, or
+// Save for a key that replaces one.
+func (m *modelsView) providerKey(p contract.ProviderInfo) {
 	verb := "Add"
 	if p.Connected {
 		verb = "Save"
 	}
-	ui.Row().Key("key").Style(s.Padding(0, rowEnd, gapLoose, rowStart+providerMarkSize+rowGap), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
-		key := field("key-field", m.keyDraft, "Paste the "+p.Name+" key").Password(true).ReadOnly(m.keySaving.Get)
-		key.OnSubmit(save)
-		key.AutoFocus().Style(s.Grow(1)).Label("Key")
-		solid(textButton("key-save", verb, nil, nil)).Disabled(m.keySaving.Get).Style(s.NoShrink(true), s.Disabled(s.Opacity(alphaMuted))).OnClick(save)
-		textButton("key-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(m.closeKey)
-	})
+	m.keyField(p.Name, verb, func() { m.saveKey(p.ID) }).Style(s.Padding(0, rowEnd, gapLoose, rowStart+providerMarkSize+rowGap))
 }
 
 // findRow builds Find another provider, which opens a search of the

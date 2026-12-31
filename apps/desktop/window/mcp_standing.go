@@ -30,12 +30,22 @@ var mcpWords = map[contract.MCPState][2]string{
 	contract.MCPStateOff:       {"Off", "Off"},
 }
 
+// mcpKeyWords are the words of a server that failed and waits for a key, which say
+// what the person can do about it.
+var mcpKeyWords = map[contract.MCPKey]string{
+	contract.MCPKeyMissing: "No key yet",
+	contract.MCPKeyRefused: "Key refused",
+}
+
 // standingOf is how a server stands.
 func standingOf(server contract.MCPServerInfo) mcpStanding {
 	words := mcpWords[server.State]
 	st := mcpStanding{state: server.State, word: words[0], short: words[1], tools: len(server.Tools)}
 	if server.State == contract.MCPStateFailed {
 		st.why = capitalized(cmp.Or(server.Error, "Could not connect"))
+		if words := mcpKeyWords[server.Key]; words != "" {
+			st.word, st.short = words, words
+		}
 	}
 	for _, tool := range server.Tools {
 		if !tool.Disabled {
@@ -100,8 +110,8 @@ type mcpSummary struct {
 	// tools is how many of their tools are on, and -1 while no server that works
 	// has listed any.
 	tools, failed int
-	// failure is the first server that failed.
-	failure string
+	// failure is the first server that failed, and fault the short word for how.
+	failure, fault string
 }
 
 // readyWords says how many of the servers are ready.
@@ -118,7 +128,9 @@ func mcpSummaryOf(list contract.MCPServerList) mcpSummary {
 			listed = listed || st.listed()
 		case st.state == contract.MCPStateFailed:
 			result.failed++
-			result.failure = cmp.Or(result.failure, server.Name)
+			if result.failed == 1 {
+				result.failure, result.fault = server.Name, st.short
+			}
 		}
 	}
 	if result.ready.n > 0 && !listed {

@@ -112,7 +112,7 @@ func mcpMedium(m mcpSummary) {
 	note := t.says() + " enabled"
 	switch {
 	case m.failed == 1:
-		note = m.failure + " · Failed"
+		note = m.failure + " · " + m.fault
 	case m.failed > 1:
 		note = plural(m.failed, "server") + " failed"
 	}

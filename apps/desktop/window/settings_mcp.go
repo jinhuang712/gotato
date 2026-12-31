@@ -16,12 +16,12 @@ import (
 const (
 	mcpAsk       = "Set up with the agent"
 	mcpFix       = "Fix with the agent"
-	mcpDraftText = "Help me set up or change an MCP server. Ask what I want to connect or change first. Make the change with gotato config mcp, and check that the server connects."
+	mcpDraftText = "Help me set up or change an MCP server. Ask what I want to connect or change first. Make the change with gotato config mcp, and check that the server connects. Leave its key blank, and I enter it in Settings."
 )
 
 // mcpFixDraft is what mcpFix writes in a new conversation's composer.
 func mcpFixDraft(server string) string {
-	return "The MCP server " + server + " does not connect. Find out why with gotato config mcp, and fix it. Ask me before you remove or replace the server."
+	return "The MCP server " + server + " does not connect. Find out why with gotato config mcp, and fix it. If its key is wrong, remove the key, and I enter another in Settings. Ask me before you remove or replace the server."
 }
 
 var iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
@@ -33,6 +33,7 @@ func (v *mcpView) page() {
 		v.list.reload()
 	}
 	f := a.newForm()
+	ui.OnCleanup(v.closeKey)
 	pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, v.problems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		ui.Dynamic(func() {

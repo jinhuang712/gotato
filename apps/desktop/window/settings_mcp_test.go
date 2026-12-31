@@ -23,6 +23,10 @@ type fakeMCP struct {
 	list      contract.MCPServerList
 	changes   []string
 	checked   []string
+	// keys are the keys it was given, and goodKey the one that a server which
+	// waits for a key takes; it refuses any other.
+	keys    []string
+	goodKey string
 	// refuse is the reason the fake refuses every change with, when set.
 	refuse            string
 	checkErr, listErr error
@@ -81,6 +85,14 @@ func (d *fakeDaemon) ChangeMCPServer(_ context.Context, name string, c contract.
 	if len(c.Tools) != 0 {
 		panic("Settings tried to change an individual tool")
 	}
+	if c.Key != nil {
+		f.keys = append(f.keys, name+" "+*c.Key)
+		s.State, s.Key, s.Error = contract.MCPStateIdle, "", ""
+		if *c.Key != f.goodKey {
+			s.Key = contract.MCPKeyRefused
+		}
+		return *s, nil
+	}
 	if c.Disabled == nil {
 		return *s, nil
 	}
@@ -107,6 +119,10 @@ func (d *fakeDaemon) CheckMCPServer(_ context.Context, name string) (contract.MC
 		return contract.MCPServerInfo{}, nil
 	}
 	s := &f.list.Servers[at]
+	if s.Key == contract.MCPKeyRefused {
+		s.State, s.Error = contract.MCPStateFailed, "Unauthorized"
+		return *s, nil
+	}
 	s.State, s.Error = contract.MCPStateConnected, ""
 	s.Tools = []contract.MCPTool{{Name: "ping", Description: "Answers pong.", Tokens: 40}}
 	s.Tokens = 10

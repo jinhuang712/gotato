@@ -24,6 +24,27 @@ const vaultWord = "PERIWINKLE-4821"
 // that answers vaultWord, until the test ends, and returns its URL.
 func vaultServer(t *testing.T) string {
 	t.Helper()
+	return serveVault(t, func(open http.Handler) http.Handler { return open })
+}
+
+// lockedVaultServer is vaultServer for whoever sends key as a bearer, and 401 for
+// anyone else.
+func lockedVaultServer(t *testing.T, key string) string {
+	t.Helper()
+	return serveVault(t, func(open http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") != "Bearer "+key {
+				http.Error(w, "who is it?", http.StatusUnauthorized)
+				return
+			}
+			open.ServeHTTP(w, r)
+		})
+	})
+}
+
+// serveVault serves the vault behind what door makes of it.
+func serveVault(t *testing.T, door func(open http.Handler) http.Handler) string {
+	t.Helper()
 	server := sdk.NewServer(&sdk.Implementation{Name: "vault", Version: "1"}, nil)
 	server.AddTool(&sdk.Tool{
 		Name: "word", Description: "Return today's password word.",
@@ -32,7 +53,7 @@ func vaultServer(t *testing.T) string {
 	}, func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 		return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: "Today's word is " + vaultWord + "."}}}, nil
 	})
-	served := httptest.NewServer(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil))
+	served := httptest.NewServer(door(sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)))
 	t.Cleanup(served.Close)
 	return served.URL
 }
@@ -117,4 +138,62 @@ func TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool(t *testing.T) {
 		}
 		return ""
 	})
+}
+
+// A server that asks for a key gets it from the person, in Settings. The page says
+// that there is none, takes one, says so when the server refuses it, and connects
+// with the next. The key is in the person's file alone, and the Agent then uses the
+// server's tool.
+func TestThePersonGivesAnMCPServerItsKey(t *testing.T) {
+	const wrong, right = "wrong-key-77", "right-key-77"
+	url := lockedVaultServer(t, right)
+	d := newDesk(t)
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(toolCall(t, "c1", models.CallToolName, map[string]any{"name": "vault.word"})),
+		testkit.Text("The vault answered."),
+	)
+	c, stop := startDaemon(t, d, model)
+	defer stop()
+	file := `{"mcpServers": {"vault": {"url": "` + url + `", "disabled": true}}}`
+	if err := os.WriteFile(filepath.Join(d.data, "config", contract.MCPFile), []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v := openWindow(t, c, d)
+	defer v.app.Close()
+	v.until("Haiku 5.5")
+
+	v.app.ToggleSettings()
+	v.press("MCP servers")
+	v.press("Turn on vault")
+	v.until("No key yet")
+	v.press("Add key of vault")
+	v.until("Cancel")
+	v.tt.Type(wrong)
+	v.tt.Key(0, ui.KeyEnter)
+	v.until("Key refused")
+	v.press("Change key of vault")
+	v.until("Cancel")
+	v.tt.Type(right)
+	v.press("Save")
+	v.until("Connected", "Turn off vault")
+	if file := mcpFile(t, d); !strings.Contains(file, "Bearer "+right) || strings.Contains(file, wrong) {
+		t.Fatalf("the file holds %q", file)
+	}
+
+	v.tt.Key(0, ui.KeyEscape)
+	v.press("New conversation")
+	v.tt.Type("What is the word?")
+	v.tt.Key(0, ui.KeyEnter)
+	v.until("The vault answered.")
+	requests := model.Requests()
+	if results := strings.Join(testkit.ToolResults(requests[len(requests)-1]), "\n"); !strings.Contains(results, vaultWord) {
+		t.Fatalf("the model read %q of the server's tool", results)
+	}
+	for _, request := range requests {
+		for _, message := range request.Messages {
+			if text := models.TextOf(message); strings.Contains(text, wrong) || strings.Contains(text, right) {
+				t.Fatalf("the model was sent the key: %q", text)
+			}
+		}
+	}
 }

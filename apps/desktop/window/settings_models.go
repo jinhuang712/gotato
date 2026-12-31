@@ -27,13 +27,8 @@ type modelsView struct {
 	// shows, and unread why the last of them could not be read.
 	held   *ui.Signal[map[string]*mirror[contract.ProviderModels]]
 	unread *ui.Signal[string]
-	// keyOpen is the provider whose key field shows, keyDraft what is
-	// typed in it, keySaving whether a save is in flight, and keyGen the
-	// generation token guarding asynchronous save completion.
-	keyOpen   *ui.Signal[string]
-	keyDraft  *ui.Signal[string]
-	keySaving *ui.Signal[bool]
-	keyGen    uint64
+	// keyEntry is the field of a provider's key.
+	keyEntry
 	// providerSearch looks through the catalog's providers, and modelSearch
 	// through the models.
 	providerSearch, modelSearch listSearch
@@ -83,7 +78,7 @@ func newModelsView(a *App) *modelsView {
 	m := &modelsView{
 		a:    a,
 		held: ui.NewSignalFunc(map[string]*mirror[contract.ProviderModels]{}, nil), unread: ui.NewSignal(""),
-		keyOpen: ui.NewSignal(""), keyDraft: ui.NewSignal(""), keySaving: ui.NewSignal(false),
+		keyEntry:       newKeyEntry(),
 		providerSearch: newListSearch(), modelSearch: newListSearch(),
 		unfolded:  ui.NewSignalFunc(map[string]bool{}, nil),
 		menuOpen:  ui.NewSignal(false),
@@ -110,10 +105,7 @@ func (m *modelsView) leave() {
 		models.leave()
 	}
 	m.held.Set(map[string]*mirror[contract.ProviderModels]{})
-	m.keyGen++
-	m.keySaving.Set(false)
-	m.keyOpen.Set("")
-	m.keyDraft.Set("")
+	m.closeKey()
 	m.providerSearch.close()
 	m.modelSearch.close()
 	m.nextForm()
