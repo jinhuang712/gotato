@@ -74,25 +74,6 @@ func (cv *conversation) callOf(id string) *timeline.Item {
 	return items[at]
 }
 
-// briefAgents builds the cards of the sub-agents of live work at the brief level,
-// under the one line of its other calls.
-func (a *App) briefAgents(v *streamView, key string, row func() streamRow) {
-	shows := func() bool { return a.rolls(v.cv, key) && row().live && row().agents > 0 }
-	ui.Show(shows, func() {
-		ui.Column().Style(s.Gap(workGap), foldsAway).Children(func() {
-			ui.For(func() []*timeline.Item {
-				var calls []*timeline.Item
-				for _, it := range row().work {
-					if delegates(it) {
-						calls = append(calls, it)
-					}
-				}
-				return calls
-			}, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) { a.workItem(v, key, it) })
-		})
-	})
-}
-
 // agentCard builds the card of the sub-agent that call started, for the item id of
 // the stream: its name, its state, one sentence and its time. A click opens its
 // conversation, which the card grows into.

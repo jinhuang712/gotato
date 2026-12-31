@@ -27,19 +27,6 @@ type delegation struct {
 // that started none.
 type delegations func(t *timeline.ToolCall) (delegation, bool)
 
-// count is how many sub-agents the calls among items started.
-func (d delegations) count(items []*timeline.Item) int {
-	n := 0
-	for _, it := range items {
-		if it.Kind == timeline.ItemTool {
-			if _, ok := d(it.Tool); ok {
-				n++
-			}
-		}
-	}
-	return n
-}
-
 // reports reports whether an item is the report of a sub-agent in the background.
 func reports(it *timeline.Item) bool {
 	return it.Kind == timeline.ItemUser && it.From != nil && it.From.Kind == contract.SenderHelper
@@ -121,7 +108,7 @@ func (p *part) goesOn(last bool) bool {
 }
 
 // rows are the rows of a part, up to next.
-func (p *part) rows(next *timeline.Item, run timeline.Run, spawned delegations) []streamRow {
+func (p *part) rows(next *timeline.Item, run timeline.Run) []streamRow {
 	if len(p.calls) == 0 {
 		return runRows(p.items, next, run)
 	}
@@ -141,7 +128,6 @@ func (p *part) rows(next *timeline.Item, run timeline.Run, spawned delegations) 
 		if rows[i].kind == rowWork && p.head != nil {
 			rows[i].since = p.head.At
 		}
-		rows[i].agents = spawned.count(rows[i].work)
 	}
 	return rows
 }

@@ -74,8 +74,8 @@ func (d *day) works() (going, over int) {
 }
 
 // Two sub-agents work side by side, a card each, while the Agent waits for them.
-// Each card says what its sub-agent does and how it ended, and the work of the
-// answer folds to one line that counts them.
+// Each card says what its sub-agent does and how it ended, and stays once the work is
+// over.
 func TestTheCardsOfSubAgentsThatAreWaitedFor(t *testing.T) {
 	const tests, notes = "Run the tests", "Read the changelog"
 	d, again := newDay(t)
@@ -97,25 +97,24 @@ func TestTheCardsOfSubAgentsThatAreWaitedFor(t *testing.T) {
 	d.asked().reply <- testkit.Text("All 214 tests pass.")
 	d.says(tests, "Done All 214 tests pass.")
 	d.asked().reply <- testkit.Text("The release is ready.")
-	d.until("The release is ready.", "2 sub-agents")
-	if d.card(tests) != "" {
-		t.Error("the work is over and its cards did not fold away")
-	}
+	d.until("The release is ready.")
 
-	folded := func() {
-		d.until("2 sub-agents")
-		d.unfolds(tests, notes)
+	stay := func() {
+		d.until("The release is ready.")
 		d.says(tests, "Done All 214 tests pass.")
 		d.says(notes, "Done The changelog names every change.")
+		if going, over := d.works(); going != 0 || over != 1 {
+			t.Errorf("after the answer, %d works go and %d are over, want one that is over: %q", going, over, d.tt.Texts())
+		}
 	}
-	folded()
+	stay()
 	// A window opened later finds the same cards, whose Events it never followed.
 	d.view = again()
 	d.until("Check the release")
 	if err := d.tt.Click("Check the release"); err != nil {
 		t.Fatal(err)
 	}
-	folded()
+	stay()
 }
 
 // A sub-agent in the background goes on after the Agent said that it did. The
@@ -145,8 +144,9 @@ func TestTheWorkGoesOnWhileASubAgentIsInTheBackground(t *testing.T) {
 	last := d.asked()
 	last.wantHolds(t, "All 214 tests pass.")
 	last.reply <- testkit.Text("The release is ready.")
-	d.until("The release is ready.", "1 sub-agent")
+	d.until("The release is ready.")
 	d.untilGone("1 sub-agent works")
+	d.says(tests, "Done All 214 tests pass.")
 	if going, over := d.works(); going != 0 || over != 1 {
 		t.Errorf("after the answer, %d works go and %d are over, want one that is over: %q", going, over, d.tt.Texts())
 	}
@@ -184,9 +184,8 @@ func TestAPersonWritesToASubAgent(t *testing.T) {
 	d.says(tests, "Working You: Skip the slow ones.")
 	told.reply <- testkit.Text("The quick tests pass.")
 	d.asked().reply <- testkit.Text("The release is ready.")
-	d.until("The release is ready.", "1 sub-agent")
+	d.until("The release is ready.")
 
-	d.unfolds(tests)
 	d.press(tests)
 	d.until("The quick tests pass.")
 	d.say("Now the slow ones.", 0, ui.KeyEnter)
@@ -221,7 +220,6 @@ func TestAPersonHoldsAndStopsASubAgent(t *testing.T) {
 	d.menuOf(tests, "Stop")
 	d.says(tests, "Stopped")
 	d.asked().reply <- testkit.Text("The tests did not finish.")
-	d.until("The tests did not finish.", "1 sub-agent")
-	d.unfolds(tests)
+	d.until("The tests did not finish.")
 	d.says(tests, "Stopped")
 }

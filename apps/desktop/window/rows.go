@@ -37,10 +37,8 @@ type streamRow struct {
 	// parted says a line parts the row from the reply under it.
 	parted bool
 	// since is when work began that goes on over the end of a Run, as its
-	// sub-agents do, and zero for the work of one Run. agents is how many
-	// sub-agents it started.
-	since  time.Time
-	agents int
+	// sub-agents do, and zero for the work of one Run.
+	since time.Time
 	// rules are what the model was given to keep to for the answer the work
 	// led to, or, in a rowRules, for the answer over names.
 	rules []timeline.Rule
@@ -92,7 +90,7 @@ func streamRows(items []*timeline.Item, run timeline.Run, spawned delegations) [
 		if p.head != nil {
 			rows = append(rows, streamRow{item: p.head})
 		}
-		rows = append(rows, p.rows(next, run, spawned)...)
+		rows = append(rows, p.rows(next, run)...)
 	}
 	for i := range rows[:max(0, len(rows)-1)] {
 		rows[i].parted = rows[i].kind == rowWork && rows[i+1].answers()

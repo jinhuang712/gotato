@@ -7,7 +7,7 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
-Every sub-agent now has a card of its own among the tool calls. The card says what its sub-agent does, how it ended and how long it took. Several work side by side, each with a mark that moves. The work of a question goes on until its last sub-agent is done, also after the Agent has answered, and then folds to `Worked for 20s · 3 sub-agents`. Before, `spawn` was a tool line, and each report of a sub-agent in the background started new work under a message of its own.
+Every sub-agent now has a card of its own among the tool calls. The card says what its sub-agent does, how it ended and how long it took. Several work side by side, each with a mark that moves. The work of a question goes on until its last sub-agent is done, also after the Agent has answered. The tool lines then fold under `Worked for 20s`, and the cards stay where they are. Before, `spawn` was a tool line, and each report of a sub-agent in the background started new work under a message of its own.
 
 Click the card to open the conversation of the sub-agent. The card grows into it, and `‹` or `⌘[` leads back to where you were. Write to the sub-agent there as in any conversation. Right-click the card to pause, resume or stop it.
 

@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"image"
 	"slices"
 	"strings"
 	"testing"
@@ -266,4 +267,111 @@ func TestTheMenuOfACard(t *testing.T) {
 func TestSnapshotSubAgents(t *testing.T) {
 	a := agentsApp(t, allAgents(t))
 	snap(t, "sub-agents", snapWidth, snapHeight, a.View)
+}
+
+// lastWords end the answer of doneApp in a paragraph of their own, since the sidebar
+// shows how the answer begins.
+const lastWords = "Nothing is left to do."
+
+// doneApp shows a question whose answer came after two sub-agents, with a file read
+// before each when reads says so.
+func doneApp(t *testing.T, reads bool) *App {
+	t.Helper()
+	a := sampleApp()
+	a.cfg.Now = func() time.Time { return fixedNow.Add(80 * time.Second) }
+	parent := &eventsOf{t: t, session: "s1", from: fixedNow}
+	parent.begins().told("Get the release ready.", nil)
+	var listed []contract.Helper
+	for i, name := range []string{"Run the tests", "Read the changelog"} {
+		read, spawn := fmt.Sprintf("r%d", i), fmt.Sprintf("c%d", i)
+		calls := []models.ToolCall{spawnCall(t, spawn, name, "")}
+		if reads {
+			calls = append([]models.ToolCall{call(t, read, contract.ToolRead, map[string]string{"path": fmt.Sprintf("part%d.md", i)})}, calls...)
+		}
+		parent.calls(calls...)
+		if reads {
+			parent.returns(models.ToolCallID(read), models.ToolResultStatusOK, "The guide.", nil)
+		}
+		id := fmt.Sprintf("h%d", i)
+		parent.returns(models.ToolCallID(spawn), models.ToolResultStatusOK, "It is fine.", map[string]string{contract.MetaSessionID: id, contract.MetaSpawnMode: contract.SpawnModeWait})
+		listed = append(listed, contract.Helper{
+			ID: id, Parent: parent.session, SpawnCall: spawn, WorkedMS: 12_000,
+			Last: &contract.LastRun{Status: string(core.RunStatusCompleted), StartedAt: fixedNow, EndedAt: fixedNow.Add(12 * time.Second), Reply: "It is fine."},
+		})
+	}
+	answer := models.Message{ID: "answer", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "The release is ready.\n\n" + lastWords}}}
+	parent.events = append(parent.events, core.ReplyEnded{Header: parent.head(), Message: answer}, core.RunEnded{Header: parent.head(), Status: core.RunStatusCompleted})
+	cv := parent.open(a)
+	a.convs.selected.Set("s1")
+	a.convs.adopt(cv)
+	cv.helpers.hear(listed)
+	return a
+}
+
+// Work that is over folds its lines away and leaves the cards of its sub-agents where
+// they stand, at every detail level. Unfolded, each line is back in its order.
+func TestTheCardsStayAsTheWorkFolds(t *testing.T) {
+	const tests, notes = "Run the tests", "Read the changelog"
+	for _, detail := range []string{detailBrief, detailDefault, detailVerbose} {
+		a := doneApp(t, true)
+		setDetail(a, detail)
+		tt := ui.NewTester(a.View, snapWidth, snapHeight)
+		settle(tt)
+		worked := slices.IndexFunc(tt.Texts(), func(text string) bool { return strings.HasPrefix(text, "Worked for ") })
+		if worked < 0 || agentCardOf(tt, tests) == "" || agentCardOf(tt, notes) == "" {
+			t.Fatalf("level %s: the work that is over shows %q, want its cards", detail, tt.Texts())
+		}
+		if _, shown := tt.Find("part0.md"); shown {
+			t.Errorf("level %s: a line of the work did not fold away: %q", detail, tt.Texts())
+		}
+		if err := tt.Click(tt.Texts()[worked]); err != nil {
+			t.Fatal(err)
+		}
+		settle(tt)
+		under := float32(0)
+		for _, name := range []string{"part0.md", tests, "part1.md", notes, lastWords} {
+			at := boxOf(t, tt, name)
+			if at.Y <= under {
+				t.Errorf("level %s: %q is at %v, want it under %v", detail, name, at.Y, under)
+			}
+			under = at.Y
+		}
+	}
+}
+
+// Work that is nothing but sub-agents has no line to unfold.
+func TestWorkOfSubAgentsAloneHasNothingToUnfold(t *testing.T) {
+	a := doneApp(t, false)
+	tt := ui.NewTester(a.View, snapWidth, snapHeight)
+	settle(tt)
+	before := boxOf(t, tt, lastWords)
+	worked := slices.IndexFunc(tt.Texts(), func(text string) bool { return strings.HasPrefix(text, "Worked for ") })
+	if worked < 0 {
+		t.Fatalf("no line of the work in %q", tt.Texts())
+	}
+	_ = tt.Click(tt.Texts()[worked])
+	settle(tt)
+	if after := boxOf(t, tt, lastWords); after != before {
+		t.Errorf("a click moved the answer from %v to %v", before, after)
+	}
+}
+
+func TestSnapshotSubAgentsDone(t *testing.T) {
+	size := image.Pt(snapWidth, snapHeight)
+	snapEach(t, "sub-agents-done", size, doneApp(t, true).View, func(*ui.Tester) {})
+	for _, detail := range []string{detailBrief, detailVerbose} {
+		a := doneApp(t, true)
+		setDetail(a, detail)
+		snapEach(t, "sub-agents-done-"+detail, size, a.View, func(*ui.Tester) {})
+	}
+	snapEach(t, "sub-agents-done-unfolded", size, doneApp(t, true).View, func(tt *ui.Tester) {
+		settle(tt)
+		at := slices.IndexFunc(tt.Texts(), func(text string) bool { return strings.HasPrefix(text, "Worked for ") })
+		if at < 0 {
+			t.Fatalf("no line of the work in %q", tt.Texts())
+		}
+		if err := tt.Click(tt.Texts()[at]); err != nil {
+			t.Fatal(err)
+		}
+	})
 }

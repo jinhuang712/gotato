@@ -85,11 +85,10 @@ func TestTheWorkGoesOnWithItsSubAgents(t *testing.T) {
 	}
 }
 
-// Work with sub-agents counts from the question, over every Run, and says how many
-// there were.
-func TestWorkSaysHowManySubAgentsItHad(t *testing.T) {
+// Work with sub-agents counts from the question, over every Run.
+func TestWorkWithSubAgentsCountsFromTheQuestion(t *testing.T) {
 	rows := streamRows(delegatedItems("user tool spawnA spawnB way reportA tool reportB answer"), timeline.Run{}, working("", ""))
-	if got, want := workedLabel(rows[1]), "Worked for 8m 00s · 2 sub-agents"; got != want {
+	if got, want := workedLabel(rows[1]), "Worked for 8m 00s"; got != want {
 		t.Errorf("the line says %q, want %q", got, want)
 	}
 	if live := streamRows(delegatedItems("user spawnA way"), timeline.Run{}, working("A", "A")); !live[1].began().Equal(time.Unix(0, 0)) {
