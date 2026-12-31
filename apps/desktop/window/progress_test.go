@@ -275,3 +275,21 @@ func TestAFinishedProgressLeavesItsRoom(t *testing.T) {
 		}
 	}
 }
+
+// However long the plan is, the count at the end of a medium card's title ends
+// where its lines do.
+func TestTheCountOfAPlanIsNeverCut(t *testing.T) {
+	k := newTalk(t)
+	k.tt.Resize(snapWidth, snapHeight)
+	k.asks("A long task")
+	k.app.room.overviewShown.Set(true)
+	k.app.cards.setCard(CardPref{Name: cardProgress, Place: placeSidebar, Size: cardMedium})
+	for _, all := range []int{3, 12, 13, 40, 120} {
+		k.reports(all, all-1)
+		settle(k.tt)
+		card, count := boxOf(t, k.tt, progressTitle+" card"), boxOf(t, k.tt, outOf{all - 1, all}.spaced())
+		if end, want := count.X+count.W, card.X+card.W-cardBorder-cardPadX; end < want-lineSlack || end > want+lineSlack/2 {
+			t.Errorf("the count of %d steps ends at %v, want %v", all, end, want)
+		}
+	}
+}

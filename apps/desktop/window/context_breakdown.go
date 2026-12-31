@@ -28,12 +28,9 @@ func contextMeter(ctx timeline.Context, window int, height float32, rows *inspec
 		for _, i := range heldParts(ctx) {
 			var piece ui.Element
 			size := func() tipWords { return sizeOf(i, values[i]) }
-			switch {
-			case rows == nil:
-				piece = ui.Box()
-			case i == partNotices:
+			if i == partNotices {
 				piece = tellValues(ui.Box(), size)
-			default:
+			} else {
 				open := rows.openPart(i)
 				piece = tellValues(ui.ButtonBase().Label(size().String()), size).Expanded(open).OnClick(func() { open.Set(!open.Peek()) }).Style(s.Cursor(s.CursorPointer))
 			}

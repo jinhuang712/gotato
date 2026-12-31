@@ -78,6 +78,15 @@ func (e cacheEnd) words() string {
 	return remaining(e.minutes)
 }
 
+// brief is words with the hours alone from one hour on, for a small card.
+func (e cacheEnd) brief() string {
+	const hour = 60 // minutes
+	if e.state == cacheLasts && e.minutes > hour {
+		return remaining(e.minutes - e.minutes%hour)
+	}
+	return e.words()
+}
+
 // cacheFacts are what the large card of the cache says besides the kinds of
 // input: how many Turns missed, why the last one did, and what the cache saved.
 // used says that a request used the cache, without which there are none.

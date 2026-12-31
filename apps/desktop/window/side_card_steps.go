@@ -33,18 +33,18 @@ func stepsSaid(steps outOf) string {
 	return steps.words() + " " + pluralWord(steps.all, "step") + " done"
 }
 
-// stepSquares is how many squares of the grid are filled, and how many it has. A
-// plan with more steps than squares fills its share of them: a plan that began
-// fills one at least, and only one that is done fills all.
-func stepSquares(steps outOf) outOf {
+// stepSquares is how many of at most most squares are filled, and how many there
+// are. A plan with more steps than squares fills its share of them: a plan that
+// began fills one at least, and only one that is done fills all.
+func stepSquares(steps outOf, most int) outOf {
 	switch {
-	case steps.all <= stepsMost:
+	case steps.all <= most:
 		return steps
 	case steps.n == 0 || steps.n == steps.all:
-		return outOf{stepsMost * steps.n / steps.all, stepsMost}
+		return outOf{most * steps.n / steps.all, most}
 	}
-	nearest := (stepsMost*steps.n + steps.all/2) / steps.all
-	return outOf{min(max(nearest, 1), stepsMost-1), stepsMost}
+	nearest := (most*steps.n + steps.all/2) / steps.all
+	return outOf{min(max(nearest, 1), most-1), most}
 }
 
 // stepColumns is how many squares stand in a row of the grid.
@@ -61,7 +61,7 @@ func stepSpan(squares int) float32 { return float32(squares*(stepSize+stepGap) -
 // sideSteps builds the grid at the end of a card's line. Its words are its
 // tooltip and what a screen reader reads.
 func sideSteps(steps outOf) {
-	squares, said := stepSquares(steps), stepsSaid(steps)
+	squares, said := stepSquares(steps, stepsMost), stepsSaid(steps)
 	columns := stepColumns(squares.all)
 	rows := (squares.all + columns - 1) / columns
 	besideSidebar(ui.Box().Label(said).Tooltip(said)).

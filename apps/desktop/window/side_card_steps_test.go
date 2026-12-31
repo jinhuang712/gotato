@@ -23,7 +23,7 @@ const cardEnd = sidebarWidth - sidePad - rowPad
 func TestStepSquares(t *testing.T) {
 	for all := 1; all <= 60; all++ {
 		for n := range all + 1 {
-			got := stepSquares(outOf{n, all})
+			got := stepSquares(outOf{n, all}, stepsMost)
 			if all <= 9 {
 				if got != (outOf{n, all}) {
 					t.Errorf("%d of %d steps fill %+v", n, all, got)

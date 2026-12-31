@@ -79,7 +79,7 @@ func fileKindsTable(now changeSum, tallies []tally) {
 	held := now.held()
 	column := func(apart float32, first func(), each func(at int)) ui.Element {
 		return ui.Column().Style(s.Margin(0, 0, 0, apart), s.Align(s.End), s.NoShrink(true)).Children(func() {
-			ui.Row().Style(s.Height(cardHead), s.Margin(0, 0, listOver, 0), s.NoShrink(true)).Children(first)
+			ui.Row().Style(s.Height(cardHead), s.Margin(0, 0, listOver, 0), s.NoShrink(true), s.AlignSelf(s.Stretch), s.Justify(s.End)).Children(first)
 			for at := range held {
 				ui.Row().Style(s.Height(kindRow), s.NoShrink(true)).Children(func() { each(at) })
 			}
@@ -87,9 +87,13 @@ func fileKindsTable(now changeSum, tallies []tally) {
 	}
 	all := now.total()
 	ui.Row().Style(s.Align(s.Start)).Children(func() {
-		column(0, func() { counted(filesTitle, all.files) }, func(at int) { tallyCell(tallies[at], iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
+		column(0, func() {
+			counted(filesTitle, all.files)
+			ui.Spacer()
+			changeSquares(all)
+		}, func(at int) { tallyCell(tallies[at], iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
 		if all.added > 0 {
-			column(totalApart, func() { addedTotal(all) }, func(at int) { figures(now.kinds[held[at]].up(), colors.muted) })
+			column(linesApart, func() { addedTotal(all) }, func(at int) { figures(now.kinds[held[at]].up(), colors.muted) })
 		}
 		if all.removed > 0 {
 			column(linesApart, func() { removedTotal(all) }, func(at int) { figures(now.kinds[held[at]].down(), colors.muted) })
@@ -112,9 +116,18 @@ func (v *filesView) filesWhole() {
 func changeTotals(all changeCount) {
 	ui.Spacer()
 	ui.Row().Style(s.Gap(linesApart)).Children(func() {
+		changeSquares(all)
 		addedTotal(all)
 		removedTotal(all)
 	})
+}
+
+// changeSquares builds how much of the lines that changed was added and how much
+// removed, and nothing when no line is known to have changed.
+func changeSquares(all changeCount) {
+	if all.added+all.removed > 0 {
+		shareSquares(titleSquares, []squarePart{{float64(all.added), colors.ok}, {float64(all.removed), colors.bad}})
+	}
 }
 
 // addedTotal builds the lines added to every file, and nothing when there are none.

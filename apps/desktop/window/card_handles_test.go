@@ -119,8 +119,8 @@ func TestTheResizeHandleClearsALine(t *testing.T) {
 	}
 }
 
-// The bar of the Context keeps its width under a pointer at either handle.
-func TestTheContextBarKeepsItsWidth(t *testing.T) {
+// The squares of the Context keep their width under a pointer at either handle.
+func TestTheContextSquaresKeepTheirWidth(t *testing.T) {
 	r := newCardRig(t)
 	r.put(placeSidebar, cardMedium)
 	const scale = 2
@@ -129,7 +129,7 @@ func TestTheContextBarKeepsItsWidth(t *testing.T) {
 	end := func() [4]uint8 {
 		box, img := r.box(), r.tt.Image()
 		x := int(box.X+box.W-cardBorder-cardPadX)*scale - scale
-		y := int(box.Y+cardBorder+cardPadY+cardHead+cardBarOver+cardBar/2) * scale
+		y := int(box.Y+cardBorder+cardPadY+cardHead+curveOver+stripSquares.side/2) * scale
 		return [4]uint8(img.Pix[img.PixOffset(x, y):])
 	}
 	ground := func() [4]uint8 {
@@ -141,7 +141,7 @@ func TestTheContextBarKeepsItsWidth(t *testing.T) {
 		r.tt.MoveTo(at)
 		settle(r.tt)
 		if end() == ground() {
-			t.Errorf("the bar ends short of the figures with the pointer at %v", at)
+			t.Errorf("the squares end short of the figures with the pointer at %v", at)
 		}
 	}
 }

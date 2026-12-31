@@ -21,9 +21,76 @@ const (
 // progressTitle names the card of the Agent's progress.
 const progressTitle = "Progress"
 
+// The squares of a plan, one to a step in a line: the largest that fit, for a small
+// card and for the end of a line.
+var (
+	planSquares     = []squareGrid{{side: 10, gap: 3, rows: 1}, titleSteps, tagSteps}
+	planLineSquares = []squareGrid{titleSteps, tagSteps}
+	titleSteps      = squareGrid{side: 6, gap: 2, rows: 1}
+	tagSteps        = squareGrid{side: stepSize, gap: stepGap, rows: 1}
+)
+
+// planTagRoom is the most room the squares take in a tag, in points, where they are
+// as many as in a conversation's card.
+const planTagRoom = stepsMost*(stepSize+stepGap) - stepGap
+
+// planTitleRoom is the room the squares have in the title of a medium card, between
+// its name with the action and the count at its longest, so that the squares stay as
+// they are while the plan goes on.
+func planTitleRoom(steps outOf) float32 {
+	taken := cardIconSlot + textWidth(progressTitle, sizeCaption) + gapTight + iconSmall + textWidth(outOf{steps.all, steps.all}.spaced(), sizeCaption)
+	return inside(overviewWidth-2*overviewPad) - taken - 3*kindApart
+}
+
+// inTag is the room the squares have in a tag, whatever the plan.
+func inTag(outOf) float32 { return planTagRoom }
+
+// inSmall is the room the squares have in a small card, whatever the plan.
+func inSmall(outOf) float32 { return smallRoom }
+
+// planGrid is the grid that a plan is drawn in, and the squares that are filled and
+// that there are. A plan with too many steps for the smallest grid fills its share.
+func planGrid(steps outOf, room float32, grids []squareGrid) (squareGrid, outOf) {
+	for _, g := range grids {
+		if g.holds(room) >= steps.all {
+			g.columns = steps.all
+			return g, steps
+		}
+	}
+	g := grids[len(grids)-1]
+	g.columns = g.holds(room)
+	return g, stepSquares(steps, g.columns)
+}
+
+// planSteps builds the steps of the plan as squares, the done ones filled, in the
+// room there is for them.
+func (v *cardsView) planSteps(room func(outOf) float32, grids []squareGrid) {
+	ui.DynamicOn(func() outOf { return v.a.convs.plan().count() }, func(steps outOf) {
+		if steps.all == 0 {
+			return
+		}
+		g, squares := planGrid(steps, room(steps), grids)
+		g.box(func(g squareGrid, p *ui.Painter, r ui.Rect) {
+			for i := range squares.all {
+				ink := stepToCome
+				if i < squares.n {
+					ink = colors.running
+				}
+				g.fill(p, r, i, 0, ink)
+			}
+		})
+	})
+}
+
+// planTag is the width of the squares in a tag.
+func planTag(steps outOf) float32 {
+	g, _ := planGrid(steps, planTagRoom, []squareGrid{tagSteps})
+	return g.span(g.columns)
+}
+
 // progressCard is the card of the Agent's progress: how many steps are
-// done, from the medium size on the step under way, and in the large one
-// every step. Over the composer the large one is its header alone once every
+// done, a square to a step, from the medium size on the step under way, and in the
+// large one every step. Over the composer the large one is its header alone once every
 // step is done. A click opens the steps with their whole text.
 func progressCard() cardKind {
 	return cardKind{
@@ -70,7 +137,7 @@ func (v *cardsView) progressLine() float32 {
 		return textWidth(v.earlierCount(), sizeUI)
 	}
 	now := v.a.convs.plan()
-	return textWidth(now.inLine().Label, sizeUI) + gapLoose + textWidth(now.count().spaced(), sizeCaption)
+	return textWidth(now.inLine().Label, sizeUI) + gapLoose + planTag(now.count()) + gapLoose + textWidth(now.count().spaced(), sizeCaption)
 }
 
 // planCleared reports whether no plan stands in the open conversation and
@@ -129,7 +196,10 @@ func (v *cardsView) progressFace(card CardPref) {
 			ui.Column().Style(s.Margin(stepsOver, 0, 0, 0), cardFades).Children(v.steps)
 		})
 	case card.Size == cardMedium:
-		headLine(progressTitle, func() { figuresOf(count, colors.muted) })
+		headLine(progressTitle, func() {
+			v.planSteps(planTitleRoom, planLineSquares)
+			figuresOf(count, colors.muted)
+		})
 		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(cardMarkGap)).Children(func() { v.stepUnderWay(card, plan.inCard) })
 	case card.Place == placeComposer:
 		// The line is as high as the card comes to be, and so stays level with
@@ -137,12 +207,14 @@ func (v *cardsView) progressFace(card CardPref) {
 		ui.Row().Style(s.Height(controlHeight-2*cardBorder), s.Gap(gapLoose)).Children(func() {
 			v.stepUnderWay(card, plan.inLine)
 			expandHint()
+			v.planSteps(inTag, []squareGrid{tagSteps})
 			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:
 		ui.DynamicOn(func() outOf { return a.convs.plan().count() }, func(now outOf) {
 			cardFigure(progressTitle, grouped(now.n), now.after(), colors.text)
 		})
+		cardFoot(func() { v.planSteps(inSmall, planSquares) })
 	}
 }
 

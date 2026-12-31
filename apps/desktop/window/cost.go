@@ -62,11 +62,7 @@ func (s *costSeries) figures() costFigures {
 		return costFigures{}
 	}
 	out := costFigures{known: true, total: s.total}
-	for i, group := range costGroups {
-		for _, kind := range group.kinds {
-			out.groups[i] += s.amounts[kind]
-		}
-	}
+	out.groups = groupCosts(s.amounts)
 	for kind, amount := range s.split.contents {
 		switch contentKind(kind) {
 		case contentCompaction:

@@ -62,6 +62,19 @@ func latency(d time.Duration) string {
 	return seconds(d.Round(time.Second))
 }
 
+// briefLatency is latency in tenths of a second alone, and in whole seconds from
+// ten on, for a small card: 0.6s, 1.2s, 72s.
+func briefLatency(d time.Duration) string {
+	const tenth, wholes = time.Second / 10, 10 * time.Second
+	switch {
+	case latency(d) == "":
+		return ""
+	case d.Round(tenth) < wholes:
+		return decimal(max(d, tenth).Seconds(), 1) + "s"
+	}
+	return grouped(int(d.Round(time.Second)/time.Second)) + "s"
+}
+
 // remaining writes what is left of a time that ends within the given minute, the
 // first being the last one: <1m, 42m, 1h, 1h 05m.
 func remaining(minutes int) string {

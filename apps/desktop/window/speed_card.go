@@ -63,9 +63,9 @@ func delayText(seconds float64) string {
 var iconSpeed = icon(`<path d="M3 12a6 6 0 1 1 10 0M8 10l3-4"/><circle cx="8" cy="10" r=".8"/>`)
 
 // speedCard is the card of how fast the model replies: the latest speed and time
-// to first token, from the medium size on the averages, and in the large one the
-// curve of the last replies. A speed that was not measured is notKnown. A click
-// opens the Speed view.
+// to first token over the curve of the last replies, from the medium size on the
+// averages, and in the large one the peak and the output. A speed that was not
+// measured is notKnown. A click opens the Speed view.
 func speedCard() cardKind {
 	return cardKind{
 		name: cardSpeed, title: speedTitle, icon: iconSpeed, place: placeSidebar, size: cardSmall,
@@ -82,30 +82,41 @@ func (v *cardsView) speedFace(card CardPref) {
 	switch {
 	case card.Size == cardMedium:
 		v.speedHead()
-		v.speedTable(mediumGrid, listOver, speedMedium)
+		ui.Row().Style(s.Margin(listOver, 0, 0, 0), s.Gap(squaresApart), s.NoShrink(true)).Children(func() {
+			v.speedCurveBox(hundredSquares.tall()).Style(s.Width(speedBeside))
+			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() { v.speedTable(mediumGrid, 0, speedMedium) })
+		})
 	case card.Size == cardLarge:
 		v.speedHead()
 		v.speedWhole()
 	case card.Place == placeComposer:
 		lineFaceWith(speedTitle, func() {
 			figuresOf(v.nowSpeed, colors.text)
-			v.speedClock(endsIcon)
+			v.speedClock(endsIcon, latency)
 		})
 	default:
+		cardName(speedTitle, func() { v.speedClock(endsSmall, briefLatency) })
 		ui.DynamicOn(v.a.usage.speedNow.Get, func(r speedReading) {
 			figure, unit := r.figure()
-			cardFigure(speedTitle, figure, unit, colors.text)
+			cardNumber(figure, unit, colors.text)
 		})
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.speedClock(endsSmall) })
+		measured := ui.NewMemo(func() bool { return len(v.a.usage.speedCurve.Get()) > 0 })
+		cardFoot(func() { ui.Show(measured.Get, func() { v.speedCurveBox(cardHead) }) })
 	}
 }
+
+// speedBeside is the width of the curve beside the lines of the medium card, in
+// points, which leaves the longest of them its room.
+const speedBeside = 92
 
 func (v *cardsView) nowSpeed() string {
 	return cmp.Or(v.a.usage.speedNow.Get().words(), notKnown)
 }
 
-func (v *cardsView) speedClock(size float32) {
-	text := ui.NewMemo(func() string { return latency(v.a.usage.speedNow.Get().firstToken) })
+// speedClock builds the time to the first token as says writes it, after a clock,
+// and nothing while it is not known.
+func (v *cardsView) speedClock(size float32, says func(time.Duration) string) {
+	text := ui.NewMemo(func() string { return says(v.a.usage.speedNow.Get().firstToken) })
 	ui.Show(func() bool { return text.Get() != "" }, func() {
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
 			iconIn(iconClock, colors.text2, size)
@@ -116,7 +127,7 @@ func (v *cardsView) speedClock(size float32) {
 
 func (v *cardsView) speedHead() {
 	headLine(speedTitle, func() {
-		v.speedClock(endsIcon)
+		v.speedClock(endsIcon, latency)
 		figuresOf(v.nowSpeed, colors.text).Style(stressed)
 	})
 }
@@ -130,16 +141,8 @@ func (v *cardsView) speedWhole() {
 			v.speedTable(g, curveOver, speedLarge)
 			return
 		}
-		v.speedWide(g.column())
-	})
-}
-
-func (v *cardsView) speedWide(g grid) {
-	column := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0))
-	ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(listApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		v.speedCurveBox(speedColumns(g) - curveSide).Style(column)
-		ui.Column().Style(column, s.AlignSelf(s.Start)).Children(func() { v.speedTable(g, 0, speedLeft) })
-		ui.Column().Style(column).Children(func() { v.speedTable(g, 0, speedRight) })
+		threeColumns(func() ui.Element { return v.speedCurveBox(speedColumns(g) - curveSide) },
+			func() { v.speedTable(g.column(), 0, speedLeft) }, func() { v.speedTable(g.column(), 0, speedRight) })
 	})
 }
 
@@ -173,7 +176,7 @@ func speedColumns(g grid) float32 { return float32(len(speedRight)) * g.tall }
 
 func speedBody(c CardPref, wide float32) float32 {
 	if c.Size == cardMedium {
-		return mediumGrid.height(len(speedMedium), listOver)
+		return besideHundredTall(len(speedMedium))
 	}
 	g := gridOf(inside(wide))
 	if g.columns > 1 {

@@ -6,8 +6,9 @@ import (
 )
 
 // cardLineExtra is the room a card on a single line has besides its words: the
-// slot of its leading mark, and that of the action with the room around it.
-const cardLineExtra = 2*cardIconSlot + cornerSize - smallPad
+// slot of its leading mark, the action with the room around it, and what the end
+// of the line keeps free over smallPad.
+const cardLineExtra = cardIconSlot + iconSmall + 2*gapLoose + smallEnd - smallPad
 
 var (
 	cardHeading = s.Padding(0, 0, 0, cardIconSlot)
@@ -15,6 +16,10 @@ var (
 	// keyboard anywhere in the card.
 	cardHint = s.Of(s.Opacity(0), cardActive(s.Opacity(1)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
 )
+
+// cardRest is how what stands in the place of the action shows: until the action
+// does.
+var cardRest = s.Of(cardActive(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
 
 func cardActive(attr s.Attr) s.Attr {
 	return s.Of(s.GroupHover(attr), s.GroupFocusWithin(attr))

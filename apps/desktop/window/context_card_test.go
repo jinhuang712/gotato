@@ -131,7 +131,7 @@ func TestContextCardMenu(t *testing.T) {
 	want := []CardPref{
 		{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge},
 		{cardFiles, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge},
-		{cardCost, placeSidebar, cardSmall}, {cardCache, placeSidebar, cardSmall}, {cardSpeed, placeSidebar, cardSmall},
+		{cardCost, placeSidebar, cardSmall}, {cardCache, placeSidebar, cardSmall}, {cardSpeed, placeSidebar, cardSmall}, {cardTokens, placeSidebar, cardSmall},
 		{cardExtensions, placeSidebar, cardSmall}, {cardSources, placeSidebar, cardSmall}, {cardMCP, placeSidebar, cardMedium},
 	}
 	if got := loadPrefs(r.app.prefs.path).Cards; !reflect.DeepEqual(got, want) {

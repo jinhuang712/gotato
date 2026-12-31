@@ -22,9 +22,8 @@ const (
 	sizeCardFigure = 26
 	trackFigure    = -0.4
 	sizeLeadFigure = 22
-	// cardBarUnder is the room under a bar, and totalApart that between two totals.
+	// cardBarUnder is the room under a bar.
 	cardBarUnder = 12
-	totalApart   = 16
 	// launchSize is the size of the icon of launchMark.
 	launchSize = iconSize - 2
 )
@@ -163,10 +162,23 @@ func counted(title string, n int) {
 // never cut: where the room is short, the unit is left out. The caller gives
 // the figure in few characters, as thousands writes it.
 func cardFigure(title, figure, of string, ink s.Color) {
+	cardName(title, func() {})
+	cardNumber(figure, of, ink)
+}
+
+// cardName builds the title of a small card of the sidebar. What tail builds at its
+// end gives way to the action of the card, which stands there.
+func cardName(title string, tail func()) {
 	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Padding(0, 0, 0, cardIconSlot)).Children(func() {
 		ui.Text(title).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.SingleLine(true), s.LetterSpacing(-0.2))
+		ui.Spacer()
+		ui.Row().Style(s.NoShrink(true), cardRest).Children(tail)
 	})
-	cardNumber(figure, of, ink)
+}
+
+// cardFoot builds what stands under the figure of a small card of the sidebar.
+func cardFoot(build func()) {
+	ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(build)
 }
 
 // cardNumber draws the figure band beneath a small card heading.

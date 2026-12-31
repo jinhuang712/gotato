@@ -40,8 +40,8 @@ var (
 
 // The cards: the model's Context, the Agent's progress, the files the
 // conversation changed or read, its background tasks, what it cost, how the
-// prompt cache did, how fast the model replied, the extensions and sources it
-// used, and the shared MCP servers.
+// prompt cache did, how fast the model replied, the tokens its requests took, the
+// extensions and sources it used, and the shared MCP servers.
 const (
 	cardContext    = "context"
 	cardProgress   = "progress"
@@ -50,6 +50,7 @@ const (
 	cardCost       = "cost"
 	cardCache      = "cache"
 	cardSpeed      = "speed"
+	cardTokens     = "tokens"
 	cardExtensions = "extensions"
 	cardSources    = "sources"
 	cardMCP        = "mcp"
@@ -95,7 +96,7 @@ var keptDeck struct {
 func cardDeck() []cardKind {
 	keptDeck.once.Do(func() {
 		keptDeck.cards = []cardKind{
-			contextCard(), progressCard(), filesCard(), tasksCard(), costCard(), cacheCard(), speedCard(),
+			contextCard(), progressCard(), filesCard(), tasksCard(), costCard(), cacheCard(), speedCard(), tokensCard(),
 			usedList{cardExtensions, "Extensions", iconModels, (*ledgerView).usedExtensions}.kind(),
 			usedList{cardSources, "Sources", iconSources, (*ledgerView).usedSources}.kind(),
 			mcpCard(),

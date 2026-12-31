@@ -3,8 +3,8 @@ package window
 import "testing"
 
 // The shares and the costs of the large card stand in columns whose right edges
-// are in line, over the composer in each of the three columns as in the one of
-// the sidebar.
+// are in line. Over the composer the sources stand beside the kinds, and the two
+// start level.
 func TestTheFiguresOfTheCostStandInColumns(t *testing.T) {
 	r := usageRig(t)
 	kinds, sources := costRows(r.app.usage.costFigures.Peek())
@@ -31,16 +31,17 @@ func TestTheFiguresOfTheCostStandInColumns(t *testing.T) {
 		}
 	}
 	r.putCard(cardCost, placeComposer, cardLarge)
-	// The first source stands under the first kind, and the second under the
-	// second.
 	for i := range 3 {
-		if a, b := edge(value(i, true)), edge(value(i, false)); a != b {
-			t.Errorf("the costs of kind %d and source %d end at %v and %v, in one column", i, i, a, b)
+		kind, source := r.mustFind(value(i, true)), r.mustFind(value(i, false))
+		if kind.Y != source.Y || kind.X >= source.X {
+			t.Errorf("kind %d stands at %v and source %d at %v, want one line", i, kind, i, source)
 		}
-	}
-	first, second := r.mustFind(value(0, true)), r.mustFind(value(1, true))
-	if first.Y != second.Y || second.X <= first.X {
-		t.Errorf("the kinds stand at %v and %v, want one line", first, second)
+		if a, b := edge(value(i, true)), edge(value(0, true)); a != b {
+			t.Errorf("the costs of kinds %d and 0 end at %v and %v, in one column", i, a, b)
+		}
+		if a, b := edge(value(i, false)), edge(value(0, false)); a != b {
+			t.Errorf("the costs of sources %d and 0 end at %v and %v, in one column", i, a, b)
+		}
 	}
 }
 
@@ -61,7 +62,7 @@ func TestTheCostCardHoldsEverySource(t *testing.T) {
 		}
 	}
 	large := CardPref{Name: cardCost, Place: placeSidebar, Size: cardLarge}
-	tall := cardBarOver + cardBar + 8 + 3*tableTall + 8 + float32(len(sources))*tableTall
+	tall := curveOver + skySquares.tall() + curveOver + 3*tableTall + tableOver + float32(len(sources))*tableTall
 	if got := r.app.cards.costBody(large, overviewWidth-2*overviewPad); got != tall {
 		t.Errorf("the body of the large card in the sidebar is %v high", got)
 	}

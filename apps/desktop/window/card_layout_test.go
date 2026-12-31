@@ -56,6 +56,7 @@ func TestLayoutHoldsEveryCard(t *testing.T) {
 		{Name: cardContext, Place: placeSidebar, Size: cardLarge}, moved,
 		{Name: cardFiles, Place: placeSidebar, Size: cardLarge}, {Name: cardTasks, Place: placeSidebar, Size: cardLarge},
 		{Name: cardCost, Place: placeSidebar, Size: cardSmall}, {Name: cardCache, Place: placeSidebar, Size: cardSmall}, {Name: cardSpeed, Place: placeSidebar, Size: cardSmall},
+		{Name: cardTokens, Place: placeSidebar, Size: cardSmall},
 		{Name: cardExtensions, Place: placeSidebar, Size: cardSmall}, {Name: cardSources, Place: placeSidebar, Size: cardSmall}, {Name: cardMCP, Place: placeSidebar, Size: cardMedium},
 	}
 	if got := (Prefs{Cards: []CardPref{moved}}).layout(); !reflect.DeepEqual(got, want) {

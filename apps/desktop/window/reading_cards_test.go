@@ -30,7 +30,7 @@ var readingCards = []readingCard{
 	}},
 	{cardSpeed, "Speed card", map[string][]string{
 		cardSmall:  {"Speed", "—"},
-		cardMedium: {"Speed", "—", "Latest", "—", "Average", "—", "First token", "—"},
+		cardMedium: {"Speed", "—", "Speed curve", "Latest", "—", "Average", "—", "First token", "—"},
 		cardLarge:  {"Speed", "—", "Speed curve", "Latest", "—", "Average", "—", "Peak", "—", "Average first token", "—", "Output", "—"},
 	}},
 }
@@ -48,12 +48,13 @@ func (r *cardRig) says(when, label string, want ...string) {
 	}
 }
 
-// showsReadings checks that the three cards show, each once, and no other card.
-func (r *cardRig) showsReadings(when string) {
+// showsReadings checks that the three cards show, each once, with the others named
+// and no more.
+func (r *cardRig) showsReadings(when string, others ...string) {
 	r.t.Helper()
 	for _, kind := range cardDeck() {
 		want := 0
-		if slices.ContainsFunc(readingCards, func(c readingCard) bool { return c.name == kind.name }) {
+		if slices.ContainsFunc(readingCards, func(c readingCard) bool { return c.name == kind.name }) || slices.Contains(others, kind.name) {
 			want = 1
 		}
 		if n := r.count(kind.title + " card"); n != want {
@@ -115,14 +116,15 @@ func blankRig(t *testing.T) *cardRig {
 }
 
 // A greeting shows the three readings in the default layout, the cache and the
-// speed side by side. The provider said nothing of a cache, which is a dash.
+// speed side by side, and the tokens it took. The provider said nothing of a cache,
+// which is a dash with no curve under it.
 func TestAGreetingShowsTheThreeReadings(t *testing.T) {
 	r := blankRig(t)
 	r.hears(1, greeting)
-	r.showsReadings("after a greeting")
+	r.showsReadings("after a greeting", cardTokens)
 	r.says("after a greeting", "Context card", "Context", "50% / 2k", "Conversation", "1k")
 	r.says("after a greeting", "Cache card", "Cache", "—")
-	r.says("after a greeting", "Speed card", "Speed", "40", "tok/s", "500 ms")
+	r.says("after a greeting", "Speed card", "Speed", "0.5s", "40", "tok/s", "Speed curve")
 	context, cache, speed := r.cardBox("Context card"), r.cardBox("Cache card"), r.cardBox("Speed card")
 	want := ui.Rect{X: context.X, Y: context.Y + context.H + overviewGap, W: cardHalf, H: cardLow}
 	if cache != want {
@@ -189,13 +191,17 @@ func TestAFirstTokenWithNoSpeed(t *testing.T) {
 	r := rigOf(t, a)
 	says := map[string][]string{
 		cardSmall:  {"Speed", "—", "500 ms"},
-		cardMedium: {"Speed", "500 ms", "—", "Latest", "—", "Average", "—", "First token", "500 ms"},
+		cardMedium: {"Speed", "500 ms", "—", "Speed curve", "Latest", "—", "Average", "—", "First token", "500 ms"},
 		cardLarge:  {"Speed", "500 ms", "—", "Speed curve", "Latest", "—", "Average", "—", "Peak", "—", "Average first token", "500 ms", "Output", "—"},
 	}
 	for _, place := range cardPlaces {
 		for _, size := range cardSizes[place] {
 			r.putCard(cardSpeed, place, size)
-			r.says(place+", "+size, "Speed card", says[size]...)
+			want := says[size]
+			if size == cardSmall && place == placeSidebar {
+				want = []string{"Speed", "0.5s", "—"}
+			}
+			r.says(place+", "+size, "Speed card", want...)
 		}
 	}
 	r.putCard(cardSpeed, placeComposer, cardSmall)
@@ -277,7 +283,7 @@ func TestReadingsFollowTheConversation(t *testing.T) {
 	r.saysNothingMeasured("while the history is read")
 	late.read.Set(true)
 	r.hears(1, greeting)
-	r.says("once it is read", "Speed card", "Speed", "40", "tok/s", "500 ms")
+	r.says("once it is read", "Speed card", "Speed", "0.5s", "40", "tok/s", "Speed curve")
 	r.app.convs.selected.Set("s1")
 	settle(r.tt)
 	r.says("back in the first one", "Speed card", before...)

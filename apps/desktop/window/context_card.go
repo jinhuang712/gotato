@@ -13,10 +13,6 @@ import (
 
 // The measures of the card of the Context and of its details, in points.
 const (
-	// cardBar is the height of the bar of the parts, and cardBarOver the room over
-	// it.
-	cardBar     = 8
-	cardBarOver = 14
 	// partColumns is how many columns the parts stand in, cardPart the height of
 	// a part, cardPartGap the least room between two of them, and cardMark the
 	// room between a mark and its name.
@@ -85,7 +81,7 @@ func (n contextNow) figure() (figure, of string) {
 // contextBody is the height of what a medium or large card of the Context
 // shows under its title.
 func (v *cardsView) contextBody(c CardPref) float32 {
-	body := float32(cardBarOver + cardBar)
+	body := curveOver + stripSquares.tall()
 	if held := len(heldParts(lastContext(v.a.convs.current()))); c.Size == cardLarge && held > 0 {
 		body += cardBarUnder + float32((held+partColumns-1)/partColumns)*cardPart
 	}
@@ -101,9 +97,9 @@ func (v *cardsView) contextWidth() float32 {
 // contextTitle names the card of the model's Context.
 const contextTitle = "Context"
 
-// contextCard is the card of the model's Context: how full it is, from
-// the medium size on a bar of what the last request held, and in the large
-// one each part with its tokens.
+// contextCard is the card of the model's Context: how full it is, in squares of
+// which the empty ones are the room left, from the medium size on what the last
+// request held, and in the large one each part with its tokens.
 func contextCard() cardKind {
 	return cardKind{
 		name: cardContext, title: contextTitle, icon: iconLayers, place: placeSidebar, size: cardLarge,
@@ -128,6 +124,10 @@ func contextFace(card CardPref, now contextNow) {
 	ink := fullInk(now.share(), colors.text)
 	if card.Size == cardSmall && card.Place == placeSidebar {
 		cardFigure(contextTitle, figure, of, ink)
+		if now.window > 0 {
+			used := squarePart{float64(now.ctx.TotalTokens), fullInk(now.share(), colors.running)}
+			cardFoot(func() { shareSquares(lowStripSquares, now.withRoom(used)) })
+		}
 		return
 	}
 	full := func() {
@@ -136,17 +136,35 @@ func contextFace(card CardPref, now contextNow) {
 			spans = append(spans, ui.Span{Text: " " + of, Style: s.TextColor(colors.muted)})
 		}
 		ui.Spans(spans).
-			Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"))
+			Style(s.FontSize(sizeCaption), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 	}
 	if card.Size == cardSmall {
 		lineFaceWith(contextTitle, full)
 		return
 	}
 	headLine(contextTitle, full)
-	contextMeter(now.ctx, now.window, cardBar, nil).Style(s.Margin(cardBarOver, 0, 0, 0))
+	shareSquares(stripSquares, now.parts()).Style(s.Margin(curveOver, 0, 0, 0))
 	if card.Size == cardLarge && now.ctx.TotalTokens > 0 {
 		partsGrid(now.ctx)
 	}
+}
+
+// parts are what the last request held as squares, and the room left.
+func (n contextNow) parts() []squarePart {
+	tokens := partTokens(n.ctx)
+	var held []squarePart
+	for _, part := range heldParts(n.ctx) {
+		held = append(held, squarePart{float64(tokens[part]), partSigns[part].ink})
+	}
+	return n.withRoom(held...)
+}
+
+// withRoom adds the room left in the window to what is held, while there is some.
+func (n contextNow) withRoom(held ...squarePart) []squarePart {
+	if spare := n.window - n.ctx.TotalTokens; spare > 0 {
+		held = append(held, squarePart{float64(spare), colors.fill2})
+	}
+	return held
 }
 
 // heldParts are the nonempty parts, largest first, in part order for ties.

@@ -21,15 +21,15 @@ const (
 	curveSoft = 7
 )
 
-// curveChart builds the three curves of the cache, drawn through the shares of
-// the last Turns: no fill and no axes. It draws again only as the shares
+// curveChart builds the curves of some kinds of input, drawn through their shares
+// of the last Turns: no fill and no axes. It draws again only as the shares
 // change. The smoothing makes a dip shallower than it was, so the pointer on a
 // Turn's part of the chart says its true shares.
-func (v *cardsView) curveChart(tall float32) ui.Element {
+func (v *cardsView) curveChart(tall float32, kinds ...tokenKind) ui.Element {
 	a := v.a
 	at := ui.NewSignal(-1)
 	box := ui.Box().Label("Cache curves").Style(s.Width(s.Fill), s.Height(tall), s.NoShrink(true))
-	box.Draw(v.paintCurves)
+	box.Draw(func(p *ui.Painter, r ui.Rect) { paintCurves(p, r, a.usage.curve.Peek(), kinds) })
 	ui.WatchFunc(a.usage.curve.Get, func(_, _ []tokenCounts) { box.Repaint() }, slices.Equal)
 	box.OnPointerMove(func(x, _ float32) { at.Set(turnAt(x, box.LayoutBounds().W, len(a.usage.curve.Peek()))) })
 	box.OnHover(func(in bool) {
@@ -41,14 +41,13 @@ func (v *cardsView) curveChart(tall float32) ui.Element {
 	return a.room.besideOverview(box)
 }
 
-// paintCurves draws a line for each kind of input through its share in each
-// Turn, a Turn alone as a level line.
-func (v *cardsView) paintCurves(p *ui.Painter, r ui.Rect) {
-	curve := v.a.usage.curve.Peek()
+// paintCurves draws a line for each of the kinds of input through its share in
+// each Turn, a Turn alone as a level line.
+func paintCurves(p *ui.Painter, r ui.Rect, curve []tokenCounts, kinds []tokenKind) {
 	if len(curve) == 0 {
 		return
 	}
-	for kind := range inputKinds {
+	for _, kind := range kinds {
 		ys := make([]float32, len(curve))
 		for i, tokens := range curve {
 			ys[i] = r.Y + curvePad + (r.H-2*curvePad)*(1-float32(tokens.share(kind)))

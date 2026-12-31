@@ -18,13 +18,11 @@ const (
 	tableMark = 13
 	// tableTall is the height of a line of a table in the sidebar.
 	tableTall = 22
-	// tableOver is the room over a table under another, tableOverWide the
-	// room over the first of the tables in three columns, and tableThree the
+	// tableOver is the room over a table under another, and tableThree the
 	// least width inside a card that three columns are laid out in: one in
 	// the sidebar, which is narrower, and three over the composer.
-	tableOver     = cardBarUnder - 4
-	tableOverWide = cardBarUnder - 2
-	tableThree    = 500
+	tableOver  = cardBarUnder - 4
+	tableThree = 500
 	// tableColumns is how many columns the large card sets a table in over the
 	// composer.
 	tableColumns = 3
@@ -41,19 +39,18 @@ type tableRow struct {
 // grid is how the large card sets its tables: in columns, in a size of text, in
 // lines as high as tall.
 type grid struct {
-	columns   int
-	size      float32
-	tall      float32
-	firstOver float32
+	columns int
+	size    float32
+	tall    float32
 }
 
 // gridOf is the grid of a large card that is wide inside: three columns where
 // they fit, and one where they do not.
 func gridOf(wide float32) grid {
 	if wide >= tableThree {
-		return grid{tableColumns, sizeCardPart, cardPart, tableOverWide}
+		return grid{tableColumns, sizeCardPart, cardPart}
 	}
-	return grid{1, sizeCaption, tableTall, tableOver}
+	return grid{1, sizeCaption, tableTall}
 }
 
 // column is the grid with one column, in the size and the lines of g.
@@ -112,6 +109,18 @@ func wideBox(layout gridLayout, build func(g grid)) {
 	size := box.Size()
 	box.Children(func() {
 		ui.DynamicOn(func() grid { return layout(size.Get().Width) }, build)
+	})
+}
+
+// threeColumns sets a chart and two tables side by side in a card that is wide
+// enough. The tables start level with each other, for one can have fewer lines.
+func threeColumns(chart func() ui.Element, first, second func()) {
+	column := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0))
+	ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(listApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		chart().Style(column)
+		for _, build := range []func(){first, second} {
+			ui.Column().Style(column, s.AlignSelf(s.Start)).Children(build)
+		}
 	})
 }
 

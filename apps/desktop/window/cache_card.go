@@ -11,13 +11,13 @@ const cacheTitle = "Cache"
 // The measures of the card of the cache, in points.
 const (
 	// endsGap is the room between the clock and the time the cache still lasts,
-	// and endsIcon and endsSmall the size of the clock beside a rate and under
-	// the figure of a small card.
+	// and endsIcon and endsSmall the size of the clock beside a rate and in a
+	// small card.
 	endsGap   = 4
 	endsIcon  = 13
 	endsSmall = 12
-	// curveTall is the height of the curves in the sidebar, curveOver the room
-	// over them, and curveSide the room over the three columns of a card over
+	// curveTall is the height of a chart in the sidebar, curveOver the room
+	// over it, and curveSide the room over the three columns of a card over
 	// the composer, where the curves are 8 points lower than their rows.
 	curveTall = 56
 	curveOver = 12
@@ -41,7 +41,7 @@ var (
 var iconCache = icon(`<ellipse cx="8" cy="4.5" rx="5.2" ry="2.2"/><path d="M2.8 4.5v7c0 3 10.4 3 10.4 0v-7M2.8 8c0 3 10.4 3 10.4 0"/>`)
 
 // cacheCard is the card of the prompt cache: the share of the input it read, and
-// how long it still lasts. From the medium size on it says how the input split,
+// how long it still lasts, over how that share went. From the medium size on it says how the input split,
 // and in the large one the curves of the last Turns and the misses. Until a
 // request uses the cache, all of these are notKnown. A click opens the Cache
 // view.
@@ -65,19 +65,56 @@ func (v *cardsView) cacheFace(card CardPref) {
 	switch {
 	case card.Size == cardMedium:
 		v.cacheHead()
-		v.cacheKinds(mediumGrid, listOver)
+		ui.DynamicOn(v.a.usage.tokens.Get, func(tokens tokenCounts) {
+			besideHundred(tokens.inputSquares(), func() { cacheKinds(mediumGrid, 0, tokens) })
+		})
 	case card.Size == cardLarge:
 		v.cacheHead()
 		v.cacheWhole(v.placeGrid(cardCache))
 	case card.Place == placeComposer:
 		lineFaceWith(cacheTitle, func() {
 			v.rateFigure()
-			v.endsFigure(endsIcon)
+			v.endsFigure(endsIcon, cacheEnd.words)
 		})
 	default:
-		ui.DynamicOn(v.hitRate, func(rate string) { cardFigure(cacheTitle, rate, "", colors.text) })
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.endsFigure(endsSmall) })
+		lasts := ui.NewMemo(func() bool { return v.a.usage.ends.Get().state == cacheLasts })
+		cardName(cacheTitle, func() {
+			ui.Show(lasts.Get, func() { v.endsFigure(endsSmall, cacheEnd.brief) })
+		})
+		ui.DynamicOn(v.hitRate, func(rate string) { cardNumber(rate, "", colors.text) })
+		cardFoot(v.cacheFoot)
 	}
+}
+
+// cacheFoot builds what stands under the rate of the small card: how the rate went,
+// and nothing before a request used the cache. A cache that ended says so there, for
+// the words are longer than the title leaves room for and the curve does not go on.
+func (v *cardsView) cacheFoot() {
+	type foot struct{ used, ended bool }
+	ui.DynamicOn(func() foot {
+		state := v.a.usage.ends.Get().state
+		return foot{v.a.usage.tokens.Get().cached(), state == cacheExpired || state == cacheCompacted}
+	}, func(now foot) {
+		switch {
+		case now.ended:
+			v.endsFigure(endsSmall, cacheEnd.words)
+		case now.used:
+			v.curveChart(cardHead, tokenHit)
+		}
+	})
+}
+
+// inputSquares are the kinds of the input as squares, and none before a request used
+// the cache.
+func (c tokenCounts) inputSquares() []squarePart {
+	if !c.cached() {
+		return nil
+	}
+	out := make([]squarePart, inputKinds)
+	for kind := range inputKinds {
+		out[kind] = squarePart{float64(c[kind]), tokenSigns[kind].ink}
+	}
+	return out
 }
 
 // hitRate is the share of the input the cache read.
@@ -91,11 +128,11 @@ func (v *cardsView) hitRate() string {
 
 func (v *cardsView) rateFigure() ui.Element { return figuresOf(v.hitRate, colors.text) }
 
-// endsFigure builds how long the cache still lasts, as a clock and the time in
-// the secondary color, or the warning color while the end is near, or that a
-// compaction ended it, after the mark of a compaction. It builds nothing while
-// the time is not known.
-func (v *cardsView) endsFigure(size float32) {
+// endsFigure builds how long the cache still lasts, as a clock and the time that
+// says writes in the secondary color, or the warning color while the end is near,
+// or that a compaction ended it, after the mark of a compaction. It builds nothing
+// while the time is not known.
+func (v *cardsView) endsFigure(size float32, says func(cacheEnd) string) {
 	ui.DynamicOn(v.a.usage.ends.Get, func(e cacheEnd) {
 		if e.state == cacheNotKnown {
 			return
@@ -106,7 +143,7 @@ func (v *cardsView) endsFigure(size float32) {
 		}
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
 			iconIn(endsMark(e), ink, size)
-			figures(e.words(), ink)
+			figures(says(e), ink)
 		})
 	})
 }
@@ -124,24 +161,22 @@ func endsMark(e cacheEnd) *ui.SVG {
 // end the time the cache lasts and the rate.
 func (v *cardsView) cacheHead() {
 	headLine(cacheTitle, func() {
-		v.endsFigure(endsIcon)
+		v.endsFigure(endsIcon, cacheEnd.words)
 		v.rateFigure().Style(stressed)
 	})
 }
 
 // cacheKinds builds the three kinds of the input, one to a line with their share
 // and their tokens, over room as high as over.
-func (v *cardsView) cacheKinds(g grid, over float32) {
-	ui.DynamicOn(v.a.usage.tokens.Get, func(tokens tokenCounts) {
-		rows := make([]tableRow, inputKinds)
-		for kind := range inputKinds {
-			rows[kind] = tableRow{mark: swatch(tokenSigns[kind].ink), name: tokenSigns[kind].name, value: notKnown}
-			if tokens.cached() {
-				rows[kind].share, rows[kind].value = shareText(tokens.share(kind)), thousands(int(tokens[kind]))
-			}
+func cacheKinds(g grid, over float32, tokens tokenCounts) {
+	rows := make([]tableRow, inputKinds)
+	for kind := range inputKinds {
+		rows[kind] = tableRow{mark: swatch(tokenSigns[kind].ink), name: tokenSigns[kind].name, value: notKnown}
+		if tokens.cached() {
+			rows[kind].share, rows[kind].value = shareText(tokens.share(kind)), thousands(int(tokens[kind]))
 		}
-		table(g.look(rows), over, rows)
-	})
+	}
+	table(g.look(rows), over, rows)
 }
 
 // cacheFacts builds what the cache did besides the kinds, one to a line: the
@@ -168,20 +203,19 @@ func (v *cardsView) cacheFacts(g grid, over float32) {
 // three kinds and the facts, one under the other, or in three columns where the
 // room is wide.
 func (v *cardsView) cacheWhole(layout gridLayout) {
+	kinds := func(g grid, over float32) {
+		ui.DynamicOn(v.a.usage.tokens.Get, func(tokens tokenCounts) { cacheKinds(g, over, tokens) })
+	}
+	all := []tokenKind{tokenHit, tokenWrite, tokenFresh}
 	wideBox(layout, func(g grid) {
 		if g.columns == 1 {
-			v.curveChart(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
-			v.cacheKinds(g, curveOver)
+			v.curveChart(g.chartHeight(), all...).Style(s.Margin(curveOver, 0, 0, 0))
+			kinds(g, curveOver)
 			v.cacheFacts(g, factOver)
 			return
 		}
-		ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(listApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			v.curveChart(factRows*g.tall-curveSide).Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
-			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() { v.cacheKinds(g.column(), 0) })
-			// The facts start level with the kinds, and not in the middle, for
-			// they are fewer lines while a reason or a cost is left out.
-			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.AlignSelf(s.Start)).Children(func() { v.cacheFacts(g.column(), 0) })
-		})
+		threeColumns(func() ui.Element { return v.curveChart(factRows*g.tall-curveSide, all...) },
+			func() { kinds(g.column(), 0) }, func() { v.cacheFacts(g.column(), 0) })
 	})
 }
 
@@ -189,7 +223,7 @@ func (v *cardsView) cacheWhole(layout gridLayout) {
 // given width shows under its title.
 func (v *cardsView) cacheBody(c CardPref, wide float32) float32 {
 	if c.Size == cardMedium {
-		return listOver + float32(inputKinds)*kindRow
+		return besideHundredTall(int(inputKinds))
 	}
 	g := gridOf(inside(wide))
 	if g.columns > 1 {

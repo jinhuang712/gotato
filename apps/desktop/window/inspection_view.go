@@ -54,12 +54,18 @@ type cardPage struct {
 	view    func(a *App, cv *conversation, item string) chartView
 }
 
-// pageOf is the page of a card, or that of all the requests, which has no card.
+// usagePage is the page of all the requests. The card of the tokens opens it, and
+// so does the menu of a reply, from where it has no card to go back to.
+func usagePage() cardPage {
+	return cardPage{title: "Usage", icon: iconUsage, reports: true, view: func(a *App, _ *conversation, _ string) chartView {
+		return plainPage(func() { inspectionPage(inspectionMost, a.usageSection) })
+	}}
+}
+
+// pageOf is the page of a card, or that of all the requests.
 func pageOf(card string) cardPage {
 	if card == usageTarget {
-		return cardPage{title: "Usage", icon: iconUsage, reports: true, view: func(a *App, _ *conversation, _ string) chartView {
-			return plainPage(func() { inspectionPage(inspectionMost, a.usageSection) })
-		}}
+		return usagePage()
 	}
 	kind := cardOf(card)
 	page := kind.page
