@@ -128,26 +128,26 @@ func problemOfFile(err error) error {
 	return errFileUnread
 }
 
-// fileTarget is a file to show over the conversation, at a line of its source,
-// counted from 1, unless line is 0. problem, when there is one, is why it cannot be.
+// fileTarget is a file to show over the conversation, at some lines of its source unless
+// there are none. problem, when there is one, is why it cannot be.
 type fileTarget struct {
 	handed
 
-	line    int
+	lines   lineRange
 	problem error
 }
 
-// previewFile shows a file over the conversation, a text at a line of its source when
-// line is one. A file of the conversation's own folder shows on the page of its files.
+// previewFile shows a file over the conversation, a text at lines of its source when
+// there are some. A file of the conversation's own folder shows on the page of its files.
 // An office document opens in its app, and Finder shows a folder and what is not known.
-func (a *App) previewFile(f handed, line int) {
+func (a *App) previewFile(f handed, lines lineRange) {
 	switch kind := kindOfFile(f); {
 	case kind == fileUnknown, kind == fileOutside:
 		a.handOver(f)
 	case f.Path != "" && a.ownFile(f.Path):
-		a.viewNamed(f.Path, max(line, 0))
+		a.viewNamed(f.Path, lines)
 	default:
-		a.showFile(&fileTarget{handed: f, line: max(line, 0)})
+		a.showFile(&fileTarget{handed: f, lines: lines})
 	}
 }
 

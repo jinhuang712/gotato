@@ -21,7 +21,7 @@ const (
 	inlineIconLead  = 0.1
 	inlineIconGap   = 0.22
 	inlineIconDepth = 0.13
-	// lineSize is the size of the line after a name, as the toolkit's Markdown draws
+	// lineSize is the size of the lines after a name, as the toolkit's Markdown draws
 	// small letters.
 	lineSize = 0.75
 )
@@ -34,7 +34,7 @@ const (
 )
 
 // copyWords puts a selection on the clipboard as it reads, a line for each text of
-// it: an icon is no letter, and the line of a file is written as in a path.
+// it: an icon is no letter, and the lines of a file are written as in a path.
 func copyWords(parts []ui.SelectedText) transfer.Data {
 	lines := make([]string, len(parts))
 	for i, p := range parts {
@@ -48,10 +48,10 @@ func copyWords(parts []ui.SelectedText) transfer.Data {
 // it follows the field.
 func (v *streamView) finding() bool { return v.spot.Get().query != "" }
 
-// preview shows a file of a message at line.
-func (h *handing) preview(f handed, line int) {
+// preview shows a file of a message at the lines it names.
+func (h *handing) preview(f handed, lines lineRange) {
 	if h.previewFile != nil {
-		h.previewFile(f, line)
+		h.previewFile(f, lines)
 	}
 }
 
@@ -59,7 +59,7 @@ func (h *handing) preview(f handed, line int) {
 // the browser.
 func (h *handing) openReference(c *ui.Context, r reference) {
 	if r.url == "" {
-		h.preview(r.file, r.line)
+		h.preview(r.file, r.lines)
 		return
 	}
 	// [SECURITY] a message names any address, and the system runs programs for some.
@@ -100,9 +100,9 @@ func (h *handing) bubbleReference(v *streamView, id, before, name string, r refe
 		OnClick(press).ContextMenu(menu)
 	ui.Text(iconJoiner)
 	ui.Spans(func() []ui.Span {
-		if file, lines, some := strings.CutLast(name, lineMark); some && !v.finding() {
+		if file, lines := partLines(name); lines != "" {
 			small := s.FontSize(lineSize * h.opener.popups.prefs.bodySize())
-			return []ui.Span{{Text: file}, {Text: lineMark + lines, Style: s.Of(small)}}
+			return []ui.Span{{Text: file}, {Text: lines, Style: s.Of(small)}}
 		}
 		return foundSpans(v.spot.Get(), id, before, name)
 	}).
@@ -272,10 +272,10 @@ func (w *referenceWriter) flush() {
 func (r reference) link(name, home string) string {
 	label, dest := r.label, r.url
 	if label == "" {
-		file, lines, some := strings.CutLast(name, lineMark)
+		file, lines := partLines(name)
 		label = escaped(file)
-		if some {
-			label += "<small>" + lineMark + escaped(lines) + "</small>"
+		if lines != "" {
+			label += "<small>" + lines + "</small>"
 		}
 	}
 	if dest == "" {
@@ -299,8 +299,8 @@ func escaped(text string) string {
 // at is the reference a link of the reply goes to, and false for a link that goes
 // to neither a file nor an address.
 func (r *replyReferences) at(dest string) (reference, bool) {
-	if path, line, ok := fileDest(dest); ok {
-		return reference{file: r.known.handedAt(path), line: line}, true
+	if path, lines, ok := fileDest(dest); ok {
+		return reference{file: r.known.handedAt(path), lines: lines}, true
 	}
 	return reference{url: dest}, isWeb(dest)
 }
@@ -312,7 +312,7 @@ func (r *replyReferences) open(dest string) bool {
 	if !ok || ref.url != "" {
 		return false
 	}
-	r.h.preview(ref.file, ref.line)
+	r.h.preview(ref.file, ref.lines)
 	return true
 }
 

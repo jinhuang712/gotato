@@ -108,7 +108,7 @@ func (d *fileDesk) open(shown deskShown) {
 // changed marked. What is no text shows as it does from a message.
 func (d *fileDesk) code(shown deskShown) {
 	file := handed{Path: shown.path}
-	view := d.a.newFileView(&fileTarget{handed: file, line: d.seek.no})
+	view := d.a.newFileView(&fileTarget{handed: file, lines: d.named})
 	view.source = d.source
 	view.lines = &codeList{wraps: shown.wraps, notes: d.notes, place: d.placeOf(shown), find: &d.find.finder}
 	view.find = d.find
@@ -116,7 +116,7 @@ func (d *fileDesk) code(shown deskShown) {
 		view.place = view.lines.place
 	}
 	view.marked = func() map[int]bool { return d.texts.Get()[shown.path].markedLines() }
-	d.seek = lineSpot{}
+	d.seek, d.named = lineSpot{}, lineRange{}
 	d.file.Set(view)
 	ui.OnCleanup(func() {
 		if d.file.Peek() == view {

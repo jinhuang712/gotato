@@ -150,7 +150,7 @@ func (h *handing) opens(f handed, shown func() string) ui.Element {
 	if f.Path != "" {
 		h.opener.pathMenu(b, f.Path)
 	}
-	return b.OnClick(func() { h.preview(f, 0) })
+	return b.OnClick(func() { h.preview(f, lineRange{}) })
 }
 
 // filling lays an element over the whole of its parent.

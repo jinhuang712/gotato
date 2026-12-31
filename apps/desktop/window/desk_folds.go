@@ -24,6 +24,14 @@ type lineRange struct{ from, to int }
 
 func (r lineRange) holds(no int) bool { return r.from <= no && no < r.to }
 
+// lineAt is the line of a number, and no line for one before the first.
+func lineAt(no int) lineRange {
+	if no < 1 {
+		return lineRange{}
+	}
+	return lineRange{no, no + 1}
+}
+
 // lineFilter reports whether a line between the changes is to show, by its number before and
 // after them.
 type lineFilter func(before, after int) bool

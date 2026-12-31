@@ -5,6 +5,7 @@
 
 Gotato Desktop names a file the person hands over by an icon and a name in the
 sentence. A text field holds only text, so the icons are the glyphs of a font.
+The line of a file that a message names follows a small grid of the same font.
 Run it from the repository root with: uv run scripts/desktop-marks.py
 """
 
@@ -41,15 +42,42 @@ ICONS = {
     ]),
 }
 
+# A grid of three rows of three squares, the lit rows of which say whether one line is
+# named or several. The squares of the others are small. Its characters are private ones:
+# they are never copied, and a screen reader passes over them.
+GRIDS = {0xF0001: ("line", {1}), 0xF0002: ("lines", {0, 1, 2})}
+PITCH, LIT, DIM, CORNER = 4.7, 3.4, 1.6, 0.7
+# ROOM is the width of a grid with the room before the number, in the size of the text.
+ROOM = 1.06
 
-def glyph(lines):
-    """The outline of an icon's lines, as a TrueType glyph."""
+
+def grid(lit):
+    """The squares of a grid as filled paths, at the left of the box."""
+    middle = LIT / 2 + 0.4
+    paths = []
+    for row in range(3):
+        side = LIT if row in lit else DIM
+        round_ = CORNER * side / LIT
+        for column in range(3):
+            left, top = middle + column * PITCH - side / 2, BOX / 2 + (row - 1) * PITCH - side / 2
+            flat = side - 2 * round_
+            arc = f"a{round_} {round_} 0 0 1"
+            paths.append(
+                f"M{left + round_} {top}h{flat}{arc} {round_} {round_}v{flat}{arc} {-round_} {round_}"
+                f"h{-flat}{arc} {-round_} {-round_}v{-flat}{arc} {round_} {-round_}Z"
+            )
+    return paths
+
+
+def glyph(lines, filled=False):
+    """The outline of an icon's lines, or of its filled shapes, as a TrueType glyph."""
     scale = SIZE * EM / BOX
     whole = pathops.Path()
     for line in lines:
         path = pathops.Path()
         parse_path(line, path.getPen())
-        path.stroke(STROKE, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4)
+        if not filled:
+            path.stroke(STROKE, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4)
         path.convertConicsToQuads()
         whole.addPath(path)
     whole.simplify(fix_winding=True, clockwise=False)
@@ -61,14 +89,16 @@ def glyph(lines):
 
 def main():
     """Writes the font with one glyph for each icon."""
-    names = [name for name, _ in ICONS.values()]
+    names = [name for name, _ in (ICONS | GRIDS).values()]
     glyphs = {".notdef": TTGlyphPen(None).glyph()} | {name: glyph(lines) for name, lines in ICONS.values()}
+    glyphs |= {name: glyph(grid(lit), filled=True) for name, lit in GRIDS.values()}
     font = FontBuilder(EM, isTTF=True)
     font.setupGlyphOrder([".notdef", *names])
-    font.setupCharacterMap({code: name for code, (name, _) in ICONS.items()})
+    font.setupCharacterMap({code: name for code, (name, _) in (ICONS | GRIDS).items()})
     font.setupGlyf(glyphs)
     width = round(SIZE * EM)
-    font.setupHorizontalMetrics({name: (width, glyphs[name].xMin if glyphs[name].numberOfContours else 0) for name in glyphs})
+    wide = {name: round(ROOM * EM) for name, _ in GRIDS.values()}
+    font.setupHorizontalMetrics({name: (wide.get(name, width), glyphs[name].xMin if glyphs[name].numberOfContours else 0) for name in glyphs})
     top, bottom = round((MIDDLE + SIZE / 2) * EM), round((MIDDLE - SIZE / 2) * EM)
     font.setupHorizontalHeader(ascent=top, descent=bottom)
     font.setupNameTable({"familyName": "Gotato Marks", "styleName": "Regular"})

@@ -44,7 +44,7 @@ func TestEveryWayToAFile(t *testing.T) {
 	if _, ok := d.tt.AccessNamed("Line 1"); ok {
 		t.Error("the first line of a file is marked")
 	}
-	d.app.previewFile(fileAt(handler), 21)
+	d.app.previewFile(fileAt(handler), lineAt(21))
 	d.until("the line", "Line 21")
 	d.until("the tree", "web")
 	d.wantWay("a line that was asked for", "Code")
@@ -60,17 +60,29 @@ func TestTheFilesThatAReplyNames(t *testing.T) {
 	d.app.panes.close()
 	filler := strings.Repeat("A sentence that fills the reply.\n\n", 24)
 	writeVersion(t, d.root, "server/routes.go", "package server\n\n"+strings.Repeat("// A line of the routes.\n", 180))
-	d.k.answers(filler + "The check is in `server/handler.go:17`, the routes end at server/routes.go:150, and server/gone.go was removed.\n\n" + filler)
+	d.k.answers(filler + "The check is in `server/handler.go:17`, the routes end at server/routes.go:150-152, and server/gone.go was removed.\n\n" + filler)
 	d.k.rest()
 	link := func(name string) ui.Rect {
 		at, _ := d.tt.AccessByRole(ui.RoleLink, name)
 		return at.Bounds
 	}
-	for i := 0; i < 80 && (link("handler.go\u00a0L17").Empty() || link("handler.go\u00a0L17").Y < 300); i++ {
-		d.tt.Scroll(ui.Point{X: 600, Y: 400}, 0, 60)
-		d.k.rest()
+	// The middle of the window is clear of what floats over the conversation.
+	toMiddle := func(name string) ui.Rect {
+		for range 80 {
+			at := link(name)
+			if !at.Empty() && at.Y >= 200 && at.Y < 400 {
+				break
+			}
+			step := float32(40)
+			if !at.Empty() && at.Y < 200 {
+				step = -step
+			}
+			d.tt.Scroll(ui.Point{X: 400, Y: 300}, 0, step)
+			d.k.rest()
+		}
+		return link(name)
 	}
-	before := link("handler.go\u00a0L17")
+	before := toMiddle("handler.go" + chipGlue + gridLine + "17")
 	if before.Empty() || !link("gone.go").Empty() {
 		t.Fatalf("the links are %v and %v", before, link("gone.go"))
 	}
@@ -80,17 +92,22 @@ func TestTheFilesThatAReplyNames(t *testing.T) {
 	d.wantWay("a line that a reply names", "Code")
 	d.tt.Key(0, ui.KeyEscape)
 	settle(d.tt)
-	if got := link("handler.go\u00a0L17"); d.app.panes.shown() != paneBody || got != before {
+	if got := link("handler.go" + chipGlue + gridLine + "17"); d.app.panes.shown() != paneBody || got != before {
 		t.Errorf("after Escape the link is at %v, want %v", got, before)
 	}
 	d.app.edge.rest(edgeUsual)
-	d.tt.ClickAt(link("handler.go\u00a0L17").Center())
+	d.tt.ClickAt(toMiddle("handler.go" + chipGlue + gridLine + "17").Center())
 	d.until("the file", `"invalid order"`)
 	d.k.rest()
-	d.tt.ClickAt(link("routes.go\u00a0L150").Center())
+	d.tt.ClickAt(toMiddle("routes.go" + chipGlue + gridLines + "150–152").Center())
 	d.until("the next file", "A line of the routes.")
-	d.until("its line", "Line 150")
-	if link("handler.go\u00a0L17").Empty() {
+	for _, line := range []string{"Line 150", "Line 151", "Line 152"} {
+		d.until("its lines", line)
+	}
+	if _, ok := d.tt.AccessNamed("Line 153"); ok {
+		t.Error("a line that the reply does not name is marked")
+	}
+	if link("handler.go" + chipGlue + gridLine + "17").Empty() {
 		t.Error("the conversation is gone beside the page")
 	}
 }
@@ -121,7 +138,7 @@ func TestAChangedFileThatAReplyNames(t *testing.T) {
 	}
 	d.app.panes.close()
 	d.app.files.look.way.Set(wayCode)
-	d.app.previewFile(fileAt(filepath.Join(d.root, "server/handler.go")), 0)
+	d.app.previewFile(fileAt(filepath.Join(d.root, "server/handler.go")), lineRange{})
 	d.until("the file", `"invalid order"`)
 	d.wantWay("for a person who picked Code", "Code")
 }
@@ -132,7 +149,7 @@ func TestAFileOutsideTheFolder(t *testing.T) {
 	d.app.panes.close()
 	d.k.rest()
 	other := writeVersion(t, t.TempDir(), "other.go", "package other\n")
-	d.app.previewFile(fileAt(other), 0)
+	d.app.previewFile(fileAt(other), lineRange{})
 	d.until("the file", "package other")
 	d.saysNone("web", "Toggle files")
 }
@@ -150,7 +167,7 @@ func TestFilesThatAreNoText(t *testing.T) {
 	d.app.thumbs.preview = d.app.cfg.Preview
 	texts := []string{"Code", "Inline", "All files", "Compare with HEAD"}
 	picture := writeVersion(t, d.root, "shot.png", string(pngOf(t, 1200, 300, teal)))
-	d.app.previewFile(fileAt(picture), 0)
+	d.app.previewFile(fileAt(picture), lineRange{})
 	d.until("the size of the picture", "1,200 × 300")
 	d.until("the tree", "shot.png, file")
 	d.saysAll("Toggle files", "web", "Actual size")
@@ -162,7 +179,7 @@ func TestFilesThatAreNoText(t *testing.T) {
 		t.Errorf("the system opened %q", opened)
 	}
 	d.app.panes.close()
-	d.app.viewCode(picture, 0)
+	d.app.viewCode(picture, lineRange{})
 	d.until("the new file in the tree", "report.docx, file")
 	d.k.click("report.docx, file")
 	d.until("the first page", "First page")

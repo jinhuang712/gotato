@@ -61,9 +61,9 @@ type handing struct {
 
 	// tiles holds the visible controls so an existing file can be located.
 	tiles map[string]ui.Element
-	// previewFile shows a file at a line, or at its start for 0, and addFile puts
-	// it into the draft. Either is nil where the window has no way to do it.
-	previewFile func(f handed, line int)
+	// previewFile shows a file at some of its lines, or at its start for none, and
+	// addFile puts it into the draft. Either is nil where the window has no way to do it.
+	previewFile func(f handed, lines lineRange)
 	addFile     func(f handed)
 	// viewComments shows the comments of the draft on their lines.
 	viewComments func()

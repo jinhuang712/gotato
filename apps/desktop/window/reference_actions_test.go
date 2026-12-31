@@ -84,7 +84,7 @@ func TestTrayTellsFilesOfOneNameApart(t *testing.T) {
 	r.wantDraft("[Image #1] [Image #2] [Image #3]")
 
 	previewed := ""
-	r.app.handing.previewFile = func(f handed, _ int) { previewed = f.Path }
+	r.app.handing.previewFile = func(f handed, _ lineRange) { previewed = f.Path }
 	for label, name := range map[string]string{"Image 1": "before/cover.png", "Image 3": "after/cover.png"} {
 		if got := tile(label, name).Description; got != "" || !r.tt.HasExactText(name) {
 			t.Errorf("%s shows whole: %v, and its tooltip says %q again", name, r.tt.HasExactText(name), got)

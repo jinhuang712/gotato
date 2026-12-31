@@ -50,7 +50,7 @@ func fileAt(path string) handed {
 // preview shows a file and waits for words of it.
 func (p *previewed) preview(f handed, line int, words string) {
 	p.t.Helper()
-	p.app.previewFile(f, line)
+	p.app.previewFile(f, lineAt(line))
 	p.until(words, func() bool { return p.shows(words) })
 	if got := p.app.panes.shown(); got != paneInspection {
 		p.t.Fatalf("the window shows %v, want the file over the conversation", got)
@@ -72,7 +72,7 @@ func (p *previewed) passes() {
 	p.t.Helper()
 	settle(p.tt)
 	was := len(p.revealed)
-	p.app.previewFile(p.file("last.bin", "x"), 0)
+	p.app.previewFile(p.file("last.bin", "x"), lineRange{})
 	p.until("Finder to show another file", func() bool { return len(p.revealed) > was })
 }
 
@@ -143,7 +143,7 @@ func TestWhatAPreviewGivesTheSystem(t *testing.T) {
 		{"a folder named as a text", folder("chart.js"), false},
 	} {
 		p.opened, p.revealed = nil, nil
-		p.app.previewFile(c.file, 0)
+		p.app.previewFile(c.file, lineRange{})
 		p.until(c.name, func() bool { return len(p.opened)+len(p.revealed) > 0 })
 		want := [2][]string{nil, {c.file.Path}}
 		if c.opens {
@@ -155,10 +155,10 @@ func TestWhatAPreviewGivesTheSystem(t *testing.T) {
 		p.wantPane(c.name, paneBody)
 	}
 	p.app.opener.open, p.opened, p.revealed = nil, nil, nil
-	p.app.previewFile(document, 0)
+	p.app.previewFile(document, lineRange{})
 	p.until("Finder", func() bool { return len(p.revealed) > 0 })
 	p.app.opener.reveal = nil
-	p.app.previewFile(document, 0)
+	p.app.previewFile(document, lineRange{})
 	p.until("the problem", func() bool { return p.shows("Could not open lease.docx: nothing here can open it.") })
 }
 
@@ -241,7 +241,7 @@ func TestAPreviewOfAPicture(t *testing.T) {
 			t.Errorf("%s: the picture is %v by %v, want %v by %v", what, box.W, box.H, width, height)
 		}
 	}
-	p.app.previewFile(handed{Label: "Image #2", Data: pngOf(t, 40, 20, teal)}, 0)
+	p.app.previewFile(handed{Label: "Image #2", Data: pngOf(t, 40, 20, teal)}, lineRange{})
 	p.until("the pasted picture", func() bool { _, ok := p.tt.AccessByRole(ui.RoleImage, "Image 2"); return ok })
 	wants("a small one", p.drawn("Image 2"), 40, 20)
 	p.press("Actual size")
@@ -251,7 +251,7 @@ func TestAPreviewOfAPicture(t *testing.T) {
 	}
 
 	wide := p.file("wide.png", string(pngOf(t, 3000, 1500, rust)))
-	p.app.previewFile(wide, 0)
+	p.app.previewFile(wide, lineRange{})
 	p.until("the picture of the file", func() bool { _, ok := p.tt.AccessByRole(ui.RoleImage, "wide.png"); return ok })
 	settle(p.tt)
 	fitted := painted(p.tt.Image(), rust)
@@ -292,7 +292,7 @@ func bandedPNG(t *testing.T, width, height, band int) string {
 // first frame that paints any of it.
 func (p *previewed) opens(f handed, name string) ui.Rect {
 	p.t.Helper()
-	p.app.previewFile(f, 0)
+	p.app.previewFile(f, lineRange{})
 	settle(p.tt) // The view comes in before the picture does, and tints nothing by then.
 	var first image.Rectangle
 	p.pump(name, func() bool {
@@ -401,7 +401,7 @@ func TestAPreviewOfAPictureTheSystemDraws(t *testing.T) {
 		img, _, err := image.Decode(bytes.NewReader(pngOf(t, 300, 200, teal)))
 		return img, err
 	}
-	p.app.previewFile(p.file("photo.heic", "ftypheic"), 0)
+	p.app.previewFile(p.file("photo.heic", "ftypheic"), lineRange{})
 	p.until("the photo", func() bool { _, ok := p.tt.AccessByRole(ui.RoleImage, "photo.heic"); return ok })
 	if box := p.drawn("photo.heic").UnclippedBounds; asked != pictureEdge || box.W != 300 || box.H != 200 {
 		t.Errorf("asked for %d pixels, the photo is at %+v", asked, box)
@@ -428,7 +428,7 @@ func TestAPreviewThatClosedShowsNothing(t *testing.T) {
 		img, _, err := image.Decode(bytes.NewReader(pngOf(t, 300, 200, teal)))
 		return img, err
 	}
-	p.app.previewFile(p.file("slow.heic", "x"), 0)
+	p.app.previewFile(p.file("slow.heic", "x"), lineRange{})
 	settle(p.tt)
 	ctx := <-began
 	p.preview(p.file("main.go", "package main\n"), 0, "package main")
@@ -445,7 +445,7 @@ func TestAPreviewThatClosedShowsNothing(t *testing.T) {
 	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	p.app.previewFile(fileAt(folder), 0)
+	p.app.previewFile(fileAt(folder), lineRange{})
 	p.app.openSettings(pageKeymap)
 	p.passes()
 	p.wantPane("Settings over a folder", paneSettings)
@@ -455,7 +455,7 @@ func TestAPreviewThatClosedShowsNothing(t *testing.T) {
 // elsewhere.
 func TestADocumentThatComesLateOpensNothing(t *testing.T) {
 	p := newPreviewed(t)
-	p.app.previewFile(p.file("lease.docx", "x"), 0)
+	p.app.previewFile(p.file("lease.docx", "x"), lineRange{})
 	p.app.OpenSearch()
 	p.passes()
 	p.wantPane("the search", paneSearch)

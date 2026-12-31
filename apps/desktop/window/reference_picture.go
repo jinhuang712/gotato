@@ -211,7 +211,7 @@ func (r *replyReferences) picture(shot reference, picture *thumbnail, room func(
 					if r.known.shows(shot.file.Path) {
 						r.h.thumbs.load(shot.file, picture)
 					} else {
-						r.h.preview(shot.file, 0)
+						r.h.preview(shot.file, lineRange{})
 					}
 				})
 			})
@@ -220,7 +220,7 @@ func (r *replyReferences) picture(shot reference, picture *thumbnail, room func(
 				Style(s.Overflow(s.Clip), s.Radius(radiusShot), s.Background(colors.fill), pictureOver,
 					s.Width(wide), s.Height(high)).
 				FocusRingColor(referenceInk).
-				OnClick(func() { r.h.preview(shot.file, 0) }).
+				OnClick(func() { r.h.preview(shot.file, lineRange{}) }).
 				ContextMenu(func(m *ui.Menu) { r.h.referenceMenu(r.c, m, shot, timeline.ItemReply) }).
 				Children(func() {
 					ui.Show(func() bool { return thumb.Get() != nil }, func() { pictureOf(thumb, ui.Cover) }, func() {

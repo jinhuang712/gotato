@@ -311,7 +311,7 @@ func TestAPageWithLittleRoom(t *testing.T) {
 func TestTheCodeFollowsTheConversation(t *testing.T) {
 	d := newDeskRig(t)
 	path := filepath.Join(d.root, "config.go")
-	d.app.viewCode(path, 0)
+	d.app.viewCode(path, lineRange{})
 	d.until("the code", "const Port = 8090")
 	writeVersion(t, d.root, "config.go", "package harbor\n\n// Port is where the server listens.\nconst Port = 9000\n")
 	d.k.changeCall(contract.ToolEdit, contract.EditArgs{Path: path, OldText: "8090", NewText: "9000"}, map[string]string{contract.MetaPath: path, contract.MetaAdded: "1", contract.MetaRemoved: "1"})

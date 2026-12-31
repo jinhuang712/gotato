@@ -101,7 +101,7 @@ func TestEscapeLeavesACommentBeforeThePage(t *testing.T) {
 func TestAHalfWrittenComment(t *testing.T) {
 	d := newDeskRig(t)
 	path := filepath.Join(d.root, "config.go")
-	d.app.viewCode(path, 0)
+	d.app.viewCode(path, lineRange{})
 	d.until("the code", "const Port = 8090")
 	d.startsComment("Comment on line 4")
 	d.tt.Type("read it ")
@@ -121,7 +121,7 @@ func TestAHalfWrittenComment(t *testing.T) {
 	}
 	d.app.panes.close()
 	d.k.rest()
-	d.app.viewCode(path, 0)
+	d.app.viewCode(path, lineRange{})
 	d.until("the code again", "const Port = 9001")
 	d.startsComment("Comment on line 4")
 	d.tt.Type("environment")
@@ -134,7 +134,7 @@ func TestAHalfWrittenComment(t *testing.T) {
 func TestACommentOnALineThatChanged(t *testing.T) {
 	d := newDeskRig(t)
 	path := filepath.Join(d.root, "config.go")
-	d.app.viewCode(path, 0)
+	d.app.viewCode(path, lineRange{})
 	d.until("the code", "const Port = 8090")
 	d.comments(4, "read it from the environment")
 	d.saysNone("Was: const Port = 8090")

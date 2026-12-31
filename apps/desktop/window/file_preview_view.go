@@ -61,7 +61,7 @@ func (a *App) newFileView(t *fileTarget) *fileView {
 	v := &fileView{
 		a: a, c: ui.Current(), target: t, kind: kindOfFile(t.handed), read: ui.NewSignal[*fileContent](nil),
 		// A line is one of the source, which a rendered page has none of.
-		source: ui.NewSignal(t.line > 0), actual: ui.NewSignal(false), sameSize: ui.NewSignal(true), place: ui.NewScrollState(), papers: ui.NewSignal[*pdfPages](nil),
+		source: ui.NewSignal(t.lines != lineRange{}), actual: ui.NewSignal(false), sameSize: ui.NewSignal(true), place: ui.NewScrollState(), papers: ui.NewSignal[*pdfPages](nil),
 	}
 	v.name, v.folder = a.titleOf(t.handed)
 	if t.problem != nil {
@@ -237,14 +237,14 @@ func (v *fileView) renderedPage(got *fileContent) {
 	v.find.bar(findInFile, found.Count)
 }
 
-// sourcePage builds the lines of a text, which starts at the line it was asked for
-// with that line marked. The page of the files builds them with its comments.
+// sourcePage builds the lines of a text, which starts at the lines it was asked for
+// with those marked. The page of the files builds them with its comments.
 func (v *fileView) sourcePage(got *fileContent) {
 	if v.lines == nil {
 		v.lines = &codeList{place: ui.NewScrollState(), find: &v.find.finder}
 	}
 	list := v.lines
-	list.rows, list.at, list.wraps = func() []deskRow { return sourceRows(v.target.Path, got.lines, v.markedLines()) }, v.target.line, list.wraps || ui.Untrack(v.a.prefs.Get).WrapCode
+	list.rows, list.named, list.wraps = func() []deskRow { return sourceRows(v.target.Path, got.lines, v.markedLines()) }, v.target.lines, list.wraps || ui.Untrack(v.a.prefs.Get).WrapCode
 	ui.Column().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
 		if words := v.sourceNote(got); words != "" {
 			label(words).Style(s.NoShrink(true), s.Padding(0, inspectionPad-edgeGap, gapLoose, inspectionPad-edgeGap))
@@ -271,8 +271,8 @@ func (v *fileView) sourceNote(got *fileContent) string {
 	if v.kind == fileMarkdown && got.sourceOnly() {
 		notes = append(notes, "Too long to show rendered")
 	}
-	if v.target.line > len(got.lines) {
-		notes = append(notes, "Line "+strconv.Itoa(v.target.line)+" is past the last line here")
+	if v.target.lines.from > len(got.lines) {
+		notes = append(notes, "Line "+strconv.Itoa(v.target.lines.from)+" is past the last line here")
 	}
 	return strings.Join(notes, "  ·  ")
 }

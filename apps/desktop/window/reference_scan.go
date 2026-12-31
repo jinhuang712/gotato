@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -135,10 +136,10 @@ func isWords(kind parser.InlineKind) bool {
 // file adds the reference of words, which stand from start up to end, when they
 // are the path of a file.
 func (sc *scan) file(words string, start, end int) bool {
-	path, tail, line := splitLine(words)
+	path, lines := splitLine(words)
 	found, ok := sc.find(path)
 	if ok {
-		sc.refs = append(sc.refs, reference{start: start, end: end, words: words, file: sc.handedAt(found), line: line, tail: tail})
+		sc.refs = append(sc.refs, reference{start: start, end: end, words: words, file: sc.handedAt(found), lines: lines})
 	}
 	return ok
 }
@@ -209,11 +210,11 @@ func (sc *scan) link(in []parser.Inline, k int) {
 	r.words = parser.PlainText(in[k+1 : n.Next])
 	r.label = sc.linkLabel(in, k)
 	// A label that says the path again gives way to the name.
-	if path, tail, _ := splitLine(r.words); r.url == "" && strings.HasSuffix(r.file.Path, "/"+strings.TrimPrefix(strings.TrimPrefix(path, "./"), "/")) {
-		r.label, r.tail = "", tail
+	if path, lines := splitLine(r.words); r.url == "" && strings.HasSuffix(r.file.Path, "/"+strings.TrimPrefix(strings.TrimPrefix(path, "./"), "/")) {
+		r.label, r.lines = "", cmp.Or(r.lines, lines)
 	}
 	if strings.TrimSpace(r.words) == "" {
-		r.words, r.label, r.tail = r.url, "", ""
+		r.words, r.label = r.url, ""
 	}
 	sc.refs = append(sc.refs, r)
 }

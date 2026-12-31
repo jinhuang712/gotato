@@ -1,6 +1,7 @@
 package window
 
 import (
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -23,12 +24,11 @@ type reference struct {
 	// words are what it says in the source, without the marks of Markdown, and
 	// label the Markdown of a link's label that says more than which file it is.
 	words, label string
-	// file is the file it names, at line when that is not 0, which tail writes
-	// as the source does. url is the address of one that names no file.
-	file handed
-	line int
-	tail string
-	url  string
+	// file is the file it names, and lines those of it that it names. url is the
+	// address of one that names no file.
+	file  handed
+	lines lineRange
+	url   string
 	// picture says that it is written as an image. alone is where its paragraph
 	// ends when that holds images alone, and under where the picture goes that
 	// stands under the prose naming it. Both are 0 otherwise.
@@ -38,54 +38,87 @@ type reference struct {
 	nested bool
 }
 
-// lineForm is how a path names a line, such as ":12", "#L12" or "#L12-L20".
-const lineForm = `(?:#:?L(\d+)(?:C\d+)?(?:-L?\d+(?:C\d+)?)?|:(\d+)(?:[:-]\d+)*)`
+// lineForm is how a path names a line or several, such as ":12", ":12-20", "#L12" or
+// "#L12-L20". Its groups are the first line and the last, in the one form and the other.
+const lineForm = `(?:#:?L(\d+)(?:C\d+)?(?:[-–]L?(\d+)(?:C\d+)?)?|:(\d+)(?:[-–](\d+))?(?:[:-]\d+)*)`
 
 var lineTail = regexp.MustCompile(lineForm + `$`)
 
-// splitLine parts a path from the line it names, which tail writes as target
-// does.
-func splitLine(target string) (path, tail string, line int) {
-	at := lineTail.FindStringSubmatchIndex(target)
+// splitLine parts a path from the lines it names.
+func splitLine(target string) (string, lineRange) {
+	at := lineTail.FindStringSubmatch(target)
 	if at == nil {
-		return target, "", 0
+		return target, lineRange{}
 	}
-	digits := max(at[2], at[4])
-	line, _ = strconv.Atoi(target[digits:max(at[3], at[5])])
-	return target[:at[0]], target[at[0]:], line
+	path := strings.TrimSuffix(target, at[0])
+	first, err := strconv.Atoi(at[1] + at[3])
+	if err != nil {
+		return path, lineRange{}
+	}
+	lines := lineAt(first)
+	if last, err := strconv.Atoi(at[2] + at[4]); err == nil && first > 0 && last > first {
+		lines.to = last + 1
+	}
+	return path, lines
 }
 
-// lineMark stands between the name of a file and the line that a message names in it, and
-// lineTo between the first and the last of several: "chip.go L12–20".
+// The characters of marksFont that stand between the name of a file and the lines that a
+// message names in it: a small grid, with a row lit for one line and every row for several.
 const (
-	lineMark = "\u00a0L"
-	lineTo   = "–"
+	gridLine  = "\U000F0001"
+	gridLines = "\U000F0002"
 )
 
-var (
-	// lastLine finds the last of several lines in the tail of a path.
-	lastLine = regexp.MustCompile(`^(?:#:?L|:)\d+(?:C\d+)?-L?(\d+)`)
-	// shownLines finds the lines of a reference as lines writes them.
-	shownLines = regexp.MustCompile(lineMark + `(\d+)(?:` + lineTo + `(\d+))?`)
-)
+// shownLines finds the lines of a file as shown writes them. Its groups are their numbers.
+var shownLines = regexp.MustCompile(chipGlue + "[" + gridLine + gridLines + `]([0-9]+)(?:–([0-9]+))?`)
 
-// lines are the lines of a reference as they stand after its name, and "" for none.
-func (r reference) lines() string {
-	if r.line == 0 {
+// numbers are the lines by their numbers, as "17" or "17–19".
+func (r lineRange) numbers() string {
+	if r.to-r.from > 1 {
+		return strconv.Itoa(r.from) + "–" + strconv.Itoa(r.to-1)
+	}
+	return strconv.Itoa(r.from)
+}
+
+// shown are the lines as they stand after the name of their file, and "" for none.
+func (r lineRange) shown() string {
+	switch r.to - r.from {
+	case 0:
 		return ""
+	case 1:
+		return chipGlue + gridLine + r.numbers()
 	}
-	out := lineMark + strconv.Itoa(r.line)
-	if last := lastLine.FindStringSubmatch(r.tail); last != nil {
-		out += lineTo + last[1]
+	return chipGlue + gridLines + r.numbers()
+}
+
+// said are the lines in words after the path of their file, and "" for none.
+func (r lineRange) said() string {
+	switch r.to - r.from {
+	case 0:
+		return ""
+	case 1:
+		return ", line " + r.numbers()
 	}
-	return out
+	return ", lines " + r.numbers()
+}
+
+// partLines parts the name that a reference shows from its lines, "" for none.
+func partLines(name string) (file, lines string) {
+	if at := shownLines.FindStringIndex(name); at != nil {
+		return name[:at[0]], name[at[0]:]
+	}
+	return name, ""
 }
 
 // pathLines is text with the lines of its references as a path writes them, which other
 // programs read: "chip.go:12-20".
 func pathLines(text string) string {
-	return shownLines.ReplaceAllStringFunc(text, func(lines string) string {
-		return strings.NewReplacer(lineMark, ":", lineTo, "-").Replace(lines)
+	return shownLines.ReplaceAllStringFunc(text, func(shown string) string {
+		at := shownLines.FindStringSubmatch(shown)
+		if at[2] == "" {
+			return ":" + at[1]
+		}
+		return ":" + at[1] + "-" + at[2]
 	})
 }
 
@@ -244,56 +277,56 @@ func (k known) namedFiles(name, here string) []string {
 
 // linked is the file a link goes to, and false when it goes to none.
 func (k known) linked(dest string) (f reference, ok bool) {
-	path, tail, line := linkPath(dest)
+	path, lines := linkPath(dest)
 	path = k.localPath(path)
 	if path == "" {
 		return reference{}, false
 	}
-	return reference{file: k.handedAt(path), line: line, tail: tail}, true
+	return reference{file: k.handedAt(path), lines: lines}, true
 }
 
-// linkPath decodes a local Markdown destination with an optional line number.
-func linkPath(dest string) (string, string, int) {
+// linkPath decodes a local Markdown destination and the lines it names, if any.
+func linkPath(dest string) (string, lineRange) {
 	if u, err := url.Parse(dest); err == nil && u.Scheme == "file" {
 		// [SECURITY] a file of another host would reach the network.
 		if u.Host != "" && u.Host != "localhost" {
-			return "", "", 0
+			return "", lineRange{}
 		}
 		if u.Fragment == "" {
 			return splitLine(u.Path)
 		}
-		_, tail, line := splitLine("#" + u.Fragment)
-		return u.Path, tail, line
+		_, lines := splitLine("#" + u.Fragment)
+		return u.Path, lines
 	}
-	path, tail, line := splitLine(dest)
+	path, lines := splitLine(dest)
 	path, _, _ = strings.Cut(path, "#")
 	path, _, _ = strings.Cut(path, "?")
 	plain, err := url.PathUnescape(path)
 	first, _, _ := strings.Cut(plain, "/")
 	if err != nil || strings.Contains(first, ":") {
-		return "", "", 0
+		return "", lineRange{}
 	}
-	return plain, tail, line
+	return plain, lines
 }
 
 // dest is where the link of a file goes, which fileDest reads.
 func (r reference) dest() string {
 	u := url.URL{Scheme: "file", Path: r.file.Path}
-	if r.line > 0 {
-		u.Fragment = "L" + strconv.Itoa(r.line)
+	if r.lines != (lineRange{}) {
+		u.Fragment = fmt.Sprintf("L%d-L%d", r.lines.from, r.lines.to-1)
 	}
 	// Markdown would read "&lt;" in a path as an entity.
 	return strings.ReplaceAll(u.String(), "&", "%26")
 }
 
-// fileDest is the path and the line of a link that dest made.
-func fileDest(dest string) (path string, line int, ok bool) {
+// fileDest is the path and the lines of a link that dest made.
+func fileDest(dest string) (path string, lines lineRange, ok bool) {
 	u, err := url.Parse(dest)
 	if err != nil || u.Scheme != "file" || u.Host != "" || !filepath.IsAbs(u.Path) {
-		return "", 0, false
+		return "", lineRange{}, false
 	}
-	line, _ = strconv.Atoi(strings.TrimPrefix(u.Fragment, "L"))
-	return u.Path, line, true
+	_, lines = splitLine("#" + u.Fragment)
+	return u.Path, lines, true
 }
 
 // place is where a reference goes, as its tip says it to a person with that home.
@@ -301,7 +334,7 @@ func (r reference) place(home string) string {
 	if r.url != "" {
 		return r.url
 	}
-	return underHome(r.file.Path, home) + r.lines()
+	return underHome(r.file.Path, home) + r.lines.said()
 }
 
 // name is the file as a message names it with its last depth folders. A picture
@@ -333,7 +366,7 @@ func shownNames(refs []reference) []string {
 			names[i] = r.words
 			continue
 		}
-		names[i] = r.distinctName(alike[r.name(0)]) + r.lines()
+		names[i] = r.distinctName(alike[r.name(0)]) + r.lines.shown()
 	}
 	return names
 }

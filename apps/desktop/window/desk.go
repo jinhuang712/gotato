@@ -84,9 +84,11 @@ type fileDesk struct {
 	ctx  context.Context
 	look *deskLook
 	tree *folderTree
-	// path is the open file, "" for none, and seek the line it was asked for.
-	path *ui.Signal[string]
-	seek lineSpot
+	// path is the open file, "" for none, seek the line of its changes that it was asked
+	// for, and named the lines of its code.
+	path  *ui.Signal[string]
+	seek  lineSpot
+	named lineRange
 	// atCode shows the code of the open file, however the person looks at files, for
 	// one that was asked for at a line. source shows a page of Markdown as it is written,
 	// and not laid out.
@@ -131,8 +133,8 @@ func (a *App) newFileDesk(cv *conversation, target inspectionTarget) *fileDesk {
 	ui.OnCleanup(cancel)
 	known := a.files.changes.Peek()
 	d := &fileDesk{
-		a: a, c: ui.Current(), cv: cv, ctx: ctx, look: &a.files.look, seek: target.spot,
-		atCode: ui.NewSignal(target.code), source: ui.NewSignal(target.spot.no > 0), file: ui.NewSignal[*fileView](nil),
+		a: a, c: ui.Current(), cv: cv, ctx: ctx, look: &a.files.look, seek: target.spot, named: target.lines,
+		atCode: ui.NewSignal(target.code), source: ui.NewSignal(target.lines != lineRange{}), file: ui.NewSignal[*fileView](nil),
 		path: ui.NewSignal(cmp.Or(target.item, deskStart(cv.live.Peek(), known))), head: ui.NewSignal(false),
 		asked: map[string]deskWant{}, texts: ui.NewSignalFunc(map[string]deskText{}, nil), unfolded: ui.NewSignalFunc(map[string][]lineRange{}, nil),
 		places: map[deskShown]*ui.ScrollState{}, picking: ui.NewSignal(false),
@@ -296,7 +298,7 @@ func (d *fileDesk) placeOf(shown deskShown) *ui.ScrollState {
 
 // pick opens a file, and where every changed file shows it goes to that one.
 func (d *fileDesk) pick(path string) {
-	d.seek = lineSpot{}
+	d.seek, d.named = lineSpot{}, lineRange{}
 	d.atCode.Set(false)
 	d.source.Set(false)
 	d.picking.Set(false)

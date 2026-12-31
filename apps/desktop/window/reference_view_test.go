@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"image"
 	"path/filepath"
 	"slices"
@@ -33,7 +32,7 @@ func newReferenceTalk(t *testing.T, dir string) *referenceTalk {
 	k := &referenceTalk{talk: newTalk(t), dir: dir}
 	k.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Workspace: dir}})
 	under := func(f handed) string { return strings.TrimPrefix(f.Path, dir+"/") }
-	k.app.handing.previewFile = func(f handed, line int) { k.previewed = append(k.previewed, fmt.Sprint(under(f), ":", line)) }
+	k.app.handing.previewFile = func(f handed, lines lineRange) { k.previewed = append(k.previewed, under(f)+lines.said()) }
 	k.app.handing.addFile = func(f handed) { k.added = append(k.added, under(f)) }
 	k.tt.Resize(rigWidth, rigHeight)
 	k.alone()
@@ -82,10 +81,10 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	k := newReferenceTalk(t, dir)
 	k.hands("Look at [Image #1]", contract.Attachment{Label: "Image #1", Path: filepath.Join(dir, "shot.png")})
 	k.says("改了window/chip.go:12，见[Image #1]、[the page](site/index.html)和 https://example.com/a?b=1。\n\n[guide](https://example.com/g#x) [run](javascript:alert(1))", 0)
-	for _, name := range []string{"chip.go\u00a0L12", "the page"} {
+	for _, name := range []string{"chip.go" + chipGlue + gridLine + "12", "the page"} {
 		k.tt.ClickAt(middle(k.link(name)))
 	}
-	k.wantPreviewed("on a press", "window/chip.go:12", "site/index.html:0")
+	k.wantPreviewed("on a press", "window/chip.go, line 12", "site/index.html")
 	k.tt.ClickAt(middle(k.link("https://example.com/a?b=1")))
 	k.tt.ClickAt(middle(k.link("guide")))
 	k.tt.ClickAt(middle(k.link("run")))
@@ -94,7 +93,7 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	}
 	k.wantPreviewed("on an address")
 
-	k.tt.RightClickAt(middle(k.link("chip.go\u00a0L12")))
+	k.tt.RightClickAt(middle(k.link("chip.go" + chipGlue + gridLine + "12")))
 	if got := k.tt.Menu(); !slices.Contains(got, "Add to follow-up") {
 		t.Fatalf("the menu has %q", got)
 	}
@@ -104,7 +103,7 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	if !slices.Equal(k.added, []string{"window/chip.go"}) {
 		t.Errorf("the window adds %q", k.added)
 	}
-	k.tt.RightClickAt(middle(k.link("chip.go\u00a0L12")))
+	k.tt.RightClickAt(middle(k.link("chip.go" + chipGlue + gridLine + "12")))
 	if err := k.tt.ChooseMenuItem("Copy path"); err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +118,7 @@ func TestTheKeyboardOpensAReference(t *testing.T) {
 	k.asks("Which?")
 	k.says("It is `a.go:3`.", 0)
 	focused := func() bool {
-		at, ok := k.tt.AccessByRole(ui.RoleLink, "a.go\u00a0L3")
+		at, ok := k.tt.AccessByRole(ui.RoleLink, "a.go"+chipGlue+gridLine+"3")
 		return ok && at.Focused
 	}
 	for range 60 {
@@ -132,7 +131,7 @@ func TestTheKeyboardOpensAReference(t *testing.T) {
 		t.Fatal("Tab does not reach the reference")
 	}
 	k.tt.Key(0, ui.KeyEnter)
-	k.wantPreviewed("on Enter", "a.go:3")
+	k.wantPreviewed("on Enter", "a.go, line 3")
 }
 
 // A drag that starts on a reference selects words, which are copied without the
@@ -348,7 +347,7 @@ func TestTheLineOfAReference(t *testing.T) {
 	const words = "See a.go:3 and a.go#L12-L20 now"
 	k.asks(words)
 	k.says(words, 0)
-	const lines = "\u00a0L12–20"
+	const lines = chipGlue + gridLines + "12–20"
 	var drawn []ui.Rect
 	for _, a := range k.tt.AccessAll() {
 		if a.Role == ui.RoleLink && a.Name == "a.go"+lines {
@@ -359,7 +358,9 @@ func TestTheLineOfAReference(t *testing.T) {
 		t.Fatalf("the links are %v in %q", drawn, k.tt.Texts())
 	}
 	em := k.app.prefs.bodySize()
-	wide := func(text string, size float32) float32 { return ui.ShapeText(text, s.Of(s.FontSize(size)), 0).Width }
+	wide := func(text string, size float32) float32 {
+		return ui.ShapeText(text, s.Of(chipFont, s.FontSize(size)), 0).Width
+	}
 	// The place of a link in a reply starts at its icon.
 	icon := (inlineIconLead + inlineIcon + inlineIconGap) * em
 	for i, want := range []float32{0, icon} {
@@ -386,10 +387,10 @@ func TestAMessageOpensItsReferences(t *testing.T) {
 	dir := referenceFolder(t, "window/chip.go", "report.html")
 	k := newReferenceTalk(t, dir)
 	k.hands("请看[File #1]、window/chip.go:9和 https://example.com/x，[here](https://example.com/y)。", contract.Attachment{Label: "File #1", Path: filepath.Join(dir, "report.html")})
-	for _, name := range []string{"report.html", "chip.go\u00a0L9", "https://example.com/x", "here"} {
+	for _, name := range []string{"report.html", "chip.go" + chipGlue + gridLine + "9", "https://example.com/x", "here"} {
 		k.tt.ClickAt(middle(k.link(name)))
 	}
-	k.wantPreviewed("on a press", "report.html:0", "window/chip.go:9")
+	k.wantPreviewed("on a press", "report.html", "window/chip.go, line 9")
 	if got := k.tt.OpenedURLs(); !slices.Equal(got, []string{"https://example.com/x", "https://example.com/y"}) {
 		t.Errorf("the browser opens %q", got)
 	}
@@ -424,7 +425,7 @@ func TestAReplyShowsItsPictures(t *testing.T) {
 		t.Errorf("the words of a picture do not show: %q", k.tt.Texts())
 	}
 	k.tt.ClickAt(middle(after))
-	k.wantPreviewed("on a press", "after.png:0")
+	k.wantPreviewed("on a press", "after.png")
 	k.tt.RightClickAt(middle(before))
 	if err := k.tt.ChooseMenuItem("Add to follow-up"); err != nil {
 		t.Fatal(err)
@@ -485,5 +486,5 @@ func TestReferenceKeepsItsOriginalFolder(t *testing.T) {
 	k.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Workspace: other}})
 	k.rest()
 	k.tt.ClickAt(middle(k.link("the file")))
-	k.wantPreviewed("after changing folders", "same.md:0")
+	k.wantPreviewed("after changing folders", "same.md")
 }

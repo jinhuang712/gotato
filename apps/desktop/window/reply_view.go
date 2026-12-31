@@ -87,7 +87,7 @@ func (a *App) replyMarkdown(v *streamView, it *timeline.Item, refs *replyReferen
 		},
 		Color: colors.found, CurrentColor: colors.foundNow,
 	})
-	md.Style(s.UnderlineOffset(noUnderline), ui.LiveOpacity(func() float32 {
+	md.Style(chipFont, s.UnderlineOffset(noUnderline), ui.LiveOpacity(func() float32 {
 		if cutOff() {
 			return alphaMuted
 		}

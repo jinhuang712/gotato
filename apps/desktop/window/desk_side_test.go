@@ -95,7 +95,7 @@ func TestMarkdownOnThePage(t *testing.T) {
 	d.k.click("go.mod, file")
 	d.until("the next file", "module harbor")
 	d.saysNone("Preview")
-	d.app.viewCode(filepath.Join(d.root, "README.md"), 3)
+	d.app.viewCode(filepath.Join(d.root, "README.md"), lineAt(3))
 	d.k.until("the line in the source", written)
 	d.saysAll("Line 3")
 	notes := filepath.Join(d.root, "NOTES.md")

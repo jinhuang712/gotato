@@ -40,7 +40,7 @@ func TestAPDF(t *testing.T) {
 	var opened []string
 	d.app.opener.open = func(path string) { opened = append(opened, path) }
 	path := writeVersion(t, d.root, "lease.pdf", lease(1200))
-	d.app.previewFile(fileAt(path), 0)
+	d.app.previewFile(fileAt(path), lineRange{})
 	box := d.pageBox("Page 1 of 1,200").UnclippedBounds
 	d.saysAll("Page 1 of 1,200", "1 of 1,200", "Toggle files")
 	d.saysNone("Code", "Inline", "Compare with HEAD")
@@ -75,7 +75,7 @@ func TestAPDFThatDoesNotShow(t *testing.T) {
 	}
 	// Pages that are gone by the time they are drawn say so.
 	many := p.file("many.pdf", lease(40))
-	p.app.previewFile(many, 0)
+	p.app.previewFile(many, lineRange{})
 	p.until("the pages", func() bool { return p.shows("1 of 40") })
 	if err := os.WriteFile(many.Path, nil, 0o600); err != nil {
 		t.Fatal(err)

@@ -82,7 +82,7 @@ func TestPicturesInListsAndTables(t *testing.T) {
 		}
 		for _, file := range []string{"before.png", "after.png"} {
 			k.tt.ClickAt(middle(k.pictured(file)))
-			k.wantPreviewed("below the block", file+":0")
+			k.wantPreviewed("below the block", file)
 		}
 	}
 }
@@ -324,7 +324,7 @@ func TestAPictureUnderThePointerAndTheKeyboard(t *testing.T) {
 		t.Errorf("the ring is %v, want %v", ring, want)
 	}
 	k.tt.Key(0, ui.KeyEnter)
-	k.wantPreviewed("on Enter", "a.png:0")
+	k.wantPreviewed("on Enter", "a.png")
 }
 
 // Two files of one name show the folder that tells them apart, as soon as the
@@ -378,7 +378,7 @@ func TestLongReplyPictureStartsAtTheTop(t *testing.T) {
 		t.Errorf("start of log shows %v, want %v", got, teal)
 	}
 	k.tt.ClickAt(middle(at))
-	k.wantPreviewed("on the log", "logs.png:0")
+	k.wantPreviewed("on the log", "logs.png")
 }
 
 func TestWideReplyPictureUsesTheColumn(t *testing.T) {

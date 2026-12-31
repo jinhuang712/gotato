@@ -95,7 +95,7 @@ func TestFindInOtherPages(t *testing.T) {
 	d.saysNone("2 of 5", "No matches")
 	d.app.panes.close()
 	d.k.rest()
-	d.app.previewFile(fileAt(writeVersion(t, t.TempDir(), "other.go", "package other\n")), 0)
+	d.app.previewFile(fileAt(writeVersion(t, t.TempDir(), "other.go", "package other\n")), lineRange{})
 	d.until("the file", "package other")
 	d.finds("other")
 	d.saysAll("1 of 1")
@@ -149,7 +149,7 @@ func TestCodeIsCopiedAsWritten(t *testing.T) {
 		t.Errorf("of two columns copied %q, want %q", got, want)
 	}
 	path := writeVersion(t, d.root, "long.txt", countedLines(3000))
-	d.app.viewCode(path, 0)
+	d.app.viewCode(path, lineRange{})
 	d.until("the file", "line 9")
 	drag("line 2", "line 3")
 	d.tt.Key(ui.Cmd, ui.KeyA)

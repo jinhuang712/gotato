@@ -109,7 +109,7 @@ func TestAFoldOpens(t *testing.T) {
 	d.saysNone("36 unchanged lines")
 	d.k.click("Code")
 	d.until("the whole file", "line 1")
-	d.app.viewCode(filepath.Join(d.root, "long.txt"), 100)
+	d.app.viewCode(filepath.Join(d.root, "long.txt"), lineAt(100))
 	d.until("the line", "line 100")
 	d.comments(100, "Say more here.")
 	d.k.click("Inline")

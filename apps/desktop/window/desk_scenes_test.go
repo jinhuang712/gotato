@@ -70,7 +70,7 @@ func deskScenes() []deskScene {
 		}},
 		// Nothing that is read comes to the window while it is drawn.
 		{"desk-waiting", wide, func(d *deskRig) {
-			d.app.previewFile(fileAt(filepath.Join(d.root, "go.mod")), 1)
+			d.app.previewFile(fileAt(filepath.Join(d.root, "go.mod")), lineAt(1))
 			d.tt.Advance(2 * nameWait)
 		}},
 		{"desk-narrow", narrow, func(*deskRig) {}},
@@ -156,7 +156,7 @@ Harbor takes the orders of a shop and passes them to the warehouse.
 
 // shown writes a file into the folder and opens it.
 func (d *deskRig) shown(name, text string) {
-	d.app.previewFile(fileAt(writeVersion(d.t, d.root, name, text)), 0)
+	d.app.previewFile(fileAt(writeVersion(d.t, d.root, name, text)), lineRange{})
 	d.k.rest()
 }
 

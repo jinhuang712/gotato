@@ -10,11 +10,12 @@ const usageTarget = "usage"
 type inspectionTarget struct {
 	card string
 	item string
-	// spot is the line of the file item that the page of the files opens at, or none,
-	// and code says that it shows the code of a file that changed too.
-	spot lineSpot
-	code bool
-	file *fileTarget
+	// spot is the line of the changes of the file item that the page of the files opens
+	// at, or none. code says that it shows the code instead, at lines unless there are none.
+	spot  lineSpot
+	code  bool
+	lines lineRange
+	file  *fileTarget
 }
 
 // ToggleContext opens Context from the conversation or another card.

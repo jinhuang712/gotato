@@ -19,20 +19,20 @@ import (
 // that changed shows what changed.
 func (a *App) viewChange(path string) { a.viewAt(inspectionTarget{card: cardFiles, item: path}) }
 
-// viewCode opens a file as it is on disk, at a line, or at its start for 0.
-func (a *App) viewCode(path string, line int) {
-	a.viewAt(inspectionTarget{card: cardFiles, item: path, spot: lineSpot{path: path, no: line}, code: true})
+// viewCode opens a file as it is on disk, at some of its lines, or at its start for none.
+func (a *App) viewCode(path string, lines lineRange) {
+	a.viewAt(inspectionTarget{card: cardFiles, item: path, lines: lines, code: true})
 }
 
-// viewNamed opens a file that a message names, at a line, or for 0 at what the
+// viewNamed opens a file that a message names, at its lines, or for none at what the
 // conversation changed in it. One that it made has nothing before it to compare with, and
 // opens to be read.
-func (a *App) viewNamed(path string, line int) {
-	if f, known := a.files.changes.Peek().of(path); line == 0 && known && changeKindOf(f) == kindChanged {
+func (a *App) viewNamed(path string, lines lineRange) {
+	if f, known := a.files.changes.Peek().of(path); lines == (lineRange{}) && known && changeKindOf(f) == kindChanged {
 		a.viewChange(path)
 		return
 	}
-	a.viewCode(path, line)
+	a.viewCode(path, lines)
 }
 
 // viewAt opens the page at a file. An office document, of which the window shows the
@@ -52,7 +52,11 @@ func (a *App) viewAt(target inspectionTarget) {
 func (a *App) viewComments() {
 	if notes := a.draft.notes.Peek(); len(notes) > 0 {
 		at := notes[0].spot
-		a.viewAt(inspectionTarget{card: cardFiles, item: at.path, spot: at, code: at.no > 0 && !at.old})
+		target := inspectionTarget{card: cardFiles, item: at.path, spot: at}
+		if at.no > 0 && !at.old {
+			target.code, target.lines = true, lineAt(at.no)
+		}
+		a.viewAt(target)
 	}
 }
 
@@ -94,7 +98,7 @@ func (a *App) viewToolFile(cv *conversation, t *timeline.ToolCall) {
 		if line == 1 {
 			line = 0
 		}
-		a.viewCode(path, line)
+		a.viewCode(path, lineAt(line))
 		return
 	}
 	a.viewChange(path)

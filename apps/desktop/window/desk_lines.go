@@ -48,8 +48,8 @@ type codeList struct {
 	// wraps says that a line wider than its column goes on under itself, as it
 	// always does in two columns, which pairs says there are, and beside comments.
 	wraps, pairs bool
-	// at is the line that is marked, which the list opens at, or 0.
-	at int
+	// named are the lines that are marked, which the list opens at, if any.
+	named lineRange
 	// seek is the line it goes to as its rows come, or none.
 	seek lineSpot
 	// notes are the comments on the lines, nil where they take none.
@@ -133,9 +133,9 @@ func (l *codeList) build() {
 	}
 	list.Label("Source").Style(s.Grow(1), s.MinHeight(0), s.Dynamic(func() s.Attr { return s.Padding(l.over(), 0, codeFoot, 0) })).TrackScroll(l.place)
 	list.Keep(func() []int { return l.notes.kept(ui.Untrack(l.rows)) })
-	if l.at > 0 {
+	if l.named != (lineRange{}) {
 		rows := ui.Untrack(func() []deskRow { return l.notes.under(l.rows()) })
-		if i := slices.IndexFunc(rows, func(r deskRow) bool { return r.after == l.at }); i >= 0 {
+		if i := slices.IndexFunc(rows, func(r deskRow) bool { return r.after == l.named.from }); i >= 0 {
 			list.ScrollTo(i, s.Center)
 		}
 	}
@@ -293,8 +293,8 @@ func (l *codeList) fileHead(r deskRow) {
 // line builds a line in one column, with its numbers on both sides.
 func (l *codeList) line(r deskRow) {
 	row := ui.Row().Group().Style(s.MinHeight(codePitch), s.Align(s.Start), l.ground(r.line), l.notes.over(r))
-	if l.at > 0 && r.after == l.at {
-		row.Label("Line " + strconv.Itoa(l.at)).Style(s.Background(colors.foundNow))
+	if l.named.holds(r.after) {
+		row.Label("Line " + strconv.Itoa(r.after)).Style(s.Background(colors.foundNow))
 	}
 	row.Children(func() {
 		l.notes.bar(r.line.spot)
