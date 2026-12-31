@@ -19,7 +19,8 @@ func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 	const providerJSON = `{"provider":{"id":"p","name":"P","connected":true},"models":[{"id":"p/model","window_tokens":0,"shown":true}],"default_model":"p/model"}`
 	const mcpJSON = `{"name":"demo","kind":"http","header_names":["Authorization"],"state":"idle","tokens":0}`
 	const privateMCPJSON = `{"name":"demo","kind":"http","url":"https://example.test/mcp?token=fake-secret","header_names":["Authorization"],"state":"idle","tokens":0}`
-	const privateFailureJSON = `{"name":"demo","kind":"stdio","command":"example","args":["--token","fake-secret"],"state":"failed","error":"could not run with fake-secret","tokens":0}`
+	const privateFailureJSON = `{"name":"demo","kind":"stdio","command":"example","args":["--token","fake-secret"],"state":"failed","error":"could not run with [hidden]","tokens":0}`
+	const silentFailureJSON = `{"name":"demo","kind":"stdio","state":"failed","tokens":0}`
 	const mcpCheckJSON = `{"name":"demo","kind":"http","header_names":["Authorization"],"state":"connected","tokens":0}`
 	const ceilingJSON = `{"models":[{"model":"p/model","tokens":20000,"stated":true}]}`
 
@@ -74,7 +75,9 @@ func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 		{command: "mcp tool on demo example", method: "POST", path: server, body: `{"tools":{"example":true}}`, response: mcpJSON, output: mcpJSON},
 		{command: "mcp tool off demo example", method: "POST", path: server, body: `{"tools":{"example":false}}`, response: mcpJSON, output: mcpJSON},
 		{command: "mcp check demo", method: "POST", path: check, response: mcpCheckJSON, output: mcpCheckJSON},
-		{command: "mcp check demo", method: "POST", path: check, response: privateFailureJSON, failure: `MCP server "demo" failed to connect`},
+		{command: "mcp check demo", method: "POST", path: check, response: privateFailureJSON, failure: `MCP server "demo" failed to connect: could not run with [hidden]`},
+		{command: "mcp check demo", method: "POST", path: check, response: silentFailureJSON, failure: `MCP server "demo" failed to connect`},
+		{command: "mcp list", method: "GET", path: contract.RouteMCPServers, response: `{"servers":[` + privateFailureJSON + `]}`, output: `{"servers":[{"name":"demo","kind":"stdio","command":"example","state":"failed","tokens":0}]}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.command, func(t *testing.T) {
