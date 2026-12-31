@@ -28,6 +28,8 @@ Runs now stop repeated identical tool calls that fail preflight checks after fiv
 
 A message the Daemon accepts is stored by then. Before, the Daemon answered first, and a message sent in the moment it took a new name, or while an MCP server was slow to start and the Daemon stopped, could be lost without a word. One that cannot be stored is now refused. A Run whose end could not be stored is ended as interrupted once the Daemon can write again, where one failed attempt could leave the conversation running until somebody read it.
 
+The first message after the Mac slept is served at once. Before, the Daemon refused it with `conflict` for up to 3.3 seconds.
+
 A tool that ended successfully but lost its result keeps its execution status. The timeline marks the unavailable result and no longer builds a diff from stale content. A later Session update and a tool call that reuse the same ID now keep separate outcomes.
 
 A stop whose write failed used to look successful. The Daemon now reports the storage failure and accepts a repeat on that Daemon after the Run ends. Deleting a parent removes dependent work only after the runtime confirms the delete. The Daemon can reach helpers on allowed peers and skips a scheduled notification if its parent is gone.

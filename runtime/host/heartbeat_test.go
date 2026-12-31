@@ -185,3 +185,20 @@ func TestInstanceRecoversWhenTheStoreReturnsAfterTheTTL(t *testing.T) {
 		t.Fatalf("Claim = %+v, want the new name %q", claim, a.Instance())
 	}
 }
+
+// The first message after the machine slept is run, also on a warm copy: it does
+// not wait for the next renewal, nor is it refused until then.
+func TestARunRightAfterASleepIsServed(t *testing.T) {
+	t.Parallel()
+	clock := newFakeClock()
+	a := warmInstance(t, testkit.MemStore(), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
+	id := runOn(t, a, "", "before").SessionID
+	clock.Sleep(48 * time.Hour)
+	if !a.Lapsed() {
+		t.Fatal("the row is not in doubt after a sleep of two TTLs")
+	}
+	out, err := a.Run(t.Context(), host.RunRequest{SessionID: id, Prompt: "after"})
+	if err != nil || out.FinalText != "echo: after" {
+		t.Fatalf("the first Run after a sleep = %q, %v", out.FinalText, err)
+	}
+}

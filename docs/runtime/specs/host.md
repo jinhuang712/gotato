@@ -67,7 +67,7 @@ Instance B   ·──·──·──✕                 crash or pause
                        └ row expires ─▶ every Claim of B is dead at once ─▶ others may take over
 ```
 
-One write per Instance per beat, and one expiry ends every Claim, so the cost does not grow with the Sessions. Before each write the Writer checks that its last renewal is recent enough, so a paused Instance stops itself first. A row that has expired never comes back: the Instance registers a new name, its old Writers are refused for good, and its warm copies are dropped. While its row is in doubt the Instance refuses to claim and `/readyz` answers 503, and it heals by itself when the Store answers again. An Instance paused longer than its row lives may still send one model request when it wakes, but its result can never be written.
+One write per Instance per beat, and one expiry ends every Claim, so the cost does not grow with the Sessions. Before each write the Writer checks that its last renewal is recent enough, so a paused Instance stops itself first. A row that has expired never comes back: the Instance registers a new name, its old Writers are refused for good, and its warm copies are dropped. A request that finds the row in doubt renews it first, so the first one after the machine slept is served. When that fails the Instance refuses to claim and `/readyz` answers 503, and it heals by itself when the Store answers again. An Instance paused longer than its row lives may still send one model request when it wakes, but its result can never be written.
 
 <a id="runtime-spec-host-taking-a-session-over"></a>
 ## Taking a Session over

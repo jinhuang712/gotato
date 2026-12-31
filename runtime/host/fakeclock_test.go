@@ -66,6 +66,17 @@ func (c *fakeClock) Pending() int {
 	return n
 }
 
+// Sleep moves the time on by d as a machine that slept finds it: every timer
+// fires after as long as it still had to run.
+func (c *fakeClock) Sleep(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+	for _, timer := range c.timers {
+		timer.at = timer.at.Add(d)
+	}
+}
+
 func (c *fakeClock) Advance(d time.Duration) {
 	c.mu.Lock()
 	target := c.now.Add(d)

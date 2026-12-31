@@ -51,8 +51,8 @@ func (r *Runner) id() string { return r.instance.Name() }
 // writes, so a readiness probe should report it as not ready.
 func (r *Runner) Lapsed() bool { return r.instance.Lapsed() }
 
-// live makes sure this Runner's row is alive before it writes, beating once
-// and starting the renewals the first time.
+// live makes sure this Runner's row is alive before it writes, beating once when
+// it is not and starting the renewals the first time.
 func (r *Runner) live(ctx context.Context) error {
 	return storeFailureOf(ctx, r.instance.Live(ctx))
 }

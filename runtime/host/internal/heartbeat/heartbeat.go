@@ -158,17 +158,22 @@ func (r *Row) Lapsed() bool {
 	return r.expired || r.stale()
 }
 
-// Live makes sure the row is alive before the Instance writes, beating once
-// and starting the renewals the first time. It returns ErrClosed after Close,
-// and a store's error as it is.
+// Live makes sure the row is alive before the Instance writes. The first time it
+// beats once and starts the renewals, and returns a store's error as it is. A
+// row that lapsed since, as while the machine slept, it renews at once, so the
+// write does not wait for the next renewal; when that fails, the guard refuses
+// the write. It returns ErrClosed after Close.
 func (r *Row) Live(ctx context.Context) error {
 	r.mu.Lock()
 	started, closed := r.started, r.closed
 	r.mu.Unlock()
-	if closed {
+	switch {
+	case closed:
 		return ErrClosed
-	}
-	if started {
+	case started && r.Lapsed():
+		r.renewInTime(ctx)
+		return nil
+	case started:
 		return nil
 	}
 	if err := r.renew(ctx); err != nil {
@@ -193,9 +198,13 @@ func (r *Row) Live(ctx context.Context) error {
 
 // tick is one beat of the renewals. It does nothing else, so that nothing the
 // Instance does can hold back the next one.
-func (r *Row) tick() {
-	// [LIVENESS] a slow store cannot hold back the next renewal either.
-	ctx, cancel := context.WithTimeout(context.Background(), r.cfg.TTL/beatsPerTTL)
+func (r *Row) tick() { r.renewInTime(context.Background()) }
+
+// renewInTime renews the row once, for no longer than the time between two
+// renewals.
+func (r *Row) renewInTime(ctx context.Context) {
+	// [LIVENESS] a slow store cannot hold back the next renewal, or a write that waits for this one.
+	ctx, cancel := context.WithTimeout(ctx, r.cfg.TTL/beatsPerTTL)
 	defer cancel()
 	// [LIMITATION] a beat that fails is not reported here: the next tick beats again, and Lapsed says when the row is too old.
 	_ = r.renew(ctx)

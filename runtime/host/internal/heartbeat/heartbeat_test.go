@@ -170,6 +170,32 @@ func TestTheRenameIsToldBeforeTheOldRowIsRemoved(t *testing.T) {
 	}
 }
 
+// A machine that slept wakes with its row expired and its next renewal as far off
+// as it was. A write does not wait for that: Live takes the new name at once.
+func TestLiveRenewsARowThatLapsedInASleep(t *testing.T) {
+	ctx := context.Background()
+	c := clocktest.New(time.Unix(1000, 0))
+	st := &flaky{Liveness: store.NewMemoryStore()}
+	rec := &recorder{}
+	row := New(rec.config(st, c))
+	t.Cleanup(func() { _ = row.Close(ctx) })
+	if err := row.Live(ctx); err != nil {
+		t.Fatal(err)
+	}
+	old := row.Name()
+	st.expire.Store(old)
+	c.SetBack(-time.Hour)
+	if err := row.Guard(old); err != ErrLapsed {
+		t.Fatalf("Guard after an hour of sleep = %v, want ErrLapsed", err)
+	}
+	if err := row.Live(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := row.Guard(row.Name()); err != nil || row.Name() == old || rec.renamed != 1 {
+		t.Fatalf("Guard after Live = %v, with the name %s (was %s) and %d renames", err, row.Name(), old, rec.renamed)
+	}
+}
+
 // A clock that is set back makes every renewal look new, so the guard takes a
 // renewal in the future as no proof, and the next one repairs it.
 func TestAClockSetBackDoesNotKeepADeadRowAlive(t *testing.T) {

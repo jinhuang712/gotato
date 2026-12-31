@@ -86,7 +86,8 @@ func (m *Manual) Advance(d time.Duration) {
 }
 
 // SetBack sets the clock back by d, as a machine's clock is set. Its timers
-// still fire after as long as they were armed for, as a machine's do.
+// still fire after as long as they were armed for, as a machine's do. A d below
+// zero sets it on, as a machine that slept finds it.
 func (m *Manual) SetBack(d time.Duration) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

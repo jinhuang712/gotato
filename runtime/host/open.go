@@ -20,6 +20,9 @@ import (
 // end, up to Heartbeat.Wait, and then refuses with a busy error that says when to
 // retry.
 func (r *Runner) claim(ctx context.Context, sessionID string, watch watcher) (*claimed, error) {
+	if err := r.live(ctx); err != nil {
+		return nil, err
+	}
 	if entry := r.warm.Get(sessionID); entry != nil {
 		c, err := r.claimWarm(ctx, entry, watch)
 		if c != nil || err != nil {
@@ -97,9 +100,6 @@ func (r *Runner) claimCopy(ctx context.Context, entry *warm.Entry[*warmCopy], wa
 // is using it. A conflict means that another Instance claimed or wrote first:
 // it looks again, as for a busy holder.
 func (r *Runner) claimStored(ctx context.Context, sessionID string, watch watcher) (*claimed, error) {
-	if err := r.live(ctx); err != nil {
-		return nil, err
-	}
 	wait := openWait{deadline: r.clock.Now().Add(r.heartbeat.Wait), pause: openFirstPause}
 	for {
 		c, err := r.claimOnce(ctx, sessionID, wait, watch)
