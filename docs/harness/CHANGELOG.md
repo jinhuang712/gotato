@@ -450,6 +450,8 @@ Prompt input accepts arguments, pipes, files, attachments and batches, combining
 
 `gotato config mcp check SERVER` says why a server failed to connect, with keys hidden, so that an Agent can repair it. Before, it said only that the connection failed. The help of `gotato config mcp put` names the fields of a definition.
 
+`gotato config mcp key set SERVER` reads the key of a server from standard input and writes it where the definition keeps it. `key remove` blanks it. `list` and `check` say when a key is missing or was refused. `POST /daemon/v1/mcp-servers/{id}` takes the same `key`, and a `mcppool.Store` receives it as `Secrets` of the change, by the name of the variable or header. Before, a key could only be changed with the whole definition.
+
 `gotato config scenarios list`, `set NAME` and `remove NAME` read and change what a conversation spawned for a kind of work runs on. `set` keeps what its flags do not name.
 
 Use `gotato schedule list` to inspect schedules and `gotato schedule cancel ID` to cancel future runs. The command now reserves the first word `schedule`. Use `gotato -- schedule a meeting` to send those words as a prompt. A temporary conversation warns on stderr about active schedules and detached sessions that will stop on exit.

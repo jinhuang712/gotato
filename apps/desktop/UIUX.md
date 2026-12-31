@@ -33,7 +33,7 @@ UI and UX
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
 ├── ✅ 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.  [screen-settings]
 │   ├── ✅ 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
-│   ├── ✅ 6.2 Settings: MCP servers — Two-line server rows with an always-visible Turn off or Turn on button, and Fix with the agent on a failed one. The second group shows the context estimate and offers Agent setup.  [screen-settings-mcp]
+│   ├── ✅ 6.2 Settings: MCP servers — Two-line server rows with an always-visible Turn off or Turn on button. A failed one has Fix with the agent, and one that waits for a key a field for it. The second group shows the context estimate and offers Agent setup.  [screen-settings-mcp]
 │   ├── ✅ 6.3 Settings: Appearance and keymap — Theme, zoom, text and code controls, tool detail and the active Composer and Window bindings.  [screen-settings-appearance]
 │   ├── ⬜ 6.4 Settings: Skills (v0.1.+) — Skills settings page deferred post-v0.1.0 with Harness v0.4.+ extension host.  [screen-settings-skills]
 │   ├── ✅ 6.5 Settings: Rules — The switch of suggested rules and the way to the Agent, over the rules of every project, of each named Workspace and of each folder.  [screen-settings-rules]
@@ -1204,7 +1204,7 @@ Providers and models page with catalog discovery, API key/sign-in setup, compact
 
 `screen-settings-mcp` · ✅ verified · P1 · part
 
-Two-line server rows with an always-visible Turn off or Turn on button, and Fix with the agent on a failed one. The second group shows the context estimate and offers Agent setup.
+Two-line server rows with an always-visible Turn off or Turn on button. A failed one has Fix with the agent, and one that waits for a key a field for it. The second group shows the context estimate and offers Agent setup.
 
 The maintainer reviewed the first three Settings layouts and remixed them on 2026-12-20. Keep server controls in Settings. Remove the nested tool list, individual checkboxes and large empty-state button. Show both counts and the connection state. The maintainer found that the hover-only disconnect action was invisible at rest and asked for a visible button. Put the read-only context breakdown on its own page.
 
@@ -1225,6 +1225,8 @@ The table made the page look out of place beside Models and Appearance. On 2026-
 
 On 2026-12-31 the maintainer kept C over the [quieter designs](prototype/explorations/mcp-attention.html) and asked for polish. Connect and Retry left the rows, and a failed server has Fix with the agent beside Turn off (*Keep MCP recovery in Settings*).
 
+The same day the maintainer found the key field of option B ugly: a red sentence, a box that was always open and the name of a variable in capitals. The one that was built follows the Models page. A quiet row has Add key or Change key, and the field opens on a click (*An MCP key stays in its definition*).
+
 The prototype opens on C. The two breakdowns sort the estimated size of enabled definitions on connected servers by server or by tool. A conversation may retain a different tool set.
 
 **Proof**: 2026-12-22, offscreen window against a real Daemon. TestThePersonTurnsAnMCPServerOnAndTheAgentCallsItsTool turns a server on and off and compares the file and the model's requests. TestSettingsChangeWhileATaskRuns turns one off during a task, which keeps it to its end.
@@ -1244,9 +1246,10 @@ The prototype opens on C. The two breakdowns sort the estimated size of enabled 
 
 - ✅ Connect MCP servers and tweak appearance without restarting active Runs
 
-**Shaped by** (1):
+**Shaped by** (2):
 
 - Keep MCP recovery in Settings
+- An MCP key stays in its definition
 
 **Draws** (2):
 

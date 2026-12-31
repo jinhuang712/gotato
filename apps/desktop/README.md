@@ -64,7 +64,7 @@ gotato config models list
 gotato config mcp list
 ```
 
-The provider, model and MCP commands use the local Daemon. A running task keeps the settings it started with. Supply keys on standard input, for example `gotato config providers key set anthropic < "$KEY_FILE"`. The file should contain just the key. Use `gotato config mcp put` with a complete server definition on standard input to add or replace a server. Use `gotato config mcp off NAME` to turn one off while keeping its definition.
+The provider, model and MCP commands use the local Daemon. A running task keeps the settings it started with. Supply keys on standard input, for example `gotato config providers key set anthropic < "$KEY_FILE"`. The file should contain just the key. Use `gotato config mcp put` with a complete server definition on standard input to add or replace a server. `gotato config mcp key set NAME` takes the key alone. Use `gotato config mcp off NAME` to turn one off while keeping its definition.
 
 Configuration queries write JSON to standard output. `gotato config providers sign-in chatgpt` prints the browser URL in the first JSON line. Leave it running until the next line reports the outcome. Exit status is 0 on success, 2 for invalid command arguments and 1 for other failures.
 
