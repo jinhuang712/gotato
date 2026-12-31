@@ -21,9 +21,6 @@ const (
 	inlineIconLead  = 0.1
 	inlineIconGap   = 0.22
 	inlineIconDepth = 0.13
-	// lineSize is the size of the lines after a name, as the toolkit's Markdown draws
-	// small letters.
-	lineSize = 0.75
 )
 
 // iconJoiner keeps the icon of a reference on the line of its name, and iconRune
@@ -101,13 +98,7 @@ func (h *handing) bubbleReference(v *streamView, id, before, name string, r refe
 		Style(size, s.TextColor(referenceInk), s.Hover(s.TextColor(referenceInkOver)), s.Cursor(s.CursorPointer)).
 		OnClick(press).ContextMenu(menu)
 	ui.Text(iconJoiner)
-	ui.Spans(func() []ui.Span {
-		if file, lines := partLines(name); lines != "" {
-			small := s.FontSize(lineSize * h.opener.popups.prefs.bodySize())
-			return []ui.Span{{Text: file}, {Text: lines, Style: s.Of(small)}}
-		}
-		return foundSpans(v.spot.Get(), id, before, name)
-	}).
+	ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, before, name) }).
 		Style(s.TextColor(referenceInk), s.Hover(s.Underline(false), s.TextColor(referenceInkOver))).
 		OnClick(press).ContextMenu(menu).Tooltip(r.place(h.home))
 }
@@ -274,11 +265,7 @@ func (w *referenceWriter) flush() {
 func (r reference) link(name, home string) string {
 	label, dest := r.label, r.url
 	if label == "" {
-		file, lines := partLines(name)
-		label = escaped(file)
-		if lines != "" {
-			label += "<small>" + lines + "</small>"
-		}
+		label = escaped(name)
 	}
 	if dest == "" {
 		dest = r.dest()

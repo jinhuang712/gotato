@@ -43,17 +43,19 @@ ICONS = {
 }
 
 # The square between the name of a file and the lines that a message names in it, of SIDE
-# with corners of CORNER in the box above, and ROOM wide with the space around it, in the
-# size of the text. Its character is a private one, which is never copied.
+# with corners of CORNER in the box above: little more than a period, so that the name and
+# the number read first. LEFT takes a part of the space before it, and with ROOM, its width
+# in the size of the text, leaves the same room on both sides. LOW puts it as deep as the
+# dash between two numbers. Its character is a private one, which is never copied.
 SQUARE = 0xF0001
-SIDE, CORNER, ROOM = 6, 1.2, 0.6
+SIDE, CORNER, LEFT, LOW, ROOM = 3.2, 0.6, -1.3, 0.6, 0.31
 
 
 def square():
-    """The square as a filled path, at the left of the box and on the middle of a capital."""
+    """The square as a filled path, at the left of the box and a little under its middle."""
     flat, arc = SIDE - 2 * CORNER, f"a{CORNER} {CORNER} 0 0 1"
     return (
-        f"M{CORNER} {(BOX - SIDE) / 2}h{flat}{arc} {CORNER} {CORNER}v{flat}{arc} {-CORNER} {CORNER}"
+        f"M{LEFT + CORNER} {(BOX - SIDE) / 2 + LOW}h{flat}{arc} {CORNER} {CORNER}v{flat}{arc} {-CORNER} {CORNER}"
         f"h{-flat}{arc} {-CORNER} {-CORNER}v{-flat}{arc} {CORNER} {-CORNER}Z"
     )
 

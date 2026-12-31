@@ -341,8 +341,8 @@ func TestFindReadsTheWholePath(t *testing.T) {
 	}
 }
 
-// The line of a file stands after its name in smaller letters, in a reply as in a message
-// of the person, and is copied as a path writes it.
+// The line of a file stands after its name in letters of the same size, in a reply as in a
+// message of the person, and is copied as a path writes it.
 func TestTheLineOfAReference(t *testing.T) {
 	k := newReferenceTalk(t, referenceFolder(t, "a.go"))
 	const words = "See a.go:3 and a.go#L12-L20 now"
@@ -365,7 +365,7 @@ func TestTheLineOfAReference(t *testing.T) {
 	// The place of a link in a reply starts at its icon.
 	icon := (inlineIconLead + inlineIcon + inlineIconGap) * em
 	for i, want := range []float32{0, icon} {
-		want += wide("a.go", em) + wide(lines, em*lineSize)
+		want += wide("a.go"+lines, em)
 		if got := drawn[i].W; got < want-2 || got > want+2 {
 			t.Errorf("link %d is %v wide, want %v", i, got, want)
 		}

@@ -100,14 +100,6 @@ func (r lineRange) said() string {
 	return ", lines " + r.numbers()
 }
 
-// partLines parts the name that a reference shows from its lines, "" for none.
-func partLines(name string) (file, lines string) {
-	if at := shownLines.FindStringIndex(name); at != nil {
-		return name[:at[0]], name[at[0]:]
-	}
-	return name, ""
-}
-
 // pathLines is text with the lines of its references as a path writes them, which other
 // programs read: "chip.go:12-20".
 func pathLines(text string) string {
