@@ -362,7 +362,10 @@ func (w deskWant) compared(ctx context.Context, root string) deskText {
 
 // comparison are the rows of what shows of the changes.
 func (d *fileDesk) comparison(shown deskShown) []deskRow {
-	texts := d.texts.Get()
+	texts, waits := d.texts.Get(), waitLinesAlone
+	if shown.all {
+		waits = waitLinesAmong
+	}
 	var out []deskRow
 	for i, path := range d.shownPaths() {
 		if shown.all {
@@ -371,7 +374,7 @@ func (d *fileDesk) comparison(shown deskShown) []deskRow {
 		text, known := texts[path]
 		switch {
 		case !known:
-			out = append(out, deskRow{kind: deskWords, path: path, words: "Comparing…"})
+			out = append(out, waitRows(path, waits)...)
 		case shown.way == wayPair:
 			out = append(out, pairRows(path, text.unfolded(d.shownLines(path)))...)
 		default:

@@ -5,6 +5,7 @@ import (
 	"image"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -49,6 +50,49 @@ func TestEveryWayToAFile(t *testing.T) {
 	d.wantWay("a line that was asked for", "Code")
 	d.k.click("Inline")
 	d.until("the change", "Comment on old line 18")
+}
+
+// A press on a file that a reply names opens the page at the file, and at the line it
+// names. Escape gives the conversation back where it was, and with the page drawn aside
+// the next press changes the file in its place. A name with no file is no link.
+func TestTheFilesThatAReplyNames(t *testing.T) {
+	d := newDeskRig(t)
+	d.app.panes.close()
+	filler := strings.Repeat("A sentence that fills the reply.\n\n", 24)
+	writeVersion(t, d.root, "server/routes.go", "package server\n\n"+strings.Repeat("// A line of the routes.\n", 180))
+	d.k.answers(filler + "The check is in `server/handler.go:17`, the routes end at server/routes.go:150, and server/gone.go was removed.\n\n" + filler)
+	d.k.rest()
+	link := func(name string) ui.Rect {
+		at, _ := d.tt.AccessByRole(ui.RoleLink, name)
+		return at.Bounds
+	}
+	for i := 0; i < 80 && (link("handler.go:17").Empty() || link("handler.go:17").Y < 300); i++ {
+		d.tt.Scroll(ui.Point{X: 600, Y: 400}, 0, 60)
+		d.k.rest()
+	}
+	before := link("handler.go:17")
+	if before.Empty() || !link("gone.go").Empty() {
+		t.Fatalf("the links are %v and %v", before, link("gone.go"))
+	}
+	d.tt.ClickAt(before.Center())
+	d.until("the file", `"invalid order"`)
+	d.until("the line", "Line 17")
+	d.wantWay("a line that a reply names", "Code")
+	d.tt.Key(0, ui.KeyEscape)
+	settle(d.tt)
+	if got := link("handler.go:17"); d.app.panes.shown() != paneBody || got != before {
+		t.Errorf("after Escape the link is at %v, want %v", got, before)
+	}
+	d.app.edge.rest(edgeUsual)
+	d.tt.ClickAt(link("handler.go:17").Center())
+	d.until("the file", `"invalid order"`)
+	d.k.rest()
+	d.tt.ClickAt(link("routes.go:150").Center())
+	d.until("the next file", "A line of the routes.")
+	d.until("its line", "Line 150")
+	if link("handler.go:17").Empty() {
+		t.Error("the conversation is gone beside the page")
+	}
 }
 
 // A file outside the conversation's folder shows alone.

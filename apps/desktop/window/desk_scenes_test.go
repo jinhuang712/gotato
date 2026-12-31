@@ -42,7 +42,7 @@ func deskScenes() []deskScene {
 		}},
 		{"desk-all", wide, func(d *deskRig) {
 			d.k.click("All files")
-			d.k.until("the other files", func() bool { return !d.shows("Comparing…") })
+			d.until("the other files", "const Port = 8090")
 		}},
 		{"desk-code", wide, func(d *deskRig) {
 			d.k.click("Code")
@@ -67,6 +67,11 @@ func deskScenes() []deskScene {
 		{"desk-picture", wide, func(d *deskRig) {
 			d.shown("web/chart.png", chartOf(d.t))
 			d.until("the picture", "1,200 × 640")
+		}},
+		// Nothing that is read comes to the window while it is drawn.
+		{"desk-waiting", wide, func(d *deskRig) {
+			d.app.previewFile(fileAt(filepath.Join(d.root, "go.mod")), 1)
+			d.tt.Advance(2 * nameWait)
 		}},
 		{"desk-narrow", narrow, func(*deskRig) {}},
 		{"desk-narrow-files", narrow, func(d *deskRig) { d.k.click("Toggle files") }},

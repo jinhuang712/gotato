@@ -128,9 +128,7 @@ func (h *handing) shot(f handed, available func() float32) {
 				ui.Show(func() bool { return picture.source.Get() != nil }, func() {
 					pictureOf(picture.source, ui.Contain)
 				}, func() {
-					shown := ui.NewAnimated(0, ui.Animation{Duration: fadeTime, Delay: nameWait, NonMotion: true})
-					shown.Set(1)
-					ui.Row().Style(filling, s.Justify(s.Center), s.Padding(gapTight), ui.LiveOpacity(shown)).Children(func() {
+					ui.Row().Style(filling, s.Justify(s.Center), s.Padding(gapTight), ui.LiveOpacity(afterWait())).Children(func() {
 						label(f.displayName()).Style(s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 					})
 				})

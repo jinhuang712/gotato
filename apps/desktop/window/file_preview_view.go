@@ -187,13 +187,6 @@ func (v *fileView) page() {
 	})
 }
 
-// waiting says that the file is being read, once that takes a while.
-func (v *fileView) waiting() {
-	shown := ui.NewAnimated(0, ui.Animation{Duration: fadeTime, Delay: nameWait, NonMotion: true})
-	shown.Set(1)
-	inspectionPage(columnWidth, func() { label("Opening…").Style(ui.LiveOpacity(shown)) })
-}
-
 // failed says why the file does not show, and offers Finder for one that is there.
 func (v *fileView) failed(why error) {
 	path, reveal := v.target.Path, v.a.opener.reveal

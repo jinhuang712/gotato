@@ -254,7 +254,7 @@ func TestAllFilesInOneList(t *testing.T) {
 	d := newDeskRig(t)
 	d.tt.Resize(1280, 1000)
 	d.k.click("All files")
-	d.k.until("every file", func() bool { return d.shows("const Port = 8080") && !d.shows("Comparing…") })
+	d.k.until("every file", func() bool { return d.shows("const Port = 8080") && d.shows("func TestInvalidOrder(t *testing.T) {}") })
 	d.saysAll("Files", "save(order)", "func TestInvalidOrder(t *testing.T) {}")
 	d.tt.Resize(1280, 420)
 	d.k.rest()

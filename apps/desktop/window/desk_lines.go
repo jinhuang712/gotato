@@ -206,6 +206,8 @@ func (l *codeList) row(r deskRow) {
 			words = "···"
 		}
 		ui.Row().Style(s.Height(codePitch), s.Padding(0, inspectionPad-edgeGap)).Children(func() { label(words) })
+	case deskWait:
+		l.waitRow(r)
 	case deskFold:
 		l.foldRow(r)
 	case deskComment:

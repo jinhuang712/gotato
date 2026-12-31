@@ -23,6 +23,8 @@ const (
 	// lines that are left out, of which nothing more is known.
 	deskWords
 	deskGap
+	// deskWait stands for a line of changes that are being worked out.
+	deskWait
 	// deskFold stands for lines that a press shows.
 	deskFold
 	// deskLine is a line in one column, and deskPair the lines of both sides
