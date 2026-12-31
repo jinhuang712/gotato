@@ -33,9 +33,6 @@ func (s *Session) requestOf(prompt *control) string {
 // the prompt, if there is one, and runs the Turns. It returns the answer they
 // came to, or why there is none.
 func (r *run) work() (*answer, *models.RuntimeError) {
-	if err := r.prepareToolSets(); err != nil {
-		return nil, err
-	}
 	first, failure := r.s.history.len()
 	if failure != nil {
 		return nil, failure
@@ -45,6 +42,13 @@ func (r *run) work() (*answer, *models.RuntimeError) {
 		return nil, err
 	}
 	if err := r.commitPrompt(); err != nil {
+		return nil, err
+	}
+	// [DATA-LOSS] the start of the Run and its prompt are stored in one write before a ToolSet is asked, which can take long.
+	if err := r.flush(); err != nil {
+		return nil, err
+	}
+	if err := r.prepareToolSets(); err != nil {
 		return nil, err
 	}
 	return r.runTurns()

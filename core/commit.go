@@ -38,8 +38,8 @@ func withID(message models.Message) models.Message {
 
 func newMessageID() models.MessageID { return models.MessageID(nextID("message")) }
 
-// commitPrompt commits the message the Run starts with, if there is one, and
-// stores it.
+// commitPrompt commits the message the Run starts with, if there is one. The
+// write that follows stores it.
 func (r *run) commitPrompt() *models.RuntimeError {
 	if r.prompt == nil {
 		return nil
@@ -48,7 +48,7 @@ func (r *run) commitPrompt() *models.RuntimeError {
 		return failure
 	}
 	r.prompt = nil
-	return r.flush()
+	return nil
 }
 
 // commitNow commits a message that never waited, and stores it.

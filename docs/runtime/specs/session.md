@@ -110,7 +110,7 @@ Each arrow to the Store is a Step, and a Step is written before the next one beg
   │ 7 each Tool Result, in order ─ write ──▶│                  │             │
 ```
 
-The model call is written before it is made, so a Writer that has lost its Claim stops at step 2, before it spends a model call. Results commit in the order the model asked for them, even when the Tools ran in parallel. A crash loses at most the Step in flight: a Tool call that started has an unknown outcome, a reply cut off mid-stream is kept as a Cut-off reply with a notice that it was cut, and the next Instance ends the Run as `failed` with the cause `interrupted`.
+A Run's first write holds its start and its prompt, and is made before a ToolSet is asked, so a caller that is told of the Run has its message in the Record. The model call is written before it is made, so a Writer that has lost its Claim stops at step 2, before it spends a model call. Results commit in the order the model asked for them, even when the Tools ran in parallel. A crash loses at most the Step in flight: a Tool call that started has an unknown outcome, a reply cut off mid-stream is kept as a Cut-off reply with a notice that it was cut, and the next Instance ends the Run as `failed` with the cause `interrupted`.
 
 <a id="runtime-spec-session-pause"></a>
 ## Pause and resume a Run

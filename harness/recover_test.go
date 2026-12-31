@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -372,6 +373,41 @@ func TestARunThatOutlivedItsDaemonsNameIsEnded(t *testing.T) {
 		return r.h.Runner().Instance() != before
 	})
 	release()
+	testkit.Eventually(t, "the end of the Run", func() bool { return r.runsEnded(id, core.RunStatusFailed) == 1 })
+}
+
+// A Daemon that cannot write its Liveness row, as with a full disk, stores
+// neither the end of a Run nor the settling of it. It settles the Session once it
+// can write again, and nobody has to ask.
+func TestARunThatEndedWhileTheDaemonCouldNotWriteIsEnded(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	model, release := blocked(testkit.Text("ok"))
+	defer release()
+	r := newRig(t, model, func(c *testConfig) {
+		c.DataDir, c.Heartbeat = dir, host.Heartbeat{TTL: 3 * time.Second, Wait: 100 * time.Millisecond}
+	})
+	id := r.create(t.TempDir()).ID
+	if status, code := r.prompt(id, contract.Prompt{Text: "work"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s", status, code)
+	}
+	testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+	// A file where the folder of the rows was refuses them to every user, root among them.
+	rows := filepath.Join(dir, "sessions", ".instances")
+	if err := errors.Join(os.Rename(rows, rows+".away"), os.WriteFile(rows, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Eventually(t, "the row to lapse", r.h.Runner().Lapsed)
+	release()
+	testkit.Eventually(t, "the Run to be over", func() bool { return !r.h.isAdmitted(id) })
+	// The first try to settle the Session is refused as the end of the Run was.
+	testkit.Eventually(t, "a wait to settle the Session", func() (waits bool) {
+		r.h.sessions.read(id, func(e *sessionEntry) { waits = e.waiting })
+		return waits
+	})
+	if err := os.Remove(rows); err != nil {
+		t.Fatal(err)
+	}
 	testkit.Eventually(t, "the end of the Run", func() bool { return r.runsEnded(id, core.RunStatusFailed) == 1 })
 }
 

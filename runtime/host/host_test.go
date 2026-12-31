@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -132,6 +133,8 @@ func startResolving(t *testing.T) resolvingRun {
 	return resolvingRun{runner: r, id: rec.ID, resolving: <-set.entered, done: done, set: set}
 }
 
+// TestStreamRunAdmittedDoesNotWaitForSlowToolSet: the caller is told of the Run
+// while a ToolSet is still asked, and the prompt is stored by then.
 func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -162,6 +165,13 @@ func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
 	testkit.Receive(t, "the ToolSet to start resolving", set.entered)
 	testkit.Receive(t, "admitted to fire while Tools is blocked", admitted)
 	testkit.Receive(t, "RunStarted to arrive while Tools is blocked", started)
+	stored, err := r.Events(ctx, rec.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(stored, func(event core.Event) bool { return event.Kind() == core.EventKindMessageCommitted }) {
+		t.Fatalf("the caller was told of a Run whose prompt is not among the %d stored Events", len(stored))
+	}
 	close(set.release)
 	if err := testkit.Receive(t, "the Run to finish after releasing Tools", done); err != nil {
 		t.Fatal(err)

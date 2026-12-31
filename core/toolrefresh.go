@@ -21,10 +21,6 @@ func (r *run) prepareToolSets() *models.RuntimeError {
 	}
 	got := tools.got
 	if !tools.fresh {
-		// [LIVENESS] a slow ToolSet cannot delay the delivery of RunStarted, so it is written first.
-		if failure := r.flush(); failure != nil {
-			return failure
-		}
 		var failure *models.RuntimeError
 		if got, failure = tools.askSets(r.ctx, got); failure != nil {
 			return failure

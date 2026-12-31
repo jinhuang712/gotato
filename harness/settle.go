@@ -64,9 +64,7 @@ func (h *Harness) settle(ctx context.Context, id string) {
 			h.sessions.noteSettled(id)
 		}
 	default:
-		if h.sessions.beginWait(id) {
-			h.settler.background.Go(func() { h.settleLater(id) })
-		}
+		h.settler.background.Go(func() { h.settleAlone(id) })
 	}
 }
 
@@ -76,21 +74,22 @@ func (h *Harness) isSettled(id string) bool {
 	return !h.shared && h.sessions.isSettled(id)
 }
 
-// settleLater settles the Session once its last holder lapses, or stops
-// with the Harness. Transient read or write errors retry on subsequent ticks
-// rather than abandoning settlement.
-func (h *Harness) settleLater(id string) {
+// settleAlone settles the Session with nobody asking: at once, or else as soon as
+// its last holder lapses, this Daemon has a name to write with and the store
+// answers. It stops with the Harness, and does nothing when another call waits
+// for the Session already.
+func (h *Harness) settleAlone(id string) {
+	if !h.sessions.beginWait(id) {
+		return
+	}
 	ticker := time.NewTicker(recoverRetry)
 	defer ticker.Stop()
-	for {
+	for !h.settleStep(id) {
 		select {
 		case <-h.ctx.Done():
 			h.sessions.endWait(id)
 			return
 		case <-ticker.C:
-			if h.settleStep(id) {
-				return
-			}
 		}
 	}
 }
@@ -114,11 +113,13 @@ func (h *Harness) settleStep(id string) bool {
 }
 
 // settleNow settles the Session if it needs it. It reports false, with no
-// error, when the holder of a Session in use still counts as alive.
+// error, when that is for later: the holder of a Session in use still counts as
+// alive, or this Daemon cannot write now, as in the moment before it takes a new
+// name.
 func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 	settled, err := h.runner.Settle(ctx, id)
 	switch {
-	case models.IsCode(err, host.CodeNotWriter):
+	case models.IsCode(err, host.CodeNotWriter), models.IsCode(err, models.CodeConflict):
 		return false, nil
 	case err != nil:
 		return false, fmt.Errorf("harness: settle session %s: %w", id, err)

@@ -125,14 +125,15 @@ func (r *Runner) StreamRun(ctx context.Context, request RunRequest, sink func(co
 }
 
 // StreamRunAdmitted is StreamRun with a call, on the caller's goroutine, once
-// the Run is starting: admitted, holding its Session (opened or created), its
-// Agent known, and its live Session built, and before its first Event is
-// delivered. A Run that is refused before that (draining, at capacity, past
-// the activation limit, busy here or on another Instance, a Session that does
-// not exist, an unknown Agent, a failed open) returns its error without the
-// call, so an endpoint can still answer the request with a status of its own
-// before it starts to stream. A nil sink still gets the call, and its Events
-// are not delivered.
+// the Run has started: its run_started is stored, with its prompt, and none of
+// its Events is delivered yet. So a caller that is told of the Run has a message
+// that a crash cannot lose. A Run that is refused before that (draining, at
+// capacity, past the activation limit, busy here or on another Instance, a
+// Session that does not exist, an unknown Agent, a failed open), or whose first
+// write fails, returns its error without the call and delivers nothing, so an
+// endpoint can still answer the request with a status of its own before it
+// starts to stream. A nil sink still gets the call, and its Events are not
+// delivered.
 func (r *Runner) StreamRunAdmitted(ctx context.Context, request RunRequest, admitted func(), sink func(core.Event) error) (RunResponse, error) {
 	if sink == nil {
 		if admitted == nil {
@@ -156,7 +157,10 @@ func (r *Runner) StreamRunAdmitted(ctx context.Context, request RunRequest, admi
 	}
 	switch {
 	case stream.hasStarted():
-		call(admitted)
+		// [DATA-LOSS] the caller is told of the Run once its prompt is stored, so a message it was told of is in the Record.
+		if stream.awaitStart(ctx) {
+			call(admitted)
+		}
 	case out.err != nil && out.result.SessionID == "":
 		// The Run was refused, and the caller answers with a status of its own.
 		stream.close()

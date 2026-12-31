@@ -18,6 +18,8 @@ type runStream struct {
 	// built its live Session.
 	started chan struct{}
 	sub     core.Subscription
+	// read holds the Events that awaitStart read, for next.
+	read []core.Event
 }
 
 // runStreamBuffer is how many Events a Run's stream holds for its reader.
@@ -70,6 +72,34 @@ func (s *runStream) close() {
 	}
 }
 
+// awaitStart reads the stream up to the run_started of the Run, and reports
+// whether it came. The stream follows the Session from its claim on, and one that
+// ends before is of a Run whose first write failed: nothing of it is delivered.
+func (s *runStream) awaitStart(ctx context.Context) bool {
+	for {
+		event, err := s.sub.Next(ctx)
+		if err != nil {
+			s.read = nil
+			return false
+		}
+		s.read = append(s.read, event)
+		if event.Kind() == core.EventKindRunStarted {
+			return true
+		}
+	}
+}
+
+// next returns the Events that awaitStart read, and then those of the
+// Subscription.
+func (s *runStream) next(ctx context.Context) (core.Event, error) {
+	if len(s.read) == 0 {
+		return s.sub.Next(ctx)
+	}
+	event := s.read[0]
+	s.read = s.read[1:]
+	return event, nil
+}
+
 // deliver reads the stream until it ends and calls sink for each Event, on the
 // caller's goroutine. A sink error stops delivery, not the Run.
 func (s *runStream) deliver(ctx context.Context, sink func(core.Event) error) {
@@ -77,7 +107,7 @@ func (s *runStream) deliver(ctx context.Context, sink func(core.Event) error) {
 		return
 	}
 	for {
-		event, err := s.sub.Next(ctx)
+		event, err := s.next(ctx)
 		if err != nil {
 			if !errors.Is(err, io.EOF) {
 				s.close()

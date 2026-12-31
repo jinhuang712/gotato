@@ -354,6 +354,28 @@ func TestRunContinueWithAPromptIsRefused(t *testing.T) {
 	}
 }
 
+// TestAPromptThatIsNotStoredIsRefused: a Run whose first write fails has no
+// prompt in the Record, so its caller gets the error and is told of no Run.
+func TestAPromptThatIsNotStoredIsRefused(t *testing.T) {
+	t.Parallel()
+	failing := testkit.NewFailingStore(core.EventKindRunStarted, errDiskFull)
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	runner := runnerOf(t, host.Config{
+		Store:    testkit.AsStore(failing),
+		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo",
+	})
+	var told []string
+	_, err := runner.StreamRunAdmitted(t.Context(), host.RunRequest{Prompt: "hi"},
+		func() { told = append(told, "admitted") },
+		func(event core.Event) error { told = append(told, string(event.Kind())); return nil })
+	if !errors.Is(err, host.ErrNotPersisted) {
+		t.Fatalf("err = %v, want ErrNotPersisted", err)
+	}
+	if len(told) != 0 || model.Calls() != 0 {
+		t.Fatalf("the caller was told %v, and the model was called %d times, want neither", told, model.Calls())
+	}
+}
+
 // StreamRunAdmitted calls admitted once the Run is admitted, whether or not
 // there is a sink.
 func TestStreamRunAdmittedCallsAdmittedWithANilSink(t *testing.T) {

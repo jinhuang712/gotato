@@ -42,7 +42,7 @@ A client that starts a Run holds the request open until the Run settles, and dro
 
 ```text
  POST …/runs/stream ──────────────────────────────────────────────▶ the Run's lifetime
-   200 once the Run is starting
+   200 once the Run's start and its prompt are stored
    event: <kind> … event: <kind> … event: result                     one flat JSON object each
                                     or event: error                  a failure after the start
                                     then event: reconnect + retry:   when a drain stopped the Run
@@ -50,7 +50,7 @@ A client that starts a Run holds the request open until the Run settles, and dro
  GET …/stream (watch only) ─── may drop and resume at any time, never touches a Run
 ```
 
-A request refused before the Run holds its Session gets its status and headers, and no stream starts. Once the stream starts, a failure arrives as an error event. The handler reads a subscription to stream, so a slow client never slows the Run.
+A request that fails before its prompt is stored gets its status and headers, and no stream starts. Once the stream starts, a failure arrives as an error event. The handler reads a subscription to stream, so a slow client never slows the Run.
 
 <a id="runtime-spec-http-watching-a-session-and"></a>
 ## Watching a Session, and resuming
