@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gotato MCP 卡片与设置</title>
+    <meta
+      name="claude:search"
+      content="Design comparison sheet for the MCP servers card and the MCP settings page of Gotato Desktop. Shows today's design beside three options, in every card size, with a picker for four states: all fine, one broken, one that needs a key, several problems."
+    />
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --desk: light-dark(#efefee, #0b0b0b);
+        --paper: light-dark(#ffffff, #181818);
+        --block: light-dark(#f5f5f5, #222222);
+        --ink: light-dark(#1a1c1f, #dfdfdf);
+        --sub: light-dark(#1a1c1fb3, #dfdfdfb3);
+        --muted: light-dark(#1a1c1f8c, #dfdfdf8c);
+        --line: light-dark(#1a1c1f1f, #ffffff1f);
+        --fill: light-dark(#1a1c1f0d, #ffffff12);
+        --fill2: light-dark(#1a1c1f17, #ffffff1c);
+        --bad: light-dark(#cf2f38, #f47a80);
+        --ok: light-dark(#1d9a55, #46cf85);
+        --pick: light-dark(#2456c4, #8fb4ff);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--desk);
+        color: var(--ink);
+        font:
+          15px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          sans-serif;
+        overflow-x: clip;
+      }
+      main {
+        max-width: 1320px;
+        margin: auto;
+        padding: 28px 20px 60px;
+      }
+      h1 {
+        font-size: 28px;
+        line-height: 1.15;
+        margin: 0 0 6px;
+        letter-spacing: -0.4px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 40px 0 4px;
+      }
+      h3 {
+        font-size: 16px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+        color: var(--sub);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--pick);
+        outline-offset: 2px;
+      }
+      #states {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 12px 0;
+        margin-top: 10px;
+        background: var(--desk);
+      }
+      #states button {
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: 10px;
+        background: var(--fill);
+        color: var(--sub);
+      }
+      #states [aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--desk);
+      }
+
+      /* The cards: one column an option, one row a size. */
+      #cards {
+        display: grid;
+        grid-template-columns: repeat(4, 296px);
+        grid-template-rows: repeat(5, auto);
+        gap: 0 16px;
+        justify-content: space-between;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        padding: 14px 0 10px;
+      }
+      .col {
+        display: grid;
+        grid-row: 1 / -1;
+        grid-template-rows: subgrid;
+        scroll-snap-align: start;
+        background: var(--paper);
+        border-radius: 16px;
+        padding: 14px 12px 18px;
+      }
+      .col.now {
+        background: none;
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .col header {
+        min-height: 72px;
+      }
+      .col header p {
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .size {
+        padding-top: 14px;
+      }
+      .size > span {
+        display: block;
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 5px;
+      }
+
+      /* What the window draws, in its own sizes. */
+      .ui {
+        font-size: 12px;
+        line-height: 16px;
+        font-variant-numeric: tabular-nums;
+      }
+      .ui svg,
+      .set svg {
+        width: 15px;
+        height: 15px;
+        flex: none;
+      }
+      .card {
+        width: 272px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .card.s {
+        width: 132px;
+        height: 88px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 28px;
+        max-width: 272px;
+        padding: 0 11px 0 9px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        white-space: nowrap;
+      }
+      .none {
+        width: 272px;
+        padding: 6px 12px;
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .none.s {
+        width: 132px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--sub);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 24px;
+      }
+      .row.two {
+        align-items: flex-start;
+        padding: 4px 0;
+      }
+      .cut {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .grow {
+        flex: 1;
+      }
+      .big {
+        font-size: 26px;
+        line-height: 30px;
+        font-weight: 500;
+      }
+      .big small {
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .sub {
+        color: var(--sub);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .act {
+        flex: none;
+        padding: 3px 8px;
+        border-radius: 7px;
+        background: var(--fill2);
+        white-space: nowrap;
+      }
+      .count {
+        width: 32px;
+        text-align: right;
+      }
+      .state {
+        width: 88px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      /* Settings. */
+      #settings {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+        gap: 16px;
+        margin-top: 14px;
+      }
+      .panel {
+        background: var(--paper);
+        border-radius: 16px;
+        padding: 16px;
+      }
+      .panel.now {
+        background: none;
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .set {
+        font-size: 13px;
+        line-height: 18px;
+        margin-top: 12px;
+      }
+      .set .title {
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      .group {
+        background: var(--block);
+        border-radius: 14px;
+        padding: 4px 0;
+        margin-bottom: 12px;
+      }
+      .line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+        min-height: 44px;
+        padding: 6px 12px 6px 14px;
+      }
+      .line .words {
+        flex: 1 1 130px;
+      }
+      .line small {
+        display: block;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--sub);
+      }
+      .line small.bad {
+        color: var(--bad);
+      }
+      .sw {
+        flex: none;
+        width: 30px;
+        height: 18px;
+        padding: 2px;
+        border-radius: 9px;
+        background: var(--fill2);
+      }
+      .sw::after {
+        content: '';
+        display: block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+      .sw[aria-checked='true'] {
+        background: var(--ink);
+      }
+      .sw[aria-checked='true']::after {
+        margin-left: 12px;
+        background: var(--paper);
+      }
+      .key {
+        flex: 1 1 100%;
+        display: flex;
+        gap: 8px;
+        padding: 2px 0 6px;
+      }
+      .key input {
+        flex: 1;
+        font: inherit;
+        font-size: 16px;
+        height: 32px;
+        padding: 0 10px;
+        color: inherit;
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: var(--ok);
+      }
+
+      /* Who does what. */
+      #who {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        gap: 16px;
+        margin-top: 14px;
+      }
+      #who div {
+        background: var(--paper);
+        border-radius: 16px;
+        padding: 14px 16px;
+      }
+      #who ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+        color: var(--sub);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>MCP 只说需要你管的事</h1>
+      <p>最左一列是现在的样子，右边是三个方案。服务器和数字都是样例。先切换状态，再横向比较。</p>
+      <div id="states" role="group" aria-label="状态"></div>
+
+      <h2>卡片的四种大小</h2>
+      <div id="cards" tabindex="0" aria-label="卡片对比，可以横向滚动"></div>
+
+      <h2>设置页</h2>
+      <p>三个方案都删掉 Connect、Retry、工具数和 Context usage。“缺密钥”和 C 的使用时间是新数据，harness 现在不提供。</p>
+      <div id="settings"></div>
+
+      <h2>三个方案共同的分工</h2>
+      <div id="who">
+        <div>
+          <h3>你来做</h3>
+          <ul>
+            <li>打开或关掉一个 server</li>
+            <li>填写密钥，因为密钥不应该进入对话</li>
+            <li>把坏掉的 server 交给 Agent</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Agent 来做</h3>
+          <ul>
+            <li>添加、修改和删除 server</li>
+            <li>测试连接，查出失败的原因</li>
+            <li>开关单个工具</li>
+          </ul>
+        </div>
+        <div>
+          <h3>点开卡片才看得到</h3>
+          <ul>
+            <li>工具数和占用的 token</li>
+            <li>调用次数和平均耗时</li>
+            <li>进程的内存和 CPU</li>
+          </ul>
+        </div>
+      </div>
+    </main>
+    <script>
+      {
+        const icons = {
+          plug: '<path d="M6 2.5v3M10 2.5v3M4.5 5.5h7v2.2a3.5 3.5 0 0 1-7 0zM8 11.2v2.3"/>',
+          wrench:
+            '<path d="M13.4 5.2a3.8 3.8 0 0 1-4.9 4.2l-4.1 4.1a1.4 1.4 0 0 1-2-2l4.1-4.1a3.8 3.8 0 0 1 4.3-4.9L8.6 4.7l.6 2.1 2.1.6z"/>',
+          done: '<circle cx="8" cy="8" r="5.6"/><path d="m5.6 8.2 1.7 1.7 3.2-3.5"/>',
+          alert: '<circle cx="8" cy="8" r="5.6"/><path d="M8 5.2v3.3M8 10.9v.1"/>',
+          off: '<path d="M8 2.1v5.4M4.6 4.1a5.3 5.3 0 1 0 6.8 0"/>',
+          idle: '<circle cx="8" cy="8" r="5.6"/><path d="M8 4.8v3.5l2.3 1.3"/>',
+          write: '<path d="M8.5 3H4.2A1.7 1.7 0 0 0 2.5 4.700v7.100a1.700 1.700 0 0 0 1.700 1.700h7.100a1.700 1.700 0 0 0 1.700-1.700V7.500M7 9l.4-1.900L12.300 2.200l1.500 1.500-4.900 4.900z"/>',
+          chart: '<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.500"/>',
+          next: '<path d="m6.500 4.500 3.500 3.500-3.500 3.500"/>',
+        }
+        const svg = (name, cls = '') =>
+          `<svg class="${cls}" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`
+
+        // The sample: what each server is when nothing is wrong.
+        const base = [
+          { name: 'linear', state: 'connected', tools: 23, used: '2 min ago', last: 'Used today' },
+          { name: 'notion', state: 'connected', tools: 14, used: '9 min ago', last: 'Used today' },
+          { name: 'playwright', state: 'idle', tools: 21, last: 'Used 3 days ago' },
+          { name: 'postgres', state: 'idle', tools: 6, last: 'Not used for 30 days' },
+          { name: 'figma', state: 'off', tools: 18, last: 'Off' },
+        ]
+        const broken = { state: 'failed', why: 'npx was not found' }
+        const locked = { state: 'key', why: 'The server refused the key', env: 'LINEAR_API_KEY' }
+        const states = [
+          { id: 'fine', name: '一切正常', change: {} },
+          { id: 'broken', name: '一个坏了', change: { notion: broken } },
+          { id: 'key', name: '缺密钥', change: { linear: locked } },
+          { id: 'several', name: '几个问题', change: { linear: locked, notion: broken } },
+        ]
+        let at = states[1]
+
+        const list = () => base.map((s) => ({ ...s, ...at.change[s.name] }))
+        const wrong = (s) => s.state === 'failed' || s.state === 'key'
+        const says = (s) => (s.state === 'key' ? 'needs a key' : 'is not working')
+        const short = (s) => (s.state === 'key' ? 'Needs a key' : 'Not working')
+        const act = (s) => `<span class="act">${s.state === 'key' ? 'Add key' : 'Fix with agent'}</span>`
+        const title = (right = '') => `<div class="head"><span class="grow">MCP servers</span>${right}</div>`
+        const card = (inside) => `<div class="card">${inside}</div>`
+        const small = (inside) => `<div class="card s">${inside}</div>`
+        const tag = (inside) => `<div class="tag">${inside}</div>`
+        const none = { tag: '<div class="none">不出现</div>', small: '<div class="none s">不出现</div>', medium: '<div class="none">不出现</div>', large: '<div class="none">不出现</div>' }
+
+        // A problem looks the same in every option.
+        const trouble = {
+          tag: (bad) => tag(`${svg('alert', 'bad')}<span class="bad">${bad.length > 1 ? bad.length + ' MCP problems' : bad[0].name + ' ' + says(bad[0])}</span>`),
+          small: (bad) =>
+            small(
+              title() +
+                (bad.length > 1
+                  ? `<div><div class="big bad">${bad.length}</div><div class="bad">problems</div></div>`
+                  : `<div><div class="row bad">${svg('alert')}<span class="cut">${bad[0].name}</span></div><div class="bad">${short(bad[0])}</div></div>`),
+            ),
+          medium: (bad) =>
+            card(
+              title() +
+                (bad.length > 1
+                  ? `<div class="row bad">${svg('alert')}<span class="grow cut">${bad.map((s) => s.name).join(', ')}</span><span class="act" style="color:var(--ink)">Review</span></div>`
+                  : `<div class="row">${svg('alert', 'bad')}<span class="grow cut bad">${bad[0].name} ${says(bad[0])}</span>${act(bad[0])}</div>`),
+            ),
+          row: (s) =>
+            `<div class="row two">${svg('alert', 'bad')}<div class="grow"><div class="cut">${s.name}</div><div class="bad cut">${s.why}</div></div>${act(s)}</div>`,
+        }
+
+        const nowWords = { connected: ['done', 'ok', 'Connected'], idle: ['idle', 'muted', 'Idle'], off: ['off', 'muted', 'Off'], failed: ['alert', 'bad', 'Failed'] }
+        const nowState = (s) => (s.state === 'key' ? 'failed' : s.state)
+
+        const options = [
+          {
+            id: 'now',
+            name: '现在',
+            idea: '空闲的 server 也算“没连上”，正常时也像少了几个。',
+            cards(all) {
+              const up = all.filter((s) => s.state === 'connected')
+              const bad = all.filter(wrong)
+              const tools = up.reduce((n, s) => n + s.tools, 0)
+              const note = bad.length ? ['alert', 'bad', bad.length + ' failed'] : ['wrench', 'sub', tools + ' tools']
+              const cell = `<span class="row ${note[1]}" style="min-height:16px">${svg(note[0])}${note[2]}</span>`
+              return {
+                tag: tag(`${svg('plug')}MCP <span class="sub">${up.length}/${all.length}</span>${cell}`),
+                small: small(`${title()}<div><div class="big">${up.length} <small>of ${all.length}</small></div>${cell}</div>`),
+                medium: card(
+                  title(`${up.length}/${all.length} connected`) +
+                    `<div class="row ${note[1]}">${svg(note[0])}${bad.length === 1 ? bad[0].name + ' · Failed' : bad.length ? bad.length + ' servers failed' : tools + ' tools enabled'}</div>`,
+                ),
+                large: card(
+                  `<div class="head"><span class="grow">MCP servers</span><span class="state">${up.length}/${all.length}</span><span class="count">Tools</span></div>` +
+                    all
+                      .map((s) => {
+                        const [icon, ink, word] = nowWords[nowState(s)]
+                        return `<div class="row"><span class="grow cut">${s.name}</span><span class="state ${ink === 'bad' ? 'bad' : 'sub'}">${svg(icon, ink)}${word}</span><span class="count">${s.state === 'connected' ? s.tools : '–'}</span></div>`
+                      })
+                      .join(''),
+                ),
+              }
+            },
+            settings(all) {
+              const row = (s) => {
+                const state = nowState(s)
+                const under = { connected: `All ${s.tools} tools enabled`, idle: 'Idle', off: 'Off', failed: 'Connection failed' }[state]
+                const middle = { connected: '<span class="dot"></span><small>Connected</small>', idle: '<span class="act">Connect</span>', failed: '<span class="act">Retry</span>', off: '' }[state]
+                return `<div class="line"><div class="words">${s.name}<small class="${state === 'failed' ? 'bad' : ''}">${under}</small></div>${middle}<span class="act">${state === 'off' ? 'Turn on' : 'Turn off'}</span></div>`
+              }
+              return `<div class="group">${all.map(row).join('')}</div><div class="group"><div class="line">${svg('chart')}<span class="words">Context usage</span><span class="sub">≈ 9,412 tokens</span>${svg('next')}</div><div class="line">${svg('write')}<span class="words">Set up with the agent</span></div></div>`
+            },
+          },
+          {
+            id: 'A',
+            name: 'A 出事才出现',
+            idea: '正常时没有卡片。有问题时，卡片只列出问题。',
+            cards(all) {
+              const bad = all.filter(wrong)
+              if (!bad.length) return none
+              return { tag: trouble.tag(bad), small: trouble.small(bad), medium: trouble.medium(bad), large: card(title() + bad.map(trouble.row).join('')) }
+            },
+            settings(all) {
+              const bad = all.filter(wrong)
+              const rest = all.filter((s) => !wrong(s) && s.state !== 'off')
+              const off = all.filter((s) => s.state === 'off')
+              return (
+                (bad.length ? `<div class="group">${bad.map((s) => line(s)).join('')}</div>` : '') +
+                `<div class="group"><div class="line"><div class="words">${rest.length} servers ready, ${off.length} off<small class="cut">${rest.map((s) => s.name).join(', ')}</small></div>${svg('next')}</div></div>` +
+                ask
+              )
+            },
+          },
+          {
+            id: 'B',
+            name: 'B 安静的名单',
+            idea: '正常时只有名字，让你知道 Agent 能碰什么。有问题时，问题占据卡片。',
+            cards(all) {
+              const bad = all.filter(wrong)
+              const on = all.filter((s) => s.state !== 'off').map((s) => s.name)
+              const large = card(
+                title() +
+                  [...bad, ...all.filter((s) => !wrong(s))]
+                    .map((s) =>
+                      wrong(s)
+                        ? trouble.row(s)
+                        : `<div class="row ${s.state === 'off' ? 'muted' : ''}"><span class="grow cut">${s.name}</span>${s.state === 'off' ? 'Off' : ''}</div>`,
+                    )
+                    .join(''),
+              )
+              if (bad.length) return { tag: trouble.tag(bad), small: trouble.small(bad), medium: trouble.medium(bad), large }
+              return {
+                tag: tag(`${svg('plug')}<span class="cut">${on[0]}, ${on[1]} <span class="muted">+${on.length - 2}</span></span>`),
+                small: small(`${title()}<div><div class="cut">${on[0]}</div><div class="cut">${on[1]} <span class="muted">+${on.length - 2}</span></div></div>`),
+                medium: card(`${title()}<div class="row"><span class="cut">${on.join(', ')}</span></div>`),
+                large,
+              }
+            },
+            settings(all) {
+              return `<div class="group">${all.map((s) => line(s)).join('')}</div>${ask}`
+            },
+          },
+          {
+            id: 'C',
+            name: 'C 这次用了谁',
+            idea: '卡片跟着当前对话走，只列 Agent 真正调用过的 server。',
+            cards(all) {
+              const bad = all.filter(wrong)
+              const used = all.filter((s) => s.used && !wrong(s))
+              const quiet = all.length - used.length - bad.length
+              const large = card(
+                title('Used') +
+                  bad.map(trouble.row).join('') +
+                  used.map((s) => `<div class="row"><span class="grow cut">${s.name}</span><span class="sub">${s.used}</span></div>`).join('') +
+                  `<div class="row muted">${quiet} not used here</div>`,
+              )
+              if (bad.length) return { tag: trouble.tag(bad), small: trouble.small(bad), medium: trouble.medium(bad), large }
+              return {
+                tag: tag(`${svg('plug')}<span class="cut">Used ${used.map((s) => s.name).join(', ')}</span>`),
+                small: small(`${title()}<div><div class="big">${used.length}</div><div class="sub">used here</div></div>`),
+                medium: card(`${title()}<div class="row"><span class="grow cut">${used.map((s) => s.name).join(', ')}</span><span class="sub">${used[0].used}</span></div>`),
+                large,
+              }
+            },
+            settings(all) {
+              return `<div class="group">${all.map((s) => line(s, s.last)).join('')}</div>${ask}`
+            },
+          },
+        ]
+
+        // A server in the Settings of the three options: its name, a second line
+        // for a problem alone, and the switch.
+        const line = (s, under = '') =>
+          `<div class="line"><div class="words">${s.name}${wrong(s) ? `<small class="bad">${s.why}</small>` : under && s.state !== 'off' ? `<small>${under}</small>` : ''}</div>` +
+          `${s.state === 'failed' ? act(s) : ''}<button class="sw" role="switch" aria-checked="${s.state !== 'off'}" aria-label="${s.name}"></button>` +
+          `${s.state === 'key' ? `<div class="key"><input type="password" id="key-${s.name}" placeholder="${s.env}" aria-label="${s.env}" autocomplete="off" /><span class="act" style="align-self:center">Save</span></div>` : ''}</div>`
+        const ask = `<div class="group"><div class="line">${svg('write')}<span class="words">Add or change with the agent</span></div></div>`
+
+        const sizes = [
+          ['tag', '输入框上方，一行'],
+          ['small', '侧栏，小'],
+          ['medium', '侧栏，中（默认）'],
+          ['large', '大'],
+        ]
+        const $ = (id) => document.getElementById(id)
+        const draw = () => {
+          const all = list()
+          $('states').innerHTML = states.map((s) => `<button id="state-${s.id}" aria-pressed="${s === at}">${s.name}</button>`).join('')
+          $('cards').innerHTML = options
+            .map((o) => {
+              const made = o.cards(all)
+              return `<section class="col ${o.id}"><header><h3>${o.name}</h3><p>${o.idea}</p></header>${sizes.map(([size, name]) => `<div class="size"><span>${name}</span><div class="ui">${made[size]}</div></div>`).join('')}</section>`
+            })
+            .join('')
+          $('settings').innerHTML = options
+            .map((o) => `<section class="panel ${o.id}"><h3>${o.name}</h3><div class="set"><div class="title">MCP servers</div>${o.settings(all)}</div></section>`)
+            .join('')
+        }
+        $('states').addEventListener('click', (e) => {
+          const next = states.find((s) => 'state-' + s.id === e.target.id)
+          if (!next) return
+          at = next
+          draw()
+          $('state-' + at.id).focus()
+        })
+        $('settings').addEventListener('click', (e) => {
+          if (e.target.matches('.sw')) e.target.setAttribute('aria-checked', e.target.getAttribute('aria-checked') !== 'true')
+        })
+        draw()
+      }
+    </script>
+  </body>
+</html>
