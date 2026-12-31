@@ -45,7 +45,7 @@ func TestEveryWayToAFile(t *testing.T) {
 	}
 	d.app.previewFile(fileAt(handler), 21)
 	d.until("the line", "Line 21")
-	d.saysAll("web")
+	d.until("the tree", "web")
 	d.wantWay("a line that was asked for", "Code")
 	d.k.click("Inline")
 	d.until("the change", "Comment on old line 18")
@@ -77,7 +77,8 @@ func TestFilesThatAreNoText(t *testing.T) {
 	picture := writeVersion(t, d.root, "shot.png", string(pngOf(t, 1200, 300, teal)))
 	d.app.previewFile(fileAt(picture), 0)
 	d.until("the size of the picture", "1,200 × 300")
-	d.saysAll("Toggle files", "web", "Actual size", "shot.png, file")
+	d.until("the tree", "shot.png, file")
+	d.saysAll("Toggle files", "web", "Actual size")
 	d.saysNone(texts...)
 	report := writeVersion(t, d.root, "report.docx", "x")
 	d.app.viewChange(report)
