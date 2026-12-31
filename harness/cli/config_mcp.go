@@ -41,6 +41,15 @@ func mcpOperations() []operation {
 			note:    "May start a server or contact its URL. A failed connection exits 1 and says why, with secrets hidden.",
 			run:     checkMCPServer,
 		},
+		{
+			path: "config mcp key", args: []argument{oneOf("ACTION", "set", "remove"), words("SERVER")},
+			effect: "edit", out: object("name state key?"), example: "set notes < key.txt",
+			summary: "Set the key of a server from stdin or remove it.",
+			note: "The key goes where the definition keeps it, in env or headers. " +
+				"A person can enter it in Settings under MCP servers instead, which asks for one that is blank or refused.",
+			describe: describeKey,
+			run:      changeMCPKey,
+		},
 		turnToolOperation(),
 	}
 }
@@ -50,7 +59,7 @@ func putServerOperation() operation {
 		path: "config mcp put", effect: "edit", out: object("name state"), example: "< server.json",
 		summary: "Add or replace a server definition.",
 		note: "Reads a complete JSON definition from stdin: name, and either command with args (a list) and env, or url with headers. " +
-			"Keep keys in env or headers. Replaces the entry with the same name.",
+			"Keep keys in env or headers, and leave one blank that the person is to enter in Settings. Replaces the entry with the same name.",
 		describe: func(m *manual) {
 			m.IO["stdin"] = "one JSON definition: name, command, args, env, url, headers, disabled, disabled_tools"
 		},
@@ -93,13 +102,32 @@ func turnToolOperation() operation {
 	}
 }
 
+func changeMCPKey(ctx context.Context, in *input) error {
+	key := ""
+	if in.arg(0) == "set" {
+		var err error
+		if key, err = in.key(); err != nil {
+			return err
+		}
+	}
+	return in.askMCP(ctx, func(c *client.Client) (contract.MCPServerInfo, error) {
+		return c.ChangeMCPServer(ctx, in.arg(1), contract.ChangeMCPServer{Key: &key})
+	})
+}
+
+// mcpKeyWords say in a failed check what the server waits for.
+var mcpKeyWords = map[contract.MCPKey]string{
+	contract.MCPKeyMissing: ", and has no key",
+	contract.MCPKeyRefused: ", and refused its key",
+}
+
 func checkMCPServer(ctx context.Context, in *input) error {
 	server := in.arg(0)
 	return in.askMCP(ctx, func(c *client.Client) (contract.MCPServerInfo, error) {
 		info, err := c.CheckMCPServer(ctx, server)
 		// [FAILURE-CLASS] the Daemon can answer successfully with a failed MCP connection.
 		if err == nil && info.State == contract.MCPStateFailed {
-			err = fmt.Errorf("MCP server %q failed to connect", server)
+			err = fmt.Errorf("MCP server %q failed to connect%s", server, mcpKeyWords[info.Key])
 			// [SECURITY] the Daemon hides the values of env, headers and credentials in this text.
 			if info.Error != "" {
 				err = fmt.Errorf("%w: %s", err, info.Error)

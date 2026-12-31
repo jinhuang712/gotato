@@ -18,6 +18,8 @@ const (
 	keyServers       = "mcpServers"
 	keyDisabled      = "disabled"
 	keyDisabledTools = "disabledTools"
+	keyEnv           = "env"
+	keyHeaders       = "headers"
 )
 
 // fileStore keeps the servers in the person's contract.MCPFile, in the form
@@ -41,7 +43,7 @@ type fileEntry struct {
 }
 
 // entryKeys are the keys an entry may hold.
-var entryKeys = []string{"command", "args", "env", "url", "headers", keyDisabled, keyDisabledTools, "type"}
+var entryKeys = []string{"command", "args", keyEnv, "url", keyHeaders, keyDisabled, keyDisabledTools, "type"}
 
 // server is the entry of a name as a definition.
 func (e fileEntry) server(name string) contract.MCPServer {
@@ -159,6 +161,13 @@ func (f fileStore) Change(name string, c contract.ChangeMCPServer) error {
 		if entry == nil {
 			return refusal.Of(ErrInvalid, "the server %q of %s is null; fix it first", name, contract.MCPFile)
 		}
+		secrets := keyEnv
+		if _, http := entry["url"]; http {
+			secrets = keyHeaders
+		}
+		if err := setSecrets(doc, c.Secrets, keyServers, name, secrets); err != nil {
+			return err
+		}
 		if err := turnServer(doc, c.Disabled, keyServers, name, keyDisabled); err != nil {
 			return err
 		}
@@ -187,6 +196,16 @@ func (f fileStore) changeEntry(name string, edit func(doc *settingsfile.Document
 		}
 		return edit(doc)
 	})
+}
+
+// setSecrets puts each of secrets under its name in the object at path.
+func setSecrets(doc *settingsfile.Document, secrets map[string]string, path ...string) error {
+	for _, name := range slices.Sorted(maps.Keys(secrets)) {
+		if err := doc.Set(secrets[name], append(slices.Clone(path), name)...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // turnServer puts at path that a server is off. The key leaves the entry when

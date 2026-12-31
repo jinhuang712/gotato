@@ -30,20 +30,20 @@ func (p *Pool) List() contract.MCPServerList {
 func (p *Pool) changeOf(name string, write func() error) (info contract.MCPServerInfo, err error) {
 	writeErr := p.sync(write, func(loadErr error) {
 		var def contract.MCPServer
-		if def, err = p.defOf(name, loadErr); err == nil {
+		if def, err = defOf(p.defs, name, loadErr); err == nil {
 			info = infoOf(def, p.live[name])
 		}
 	})
 	return info, cmp.Or(writeErr, err)
 }
 
-// defOf is the definition of a server as sync read it, or why there is none.
-// The caller holds mu.
-func (p *Pool) defOf(name string, loadErr error) (contract.MCPServer, error) {
+// defOf is the definition of a server among defs, or why there is none. loadErr
+// is why defs could not be read.
+func defOf(defs map[string]contract.MCPServer, name string, loadErr error) (contract.MCPServer, error) {
 	if loadErr != nil {
 		return contract.MCPServer{}, fmt.Errorf("mcp: reload server %q: %w", name, loadErr)
 	}
-	def, ok := p.defs[name]
+	def, ok := defs[name]
 	if !ok {
 		return contract.MCPServer{}, refusal.Of(ErrNotFound, "no server %q", name)
 	}
@@ -60,6 +60,7 @@ func infoOf(def contract.MCPServer, s *toolSet) contract.MCPServerInfo {
 	}
 	if s != nil {
 		out.State, out.Error, out.Tools = s.state, s.errText, slices.Clone(s.known)
+		out.Key = keyOf(def, s.state == contract.MCPStateFailed && s.refused.Load())
 	}
 	for i := range out.Tools {
 		out.Tools[i].Disabled = slices.Contains(def.DisabledTools, out.Tools[i].Name)
@@ -81,9 +82,33 @@ func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 }
 
 // Change changes the parts of a server that c gives, and answers how it
-// stands.
+// stands. The Store is given the Secrets that a Key stands for.
 func (p *Pool) Change(name string, c contract.ChangeMCPServer) (contract.MCPServerInfo, error) {
-	return p.changeOf(name, func() error { return p.store.Change(name, c) })
+	return p.changeOf(name, func() (err error) {
+		c.Secrets = nil
+		if c.Key != nil {
+			if c.Secrets, err = p.secrets(name, *c.Key); err != nil {
+				return err
+			}
+			c.Key = nil
+		}
+		return p.store.Change(name, c)
+	})
+}
+
+// secrets is the change that gives a server its key, by its definition as it is
+// kept now. The caller holds writing.
+func (p *Pool) secrets(name, key string) (map[string]string, error) {
+	kept := p.load()
+	def, err := defOf(kept.servers, name, kept.err)
+	if err != nil {
+		return nil, err
+	}
+	secrets, err := secretsOf(def, key)
+	if err != nil {
+		return nil, refusal.Of(ErrInvalid, "the key of the server %q: %v", name, err)
+	}
+	return secrets, nil
 }
 
 // Remove takes a server out. It closes once no Run holds it.
@@ -103,7 +128,7 @@ func (p *Pool) Check(ctx context.Context, name string) (contract.MCPServerInfo, 
 		err     error
 	)
 	_ = p.sync(nil, func(loadErr error) {
-		if def, err = p.defOf(name, loadErr); err != nil {
+		if def, err = defOf(p.defs, name, loadErr); err != nil {
 			return
 		}
 		if live = p.live[name]; live != nil {

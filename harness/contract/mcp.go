@@ -64,6 +64,21 @@ const (
 	MCPStateFailed MCPState = "failed"
 )
 
+// MCPKey is what an MCP server waits for from a person: its key.
+type MCPKey string
+
+// What can be wrong with the key of an MCP server.
+const (
+	// MCPKeyMissing is a server with no key: its definition names one in Env or
+	// Headers and leaves it blank, or its endpoint asked for one that the
+	// definition does not name.
+	MCPKeyMissing MCPKey = "missing"
+	// MCPKeyRefused is a server whose endpoint refused its key at the last
+	// connect. That of a stdio server refuses in words of its own, so such a
+	// server is never one.
+	MCPKeyRefused MCPKey = "refused"
+)
+
 // MCPServer is one server as MCPFile holds it, and the body of POST
 // RouteMCPServers. It has a Command or a URL, never both.
 type MCPServer struct {
@@ -99,6 +114,9 @@ type MCPServerInfo struct {
 	HeaderNames []string `json:"header_names,omitempty"`
 	Disabled    bool     `json:"disabled,omitempty"`
 	State       MCPState `json:"state"`
+	// Key is set while the server waits for a key, which ChangeMCPServer takes;
+	// empty for one that is off, and for one whose definition holds several.
+	Key MCPKey `json:"key,omitempty"`
 	// Error says why the last connect or listing failed, when State is
 	// MCPStateFailed. It does not say the Name again.
 	Error string `json:"error,omitempty"`
@@ -152,6 +170,16 @@ type ChangeMCPServer struct {
 	// Tools turns each tool it names on, with true, or off, with false; a
 	// tool it does not name stays as it is.
 	Tools map[string]bool `json:"tools,omitempty"`
+	// Key is the server's key, as its maker gave it. The Daemon puts it where the
+	// definition keeps the key: in the variable or the header of Env or Headers
+	// that is named like one, or in Authorization when a server of a URL names
+	// none. A blank one takes the key away and leaves the name.
+	Key *string `json:"key,omitempty"`
+	// Secrets are new values of Env, or of Headers for a server of a URL, by
+	// name; one it does not name stays as it is. The Daemon gives them to the
+	// place that keeps the definitions, in the stead of Key, and no Client sends
+	// them.
+	Secrets map[string]string `json:"-"`
 }
 
 // MCPToolID is the ID a tool of an MCP server is called by.

@@ -14,29 +14,26 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// serviceCase is a command, the one request it makes of the Daemon and the answer,
+// and what the command then prints or fails with.
+type serviceCase struct {
+	command, input  string
+	method, path    string
+	body, response  string
+	output, failure string
+}
+
 func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 	const catalogJSON = `{"providers":[{"id":"p","name":"P","connected":true}],"models":[{"id":"p/model","window_tokens":0}],"default_model":"p/model"}`
 	const providerJSON = `{"provider":{"id":"p","name":"P","connected":true},"models":[{"id":"p/model","window_tokens":0,"shown":true}],"default_model":"p/model"}`
-	const mcpJSON = `{"name":"demo","kind":"http","header_names":["Authorization"],"state":"idle","tokens":0}`
-	const privateMCPJSON = `{"name":"demo","kind":"http","url":"https://example.test/mcp?token=fake-secret","header_names":["Authorization"],"state":"idle","tokens":0}`
-	const privateFailureJSON = `{"name":"demo","kind":"stdio","command":"example","args":["--token","fake-secret"],"state":"failed","error":"could not run with [hidden]","tokens":0}`
-	const silentFailureJSON = `{"name":"demo","kind":"stdio","state":"failed","tokens":0}`
-	const mcpCheckJSON = `{"name":"demo","kind":"http","header_names":["Authorization"],"state":"connected","tokens":0}`
 	const ceilingJSON = `{"models":[{"model":"p/model","tokens":20000,"stated":true}]}`
 
 	provider := strings.Replace(contract.RouteProvider, "{id}", "p", 1)
 	key := strings.Replace(contract.RouteProviderKey, "{id}", "p", 1)
 	signIn := strings.Replace(contract.RouteProviderSignIn, "{id}", "chatgpt", 1)
-	server := strings.Replace(contract.RouteMCPServer, "{id}", "demo", 1)
-	check := strings.Replace(contract.RouteCheckMCPServer, "{id}", "demo", 1)
 
 	const scenariosJSON = `{"scenarios":[{"name":"code-review","built_in":true,"model":"p/model"},{"name":"translate"}]}`
-	tests := []struct {
-		command, input  string
-		method, path    string
-		body, response  string
-		output, failure string
-	}{
+	tests := []serviceCase{
 		{command: "models list", method: "GET", path: contract.RouteCatalog, response: catalogJSON, output: `{"models":[{"id":"p/model","window_tokens":0}],"default_model":"p/model"}`},
 		{command: "models list p", method: "GET", path: provider, response: providerJSON, output: providerJSON},
 		{command: "models default", method: "GET", path: contract.RouteCatalog, response: catalogJSON, output: `{"default_model":"p/model"}`},
@@ -63,6 +60,21 @@ func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 		{command: "providers key set p", input: "fake-secret\r\n", method: "POST", path: key, body: `{"value":"fake-secret"}`},
 		{command: "providers key remove p", method: "DELETE", path: key},
 		{command: "providers sign-in-status chatgpt", method: "GET", path: signIn, response: `{"state":"connected"}`, output: `{"state":"connected"}`},
+	}
+	playServiceCases(t, tests)
+}
+
+func TestMCPConfigUsesDaemonRoutes(t *testing.T) {
+	const mcpJSON = `{"name":"demo","kind":"http","header_names":["Authorization"],"state":"idle","tokens":0}`
+	const privateMCPJSON = `{"name":"demo","kind":"http","url":"https://example.test/mcp?token=fake-secret","header_names":["Authorization"],"state":"idle","tokens":0}`
+	const privateFailureJSON = `{"name":"demo","kind":"stdio","command":"example","args":["--token","fake-secret"],"state":"failed","error":"could not run with [hidden]","tokens":0}`
+	const silentFailureJSON = `{"name":"demo","kind":"stdio","state":"failed","tokens":0}`
+	const refusedKeyJSON = `{"name":"demo","kind":"http","state":"failed","key":"refused","error":"Unauthorized","tokens":0}`
+	const missingKeyJSON = `{"name":"demo","kind":"http","state":"failed","key":"missing","tokens":0}`
+	const mcpCheckJSON = `{"name":"demo","kind":"http","header_names":["Authorization"],"state":"connected","tokens":0}`
+	server := strings.Replace(contract.RouteMCPServer, "{id}", "demo", 1)
+	check := strings.Replace(contract.RouteCheckMCPServer, "{id}", "demo", 1)
+	playServiceCases(t, []serviceCase{
 		{command: "mcp list", method: "GET", path: contract.RouteMCPServers, response: `{"servers":[` + privateMCPJSON + `]}`, output: `{"servers":[` + mcpJSON + `]}`},
 		{
 			command: "mcp put", input: `{"name":"demo","url":"https://example.test/mcp","headers":{"Authorization":"Bearer fake-secret"}}`,
@@ -77,8 +89,17 @@ func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 		{command: "mcp check demo", method: "POST", path: check, response: mcpCheckJSON, output: mcpCheckJSON},
 		{command: "mcp check demo", method: "POST", path: check, response: privateFailureJSON, failure: `MCP server "demo" failed to connect: could not run with [hidden]`},
 		{command: "mcp check demo", method: "POST", path: check, response: silentFailureJSON, failure: `MCP server "demo" failed to connect`},
+		{command: "mcp check demo", method: "POST", path: check, response: refusedKeyJSON, failure: `MCP server "demo" failed to connect, and refused its key: Unauthorized`},
+		{command: "mcp check demo", method: "POST", path: check, response: missingKeyJSON, failure: `MCP server "demo" failed to connect, and has no key`},
+		{command: "mcp key set demo", input: "fake-secret\r\n", method: "POST", path: server, body: `{"key":"fake-secret"}`, response: mcpJSON, output: mcpJSON},
+		{command: "mcp key remove demo", method: "POST", path: server, body: `{"key":""}`, response: missingKeyJSON, output: missingKeyJSON},
 		{command: "mcp list", method: "GET", path: contract.RouteMCPServers, response: `{"servers":[` + privateFailureJSON + `]}`, output: `{"servers":[{"name":"demo","kind":"stdio","command":"example","state":"failed","tokens":0}]}`},
-	}
+	})
+}
+
+// playServiceCases runs each command against a Daemon that gives its one answer.
+func playServiceCases(t *testing.T, tests []serviceCase) {
+	t.Helper()
 	for _, tt := range tests {
 		t.Run(tt.command, func(t *testing.T) {
 			daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -125,6 +146,9 @@ func TestServiceConfigRejectsInvalidInputWithoutEchoingIt(t *testing.T) {
 		{"mcp put", "null"},
 		{"mcp put", strings.Repeat(" ", contract.MaxBodyBytes) + "{}"},
 		{"mcp tool toggle demo example", ""},
+		{"mcp key set demo fake-secret", ""},
+		{"mcp key set demo", ""},
+		{"mcp key set demo", "one\nfake-secret\n"},
 		{"scenarios set", ""},
 	}
 	for _, tt := range tests {

@@ -37,12 +37,10 @@ func providerOperations() []operation {
 		{
 			path: "config providers key", args: []argument{oneOf("ACTION", "set", "remove"), required("PROVIDER")},
 			effect: "edit", out: ok(), example: "set anthropic < key.txt",
-			summary: "Set a key from stdin or remove a saved key.",
-			note:    "Supply one nonempty line on stdin for set. Keep keys out of arguments.",
-			describe: func(m *manual) {
-				m.IO["stdin"] = map[string]string{"set": "one secret line", "remove": "none"}
-			},
-			run: changeProviderKey,
+			summary:  "Set a key from stdin or remove a saved key.",
+			note:     "Supply one nonempty line on stdin for set. Keep keys out of arguments.",
+			describe: describeKey,
+			run:      changeProviderKey,
 		},
 		signInOperation(),
 		{
@@ -67,21 +65,35 @@ func addProvider(ctx context.Context, in *input) error {
 	return in.ask(ctx, func(c *client.Client) (any, error) { return c.AddProvider(ctx, provider) })
 }
 
+// describeKey says what a command that sets or removes a key reads.
+func describeKey(m *manual) {
+	m.IO["stdin"] = map[string]string{"set": "one secret line", "remove": "none"}
+}
+
 func changeProviderKey(ctx context.Context, in *input) error {
 	action, provider := in.arg(0), in.arg(1)
 	if action == "remove" {
 		return in.change(ctx, func(c *client.Client) error { return c.RemoveKey(ctx, provider) })
 	}
-	data, err := readInput(in.stdin)
+	key, err := in.key()
 	if err != nil {
 		return err
 	}
-	key := strings.TrimSpace(string(data))
-	// [SECURITY] a provider key is one line and the error never quotes it.
-	if key == "" || strings.ContainsAny(key, "\r\n") {
-		return usagef("expected a single key on stdin")
-	}
 	return in.change(ctx, func(c *client.Client) error { return c.SetKey(ctx, provider, key) })
+}
+
+// key reads a key from stdin.
+func (in *input) key() (string, error) {
+	data, err := readInput(in.stdin)
+	if err != nil {
+		return "", err
+	}
+	key := strings.TrimSpace(string(data))
+	// [SECURITY] a key is one line and the error never quotes it.
+	if key == "" || strings.ContainsAny(key, "\r\n") {
+		return "", usagef("expected a single key on stdin")
+	}
+	return key, nil
 }
 
 func signInOperation() operation {

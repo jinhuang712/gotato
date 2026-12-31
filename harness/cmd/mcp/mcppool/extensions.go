@@ -16,7 +16,8 @@ type Store interface {
 	// Put adds a definition, or replaces the one of its name whole.
 	Put(s contract.MCPServer) error
 	// Change changes the parts of a definition that c gives, and answers
-	// ErrNotFound when there is none of the name.
+	// ErrNotFound when there is none of the name. A key comes in the Secrets of
+	// c, never in its Key.
 	Change(name string, c contract.ChangeMCPServer) error
 	// Remove takes a definition away, and answers ErrNotFound when there is
 	// none of the name.

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
@@ -27,6 +28,8 @@ type server struct {
 	def  contract.MCPServer
 	// secrets are the values of the entry's env and headers, longest first.
 	secrets []string
+	// refused says that the endpoint answered its last request with 401.
+	refused atomic.Bool
 
 	// holders counts the Runs that hold the server, busy the calls of its
 	// ToolSet or its tools in flight.
@@ -114,7 +117,7 @@ func (s *server) beginLocked() (*mcp.ToolSet, error) {
 		return nil, s.named("the server was changed or removed; its tools come back at the next Run")
 	}
 	if s.set == nil {
-		set, err := newToolSet(s.def, s.description, p.connect, s.stderr)
+		set, err := newToolSet(s.def, s.description, p.connect, s.stderr, &s.refused)
 		if err != nil {
 			text := s.scrub(err.Error())
 			s.state, s.errText = contract.MCPStateFailed, text
@@ -225,13 +228,14 @@ func (s *server) idleStop(seq uint64) {
 }
 
 // newToolSet builds the adapter's ToolSet of a definition. It connects to
-// nothing: the first listing does.
-func newToolSet(def contract.MCPServer, description string, connectTimeout time.Duration, stderr *stderrTail) (*mcp.ToolSet, error) {
+// nothing: the first listing does. An endpoint keeps in refused whether it
+// refused the last request.
+func newToolSet(def contract.MCPServer, description string, connectTimeout time.Duration, stderr *stderrTail, refused *atomic.Bool) (*mcp.ToolSet, error) {
 	var transport mcp.Transport
 	switch kindOf(def) {
 	case contract.MCPKindHTTP:
 		client := &http.Client{
-			Transport: headers{values: def.Headers},
+			Transport: headers{values: def.Headers, refused: refused},
 			CheckRedirect: sameorigin.Redirects(def.URL, func(to *url.URL) error {
 				return fmt.Errorf("mcp: refused cross-origin redirect to %s", to.Host)
 			}),
@@ -271,8 +275,11 @@ func newToolSet(def contract.MCPServer, description string, connectTimeout time.
 
 // headers sends the headers of a definition on every request, also one that
 // follows a redirect, which the client's CheckRedirect keeps on the server.
+// refused is whether the last answer was a 401. A 403 is no refusal of the key:
+// a server also gives it to a key that may not do what was asked.
 type headers struct {
-	values map[string]string
+	values  map[string]string
+	refused *atomic.Bool
 }
 
 // RoundTrip implements http.RoundTripper.
@@ -281,5 +288,7 @@ func (h headers) RoundTrip(r *http.Request) (*http.Response, error) {
 	for name, value := range h.values {
 		r.Header.Set(name, value)
 	}
-	return http.DefaultTransport.RoundTrip(r)
+	answer, err := http.DefaultTransport.RoundTrip(r)
+	h.refused.Store(err == nil && answer.StatusCode == http.StatusUnauthorized)
+	return answer, err
 }
