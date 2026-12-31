@@ -54,6 +54,12 @@ func (a *App) View() {
 		})
 		a.grip.view()
 	})
+	a.followMoves()
+}
+
+// followMoves lets go of the conversations the person has left, and gives the
+// composer the focus as the conversation shows again.
+func (a *App) followMoves() {
 	ui.WatchFunc(a.convs.way, func(_, before []string) {
 		for _, id := range before {
 			a.convs.letGo(id)
