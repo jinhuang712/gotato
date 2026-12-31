@@ -21,6 +21,9 @@ const (
 	inlineIconLead  = 0.1
 	inlineIconGap   = 0.22
 	inlineIconDepth = 0.13
+	// lineSize is the size of the line after a name, as the toolkit's Markdown draws
+	// small letters.
+	lineSize = 0.75
 )
 
 // iconJoiner keeps the icon of a reference on the line of its name, and iconRune
@@ -31,13 +34,13 @@ const (
 )
 
 // copyWords puts a selection on the clipboard as it reads, a line for each text of
-// it: an icon is no letter.
+// it: an icon is no letter, and the line of a file is written as in a path.
 func copyWords(parts []ui.SelectedText) transfer.Data {
 	lines := make([]string, len(parts))
 	for i, p := range parts {
 		lines[i] = string([]rune(p.Text)[p.Start:p.End])
 	}
-	return transfer.TextData(strings.NewReplacer(iconRune, "", iconJoiner, "").Replace(strings.Join(lines, "\n")))
+	return transfer.TextData(pathLines(strings.NewReplacer(iconRune, "", iconJoiner, "").Replace(strings.Join(lines, "\n"))))
 }
 
 // finding reports whether the find field marks what a stream shows. It looks in
@@ -96,7 +99,13 @@ func (h *handing) bubbleReference(v *streamView, id, before, name string, r refe
 		Style(size, s.TextColor(referenceInk), s.Hover(s.TextColor(referenceInkOver)), s.Cursor(s.CursorPointer)).
 		OnClick(press).ContextMenu(menu)
 	ui.Text(iconJoiner)
-	ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, before, name) }).
+	ui.Spans(func() []ui.Span {
+		if file, lines, some := strings.CutLast(name, lineMark); some && !v.finding() {
+			small := s.FontSize(lineSize * h.opener.popups.prefs.bodySize())
+			return []ui.Span{{Text: file}, {Text: lineMark + lines, Style: s.Of(small)}}
+		}
+		return foundSpans(v.spot.Get(), id, before, name)
+	}).
 		Style(s.TextColor(referenceInk), s.Hover(s.Underline(false), s.TextColor(referenceInkOver))).
 		OnClick(press).ContextMenu(menu).Tooltip(r.place(h.home))
 }
@@ -263,7 +272,11 @@ func (w *referenceWriter) flush() {
 func (r reference) link(name, home string) string {
 	label, dest := r.label, r.url
 	if label == "" {
-		label = escaped(name)
+		file, lines, some := strings.CutLast(name, lineMark)
+		label = escaped(file)
+		if some {
+			label += "<small>" + lineMark + escaped(lines) + "</small>"
+		}
 	}
 	if dest == "" {
 		dest = r.dest()

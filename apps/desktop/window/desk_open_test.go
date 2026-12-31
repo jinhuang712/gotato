@@ -66,11 +66,11 @@ func TestTheFilesThatAReplyNames(t *testing.T) {
 		at, _ := d.tt.AccessByRole(ui.RoleLink, name)
 		return at.Bounds
 	}
-	for i := 0; i < 80 && (link("handler.go:17").Empty() || link("handler.go:17").Y < 300); i++ {
+	for i := 0; i < 80 && (link("handler.go\u00a0L17").Empty() || link("handler.go\u00a0L17").Y < 300); i++ {
 		d.tt.Scroll(ui.Point{X: 600, Y: 400}, 0, 60)
 		d.k.rest()
 	}
-	before := link("handler.go:17")
+	before := link("handler.go\u00a0L17")
 	if before.Empty() || !link("gone.go").Empty() {
 		t.Fatalf("the links are %v and %v", before, link("gone.go"))
 	}
@@ -80,17 +80,17 @@ func TestTheFilesThatAReplyNames(t *testing.T) {
 	d.wantWay("a line that a reply names", "Code")
 	d.tt.Key(0, ui.KeyEscape)
 	settle(d.tt)
-	if got := link("handler.go:17"); d.app.panes.shown() != paneBody || got != before {
+	if got := link("handler.go\u00a0L17"); d.app.panes.shown() != paneBody || got != before {
 		t.Errorf("after Escape the link is at %v, want %v", got, before)
 	}
 	d.app.edge.rest(edgeUsual)
-	d.tt.ClickAt(link("handler.go:17").Center())
+	d.tt.ClickAt(link("handler.go\u00a0L17").Center())
 	d.until("the file", `"invalid order"`)
 	d.k.rest()
-	d.tt.ClickAt(link("routes.go:150").Center())
+	d.tt.ClickAt(link("routes.go\u00a0L150").Center())
 	d.until("the next file", "A line of the routes.")
 	d.until("its line", "Line 150")
-	if link("handler.go:17").Empty() {
+	if link("handler.go\u00a0L17").Empty() {
 		t.Error("the conversation is gone beside the page")
 	}
 }

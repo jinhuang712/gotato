@@ -129,7 +129,7 @@ func TestTipsOfACardStandOffTheOverview(t *testing.T) {
 func TestTheTipOfALinkShortensItsPath(t *testing.T) {
 	for want, r := range map[string]reference{
 		"~/a.go":                {file: handed{Attachment: contract.Attachment{Path: "/Users/sam/a.go"}}},
-		"~/a.go:12":             {file: handed{Attachment: contract.Attachment{Path: "/Users/sam/a.go"}}, line: 12},
+		"~/a.go\u00a0L12":       {file: handed{Attachment: contract.Attachment{Path: "/Users/sam/a.go"}}, line: 12},
 		"/Users/samuel/a.go":    {file: handed{Attachment: contract.Attachment{Path: "/Users/samuel/a.go"}}},
 		"https://example.com/a": {url: "https://example.com/a"},
 	} {

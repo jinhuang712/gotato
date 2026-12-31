@@ -55,6 +55,40 @@ func splitLine(target string) (path, tail string, line int) {
 	return target[:at[0]], target[at[0]:], line
 }
 
+// lineMark stands between the name of a file and the line that a message names in it, and
+// lineTo between the first and the last of several: "chip.go L12–20".
+const (
+	lineMark = "\u00a0L"
+	lineTo   = "–"
+)
+
+var (
+	// lastLine finds the last of several lines in the tail of a path.
+	lastLine = regexp.MustCompile(`^(?:#:?L|:)\d+(?:C\d+)?-L?(\d+)`)
+	// shownLines finds the lines of a reference as lines writes them.
+	shownLines = regexp.MustCompile(lineMark + `(\d+)(?:` + lineTo + `(\d+))?`)
+)
+
+// lines are the lines of a reference as they stand after its name, and "" for none.
+func (r reference) lines() string {
+	if r.line == 0 {
+		return ""
+	}
+	out := lineMark + strconv.Itoa(r.line)
+	if last := lastLine.FindStringSubmatch(r.tail); last != nil {
+		out += lineTo + last[1]
+	}
+	return out
+}
+
+// pathLines is text with the lines of its references as a path writes them, which other
+// programs read: "chip.go:12-20".
+func pathLines(text string) string {
+	return shownLines.ReplaceAllStringFunc(text, func(lines string) string {
+		return strings.NewReplacer(lineMark, ":", lineTo, "-").Replace(lines)
+	})
+}
+
 // isWeb reports whether address is one the browser opens.
 func isWeb(address string) bool {
 	scheme, _, ok := strings.Cut(address, "://")
@@ -264,13 +298,10 @@ func fileDest(dest string) (path string, line int, ok bool) {
 
 // place is where a reference goes, as its tip says it to a person with that home.
 func (r reference) place(home string) string {
-	switch {
-	case r.url != "":
+	if r.url != "" {
 		return r.url
-	case r.line > 0:
-		return underHome(r.file.Path, home) + ":" + strconv.Itoa(r.line)
 	}
-	return underHome(r.file.Path, home)
+	return underHome(r.file.Path, home) + r.lines()
 }
 
 // name is the file as a message names it with its last depth folders. A picture
@@ -302,7 +333,7 @@ func shownNames(refs []reference) []string {
 			names[i] = r.words
 			continue
 		}
-		names[i] = r.distinctName(alike[r.name(0)]) + r.tail
+		names[i] = r.distinctName(alike[r.name(0)]) + r.lines()
 	}
 	return names
 }

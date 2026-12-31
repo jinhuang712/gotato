@@ -35,9 +35,11 @@ func TestReferencesOfAMessage(t *testing.T) {
 		text string
 		want []string
 	}{
-		"a path with a line":        {"See window/chip.go:12.", []string{"chip.go:12 > window/chip.go:12"}},
-		"a line as GitHub says it":  {"See window/chip.go#L12-L20.", []string{"chip.go#L12-L20 > window/chip.go:12"}},
-		"a path as code":            {"See `./window/chip.go:7`.", []string{"chip.go:7 > window/chip.go:7"}},
+		"a path with a line":        {"See window/chip.go:12.", []string{"chip.go\u00a0L12 > window/chip.go\u00a0L12"}},
+		"a line as GitHub says it":  {"See window/chip.go#L12-L20.", []string{"chip.go\u00a0L12–20 > window/chip.go\u00a0L12–20"}},
+		"several lines":             {"See window/chip.go:12-20.", []string{"chip.go\u00a0L12–20 > window/chip.go\u00a0L12–20"}},
+		"a line and a column":       {"See window/chip.go:12:5.", []string{"chip.go\u00a0L12 > window/chip.go\u00a0L12"}},
+		"a path as code":            {"See `./window/chip.go:7`.", []string{"chip.go\u00a0L7 > window/chip.go\u00a0L7"}},
 		"a name with no ending":     {"Run `Makefile` now.", []string{"Makefile > Makefile"}},
 		"a name in the folder":      {"Open my_file_name.go", []string{"my_file_name.go > my_file_name.go"}},
 		"a file a tool opened":      {"main.go is done", []string{"main.go > cmd/main.go"}},
@@ -49,8 +51,8 @@ func TestReferencesOfAMessage(t *testing.T) {
 		"code that is fenced":       {"```\nwindow/chip.go [Image #1]\n```\n\n    window/chip.go\n", nil},
 		"files handed over":         {"[Image #1]和[Image #2]，[File #3]；[Image #9]", []string{"shot.png > " + filepath.Join(other, "shot.png"), "Image 2 > " + filepath.Join(other, "pasted-1.png"), "notes.txt > " + filepath.Join(other, "docs/notes.txt")}},
 		"an address":                {"见https://example.com/a?x=1。然后", []string{"https://example.com/a?x=1 > https://example.com/a?x=1"}},
-		"a link that says a thing":  {"[the **page**](site/index.html#L3)", []string{"the page > site/index.html:3"}},
-		"a link that says its path": {"[`site/index.html:3`](site/index.html:3)", []string{"index.html:3 > site/index.html:3"}},
+		"a link that says a thing":  {"[the **page**](site/index.html#L3)", []string{"the page > site/index.html\u00a0L3"}},
+		"a link that says its path": {"[`site/index.html:3`](site/index.html:3)", []string{"index.html\u00a0L3 > site/index.html\u00a0L3"}},
 		"a link with an escape":     {"[notes](a%20b.md)", []string{"notes > a b.md"}},
 		"a link to a missing file":  {"[plan](docs/plan.md)", []string{"plan > docs/plan.md"}},
 		"a link to the web":         {"[guide](https://example.com/g)", []string{"guide > https://example.com/g"}},

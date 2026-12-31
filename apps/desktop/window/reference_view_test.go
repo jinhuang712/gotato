@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
@@ -81,7 +82,7 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	k := newReferenceTalk(t, dir)
 	k.hands("Look at [Image #1]", contract.Attachment{Label: "Image #1", Path: filepath.Join(dir, "shot.png")})
 	k.says("改了window/chip.go:12，见[Image #1]、[the page](site/index.html)和 https://example.com/a?b=1。\n\n[guide](https://example.com/g#x) [run](javascript:alert(1))", 0)
-	for _, name := range []string{"chip.go:12", "the page"} {
+	for _, name := range []string{"chip.go\u00a0L12", "the page"} {
 		k.tt.ClickAt(middle(k.link(name)))
 	}
 	k.wantPreviewed("on a press", "window/chip.go:12", "site/index.html:0")
@@ -93,7 +94,7 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	}
 	k.wantPreviewed("on an address")
 
-	k.tt.RightClickAt(middle(k.link("chip.go:12")))
+	k.tt.RightClickAt(middle(k.link("chip.go\u00a0L12")))
 	if got := k.tt.Menu(); !slices.Contains(got, "Add to follow-up") {
 		t.Fatalf("the menu has %q", got)
 	}
@@ -103,7 +104,7 @@ func TestAReplyOpensItsReferences(t *testing.T) {
 	if !slices.Equal(k.added, []string{"window/chip.go"}) {
 		t.Errorf("the window adds %q", k.added)
 	}
-	k.tt.RightClickAt(middle(k.link("chip.go:12")))
+	k.tt.RightClickAt(middle(k.link("chip.go\u00a0L12")))
 	if err := k.tt.ChooseMenuItem("Copy path"); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func TestTheKeyboardOpensAReference(t *testing.T) {
 	k.asks("Which?")
 	k.says("It is `a.go:3`.", 0)
 	focused := func() bool {
-		at, ok := k.tt.AccessByRole(ui.RoleLink, "a.go:3")
+		at, ok := k.tt.AccessByRole(ui.RoleLink, "a.go\u00a0L3")
 		return ok && at.Focused
 	}
 	for range 60 {
@@ -340,12 +341,52 @@ func TestFindReadsTheWholePath(t *testing.T) {
 	}
 }
 
+// The line of a file stands after its name in smaller letters, in a reply as in a message
+// of the person, and is copied as a path writes it.
+func TestTheLineOfAReference(t *testing.T) {
+	k := newReferenceTalk(t, referenceFolder(t, "a.go"))
+	const words = "See a.go:3 and a.go#L12-L20 now"
+	k.asks(words)
+	k.says(words, 0)
+	const lines = "\u00a0L12–20"
+	var drawn []ui.Rect
+	for _, a := range k.tt.AccessAll() {
+		if a.Role == ui.RoleLink && a.Name == "a.go"+lines {
+			drawn = append(drawn, a.Bounds)
+		}
+	}
+	if len(drawn) != 2 {
+		t.Fatalf("the links are %v in %q", drawn, k.tt.Texts())
+	}
+	em := k.app.prefs.bodySize()
+	wide := func(text string, size float32) float32 { return ui.ShapeText(text, s.Of(s.FontSize(size)), 0).Width }
+	// The place of a link in a reply starts at its icon.
+	icon := (inlineIconLead + inlineIcon + inlineIconGap) * em
+	for i, want := range []float32{0, icon} {
+		want += wide("a.go", em) + wide(lines, em*lineSize)
+		if got := drawn[i].W; got < want-2 || got > want+2 {
+			t.Errorf("link %d is %v wide, want %v", i, got, want)
+		}
+	}
+	for _, at := range drawn {
+		k.tt.SetClipboard("")
+		beside := ui.Point{X: at.X + at.W + 20, Y: middle(at).Y}
+		k.tt.Drag(beside, ui.Point{X: beside.X + 10, Y: beside.Y})
+		if !k.tt.Command("selectAll") || !k.tt.Command("copy") {
+			t.Fatal("nothing is selected")
+		}
+		if got := k.tt.Clipboard(); strings.TrimSpace(got) != "See a.go:3 and a.go:12-20 now" {
+			t.Errorf("copied %q", got)
+		}
+	}
+}
+
 // The person's message names its files and addresses as a reply does.
 func TestAMessageOpensItsReferences(t *testing.T) {
 	dir := referenceFolder(t, "window/chip.go", "report.html")
 	k := newReferenceTalk(t, dir)
 	k.hands("请看[File #1]、window/chip.go:9和 https://example.com/x，[here](https://example.com/y)。", contract.Attachment{Label: "File #1", Path: filepath.Join(dir, "report.html")})
-	for _, name := range []string{"report.html", "chip.go:9", "https://example.com/x", "here"} {
+	for _, name := range []string{"report.html", "chip.go\u00a0L9", "https://example.com/x", "here"} {
 		k.tt.ClickAt(middle(k.link(name)))
 	}
 	k.wantPreviewed("on a press", "report.html:0", "window/chip.go:9")
