@@ -24,6 +24,17 @@ func (a *App) viewCode(path string, line int) {
 	a.viewAt(inspectionTarget{card: cardFiles, item: path, spot: lineSpot{path: path, no: line}, code: true})
 }
 
+// viewNamed opens a file that a message names, at a line, or for 0 at what the
+// conversation changed in it. One that it made has nothing before it to compare with, and
+// opens to be read.
+func (a *App) viewNamed(path string, line int) {
+	if f, known := a.files.changes.Peek().of(path); line == 0 && known && changeKindOf(f) == kindChanged {
+		a.viewChange(path)
+		return
+	}
+	a.viewCode(path, line)
+}
+
 // viewAt opens the page at a file. An office document, of which the window shows the
 // first page alone, opens in the app the system picks for it.
 func (a *App) viewAt(target inspectionTarget) {

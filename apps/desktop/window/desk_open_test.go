@@ -95,6 +95,37 @@ func TestTheFilesThatAReplyNames(t *testing.T) {
 	}
 }
 
+// A file that the Agent changed and a reply names without a line opens at what changed,
+// the way the person looks at changes. One that the Agent made has nothing before it to
+// compare with and shows as it reads, and one that did not change shows as code.
+func TestAChangedFileThatAReplyNames(t *testing.T) {
+	d := newDeskRig(t)
+	guide := writeVersion(t, d.root, "GUIDE.md", deskGuide)
+	d.k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: guide, Content: deskGuide}, map[string]string{contract.MetaPath: guide, contract.MetaAdded: "17", contract.MetaCreated: "true"})
+	d.k.answers("I changed server/handler.go, added server/handler_test.go and GUIDE.md, and left go.mod alone.")
+	for _, c := range []struct{ name, shows, way string }{
+		{"handler.go", "Comment on old line 18", "Inline"},
+		{"handler_test.go", "func TestInvalidOrder(t *testing.T) {}", "Code"},
+		{"GUIDE.md", "How an order travels", "Preview"},
+		{"go.mod", "module harbor", "Code"},
+	} {
+		d.app.panes.close()
+		d.k.rest()
+		at, ok := d.tt.AccessByRole(ui.RoleLink, c.name)
+		if !ok {
+			t.Fatalf("%s is no link: %q", c.name, d.tt.Texts())
+		}
+		d.tt.ClickAt(at.Bounds.Center())
+		d.until("the file", c.shows)
+		d.wantWay(c.name, c.way)
+	}
+	d.app.panes.close()
+	d.app.files.look.way.Set(wayCode)
+	d.app.previewFile(fileAt(filepath.Join(d.root, "server/handler.go")), 0)
+	d.until("the file", `"invalid order"`)
+	d.wantWay("for a person who picked Code", "Code")
+}
+
 // A file outside the conversation's folder shows alone.
 func TestAFileOutsideTheFolder(t *testing.T) {
 	d := newDeskRig(t)

@@ -145,7 +145,7 @@ func (a *App) previewFile(f handed, line int) {
 	case kind == fileUnknown, kind == fileOutside:
 		a.handOver(f)
 	case f.Path != "" && a.ownFile(f.Path):
-		a.viewCode(f.Path, max(line, 0))
+		a.viewNamed(f.Path, max(line, 0))
 	default:
 		a.showFile(&fileTarget{handed: f, line: max(line, 0)})
 	}

@@ -138,6 +138,15 @@ func changesOf(l timeline.Ledger) changes {
 	return out
 }
 
+// of is what happened to the file at path, and false for one that did not change.
+func (c changes) of(path string) (timeline.FileChange, bool) {
+	i := slices.IndexFunc(c.files, func(f timeline.FileChange) bool { return f.Path == path })
+	if i < 0 {
+		return timeline.FileChange{}, false
+	}
+	return c.files[i], true
+}
+
 // filesView is what the open conversation changed and read: the card of the
 // files, their page and the diff of one.
 type filesView struct {

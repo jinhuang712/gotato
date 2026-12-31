@@ -218,12 +218,7 @@ func (d *fileDesk) shownPaths() []string {
 // change is what the conversation did to a file, and false for one it did not
 // change. A binding that calls it follows the changes.
 func (d *fileDesk) change(path string) (timeline.FileChange, bool) {
-	files := d.a.files.changes.Get().files
-	i := slices.IndexFunc(files, func(f timeline.FileChange) bool { return f.Path == path })
-	if i < 0 {
-		return timeline.FileChange{}, false
-	}
-	return files[i], true
+	return d.a.files.changes.Get().of(path)
 }
 
 func (d *fileDesk) changed(path string) bool { _, ok := d.change(path); return ok }
