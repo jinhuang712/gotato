@@ -31,6 +31,9 @@ type SessionInfo struct {
 	SpawnCall   string `json:"spawn_call,omitempty"`
 	CollabGroup string `json:"collab_group,omitempty"`
 	NoSubagents bool   `json:"no_subagents,omitempty"`
+	// Locked says that the Session is a helper which takes no messages. A Client
+	// can still pause and stop it.
+	Locked bool `json:"locked,omitempty"`
 	// MCPOff names the MCP servers that are off for this Session alone.
 	MCPOff    []string  `json:"mcp_off,omitempty"`
 	Model     string    `json:"model,omitempty"`

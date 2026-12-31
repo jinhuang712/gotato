@@ -193,6 +193,9 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 	if req.plan.output == contract.SpawnOutputNone {
 		meta[contract.SessionSpawnOutput] = contract.SpawnOutputNone
 	}
+	if req.plan.locked {
+		meta[contract.SessionLocked] = metadataTrue
+	}
 	if req.plan.ctxMode == contract.SpawnContextFork {
 		return h.forkSpawnedSession(ctx, req, meta)
 	}

@@ -23,6 +23,7 @@ type validatedSpawn struct {
 	presetModel bool
 	workspace   string
 	output      string
+	locked      bool
 	// timing and first say when a schedule comes due, and first is zero for a
 	// spawn that starts now.
 	timing schedule.Timing
@@ -46,6 +47,10 @@ func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string
 	if errMsg != "" {
 		return validatedSpawn{}, errMsg
 	}
+	// [CONTRACT] a detached Session is the person's conversation and has no reply for a lock to keep.
+	if args.Locked && mode == contract.SpawnModeDetach {
+		return validatedSpawn{}, "locked cannot be combined with mode='detach'; use mode='wait' or mode='notify'."
+	}
 	ctxMode, errMsg := validateSpawnContext(args.Context)
 	if errMsg != "" {
 		return validatedSpawn{}, errMsg
@@ -58,7 +63,7 @@ func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string
 		title: titleFrom(args.Title), prompt: prompt, mode: mode, ctxMode: ctxMode,
 		model: strings.TrimSpace(args.Model), effort: strings.TrimSpace(args.Effort), workspace: strings.TrimSpace(args.Workspace),
 		presetModel: presetModel,
-		output:      output, timing: timing, first: first,
+		output:      output, locked: args.Locked, timing: timing, first: first,
 	}, ""
 }
 

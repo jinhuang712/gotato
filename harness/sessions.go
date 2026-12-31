@@ -77,6 +77,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		SpawnCall:   f.spawnCall,
 		CollabGroup: f.collabGroup,
 		NoSubagents: f.noSubagents,
+		Locked:      f.takesNoMessages(),
 		MCPOff:      f.mcpOff,
 		Model:       f.model,
 		Effort:      f.effort,

@@ -24,6 +24,9 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if h.refusesLocked(w, r, id) {
+		return
+	}
 	h.personWrote(r.Context(), id)
 	sent, err := h.sayFromPerson(r.Context(), id, request)
 	if err != nil {
@@ -31,6 +34,17 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusAccepted, sent)
+}
+
+// refusesLocked answers a message to a locked Session with errLocked, and reports
+// whether it did. Whoever delivers the message says when the Session cannot be read.
+func (h *Harness) refusesLocked(w http.ResponseWriter, r *http.Request, id string) bool {
+	f, err := h.facts(r.Context(), id)
+	if err != nil || !f.takesNoMessages() {
+		return false
+	}
+	WriteError(w, errLocked)
+	return true
 }
 
 func validateMessage(m contract.Message) error {

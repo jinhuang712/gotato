@@ -55,6 +55,8 @@ var (
 	// errStoppedByUser refuses the Run that an Agent asks of a Session a person
 	// stopped.
 	errStoppedByUser = &models.RuntimeError{Code: models.CodeInvalidState, Message: "the user stopped it; wait for the user to resume it", NotRun: true}
+	// errLocked refuses a person's message to a helper that takes none.
+	errLocked = &models.RuntimeError{Code: models.CodeInvalidState, Message: "it was started locked and takes no messages; it can still be paused and stopped", NotRun: true}
 	// errRunInFlight refuses a second Run of a Session that has one in flight
 	// in this Daemon. It is a host.ErrBusy that says where the Run is, so
 	// whoever brought a message hands it to that Run.

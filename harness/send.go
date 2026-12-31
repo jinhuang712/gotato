@@ -144,10 +144,28 @@ func (h *Harness) authorizeSend(ctx context.Context, callerID, targetID string) 
 	return ""
 }
 
+// lockedAgainst reports whether the Session targetID is locked and takes no message
+// of callerID. A helper it started itself works on its task, so it hears that one.
+func (h *Harness) lockedAgainst(ctx context.Context, callerID, targetID string) (bool, error) {
+	target, err := h.facts(ctx, targetID)
+	if err != nil || !target.takesNoMessages() {
+		return false, err
+	}
+	caller, err := h.facts(ctx, callerID)
+	return !caller.isHelperOf(targetID), err
+}
+
 // dispatchSend delivers req to a target that may still take it. The result says
 // how it was delivered and does not wait for the target. The Run is the one the
 // message started, or nil when it joined a Run in flight.
 func (h *Harness) dispatchSend(ctx context.Context, callerID string, req validatedSend) (models.ToolResult, *launchHandle) {
+	locked, err := h.lockedAgainst(ctx, callerID, req.to)
+	if err != nil {
+		return failedToolResult("Cannot read target session: " + err.Error()), nil
+	}
+	if locked {
+		return failedToolResult(fmt.Sprintf("Target session %s is locked and takes no messages. Read its work with peek, or spawn another Session.", req.to)), nil
+	}
 	stopped, err := h.isHumanStopped(ctx, req.to)
 	if err != nil {
 		return failedToolResult("Cannot read target session: " + err.Error()), nil

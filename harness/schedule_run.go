@@ -25,6 +25,7 @@ func (h *Harness) scheduleSpawn(req spawnLaunch) models.ToolResult {
 		Mode:          req.plan.mode,
 		Context:       req.plan.ctxMode,
 		Output:        req.plan.output,
+		Locked:        req.plan.locked,
 		ParentSession: req.callerID,
 		Workspace:     req.workspace,
 		Model:         req.model,
@@ -149,6 +150,7 @@ func (h *Harness) scheduledLaunch(entry schedule.Entry) (spawnLaunch, error) {
 			mode:    entry.Mode,
 			ctxMode: ctxMode,
 			output:  entry.Output,
+			locked:  entry.Locked,
 		},
 	}, nil
 }

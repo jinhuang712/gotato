@@ -61,6 +61,7 @@ type sessionMetadata struct {
 	spawnDepth   int
 	spawnCall    string
 	spawnOutput  string
+	locked       bool
 	notified     bool
 	humanStopped bool
 	noSubagents  bool
@@ -92,6 +93,7 @@ func readMetadata(metadata map[string]string) sessionMetadata {
 		spawnDepth:   depth,
 		spawnCall:    metadata[contract.SessionSpawnCall],
 		spawnOutput:  metadata[contract.SessionSpawnOutput],
+		locked:       metadata[contract.SessionLocked] == metadataTrue,
 		notified:     metadata[contract.SessionNotified] == metadataTrue,
 		humanStopped: metadata[contract.SessionHumanStopped] == metadataTrue,
 		noSubagents:  metadata[contract.SessionNoSubagents] == metadataTrue,
@@ -115,6 +117,10 @@ func (m sessionMetadata) owesReport() bool {
 
 // isHelperOf reports whether the Session is a helper of parent.
 func (m sessionMetadata) isHelperOf(parent string) bool { return m.isHelper() && m.parent == parent }
+
+// takesNoMessages reports whether the Session is locked. One that was detached is a
+// conversation of its own, and the lock is off.
+func (m sessionMetadata) takesNoMessages() bool { return m.locked && m.isHelper() }
 
 // titleMetadata is the metadata that stores title: with who gave it, when
 // the person did.
@@ -201,6 +207,7 @@ var harnessKeys = map[string]bool{
 	contract.SessionSpawnDepth:   true,
 	contract.SessionSpawnCall:    true,
 	contract.SessionSpawnOutput:  true,
+	contract.SessionLocked:       true,
 	contract.SessionNotified:     true,
 	contract.SessionHumanStopped: true,
 	scopeLeaseKey:                true,

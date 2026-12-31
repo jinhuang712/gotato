@@ -70,6 +70,8 @@ const (
 	SessionMCPOff = "mcp_off"
 	// SessionSpawnOutput records the output suppression mode of a spawned Session (e.g. "none").
 	SessionSpawnOutput = "spawn_output"
+	// SessionLocked marks a helper that takes no messages (SpawnArgs.Locked).
+	SessionLocked = "locked"
 )
 
 // Spawn modes.
@@ -129,6 +131,7 @@ type SpawnArgs struct {
 	Effort    string `json:"effort,omitempty" description:"Reasoning effort the model takes. Default: the scenario's, else your own"`
 	Workspace string `json:"workspace,omitempty" description:"Workspace directory. Default: your own"`
 	Output    string `json:"output,omitempty" description:"Default: one concise final reply. 'none' reports only the completion status; anything else is the format the reply must take (e.g. 'JSON: {path, line}' or 'one line: PASS|FAIL')"`
+	Locked    bool   `json:"locked,omitempty" description:"True when its reply must answer this prompt alone: it takes no further messages, neither yours nor the user's, who can still stop it. Default: false. Not with mode detach"`
 }
 
 // Scenario is a kind of work a Session is spawned for, and what that Session

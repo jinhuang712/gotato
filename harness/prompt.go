@@ -19,6 +19,9 @@ func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if h.refusesLocked(w, r, id) {
+		return
+	}
 	h.personWrote(r.Context(), id)
 	if _, err := h.startRun(r.Context(), id, byPerson(request), nil); err != nil {
 		WriteError(w, err)
