@@ -4,6 +4,7 @@ import (
 	"image"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -222,19 +223,102 @@ func TestTheEdgeInEveryWindow(t *testing.T) {
 	}
 }
 
+// gripShows is how far the grip of the page shows and is held, once it came to rest.
+func (r *cardRig) gripShows(when string, shown, press float32) {
+	r.t.Helper()
+	r.tt.Advance(gripRest)
+	settle(r.tt)
+	if g := r.app.edge.grip; g.shown.Peek() != shown || g.press.Peek() != press {
+		r.t.Errorf("%s: the grip shows %v and is held %v, want %v and %v", when, g.shown.Peek(), g.press.Peek(), shown, press)
+	}
+}
+
+// The edge of a page has the grip of the edges of the window: it comes where the pointer
+// rests, stays where it was taken and goes with the pointer.
+func TestTheGripOfAPage(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.app.panes.showInspection(inspectionTarget{card: cardFiles})
+	r.gripShows("a page that opens", 0, 0)
+	at := r.edgeAt()
+	r.tt.MoveTo(at)
+	r.tt.Advance(gripRest / 2)
+	if r.app.edge.grip.shown.Peek() > 0 {
+		t.Error("the grip flashed on a passing pointer")
+	}
+	r.gripShows("the pointer rests on the edge", 1, 0)
+	pin := r.app.edge.grip.at.pin
+	r.tt.MoveTo(ui.Point{X: at.X, Y: at.Y + 60})
+	if got := r.app.edge.grip.at.pin; got != pin+60 {
+		t.Errorf("the grip stands at %.0f, want it at %.0f with the pointer", got, pin+60)
+	}
+	r.tt.Press(ui.Point{X: at.X, Y: at.Y + 60}, 0)
+	r.tt.MoveTo(ui.Point{X: at.X + 200, Y: at.Y - 100})
+	r.gripShows("the edge is held", 1, 1)
+	if got := r.app.edge.grip.at.pin; got != pin+60 {
+		t.Errorf("the held grip went to %.0f from %.0f", got, pin+60)
+	}
+	r.tt.Release(ui.Point{X: at.X + 200, Y: at.Y - 100})
+	r.tt.MoveTo(ui.Point{X: at.X + 600, Y: at.Y})
+	r.gripShows("the edge is let go", 0, 0)
+	r.tt.Key(0, ui.KeyTab)
+	if err := r.tt.Focus(edgeName); err != nil {
+		t.Fatal(err)
+	}
+	r.tt.Key(0, ui.KeyRight)
+	r.gripShows("the keyboard is on the edge", 1, 0)
+	r.tt.SetZoom(2)
+	settle(r.tt)
+	at = r.edgeAt()
+	r.tt.MoveTo(at)
+	r.gripShows("the pointer rests on the edge at 200%", 1, 0)
+	if got := r.app.edge.grip.at.pin; math.Abs(got-float64(at.Y-2*r.app.edge.grip.box.LayoutBounds().Y)) != gripAside {
+		t.Errorf("at 200%% the grip stands at %.0f beside a pointer at %.0f", got, at.Y)
+	}
+}
+
+// Where the page stands at the edge of the window, the window's own grip is the only one.
+func TestTheGripLeavesTheWindowItsEdge(t *testing.T) {
+	r, k := filesRig(t, workFiles...)
+	k.app.panes.showInspection(inspectionTarget{card: cardFiles})
+	k.app.ToggleSidebar()
+	settle(r.tt)
+	at := r.edgeAt()
+	if at.X > edgeReach {
+		t.Fatalf("the page starts at %.0f, not at the edge of the window", at.X)
+	}
+	r.tt.MoveTo(ui.Point{X: gripRim - 1, Y: at.Y})
+	r.gripShows("at the edge of the window", 0, 0)
+	r.tt.MoveTo(ui.Point{X: gripRim + 2, Y: at.Y})
+	r.gripShows("beside it", 1, 0)
+}
+
 // The conversation as it stands beside a page, for a person to look at.
 func TestSnapshotBesideAPage(t *testing.T) {
 	r, k := filesRig(t, workFiles...)
 	k.answers("Sorted 42 invoices by month and wrote the summary.")
 	k.rest()
+	view := func() {
+		k.app.panes.showInspection(inspectionTarget{card: cardContext})
+		k.app.View()
+	}
 	for name, size := range map[string]image.Point{"beside": pageSnapshot, "beside-narrow": narrowSnapshot} {
-		snapEach(t, name, size, func() {
-			k.app.panes.showInspection(inspectionTarget{card: cardContext})
-			k.app.View()
-		}, func(tt *ui.Tester) {
+		snapEach(t, name, size, view, func(tt *ui.Tester) {
 			settle(tt)
 			k.app.edge.rest(edgeUsual)
 			tt.MoveTo((&cardRig{r.t, k.app, tt}).edgeAt())
 		})
 	}
+	snapEach(t, "edge-over", pageSnapshot, view, func(tt *ui.Tester) {
+		k.app.edge.rest(0)
+		settle(tt)
+		tt.MoveTo((&cardRig{r.t, k.app, tt}).edgeAt())
+		tt.Advance(time.Second)
+	})
+	snapEach(t, "edge-held", pageSnapshot, view, func(tt *ui.Tester) {
+		k.app.edge.rest(0)
+		settle(tt)
+		at := (&cardRig{r.t, k.app, tt}).edgeAt()
+		tt.Press(at, 0)
+		tt.MoveTo(ui.Point{X: at.X + 380, Y: at.Y})
+	})
 }

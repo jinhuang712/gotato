@@ -85,9 +85,11 @@ func resizeAt(x, y, w, h float64) resizeEdge {
 }
 
 // resizeGrip draws three squares at the edge the pointer rests on, and holds
-// them there while the person resizes the window. near is the edge under the
-// pointer, at the one drawn, and offset the side of the pointer it stands on.
+// them there while the person drags it. near is the edge under the pointer, at the
+// one drawn, and offset the side of the pointer it stands on. inset is how far from
+// the edge the squares stand, in points, and 0 for the edges of the window.
 type resizeGrip struct {
+	inset        float32
 	ctx          *ui.Context
 	box          ui.Element
 	near, at     resizeEdge
@@ -167,6 +169,14 @@ func (g *resizeGrip) hover(edge resizeEdge) {
 	}
 }
 
+// show has the grip stand at an edge that no pointer rests on, for the keyboard.
+func (g *resizeGrip) show(edge resizeEdge) {
+	g.cancelHover()
+	g.near, g.at = edge, edge
+	g.box.Repaint()
+	g.shown.Animate(1, gripMotion(gripCome))
+}
+
 func (g *resizeGrip) start(edge resizeEdge) {
 	g.cancelHover()
 	g.aim(edge)
@@ -196,8 +206,11 @@ func (g *resizeGrip) draw(p *ui.Painter, r ui.Rect) {
 	gap, inset := gripGap, gripInset
 	edge := g.at
 	corner := edge.x != 0 && edge.y != 0
-	if corner {
+	switch {
+	case corner:
 		gap, inset = gripCornerGap, gripCornerInset
+	case g.inset > 0:
+		inset = float64(g.inset) * zoom
 	}
 	center := func(dir, length float64) float64 {
 		if dir < 0 {
