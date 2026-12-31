@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,23 +17,26 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// hangingToolSet never answers until its context ends.
-type hangingToolSet struct{}
+// hangingToolSet never answers until its context ends, and counts how often it
+// was asked.
+type hangingToolSet struct{ asked atomic.Int32 }
 
-func (hangingToolSet) Spec() models.ToolSetSpec { return models.ToolSetSpec{Name: "slow"} }
+func (*hangingToolSet) Spec() models.ToolSetSpec { return models.ToolSetSpec{Name: "slow"} }
 
-func (hangingToolSet) Tools(ctx context.Context) ([]models.Tool, error) {
+func (s *hangingToolSet) Tools(ctx context.Context) ([]models.Tool, error) {
+	s.asked.Add(1)
 	<-ctx.Done()
 	return nil, ctx.Err()
 }
 
-func slowRunner(t *testing.T) (*host.Runner, string) {
+func slowRunner(t *testing.T) (*host.Runner, string, *hangingToolSet) {
 	t.Helper()
+	set := &hangingToolSet{}
 	agent := profile.AgentProfile{
 		Name:     "a",
 		Model:    testkit.NewFakeModel(testkit.Text("ok")),
 		Tools:    []models.Tool{testkit.NewFakeTool("own", "x")},
-		ToolSets: []profile.ToolSet{{Set: hangingToolSet{}}},
+		ToolSets: []profile.ToolSet{{Set: set}},
 	}
 	runner, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name, ToolSetTimeout: 100 * time.Millisecond})
 	if err != nil {
@@ -42,14 +46,14 @@ func slowRunner(t *testing.T) (*host.Runner, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return runner, s.ID
+	return runner, s.ID, set
 }
 
 // A ToolSet that does not answer cannot hold up the listing: Tools gives up
 // after ToolSetTimeout and still lists the Agent's own tools, with the error.
 func TestToolsReturnsWithinTheBoundWhenAToolSetHangs(t *testing.T) {
 	t.Parallel()
-	runner, id := slowRunner(t)
+	runner, id, _ := slowRunner(t)
 	start := time.Now()
 	entries, err := runner.Tools(context.Background(), "", id)
 	if time.Since(start) > 5*time.Second {
@@ -68,17 +72,16 @@ func TestToolsReturnsWithinTheBoundWhenAToolSetHangs(t *testing.T) {
 // held for a ToolSet's answer.
 func TestSetToolActiveDoesNotWaitForAHangingToolSet(t *testing.T) {
 	t.Parallel()
-	runner, id := slowRunner(t)
+	runner, id, set := slowRunner(t)
 	ctx := context.Background()
-	start := time.Now()
 	entry, err := runner.SetToolActive(ctx, id, "own", false)
 	if err != nil || entry.Active {
 		t.Fatalf("own = %+v, %v", entry, err)
 	}
-	if time.Since(start) > 50*time.Millisecond {
-		t.Fatalf("an own tool waited for a ToolSet: %v", time.Since(start))
+	if asked := set.asked.Load(); asked != 0 {
+		t.Fatalf("switching an own tool asked the ToolSet %d times", asked)
 	}
-	start = time.Now()
+	start := time.Now()
 	_, err = runner.SetToolActive(ctx, id, "slow.x", false)
 	if !models.IsCode(err, models.CodeDeadlineExceeded) {
 		t.Fatalf("err = %v, want deadline_exceeded", err)
